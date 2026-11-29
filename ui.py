@@ -6568,6 +6568,7 @@ T["notifications"] = """<div class=rg-screen>
 {{ rg_seg_choice('practice_reminder', [('both','Both'),('email','Email'),('inapp','In-app'),('off','Off')], practice_reminder) }}
 <p class="ty-muted ty-sm">In-app uses the push you allow above. Emails include a link to turn practice reminder emails off.</p>
 {{ rg_label('Email') }}
+{{ rg_toggle('chat_email', 'Unread team chat', 'An email when a team chat has messages you have not seen for 30 minutes, with the latest ones and a link back.', chat_email) }}
 {{ rg_toggle('poll_email', 'Polls', 'An email when a poll is posted in a chat you are in, with a link to vote.', poll_email) }}
 {{ rg_toggle('lineup_email', 'New Lineup events', 'An email with the event banner when a new event goes up on the Lineup.', lineup_email) }}
 <label class=rg-toggle><span><b>Membership, SafeSport and trial reminders</b><small>7 days before, 1 day before, and on the day it expires. Practice cancellation emails always send.</small></span><input type=checkbox name=email_reminders value=1 {% if email_on %}checked{% endif %}><i aria-hidden=true></i></label>

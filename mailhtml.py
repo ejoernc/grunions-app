@@ -83,7 +83,7 @@ def _pills(links):
     return '<table role="presentation" width="100%%" cellspacing="0" cellpadding="0" border="0" style="table-layout:fixed;"><tr>%s</tr></table>' % "".join(cells)
 
 def render_v2(base, hero, eyebrow, big, headline, first, paragraphs, org=ORG_NAME, rows=None, note=None, cta=None,
-              calendar=None, fallback=None, footer_link=None, footer_note=None, big_size=112, preheader="", image=""):
+              calendar=None, fallback=None, footer_link=None, footer_note=None, big_size=112, preheader="", image="", extra=None):
     """Figma 11 · Emails 2.0: colored hero (logo, eyebrow, big figure, headline), body, footer.
     Table layout with inline styles; dark mode comes from prefers-color-scheme. Dynamic text is escaped."""
     hero_bg = HERO.get(hero, hero)
@@ -94,6 +94,8 @@ def render_v2(base, hero, eyebrow, big, headline, first, paragraphs, org=ORG_NAM
         blocks.insert(0, '<img src="%s" alt="" width="552" style="display:block;width:100%%;max-width:552px;height:auto;border:0;outline:none;border-radius:22px;">' % _a(image))
     for p in paragraphs:
         blocks.append('<div class="r-text" style="font-family:%s;font-size:15px;line-height:22.5px;font-weight:500;color:%s;">%s</div>' % (SANS, TEXT, _e(p)))
+    if extra:
+        blocks.extend(extra)
     if note:
         blocks.append(_note(*note))
     if rows:
@@ -325,6 +327,9 @@ def preview_catalog(base, org=ORG_NAME):
                 line = "Your %s %s %s (2026-11-%d)." % (noun, verb, "tomorrow" if left == 1 else "in %d days" % left, 10 + left)
             out.append(("11.%02d" % n, head, expiry_html(base, "Eli", head, line, home, org, expiry_eyebrow(kind), left)))
             n += 1
+    chat = [("Ana T.", "6:58 PM", "Pool is open early tonight"), ("Marcus L.", "7:04 PM", "Who's driving from Fountain Valley? I can take two more if someone…"),
+            ("Ana T.", "7:12 PM", "Bring your caps and suits tonight, we are scrimmaging the masters team at…")]
+    out.append(("11.%02d" % n, "Unread Team Chat", chat_unread_html(base, "Eli", "#everyone", 3, chat, 0, b + "/chat?c=team", b + "/chat-emails/off/x", org)))
     return out
 
 
@@ -352,3 +357,33 @@ def poll_html(base, first, who, where, title, rows, url, unsub, org=ORG_NAME):
     return render_v2(base, "lime", "NEW POLL", "Poll", title, first,
                      ["%s posted a poll in %s." % (who, where)], org=org, rows=rows, cta=("Answer the poll", url),
                      fallback=url, footer_link=("Turn off poll emails", unsub), preheader="%s posted a poll: %s" % (who, title))
+
+def _chat_item(who, clock, text, latest=False):
+    """One message in the unread-chat email: name and time, then about half the text. The newest gets a lime edge."""
+    edge = "border-left:4px solid %s;" % LIME if latest else ""
+    tag = ('<td align="right" class="r-accent" style="font-family:%s;font-size:9px;line-height:12px;font-weight:700;letter-spacing:.72px;color:%s;white-space:nowrap;">LATEST</td>'
+           % (SANS, ACCENT)) if latest else ""
+    return ('<table role="presentation" width="100%%" cellspacing="0" cellpadding="0" border="0" class="r-box" bgcolor="%s" style="background:%s;border-radius:22px;%s">'
+            '<tr><td style="padding:14px 18px;">'
+            '<table role="presentation" width="100%%" cellspacing="0" cellpadding="0" border="0"><tr>'
+            '<td class="r-text" style="font-family:%s;font-size:13px;line-height:17px;font-weight:700;color:%s;">%s'
+            ' <span class="r-muted" style="font-weight:600;color:%s;">&middot; %s</span></td>%s</tr></table>'
+            '<div style="height:4px;line-height:4px;font-size:0;">&nbsp;</div>'
+            '<div class="r-text" style="font-family:%s;font-size:15px;line-height:21px;font-weight:500;color:%s;overflow-wrap:anywhere;word-break:break-word;">%s</div>'
+            '</td></tr></table>' % (BOX, BOX, edge, SANS, TEXT, _e(who), MUTED, _e(clock), tag, SANS, TEXT, _e(text)))
+
+def chat_unread_html(base, first, where, count, items, earlier, url, unsub, org=ORG_NAME):
+    """Team-chat messages nobody has seen for 30 minutes: the thread (oldest first, each cut to about half
+    with an ellipsis), the newest marked, and one button back into the conversation."""
+    noun = "message" if count == 1 else "messages"
+    extra = []
+    if earlier:
+        extra.append('<div class="r-muted" style="font-family:%s;font-size:12px;line-height:16px;font-weight:600;color:%s;">+%d earlier %s</div>'
+                     % (SANS, MUTED, earlier, "message" if earlier == 1 else "messages"))
+    gap = '<div style="height:8px;line-height:8px;font-size:0;">&nbsp;</div>'
+    extra.append(gap.join(_chat_item(w, c, t, latest=(i == len(items) - 1 and len(items) > 1)) for i, (w, c, t) in enumerate(items)))
+    last_who, _, last_text = items[-1] if items else ("", "", "")
+    return render_v2(base, "sky", "%s\nUNREAD CHAT" % org.upper(), str(count), "new %s in %s" % (noun, where), first,
+                     ["Here's what you missed in %s." % where], org=org, extra=extra,
+                     cta=("View conversation", url), fallback=url, footer_link=("Turn off unread chat emails", unsub),
+                     preheader="%s: %s" % (last_who, last_text) if last_who else "New messages in %s" % where)

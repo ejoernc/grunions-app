@@ -266,7 +266,7 @@ def migrate_members(d):
                  ("show_attendance", "INTEGER DEFAULT 1"), ("show_pronouns", "INTEGER DEFAULT 1"),
                  ("messages_outside", "INTEGER DEFAULT 0"), ("show_in_picker", "INTEGER DEFAULT 1"),
                  ("share_exact_location", "INTEGER DEFAULT 1"), ("pronouns", "TEXT"), ("other_clubs", "TEXT"),
-                 ("appearance", "TEXT DEFAULT 'dark'"), ("lineup_email", "INTEGER")):
+                 ("appearance", "TEXT DEFAULT 'dark'"), ("lineup_email", "INTEGER"), ("chat_email", "INTEGER")):
         if c not in cols: d.execute(f"ALTER TABLE members ADD COLUMN {c} {t}")
     # /join always stores a phone. Existing registrations keep Google sign-in; a blank phone is not one.
     cols = [r[1] for r in d.execute("PRAGMA table_info(members)")]
@@ -12833,6 +12833,121 @@ def notify_chat(d, channel, sender, body, has_image, url=None):
     for m in chat_push_recipients(d, ch, sender["id"]):
         if m["id"] in left or m["id"] in watching or chat_muted(d, m["id"], ch): continue
         push_member(d, m, kind, title, line, url)
+# ---------- unread chat emails ----------
+CHAT_EMAIL_AFTER_MIN = 30     # nobody has seen the newest messages for this long: email them
+CHAT_EMAIL_LOOKBACK_H = 3     # only messages this recent, so a deploy or a long-idle chat never sends a backlog
+CHAT_EMAIL_SHOW = 6           # most messages shown in one email; older ones collapse to "+N earlier"
+def chat_email_channel(ch):
+    """Team chats only: #everyone and club channels, coaches, board, and practice chats. Not DMs, groups or requests."""
+    return ch == "team" or ch == "coaches" or ch == "board" or ch.startswith(("ch:", "coach:", "practice:"))
+def wants_chat_email(m):
+    try: return not ("chat_email" in m.keys() and m["chat_email"] == 0)
+    except (AttributeError, TypeError): return True
+def chat_email_token(member_id):
+    from itsdangerous import URLSafeSerializer
+    return URLSafeSerializer(app.secret_key, salt="chat-email-v1").dumps({"id": int(member_id)})
+def chat_email_member_id(token):
+    from itsdangerous import URLSafeSerializer, BadSignature
+    try: data = URLSafeSerializer(app.secret_key, salt="chat-email-v1").loads(token)
+    except BadSignature: return None
+    return int(data["id"]) if isinstance(data, dict) and str(data.get("id", "")).isdigit() else None
+def _msg_utc(at):
+    s = str(at or "").replace("Z", "").replace("T", " ")[:19]
+    try: return dt.datetime.strptime(s, "%Y-%m-%d %H:%M:%S").replace(tzinfo=dt.timezone.utc)
+    except ValueError: return None
+def half_text(text, floor=48, ceiling=160):
+    """About half of a message, cut on a word, with an ellipsis. Short messages show whole."""
+    t = " ".join(str(text or "").split())
+    if len(t) <= floor: return t
+    cut = min(max(floor, len(t) // 2), ceiling)
+    if cut >= len(t): return t
+    head = t[:cut]
+    sp = head.rfind(" ")
+    if sp > floor // 2: head = head[:sp]
+    return head.rstrip(" ,.;:-") + "…"
+def ensure_chat_email_sent(d):
+    d.execute("""CREATE TABLE IF NOT EXISTS chat_email_sent(member_id INTEGER NOT NULL, channel TEXT NOT NULL,
+        last_msg_id INTEGER NOT NULL DEFAULT 0, sent_at TEXT, PRIMARY KEY(member_id, channel))""")
+def run_chat_emails(d, now=None):
+    """Email people about team-chat messages they haven't seen for 30 minutes. One email per batch: the email
+    covers every unseen message up to that point, and the next one waits for new messages to age 30 minutes."""
+    ensure_chat_email_sent(d)
+    now = now or dt.datetime.now(dt.timezone.utc)
+    since = (now - dt.timedelta(hours=CHAT_EMAIL_LOOKBACK_H)).strftime("%Y-%m-%d %H:%M:%S")
+    due_before = now - dt.timedelta(minutes=CHAT_EMAIL_AFTER_MIN)
+    if not smtp_ready(): return 0
+    sent = 0
+    chans = [r[0] for r in d.execute("""SELECT DISTINCT COALESCE(NULLIF(channel,''),'team') FROM messages
+        WHERE COALESCE(deleted,0)=0 AND REPLACE(REPLACE(at,'T',' '),'Z','')>=?""", (since,))]
+    for ch in chans:
+        if not chat_email_channel(ch): continue
+        try: left = {r[0] for r in d.execute("SELECT member_id FROM chat_hidden WHERE channel=? AND reason='leave'", (ch,))}
+        except Exception: left = set()
+        watching = chat_viewers(d, ch, within=120)
+        for m in chat_push_recipients(d, ch, 0):
+            if not m["email"] or not wants_chat_email(m) or m["id"] in left or m["id"] in watching or chat_muted(d, m["id"], ch): continue
+            r = d.execute("SELECT last_read FROM chat_reads WHERE member_id=? AND channel=?", (m["id"], ch)).fetchone()
+            e = d.execute("SELECT last_msg_id FROM chat_email_sent WHERE member_id=? AND channel=?", (m["id"], ch)).fetchone()
+            after = max(int(r["last_read"]) if r else 0, int(e["last_msg_id"]) if e else 0)
+            rows = d.execute("""SELECT msg.*, mb.first, mb.last, mb.preferred_first FROM messages msg LEFT JOIN members mb ON mb.id=msg.member_id
+                WHERE COALESCE(NULLIF(msg.channel,''),'team')=? AND msg.id>? AND msg.member_id!=? AND COALESCE(msg.deleted,0)=0
+                  AND REPLACE(REPLACE(msg.at,'T',' '),'Z','')>=? ORDER BY msg.id""", (ch, after, m["id"], since)).fetchall()
+            if not rows: continue
+            first_at = _msg_utc(rows[0]["at"])
+            if not first_at or first_at > due_before: continue   # still inside the 30 minutes
+            last_id = rows[-1]["id"]
+            if not claim_notice(d, m["id"], "email:chat:%s:%s" % (ch, last_id)): continue
+            try:
+                send_chat_email(d, m, ch, rows)
+                d.execute("""INSERT INTO chat_email_sent(member_id, channel, last_msg_id, sent_at) VALUES(?,?,?,?)
+                    ON CONFLICT(member_id, channel) DO UPDATE SET last_msg_id=excluded.last_msg_id, sent_at=excluded.sent_at""",
+                          (m["id"], ch, last_id, now.isoformat(timespec="seconds")))
+                d.commit(); sent += 1
+            except Exception as exc:
+                app.logger.error("chat email to %s failed: %s", m["email"], exc)
+                release_notice(d, m["id"], "email:chat:%s:%s" % (ch, last_id))
+    return sent
+def send_chat_email(d, m, ch, rows):
+    if ch == "team": title = "#everyone"
+    else:
+        try: title = _plain_chat_title(_thread_title(d, m, ch)) or "Team chat"
+        except Exception: title = "Team chat"
+    shown = rows[-CHAT_EMAIL_SHOW:]
+    earlier = len(rows) - len(shown)
+    items = []
+    for r in shown:
+        nm = (r["preferred_first"] or r["first"] or "").strip()
+        name = "%s %s." % (nm, (r["last"] or "")[:1]) if nm else "Someone"
+        body = (r["body"] or "").strip() or ("Sent a photo" if r["image"] else "")
+        when = _msg_utc(r["at"])
+        clock = when.astimezone(PT).strftime("%I:%M %p").lstrip("0") if when else ""
+        items.append((name, clock, half_text(body)))
+    n = len(rows)
+    url = app_base().rstrip("/") + "/chat?c=" + ch
+    unsub = app_base().rstrip("/") + "/chat-emails/off/" + chat_email_token(m["id"])
+    subject = "%d new message%s in %s" % (n, "" if n == 1 else "s", title)
+    first = display_first(m)
+    lines = ["Hi %s," % first, "", "%s you haven't seen yet in %s:" % ("A message" if n == 1 else "%d messages" % n, title), ""]
+    if earlier: lines.append("+%d earlier" % earlier)
+    for who, clock, text in items: lines.append("%s · %s: %s" % (who, clock, text))
+    lines += ["", "View the conversation: %s" % url, "", "Turn off unread chat emails: %s" % unsub]
+    html = mailhtml.chat_unread_html(app_base(), first, title, n, items, earlier, url, unsub, org_name())
+    send_email(m["email"], subject, "\n".join(lines) + "\n", html=html)
+@app.route("/chat-emails/off/<token>")
+def chat_emails_off(token):
+    mid = chat_email_member_id(token)
+    if not mid: return Response("<p>This link is not valid.</p>", mimetype="text/html")
+    d = db(); d.execute("UPDATE members SET chat_email=0 WHERE id=?", (mid,)); d.commit()
+    return Response("<p>Unread chat emails are off. You can turn them back on in Notification settings.</p>", mimetype="text/html")
+def run_chat_email_job():
+    d = open_db()
+    try:
+        if not claim_job(d, "chat_email_scan", 240): return
+        run_chat_emails(d)
+    except Exception:
+        app.logger.exception("chat email job failed")
+    finally:
+        d.close()
 def notify_practice_cancelled(d, p):
     when = "%s, %s-%s" % (fmt_d(p["date"]), fmt_t(p["start"]), fmt_t(p["end"]))
     loc = p["location"] or ""
@@ -13192,6 +13307,8 @@ def start_scheduler():
     # person per practice (claim_notice) and the scan itself is claimed (claim_job), so an extra scan never double-sends.
     _scheduler.add_job(run_notify_jobs, "interval", minutes=15, start_date=dt.datetime.now() + dt.timedelta(minutes=1),
                        id="notify", max_instances=1, coalesce=True, misfire_grace_time=120)
+    _scheduler.add_job(run_chat_email_job, "interval", minutes=5, start_date=dt.datetime.now() + dt.timedelta(minutes=2),
+                       id="chat_email", max_instances=1, coalesce=True, misfire_grace_time=120)
     _scheduler.add_job(run_daily_sheet_sync, "cron", hour=3, minute=15, timezone=PT,
                        id="sheet_daily", max_instances=1, coalesce=True, misfire_grace_time=3600)
     _scheduler.start()
@@ -13574,10 +13691,11 @@ def notifications():
         polls.ensure(d)
         d.execute("UPDATE members SET poll_email=? WHERE id=?", (1 if request.form.get("poll_email") else 0, m["id"]))
         d.execute("UPDATE members SET lineup_email=? WHERE id=?", (1 if request.form.get("lineup_email") else 0, m["id"]))
+        d.execute("UPDATE members SET chat_email=? WHERE id=?", (1 if request.form.get("chat_email") else 0, m["id"]))
         d.commit(); flash("Notification settings saved."); return redirect("/notifications")
     poll_email = not ("poll_email" in m.keys() and m["poll_email"] == 0)
     lineup_email = not ("lineup_email" in m.keys() and m["lineup_email"] == 0)
-    return page(T["notifications"], tab="notifications", types=notify_types_for(m), prefs=notify_prefs(m), email_on=wants_email_reminders(m), practice_reminder=practice_reminder_choice(m), poll_email=poll_email, lineup_email=lineup_email)
+    return page(T["notifications"], tab="notifications", types=notify_types_for(m), prefs=notify_prefs(m), email_on=wants_email_reminders(m), practice_reminder=practice_reminder_choice(m), poll_email=poll_email, lineup_email=lineup_email, chat_email=wants_chat_email(m))
 
 # ---------- Regulars 2.0 flows (flows2.py) ----------
 def _trial_active(m):
