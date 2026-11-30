@@ -4609,15 +4609,13 @@ def _request_thread_head(d, m, ch):
     first = who.split(" ")[0]
     mine = bool(row and row["member_id"] == m["id"])
     opened = _opened_ago(row["created_at"]) if row else "Request"
-    age = opened.replace("Opened ", "").replace(" ago", "")
-    age = "now" if age == "just now" else age
     return ('<div class=reqbar>'
             '<div class=reqtop><a class=reqback href="%s">' + str(components.icon("chevron_left", "sm")) + 'Requests</a><a class=reqpill href="%s"><span>%s</span> ▾</a></div>'
             '<div class=reqmain><button type=button id=threadName class=reqsubject %s><span>%s</span></button>'
             '<div class=reqwho><b>%s</b><span>%s</span></div></div>'
-            '<span class=reqage title="%s">%s</span></div>'
+            '</div>'
             ) % (escape(back), escape(back), escape(subject), attrs, escape(dest if mine else who),
-                 ("Your request" if mine else "To " + ("the board" if dest == "The board" else dest)), escape(opened), escape(opened), escape(age))
+                 ("Your request" if mine else "To " + ("the board" if dest == "The board" else dest)), escape(opened))
 def _request_resolve_bar(d, m, ch):
     row = d.execute("SELECT * FROM club_requests WHERE id=?", (int(ch.split(":", 1)[1]),)).fetchone()
     if not row:

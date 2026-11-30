@@ -1376,13 +1376,12 @@ button.earlier{width:100%;height:auto;min-height:0;margin:0;padding:8px 0 4px;ba
 .reqwho{flex:none;display:flex;flex-direction:column;gap:2px;padding-bottom:6px;max-width:40%;color:var(--r2-fixed-ink)}
 .reqwho b{font:700 13px/1.25 var(--r2-font-sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .reqwho span{font:600 12px/1.25 var(--r2-font-sans);white-space:nowrap}
-.reqage{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:999px;background:var(--r2-fixed-ink);box-shadow:inset 0 0 0 2px var(--r2-sun);color:var(--r2-fixed-paper);font:700 10px/.95 var(--r2-font-display);letter-spacing:-.03em;white-space:nowrap}
 @media (max-width:380px){.reqsubject{font-size:44px}}
 .resolvebar{position:fixed;z-index:11;left:16px;right:16px;max-width:640px;margin:0 auto;bottom:calc(var(--nav-clear) + env(safe-area-inset-bottom) + var(--composer-h, 76px) + 8px);display:flex;gap:8px;align-items:center;min-height:46px;box-sizing:border-box;padding:6px 6px 6px 14px;border-radius:999px;background:var(--r2-graphite);color:var(--r2-smoke);font:600 13px/1.25 var(--r2-font-sans)}
 .resolvebar>span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.resolvebar form{margin:0;flex:none}
-.resolvebar select:not([multiple]):not([size]){appearance:none;-webkit-appearance:none;width:auto;min-height:0;height:34px;max-width:120px;border-radius:999px;border:1px solid var(--r2-smoke);background:transparent!important;background-image:none!important;padding-right:12px!important;color:var(--r2-paper);padding:0 12px;font:700 13px/1 var(--r2-font-sans);text-overflow:ellipsis}
-.resolvebar button{display:inline-flex;align-items:center;gap:6px;height:32px;border-radius:999px;border:0;padding:0 14px 0 12px;background:var(--r2-lime);color:var(--r2-fixed-ink);font:700 13px/1 var(--r2-font-sans);white-space:nowrap}
+.resolvebar form{margin:0;flex:none;display:flex;align-items:center}
+.resolvebar select:not([multiple]):not([size]){appearance:none;-webkit-appearance:none;width:auto;min-height:0;height:36px;max-width:120px;margin:0;box-sizing:border-box;border-radius:999px;border:1px solid var(--r2-smoke);background:transparent!important;background-image:none!important;padding-right:12px!important;color:var(--r2-paper);padding:0 14px!important;font:700 13px/1 var(--r2-font-sans);text-overflow:ellipsis;vertical-align:middle}
+.resolvebar button{display:inline-flex;align-items:center;gap:6px;height:36px;margin:0;box-sizing:border-box;border-radius:999px;border:0;padding:0 14px 0 12px;background:var(--r2-lime);color:var(--r2-fixed-ink);font:700 13px/1 var(--r2-font-sans);white-space:nowrap}
 .resolvebar button .rg-glyph{width:14px;height:14px}
 body:has(.resolvebar) .chatpad{height:calc(var(--composer-h, 76px) + var(--nav-clear) + env(safe-area-inset-bottom) + 72px)}
 .actnote{margin:0;padding:8px 10px;color:var(--r2-smoke);font:600 12px/1.3 var(--r2-font-sans)}
