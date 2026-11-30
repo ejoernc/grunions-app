@@ -403,7 +403,7 @@ def test_a_request_replaces_messaging_the_coaches():
     made = member.post("/chat/requests", data=dict(
         csrf=token, audience="coaches", topic="equipment", sport="water-polo", subject="Lane key", message="The key box is empty."), follow_redirects=True)
     page = made.get_data(as_text=True)
-    assert made.status_code == 200 and "The key box is empty." in page and "Waiting on coaches" in page and "Mute for a week" not in page and "Ada → Coaches" in page
+    assert made.status_code == 200 and "The key box is empty." in page and "Waiting on coaches" in page and "Mute for a week" not in page and "Your request" in page
     listed = member.get("/chat?c=requests").get_data(as_text=True)
     assert "Lane key" in listed and "No open requests" not in listed.split("Open", 1)[1].split("Resolved", 1)[0]
     staff = coach.get("/chat?c=requests").get_data(as_text=True)

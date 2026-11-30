@@ -4523,7 +4523,10 @@ def requests_list_html(d, m):
     else:
         rows = [row for row in rows if row["member_id"] == m["id"]]
     if q:
-        rows = [row for row in rows if q in (row["subject"] or "").lower()]
+        def _hay(row):
+            who = d.execute("SELECT first, last, preferred_first FROM members WHERE id=?", (row["member_id"],)).fetchone()
+            return " ".join([row["subject"] or "", (who["first"] or "") if who else "", (who["preferred_first"] or "") if who else "", (who["last"] or "") if who else ""]).lower()
+        rows = [row for row in rows if q in _hay(row)]
     open_rows = [row for row in rows if row["status"] != "resolved"]
     done = [row for row in rows if row["status"] == "resolved"]
     def one(row, featured=False):
@@ -4533,7 +4536,7 @@ def requests_list_html(d, m):
         letters = initials(author) if author else "?"
         who = "To coaches" if row["audience"] == "coaches" else "To the board"
         if row["status"] == "resolved":
-            sub = _resolved_line(d, row)
+            sub = "%s · %s" % (_resolved_line(d, row), row["subject"]) if row["subject"] else _resolved_line(d, row)
             meta = ""
             if row["resolved_at"]:
                 try:
@@ -4547,7 +4550,19 @@ def requests_list_html(d, m):
         else:
             sub = "%s · %s" % (who, _request_status(row, m))
             meta = _opened_ago(row["updated_at"] or row["created_at"]).replace("Opened ", "")
-        title = "%s · %s" % (display_first(author) if author else "Someone", row["subject"])
+        # Like the channel list: the person is the title, their latest message is the subtext.
+        if row["member_id"] == m["id"]:   # your own request: name who it went to, not yourself
+            title = "The board" if row["audience"] == "board" else "Coaches"
+        else:
+            title = ("%s %s" % (display_first(author), author["last"] or "")).strip() if author else "Someone"
+        if row["status"] != "resolved":
+            preview, _when = channel_preview(d, ch)
+            first_body = d.execute("SELECT body FROM messages WHERE channel=? ORDER BY id LIMIT 1", (ch,)).fetchone()
+            subject = (row["subject"] or "").strip()
+            # A subject someone typed (not just the start of their message) leads the subtext.
+            if subject and not (first_body and (first_body["body"] or "").strip().startswith(subject)):
+                preview = "%s · %s" % (subject, preview) if preview else subject
+            sub = preview or subject
         return _history_row("/chat?c=%s" % ch, letters, title, sub, meta, n, featured)
     empty = '<p class="ty-muted ty-sm">No open requests — nice.</p>'
     plus = "" if staff_list else '<button type=button class="chatplus rg-plus" data-open-request aria-label="New request"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>'
@@ -4591,13 +4606,18 @@ def _request_thread_head(d, m, ch):
     kind, required, manage, profile, _permanent = _action_meta(ch)
     attrs = 'data-ch="%s" data-kind="%s" data-required="%d" data-manage="%d" data-title="%s" data-profile="%s"' % (
         escape(ch), kind, required, manage, escape(subject), escape(profile))
-    chip = "%s · %s" % (who.split(" ")[0], subject)
-    return ('<div class="reqbar"><div class=reqtop><a class="reqback rg-tbdisc" href="%s" aria-label="Back to Requests">' + str(components.icon("chevron_left")) + '</a>'
-            '<a class=datechip href="%s">%s ▾</a></div>'
-            '<button type=button id=threadName class=reqsubject %s>%s</button>'
-            '<p class=reqmeta>%s → %s · %s</p></div>'
-            ) % (escape(back), escape(back), escape(chip), attrs, escape(subject),
-                 escape(who.split(" ")[0]), dest, escape(_opened_ago(row["created_at"]) if row else "Request"))
+    first = who.split(" ")[0]
+    mine = bool(row and row["member_id"] == m["id"])
+    opened = _opened_ago(row["created_at"]) if row else "Request"
+    age = opened.replace("Opened ", "").replace(" ago", "")
+    age = "now" if age == "just now" else age
+    return ('<div class=reqbar>'
+            '<div class=reqtop><a class=reqback href="%s">' + str(components.icon("chevron_left", "sm")) + 'Requests</a><a class=reqpill href="%s"><span>%s</span> ▾</a></div>'
+            '<div class=reqmain><button type=button id=threadName class=reqsubject %s><span>%s</span></button>'
+            '<div class=reqwho><b>%s</b><span>%s</span></div></div>'
+            '<span class=reqage title="%s">%s</span></div>'
+            ) % (escape(back), escape(back), escape(subject), attrs, escape(dest if mine else who),
+                 ("Your request" if mine else "To " + ("the board" if dest == "The board" else dest)), escape(opened), escape(opened), escape(age))
 def _request_resolve_bar(d, m, ch):
     row = d.execute("SELECT * FROM club_requests WHERE id=?", (int(ch.split(":", 1)[1]),)).fetchone()
     if not row:
@@ -4616,12 +4636,12 @@ def _request_resolve_bar(d, m, ch):
         else:
             status = "Open"
         return ('<div class=resolvebar><span>%s</span>'
-                '<form method=post action="/chat/requests/%d/assign">%s<select name=assignee onchange="this.form.submit()">%s</select></form>'
-                '<form method=post action="/chat/requests/%d/resolve">%s<button>Mark resolved</button></form></div>'
-                ) % (escape(status), row["id"], csrf_field(), options, row["id"], csrf_field())
+                '<form method=post action="/chat/requests/%d/assign">%s<select name=assignee aria-label="Assign" onchange="this.form.submit()">%s</select></form>'
+                '<form method=post action="/chat/requests/%d/resolve">%s<button>%sMark resolved</button></form></div>'
+                ) % (escape(status), row["id"], csrf_field(), options, row["id"], csrf_field(), components.icon("check", "sm"))
     waiting = "Coaches replied" if row["staff_replied"] else ("Waiting on the board" if row["audience"] == "board" else "Waiting on coaches")
-    return ('<div class=resolvebar><span>%s</span><form method=post action="/chat/requests/%d/resolve">%s<button>This is solved.</button></form></div>'
-            ) % (escape(waiting), row["id"], csrf_field())
+    return ('<div class=resolvebar><span>%s</span><form method=post action="/chat/requests/%d/resolve">%s<button>%sThis is solved</button></form></div>'
+            ) % (escape(waiting), row["id"], csrf_field(), components.icon("check", "sm"))
 def _touch_request(d, ch, sender):
     if not (ch or "").startswith("req:"):
         return
