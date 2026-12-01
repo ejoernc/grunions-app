@@ -1372,6 +1372,7 @@ button.earlier{width:100%;height:auto;min-height:0;margin:0;padding:8px 0 4px;ba
 .reqpill span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .reqpill.is-resolved{background:var(--r2-lime);color:var(--r2-fixed-ink)}
 .pracewx{margin:0 0 16px}
+.rg-tiles3.is-cancelled .rg-metric.tone-graphite,.rg-tiles3.is-cancelled .rg-metric.tone-graphite b{color:var(--r2-smoke)}
 .pracewx .wxlist{margin:0;padding:0 0 0 1.2em;display:grid;gap:4px;font:var(--type-body)}
 .wxactions{display:flex;flex-direction:column;gap:8px;margin:0 0 16px;padding:16px;border-radius:var(--radius-card);background:var(--r2-carbon)}
 .wxactions-label{color:var(--r2-smoke);font:700 11px/1.25 var(--r2-font-sans);letter-spacing:.08em}
@@ -8196,13 +8197,13 @@ T["practice"] = """{% set p = x.p %}
 {% set host = me().is_admin or is_staff() %}{% set admin = me().is_admin %}
 <div class="p5 pq">
 {% set clk = fmt_clock(p.start).split(' ') %}{% set dur = practice_minutes(p) if practice_minutes is defined else 0 %}
-{{ rg_event_card('', (p.sport or 'Water Polo')|upper, practice_title(p), clk[0], clk[1] if clk|length > 1 else '', practice_duration(p.start, p.end), p.location or '', [], 0, (x.mine == 1 and not practice_ended(p)) or (practice_ended(p) and me_checked_in(p.id)), 'graphite' if p.cancelled else event_tone(p.activity_type or 'practice', false, row_color(p)), 'Cancelled' if p.cancelled else ('Event passed' if practice_ended(p) and not me_checked_in(p.id) else ''), practice_ended(p) and me_checked_in(p.id)) }}
+{{ rg_event_card('', (p.sport or 'Water Polo')|upper, practice_title(p), clk[0], clk[1] if clk|length > 1 else '', practice_duration(p.start, p.end), p.location or '', [], 0, not p.cancelled and ((x.mine == 1 and not practice_ended(p)) or (practice_ended(p) and me_checked_in(p.id))), 'graphite' if p.cancelled else event_tone(p.activity_type or 'practice', false, row_color(p)), 'Cancelled' if p.cancelled else ('Event passed' if practice_ended(p) and not me_checked_in(p.id) else ''), practice_ended(p) and me_checked_in(p.id)) }}
 {% if p.cancelled and p.cancel_reason %}<p class=rg-note>{{ p.cancel_reason }}</p>{% endif %}
 {% set wx = practice_weather(p) %}{% if wx %}<div class=pracewx>{{ rg_callout_card(wx.title, wx.body, tone='graphite', extra=wx.status) }}</div>{% endif %}
 {% if not p.cancelled %}<form method=post action="/practices/{{ p.id }}" class="pills p5rsvp">{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page>{{ rsvp_base('p' ~ p.id) }}
 {{ rsvp_btn('Going', x.mine == 1, 'going') }}
 {{ rsvp_btn('Not going', x.mine == 0, 'notgoing') }}</form>{% endif %}
-<div class=rg-tiles3>{{ rg_metric('%02d'|format(x.going|length), 'Going', 'lime') }}{{ rg_metric('%02d'|format(x.coaches|length), 'Coaches', 'carbon') }}{{ rg_metric('%02d'|format(x.checked|length), 'Checked in', 'carbon') }}</div>
+<div class="rg-tiles3{% if p.cancelled %} is-cancelled{% endif %}">{{ rg_metric('%02d'|format(x.going|length), 'Going', 'graphite' if p.cancelled else 'lime') }}{{ rg_metric('%02d'|format(x.coaches|length), 'Coaches', 'graphite' if p.cancelled else 'carbon') }}{{ rg_metric('%02d'|format(x.checked|length), 'Checked in', 'graphite' if p.cancelled else 'carbon') }}</div>
 {% if not p.cancelled %}{{ r2_practice_actions('/chat?c=practice:' ~ p.id ~ ('&peek=1' if x.mine != 1 else ''), 'Practice chat', practice_chat_unread(p.id)) }}{% endif %}
 {% set check_href = '/admin?date=' ~ p.date ~ '&ev=p-' ~ p.id ~ '&from=practice' %}
 {% if fx and fx.gate_hint and not p.cancelled %}{{ rg_callout(fx.gate_hint, 'First time only', 'Once', '/practices/' ~ p.id ~ '/signup', 'graphite') }}{% endif %}
