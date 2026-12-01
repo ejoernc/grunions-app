@@ -375,7 +375,7 @@ def migrate_login_tokens(d):
 def migrate_messages(d):
     """Add chat columns missing from a database created by an older version (production SQLite on DATA_DIR)."""
     cols = [r[1] for r in d.execute("PRAGMA table_info(messages)")]
-    for c, t in (("channel", "TEXT DEFAULT 'team'"), ("image", "TEXT"), ("edited_at", "TEXT"), ("deleted", "INTEGER DEFAULT 0"), ("deleted_at", "TEXT"), ("reply_to", "INTEGER"), ("image_w", "INTEGER"), ("image_h", "INTEGER")):
+    for c, t in (("channel", "TEXT DEFAULT 'team'"), ("image", "TEXT"), ("edited_at", "TEXT"), ("deleted", "INTEGER DEFAULT 0"), ("deleted_at", "TEXT"), ("reply_to", "INTEGER"), ("image_w", "INTEGER"), ("image_h", "INTEGER"), ("event", "INTEGER DEFAULT 0")):
         if c not in cols: d.execute("ALTER TABLE messages ADD COLUMN %s %s" % (c, t))
     d.execute("CREATE INDEX IF NOT EXISTS messages_channel_id ON messages(channel, id)")
     pending = d.execute("SELECT id, image FROM messages WHERE COALESCE(image,'')!='' AND (image_w IS NULL OR image_h IS NULL)").fetchall()
@@ -2226,6 +2226,7 @@ def msg_dict(r):
         else: text = ""
         reply = {"id": r["reply_to"], "who": "%s %s." % (who, (r["rlast"] or "")[:1]), "body": text}
     return {"id": r["id"], "uid": r["member_id"], "body": "" if deleted else (r["body"] or ""), "ann": bool(r["announcement"]), "at": _utc_iso(r["at"]),
+            "ev": _is_event_msg(r) and not deleted,
             "who": f'{display_first(r)} {r["last"][:1]}.', "mine": mine, "admin": bool(r["is_admin"]),
             "edited": edited and not deleted, "deleted": deleted,
             "deleted_at": (r["deleted_at"] if deleted and "deleted_at" in r.keys() else None) or None,
@@ -2234,6 +2235,15 @@ def msg_dict(r):
             "image": None if deleted or not r["image"] else {"thumb": f"/media/{r['id']}/thumb", "full": f"/media/{r['id']}/full",
                 "w": r["image_w"] if "image_w" in r.keys() and r["image_w"] else None,
                 "h": r["image_h"] if "image_h" in r.keys() and r["image_h"] else None}}
+_REQ_EVENT = re.compile(r"^(Resolved by \S+( \S+)?|Reopened by \S+( \S+)?|\S+( \S+)? picked this up)$")
+def _is_event_msg(r):
+    """Status lines in a request thread (resolved, reopened, picked up) show as a centered event, not a chat bubble.
+    New rows carry event=1; rows written before that column existed are recognised by their fixed wording."""
+    keys = r.keys()
+    if "event" in keys and r["event"]:
+        return True
+    ch = (r["channel"] if "channel" in keys else "") or ""
+    return ch.startswith("req:") and not (r["image"] if "image" in keys else None) and bool(_REQ_EVENT.match((r["body"] or "").strip()))
 def load_message(d, mid):
     return d.execute("""SELECT m.*, p.first, p.last, p.is_admin, p.preferred_first,
         rm.body AS reply_body, rm.deleted AS reply_deleted, rm.image AS reply_image,
@@ -4623,7 +4633,20 @@ def _request_resolve_bar(d, m, ch):
     if not row:
         return ""
     if row["status"] == "resolved":
-        return '<div class=resolvebar><span>%s</span></div>' % escape(_resolved_line(d, row))
+        line = _resolved_line(d, row)
+        mine = row["member_id"] == m["id"]
+        if not mine and not _staff_view(row, m):
+            return '<div class=resolvebar><span>%s</span></div>' % escape(line)
+        if not mine:
+            later = _replies_after_resolve(d, row)
+            if later:
+                person = d.execute("SELECT first, last, preferred_first FROM members WHERE id=?", (row["member_id"],)).fetchone()
+                name = display_first(person) if person else "They"
+                asked = any(_looks_like_question(x) for x in later)
+                line = "%s %s after it was resolved" % (name, "asked something" if asked else "replied")
+        label = "Still need help? Reopen" if mine else "Reopen"
+        return ('<div class=resolvebar><span>%s</span><form method=post action="/chat/requests/%d/reopen">%s'
+                '<button class=ghost>%s</button></form></div>') % (escape(line), row["id"], csrf_field(), label)
     if _staff_view(row, m):
         people = d.execute("""SELECT id, first, last, preferred_first FROM members
             WHERE COALESCE(role,'')!='system' AND (COALESCE(board_member,0)=1 OR role='coach' OR is_admin=1) ORDER BY first""").fetchall()
@@ -4642,10 +4665,27 @@ def _request_resolve_bar(d, m, ch):
     waiting = "Coaches replied" if row["staff_replied"] else ("Waiting on the board" if row["audience"] == "board" else "Waiting on coaches")
     return ('<div class=resolvebar><span>%s</span><form method=post action="/chat/requests/%d/resolve">%s<button>%sThis is solved</button></form></div>'
             ) % (escape(waiting), row["id"], csrf_field(), components.icon("check", "sm"))
+_QUESTION_START = re.compile(r"^(can|could|would|will|is|are|do|does|did|how|what|when|where|who|why|which|should|any)\b", re.I)
+def _looks_like_question(text):
+    """A hint for coaches only. It never changes a request's status: the person who asked decides that with Reopen."""
+    t = " ".join((text or "").split())
+    return "?" in t or any(_QUESTION_START.match(part.strip()) for part in re.split(r"[.,;!\n]", t))
+def _replies_after_resolve(d, row):
+    """What the person who asked wrote after the request was resolved (text only)."""
+    if not row["resolved_at"]:
+        return []
+    last = d.execute("SELECT MAX(id) FROM messages WHERE channel=? AND COALESCE(event,0)=1 AND body LIKE 'Resolved by %'",
+                     ("req:%d" % row["id"],)).fetchone()[0]
+    if not last:
+        last = d.execute("SELECT MAX(id) FROM messages WHERE channel=? AND body LIKE 'Resolved by %'", ("req:%d" % row["id"],)).fetchone()[0]
+    if not last:
+        return []
+    return [r["body"] for r in d.execute("""SELECT body FROM messages WHERE channel=? AND id>? AND member_id=? AND COALESCE(deleted,0)=0
+        AND COALESCE(event,0)=0 AND COALESCE(body,'')!=''""", ("req:%d" % row["id"], last, row["member_id"]))]
 REQ_EMAIL_SHOW = 8
 def email_request_resolved(d, person, row, resolver):
     """Tell the person who asked that their request was resolved: the conversation, and a button to comment
-    (a comment reopens it). Built here, sent on a background thread so Mark resolved stays fast."""
+    (they can reopen it from the thread). Built here, sent on a background thread so Mark resolved stays fast."""
     if not person["email"] or not smtp_ready():
         return
     ch = "req:%d" % row["id"]
@@ -4671,7 +4711,7 @@ def email_request_resolved(d, person, row, resolver):
     if earlier:
         lines.append("+%d earlier" % earlier)
     lines += ["%s · %s: %s" % it for it in items]
-    lines += ["", "Have more to ask? Add a comment and it reopens: %s" % url]
+    lines += ["", "Still need help? Open the request and tap Reopen: %s" % url]
     html = mailhtml.request_resolved_html(app_base(), first, resolver, dest, row["subject"] or "", items, earlier, url, org_name())
     to, text = person["email"], "\n".join(lines) + "\n"
     threading.Thread(target=lambda: _send_quiet(to, subject, text, html), daemon=True).start()
@@ -4710,8 +4750,9 @@ def _touch_request(d, ch, sender):
     side = "member" if sender["id"] == row["member_id"] else "staff"
     replied = 1 if side == "staff" or row["staff_replied"] else 0
     now = dt.datetime.now(dt.timezone.utc).isoformat()
-    d.execute("""UPDATE club_requests SET status='open', resolved_by=NULL, resolved_at=NULL, last_side=?, staff_replied=?, updated_at=?
-        WHERE id=?""", (side, replied, now, row["id"]))
+    # A reply never reopens a resolved request ("Got it, thanks!" shouldn't put it back in the queue).
+    # Reopening is a choice: the Reopen button (chat_request_reopen).
+    d.execute("""UPDATE club_requests SET last_side=?, staff_replied=?, updated_at=? WHERE id=?""", (side, replied, now, row["id"]))
 def _load_request(d, rid):
     return d.execute("SELECT * FROM club_requests WHERE id=?", (rid,)).fetchone()
 @app.route("/chat/requests", methods=["POST"])
@@ -4793,7 +4834,7 @@ def chat_request_resolve(rid):
     name = display_first(me())
     d.execute("""UPDATE club_requests SET status='resolved', resolved_by=?, resolved_at=?, updated_at=?, last_side='staff' WHERE id=?""",
               (me()["id"], now, now, rid))
-    d.execute("INSERT INTO messages(member_id, body, channel) VALUES(?,?,?)", (me()["id"], "Resolved by %s" % name, "req:%d" % rid))
+    d.execute("INSERT INTO messages(member_id, body, channel, event) VALUES(?,?,?,1)", (me()["id"], "Resolved by %s" % name, "req:%d" % rid))
     if row["member_id"] != me()["id"]:
         d.execute("INSERT INTO notices(member_id, body) VALUES(?,?)", (row["member_id"], "Resolved by %s" % name))
         person = d.execute("SELECT * FROM members WHERE id=?", (row["member_id"],)).fetchone()
@@ -4807,6 +4848,28 @@ def chat_request_resolve(rid):
             except Exception as exc:
                 app.logger.error("resolved email for request %s failed: %s", rid, exc)
     d.commit()
+    return redirect("/chat?c=req:%d" % rid)
+@app.route("/chat/requests/<int:rid>/reopen", methods=["POST"])
+@login_required
+def chat_request_reopen(rid):
+    """Put a resolved request back in the open queue. The person who asked, or anyone who can answer it."""
+    d = db()
+    row = _load_request(d, rid)
+    if not row or not _request_visible(row, me()):
+        abort(403)
+    mine = row["member_id"] == me()["id"]
+    if not mine and not _staff_view(row, me()):
+        abort(403)
+    if row["status"] != "resolved":
+        return redirect("/chat?c=req:%d" % rid)
+    now = dt.datetime.now(dt.timezone.utc).isoformat()
+    name = display_first(me())
+    d.execute("""UPDATE club_requests SET status='open', resolved_by=NULL, resolved_at=NULL, updated_at=?, last_side=? WHERE id=?""",
+              (now, "member" if mine else "staff", rid))
+    d.execute("INSERT INTO messages(member_id, body, channel, event) VALUES(?,?,?,1)", (me()["id"], "Reopened by %s" % name, "req:%d" % rid))
+    d.commit()
+    if mine:
+        _nudge_staff(d, rid, "Reopened: %s" % (row["subject"] or "Request"))
     return redirect("/chat?c=req:%d" % rid)
 @app.route("/chat/requests/<int:rid>/assign", methods=["POST"])
 @login_required
@@ -4824,7 +4887,7 @@ def chat_request_assign(rid):
     if assignee and assignee != row["assignee_id"]:
         who = d.execute("SELECT first, last, preferred_first FROM members WHERE id=?", (assignee,)).fetchone()
         if who:
-            d.execute("INSERT INTO messages(member_id, body, channel) VALUES(?,?,?)", (me()["id"], "%s picked this up" % display_first(who), "req:%d" % rid))
+            d.execute("INSERT INTO messages(member_id, body, channel, event) VALUES(?,?,?,1)", (me()["id"], "%s picked this up" % display_first(who), "req:%d" % rid))
     d.commit()
     return redirect("/chat?c=req:%d" % rid)
 def nudge_stale_requests(d):
@@ -12896,6 +12959,8 @@ def chat_push_recipients(d, channel, sender_id):
     if ch.startswith("req:"):
         try: row = d.execute("SELECT * FROM club_requests WHERE id=?", (int(ch.split(":", 1)[1]),)).fetchone()
         except ValueError: row = None
+        if row and row["status"] == "resolved" and row["member_id"] == sender_id:
+            return []  # a reply after it's resolved shows as unread in Requests, without a push
         return [m for m in d.execute(base, (sender_id,)) if row and _request_visible(row, m)] if row else []
     return []  # coach:<sport>, ask:… and anything new: no push until its audience is defined
 def notify_chat(d, channel, sender, body, has_image, url=None):

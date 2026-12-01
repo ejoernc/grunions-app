@@ -428,14 +428,45 @@ def test_a_request_replaces_messaging_the_coaches():
     assert "Resolved by Nia" in body and 'class="reqpill is-resolved">Resolved<' in body
     mail = [x for x in sent if x[0] == "ada.ask@example.com"]
     assert len(mail) == 1 and mail[0][1].startswith("Your request was resolved")
-    assert "The key box is empty." in mail[0][3] and "Add a comment" in mail[0][3] and "/chat?c=req:%d" % rid in mail[0][3]
+    assert "The key box is empty." in mail[0][3] and "tap Reopen" in mail[0][3] and "/chat?c=req:%d" % rid in mail[0][3]
     assert not [x for x in sent if x[0] == "nia.ask@example.com"]
     token = csrf(member, "/chat?c=req:%d" % rid)
-    again = member.post("/api/messages?c=req:%d" % rid, json={"body": "One more thing"}, headers={"X-CSRF": token})
-    assert again.status_code == 200
+    # The status line is an event, not a bubble from the coach.
+    events = [m for m in member.get("/api/messages?c=req:%d" % rid).get_json() if m.get("ev")]
+    assert [m["body"] for m in events] == ["Resolved by Nia"]
+    # A thank-you after it's resolved stays resolved, and doesn't push the coaches.
+    pushed = []
+    real_push = A.push_member
+    A.push_member = lambda d, person, *a, **k: pushed.append(person["email"])
+    try:
+        thanks = member.post("/api/messages?c=req:%d" % rid, json={"body": "Got it, thank you!"}, headers={"X-CSRF": token})
+        with A.app.app_context():
+            A.notify_chat(A.db(), "req:%d" % rid, A.db().execute("SELECT * FROM members WHERE email='ada.ask@example.com'").fetchone(), "Got it, thank you!", False)
+    finally:
+        A.push_member = real_push
+    assert thanks.status_code == 200 and "nia.ask@example.com" not in pushed
     with A.app.app_context():
         row = A.db().execute("SELECT status, last_side FROM club_requests WHERE id=?", (rid,)).fetchone()
-        assert row["status"] == "open" and row["last_side"] == "member"
+        assert row["status"] == "resolved" and row["last_side"] == "member"
+    page = member.get("/chat?c=req:%d" % rid).get_data(as_text=True)
+    assert 'class="reqpill is-resolved">Resolved<' in page and "Still need help? Reopen" in page and "Mark resolved" not in page
+    staff_page = coach.get("/chat?c=req:%d" % rid).get_data(as_text=True)
+    assert "Ada replied after it was resolved" in staff_page and ">Reopen<" in staff_page and "Mark resolved" not in staff_page
+    member.post("/api/messages?c=req:%d" % rid, json={"body": "Wait, is the key back tomorrow"}, headers={"X-CSRF": token})
+    assert "Ada asked something after it was resolved" in coach.get("/chat?c=req:%d" % rid).get_data(as_text=True)
+    # Reopening is a choice: the person who asked taps Reopen, and coaches hear about it.
+    reopened = member.post("/chat/requests/%d/reopen" % rid, data=dict(csrf=csrf(member, "/chat?c=req:%d" % rid)), follow_redirects=True)
+    assert 'class="reqpill">Open<' in reopened.get_data(as_text=True)
+    with A.app.app_context():
+        row = A.db().execute("SELECT status, resolved_at FROM club_requests WHERE id=?", (rid,)).fetchone()
+        assert row["status"] == "open" and row["resolved_at"] is None
+        assert A.db().execute("SELECT 1 FROM notices WHERE body LIKE 'Reopened:%' AND member_id=(SELECT id FROM members WHERE email='nia.ask@example.com')").fetchone()
+    assert "Reopened by Ada" in [m["body"] for m in member.get("/api/messages?c=req:%d" % rid).get_json() if m.get("ev")]
+    # Coaches can reopen too; someone who can't see the request can't.
+    coach.post("/chat/requests/%d/resolve" % rid, data=dict(csrf=csrf(coach, "/chat?c=req:%d" % rid)))
+    coach.post("/chat/requests/%d/reopen" % rid, data=dict(csrf=csrf(coach, "/chat?c=req:%d" % rid)))
+    with A.app.app_context():
+        assert A.db().execute("SELECT status FROM club_requests WHERE id=?", (rid,)).fetchone()[0] == "open"
 
 
 def test_a_coach_sees_the_sport_chat_and_a_board_member_sees_manage():
@@ -1221,7 +1252,7 @@ def test_admin_email_test_sends_one_preview():
         assert "Request Resolved" in listing and "Unread Team Chat" in listing
         r = admin.get("/admin/email-test?email=Request Resolved&to=check@example.com")
         assert r.status_code == 200 and sent and sent[-1][0] == "check@example.com" and sent[-1][1] == "[Test] Request Resolved"
-        assert "Add a comment" in sent[-1][2]
+        assert "tap Reopen" in sent[-1][2]
         assert admin.get("/admin/email-test?email=Request Resolved&to=nope").status_code == 400
     finally:
         A.send_email, A.smtp_ready = real_send, real_ready
