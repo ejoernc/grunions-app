@@ -123,6 +123,9 @@ def render_v2(base, hero, eyebrow, big, headline, first, paragraphs, org=ORG_NAM
     pre = ('<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:%s;opacity:0;">%s&#8203;&nbsp;&#8203;&nbsp;&#8203;&nbsp;</div>'
            % (PAGE, _e(preheader))) if preheader else ""
     mark = base.rstrip("/") + "/static/email-mark.png"
+    headline_html = ('<div style="height:18px;line-height:18px;font-size:0;">&nbsp;</div>'
+                     '<div style="font-family:%s;font-size:28px;line-height:27.44px;font-weight:700;letter-spacing:-0.84px;color:%s;">%s</div>'
+                     % (DISPLAY, FIXED_INK, _e(headline))) if headline else ""
     return (
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -142,8 +145,7 @@ def render_v2(base, hero, eyebrow, big, headline, first, paragraphs, org=ORG_NAM
         '</tr></table>'
         '<div style="height:18px;line-height:18px;font-size:0;">&nbsp;</div>'
         '<div class="r-big" style="font-family:%s;font-size:%dpx;line-height:%.2fpx;font-weight:700;letter-spacing:%.2fpx;color:%s;">%s</div>'
-        '<div style="height:18px;line-height:18px;font-size:0;">&nbsp;</div>'
-        '<div style="font-family:%s;font-size:28px;line-height:27.44px;font-weight:700;letter-spacing:-0.84px;color:%s;">%s</div>'
+        '%s'
         '</td></tr>'
         # Body
         '<tr><td style="padding:24px 24px 28px;"><table role="presentation" width="100%%" cellspacing="0" cellpadding="0" border="0">%s</table></td></tr>'
@@ -153,7 +155,7 @@ def render_v2(base, hero, eyebrow, big, headline, first, paragraphs, org=ORG_NAM
         % (_style(base), PAGE, PAGE, pre, PAGE, PAGE, CARD, CARD,
            hero_bg, hero_bg, _a(mark), DISPLAY, FIXED_INK, SANS, FIXED_INK, "<br>".join(_e(x) for x in str(eyebrow).split("\n")),
            DISPLAY, big_size, big_size * 0.86, track, FIXED_INK, big_html,
-           DISPLAY, FIXED_INK, _e(headline), body, BOX, BOX, footer))
+           headline_html, body, BOX, BOX, footer))
 
 def render_email(eyebrow, headline, paragraphs, logo_url, cta=None, rows=None, note=None, fallback=None, org=ORG_NAME, footer_link=None, extra_links=None):
     """Older call shape (no hero figure). Renders in the 2.0 layout with a lime hero."""
@@ -330,6 +332,9 @@ def preview_catalog(base, org=ORG_NAME):
     chat = [("Ana T.", "6:58 PM", "Pool is open early tonight"), ("Marcus L.", "7:04 PM", "Who's driving from Fountain Valley? I can take two more if someone…"),
             ("Ana T.", "7:12 PM", "Bring your caps and suits tonight, we are scrimmaging the masters team at…")]
     out.append(("11.%02d" % n, "Unread Team Chat", chat_unread_html(base, "Eli", "#everyone", 3, chat, 0, b + "/chat?c=team", b + "/chat-emails/off/x", org)))
+    req = [("You", "1:38 PM", "Hi, would there be per-practice payment options available? I'm still feeling out the practices."),
+           ("Eli J.", "4:26 PM", "Yes! When you sign up for practice you'll be prompted to pick a membership or a drop-in fee.")]
+    out.append(("11.%02d" % (n + 1), "Request Resolved", request_resolved_html(base, "Sam", "Eli", "the coaches", "", req, 0, b + "/chat?c=requests", org)))
     return out
 
 
@@ -387,3 +392,18 @@ def chat_unread_html(base, first, where, count, items, earlier, url, unsub, org=
                      ["Here's what you missed in %s." % where], org=org, extra=extra,
                      cta=("View conversation", url), fallback=url, footer_link=("Turn off unread chat emails", unsub),
                      preheader="%s: %s" % (last_who, last_text) if last_who else "New messages in %s" % where)
+
+def request_resolved_html(base, first, resolver, dest, subject, items, earlier, url, org=ORG_NAME):
+    """Your request was resolved: who resolved it, the conversation, and one button to add a comment
+    (a comment reopens the request)."""
+    extra = []
+    if earlier:
+        extra.append('<div class="r-muted" style="font-family:%s;font-size:12px;line-height:16px;font-weight:600;color:%s;">+%d earlier %s</div>'
+                     % (SANS, MUTED, earlier, "message" if earlier == 1 else "messages"))
+    gap = '<div style="height:8px;line-height:8px;font-size:0;">&nbsp;</div>'
+    extra.append(gap.join(_chat_item(w, c, t) for (w, c, t) in items))
+    return render_v2(base, "lime", "%s\nYOUR REQUEST" % org.upper(), "Resolved", "", first,
+                     ["%s marked your request to %s as resolved. Here's the conversation." % (resolver, dest)], org=org, extra=extra,
+                     note=("Have more to ask?", "Add a comment and the request reopens for %s." % dest),
+                     cta=("Add a comment", url), fallback=url, big_size=64,
+                     preheader="%s resolved your request" % resolver)

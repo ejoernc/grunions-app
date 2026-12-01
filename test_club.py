@@ -411,8 +411,25 @@ def test_a_request_replaces_messaging_the_coaches():
     rid = A.db().execute("SELECT id FROM club_requests WHERE subject='Lane key'").fetchone()[0] if False else None
     with A.app.app_context():
         rid = A.db().execute("SELECT id FROM club_requests WHERE subject='Lane key'").fetchone()[0]
-    resolved = coach.post("/chat/requests/%d/resolve" % rid, data=dict(csrf=csrf(coach, "/chat?c=req:%d" % rid)), follow_redirects=True)
-    assert "Resolved by Nia" in resolved.get_data(as_text=True)
+    assert 'class="reqpill">Open<' in coach.get("/chat?c=req:%d" % rid).get_data(as_text=True)
+    sent = []
+    real_send, real_ready, real_thread = A.send_email, A.smtp_ready, A.threading.Thread
+    A.send_email = lambda to, subject, text, html=None, ics=None: sent.append((to, subject, text, html))
+    A.smtp_ready = lambda: True
+    class _Now:  # run the background send inline
+        def __init__(self, target=None, daemon=None): self.t = target
+        def start(self): self.t()
+    A.threading.Thread = _Now
+    try:
+        resolved = coach.post("/chat/requests/%d/resolve" % rid, data=dict(csrf=csrf(coach, "/chat?c=req:%d" % rid)), follow_redirects=True)
+    finally:
+        A.send_email, A.smtp_ready, A.threading.Thread = real_send, real_ready, real_thread
+    body = resolved.get_data(as_text=True)
+    assert "Resolved by Nia" in body and 'class="reqpill is-resolved">Resolved<' in body
+    mail = [x for x in sent if x[0] == "ada.ask@example.com"]
+    assert len(mail) == 1 and mail[0][1].startswith("Your request was resolved")
+    assert "The key box is empty." in mail[0][3] and "Add a comment" in mail[0][3] and "/chat?c=req:%d" % rid in mail[0][3]
+    assert not [x for x in sent if x[0] == "nia.ask@example.com"]
     token = csrf(member, "/chat?c=req:%d" % rid)
     again = member.post("/api/messages?c=req:%d" % rid, json={"body": "One more thing"}, headers={"X-CSRF": token})
     assert again.status_code == 200
@@ -1185,3 +1202,26 @@ def test_coach_pass_applies_on_its_own_and_the_cheaper_pass_counts():
                                    {"sport": "Water Polo", "activity_type": "practice", "date": "2026-11-17"}, "2026-11-16")
         assert all(p["id"] != plan for p in decided["plans"])  # never offered to pick or pay
         d.execute("UPDATE payment_plans SET active=0 WHERE id=?", (plan,)); d.commit()
+
+
+def test_admin_email_test_sends_one_preview():
+    admin = client()
+    join(admin, "Ed", "Admin", "ed.admintest@example.com")
+    member = client()
+    join(member, "Mo", "Member", "mo.admintest@example.com")
+    with A.app.app_context():
+        d = A.db(); d.execute("UPDATE members SET is_admin=1 WHERE email='ed.admintest@example.com'"); d.commit()
+    sent = []
+    real_send, real_ready = A.send_email, A.smtp_ready
+    A.send_email = lambda to, subject, text, html=None, ics=None: sent.append((to, subject, html))
+    A.smtp_ready = lambda: True
+    try:
+        assert member.get("/admin/email-test?email=request resolved&to=x@example.com").status_code in (302, 403)
+        listing = admin.get("/admin/email-test").get_data(as_text=True)
+        assert "Request Resolved" in listing and "Unread Team Chat" in listing
+        r = admin.get("/admin/email-test?email=Request Resolved&to=check@example.com")
+        assert r.status_code == 200 and sent and sent[-1][0] == "check@example.com" and sent[-1][1] == "[Test] Request Resolved"
+        assert "Add a comment" in sent[-1][2]
+        assert admin.get("/admin/email-test?email=Request Resolved&to=nope").status_code == 400
+    finally:
+        A.send_email, A.smtp_ready = real_send, real_ready

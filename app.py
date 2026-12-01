@@ -4608,13 +4608,15 @@ def _request_thread_head(d, m, ch):
         escape(ch), kind, required, manage, escape(subject), escape(profile))
     first = who.split(" ")[0]
     mine = bool(row and row["member_id"] == m["id"])
+    resolved = bool(row and row["status"] == "resolved")
+    status_chip = '<span class="reqpill%s">%s</span>' % (" is-resolved" if resolved else "", "Resolved" if resolved else "Open")
     opened = _opened_ago(row["created_at"]) if row else "Request"
     return ('<div class=reqbar>'
-            '<div class=reqtop><a class=reqback href="%s">' + str(components.icon("chevron_left", "sm")) + 'Requests</a><a class=reqpill href="%s"><span>%s</span> ▾</a></div>'
+            '<div class=reqtop><a class=reqback href="%s">' + str(components.icon("chevron_left", "sm")) + 'Requests</a>%s</div>'
             '<div class=reqmain><button type=button id=threadName class=reqsubject %s><span>%s</span></button>'
             '<div class=reqwho><b>%s</b><span>%s</span></div></div>'
             '</div>'
-            ) % (escape(back), escape(back), escape(subject), attrs, escape(dest if mine else who),
+            ) % (escape(back), status_chip, attrs, escape(dest if mine else who),
                  ("Your request" if mine else "To " + ("the board" if dest == "The board" else dest)), escape(opened))
 def _request_resolve_bar(d, m, ch):
     row = d.execute("SELECT * FROM club_requests WHERE id=?", (int(ch.split(":", 1)[1]),)).fetchone()
@@ -4630,9 +4632,9 @@ def _request_resolve_bar(d, m, ch):
             for person in people)
         if row["assignee_id"]:
             who = d.execute("SELECT first, last, preferred_first FROM members WHERE id=?", (row["assignee_id"],)).fetchone()
-            status = "Open · %s is on it" % (display_first(who) if who else "Someone")
+            status = "%s is on it" % (display_first(who) if who else "Someone")
         else:
-            status = "Open"
+            status = ""
         return ('<div class=resolvebar><span>%s</span>'
                 '<form method=post action="/chat/requests/%d/assign">%s<select name=assignee aria-label="Assign" onchange="this.form.submit()">%s</select></form>'
                 '<form method=post action="/chat/requests/%d/resolve">%s<button>%sMark resolved</button></form></div>'
@@ -4640,6 +4642,65 @@ def _request_resolve_bar(d, m, ch):
     waiting = "Coaches replied" if row["staff_replied"] else ("Waiting on the board" if row["audience"] == "board" else "Waiting on coaches")
     return ('<div class=resolvebar><span>%s</span><form method=post action="/chat/requests/%d/resolve">%s<button>%sThis is solved</button></form></div>'
             ) % (escape(waiting), row["id"], csrf_field(), components.icon("check", "sm"))
+REQ_EMAIL_SHOW = 8
+def email_request_resolved(d, person, row, resolver):
+    """Tell the person who asked that their request was resolved: the conversation, and a button to comment
+    (a comment reopens it). Built here, sent on a background thread so Mark resolved stays fast."""
+    if not person["email"] or not smtp_ready():
+        return
+    ch = "req:%d" % row["id"]
+    msgs = d.execute("""SELECT msg.*, mb.first, mb.last, mb.preferred_first FROM messages msg LEFT JOIN members mb ON mb.id=msg.member_id
+        WHERE msg.channel=? AND COALESCE(msg.deleted,0)=0 ORDER BY msg.id""", (ch,)).fetchall()
+    msgs = [x for x in msgs if not ((x["body"] or "").startswith("Resolved by ") and x["member_id"] != row["member_id"] and not x["image"])]
+    shown = msgs[-REQ_EMAIL_SHOW:]
+    earlier = len(msgs) - len(shown)
+    items = []
+    for x in shown:
+        nm = (x["preferred_first"] or x["first"] or "").strip()
+        who = "You" if x["member_id"] == person["id"] else ("%s %s." % (nm, (x["last"] or "")[:1]) if nm else "Someone")
+        body = " ".join((x["body"] or "").split()) or ("Sent a photo" if x["image"] else "")
+        if len(body) > 600:
+            body = body[:600].rsplit(" ", 1)[0] + "…"
+        when = _msg_utc(x["at"])
+        items.append((who, when.astimezone(PT).strftime("%I:%M %p").lstrip("0") if when else "", body))
+    dest = "the board" if row["audience"] == "board" else "the coaches"
+    url = app_base().rstrip("/") + "/chat?c=" + ch
+    first = display_first(person)
+    subject = "Your request was resolved · %s" % (row["subject"] or "Request")[:60]
+    lines = ["Hi %s," % first, "", "%s marked your request to %s as resolved." % (resolver, dest), ""]
+    if earlier:
+        lines.append("+%d earlier" % earlier)
+    lines += ["%s · %s: %s" % it for it in items]
+    lines += ["", "Have more to ask? Add a comment and it reopens: %s" % url]
+    html = mailhtml.request_resolved_html(app_base(), first, resolver, dest, row["subject"] or "", items, earlier, url, org_name())
+    to, text = person["email"], "\n".join(lines) + "\n"
+    threading.Thread(target=lambda: _send_quiet(to, subject, text, html), daemon=True).start()
+def _send_quiet(to, subject, text, html):
+    try:
+        send_email(to, subject, text, html=html)
+    except Exception as exc:
+        app.logger.error("email to %s failed: %s", to, exc)
+@app.route("/admin/email-test")
+@admin_required
+def admin_email_test():
+    """Admins only: send a preview of one email (sample content) to an address, to check it in a real inbox.
+    /admin/email-test lists them; add ?email=<title>&to=<address> to send."""
+    catalog = mailhtml.preview_catalog(app_base(), org_name())
+    title, to = (request.args.get("email") or "").strip().lower(), (request.args.get("to") or "").strip()
+    if not title or not to:
+        links = "".join('<li>%s</li>' % escape(t) for _n, t, _h in catalog)
+        return Response("<p>Add ?email=&lt;title&gt;&amp;to=&lt;address&gt; to send one of these:</p><ul>%s</ul>" % links, mimetype="text/html")
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", to):
+        return Response("<p>That address doesn't look right.</p>", mimetype="text/html", status=400)
+    hit = [x for x in catalog if x[1].lower() == title]
+    if not hit:
+        return Response("<p>No email called %s.</p>" % escape(title), mimetype="text/html", status=404)
+    if not smtp_ready():
+        return Response("<p>Email isn't set up on this server.</p>", mimetype="text/html", status=503)
+    _n, name, html = hit[0]
+    send_email(to, "[Test] %s" % name, "This is a test of the %s email. Open it in an app that shows HTML.\n" % name, html=html)
+    app.logger.info("test email %r sent to %s by member %s", name, to, me()["id"])
+    return Response("<p>Sent the %s test email to %s.</p>" % (escape(name), escape(to)), mimetype="text/html")
 def _touch_request(d, ch, sender):
     if not (ch or "").startswith("req:"):
         return
@@ -4741,6 +4802,10 @@ def chat_request_resolve(rid):
                 push_member(d, person, "request", "Requests", "Resolved by %s" % name, "/chat?c=req:%d" % rid)
             except Exception:
                 pass
+            try:
+                email_request_resolved(d, person, row, name)
+            except Exception as exc:
+                app.logger.error("resolved email for request %s failed: %s", rid, exc)
     d.commit()
     return redirect("/chat?c=req:%d" % rid)
 @app.route("/chat/requests/<int:rid>/assign", methods=["POST"])

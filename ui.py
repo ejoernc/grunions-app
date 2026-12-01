@@ -1370,6 +1370,7 @@ button.earlier{width:100%;height:auto;min-height:0;margin:0;padding:8px 0 4px;ba
 .reqback .rg-glyph{width:14px;height:14px}
 .reqpill{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:62%;padding:7px 12px;border-radius:999px;background:var(--r2-fixed-ink);color:var(--r2-sun);font:700 12px/1.25 var(--r2-font-sans);text-decoration:none;white-space:nowrap}
 .reqpill span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.reqpill.is-resolved{background:var(--r2-lime);color:var(--r2-fixed-ink)}
 .reqmain{display:flex;align-items:flex-end;gap:10px;min-width:0}
 .reqsubject{flex:1;min-width:0;border:0;background:transparent;padding:0;text-align:left;cursor:pointer;color:var(--r2-fixed-ink);font:700 56px/.95 var(--r2-font-display);letter-spacing:-.05em}
 .reqbar #threadName{display:block;height:auto;min-height:0}
