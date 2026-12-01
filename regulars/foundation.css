@@ -473,6 +473,7 @@
 .rg-chev{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:999px;background:var(--graphite);color:var(--paper);font:700 12px/1 var(--font-sans)}
 .rg-chip{flex:none;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px 0 10px;border-radius:999px;background:var(--lime);color:var(--fixed-ink);font:700 12px/1 var(--font-sans);white-space:nowrap}
 .rg-chip i{width:6px;height:6px;border-radius:50%;background:currentColor}
+.rg-cancelled .rg-chip i{display:none}
 .rg-chip.st-paid{background:var(--team-sage)}.rg-chip.st-expiring{background:var(--team-sun)}.rg-chip.st-notcleared{background:var(--team-tangerine)}
 .rg-chip.st-cleared{background:var(--lime)}.rg-chip.st-interested{background:var(--team-lavender)}.rg-chip.st-sport{background:var(--team-stone)}
 .rg-chip.st-neutral{background:var(--graphite);color:var(--paper)}

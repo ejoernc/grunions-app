@@ -196,7 +196,7 @@ body.schedhome .weekhi{--titlefade:0;position:fixed;z-index:4;top:16px;left:calc
    and the cards slide up behind a solid header. --mapfade is the same 0→1 progress, set on body. */
 body.schedhome .weekhi::before{content:"";position:fixed;z-index:-1;left:0;right:0;top:0;height:calc(80px + env(safe-area-inset-top));background:var(--ink);opacity:var(--mapdone, 0);pointer-events:none}
 body.schedhome .homemap,body.schedhome .mapcontrols{opacity:calc(1 - var(--mapfade, 0))}
-body.schedhome .weekdrawer{background:color-mix(in srgb, var(--ink) calc(var(--mapfade, 0) * 100%), var(--carbon));border-radius:calc(32px * (1 - var(--sheetp, 0))) calc(32px * (1 - var(--sheetp, 0))) 0 0}
+body.schedhome .weekdrawer{background:var(--ink);border-radius:calc(32px * (1 - var(--sheetp, 0))) calc(32px * (1 - var(--sheetp, 0))) 0 0}
 body.schedhome .weekbody{padding-top:calc(var(--sheetp, 0) * 64px)}
 body.schedhome .sheetgrab{opacity:calc(1 - var(--sheetp, 0))}
 body.schedhome .weekeye{display:block;min-height:12px;font:600 12px/1 var(--r2-font-sans);letter-spacing:.04em;color:var(--paper);opacity:calc(1 - var(--titlefade))}
@@ -206,7 +206,7 @@ body.schedhome .weekhi h1{font:700 40px/1.05 var(--r2-font-display);letter-spaci
 body.schedhome .weekhi .hititle{opacity:calc(1 - var(--titlefade))}
 body.schedhome .weekhi h1.schedtitle{opacity:var(--titlefade);transform:none}
 body.schedhome .weekhi .maplegend{position:static;display:flex;gap:10px;margin-top:10px;width:auto;opacity:calc(1 - var(--titlefade));max-height:24px;overflow:hidden}
-.weekdrawer{position:fixed;z-index:3;left:0;right:0;bottom:0;height:var(--drawer-h);pointer-events:auto;display:flex;flex-direction:column;gap:8px;margin:0;padding:8px 16px 0;overflow:hidden;color:var(--paper);background:var(--carbon);border-radius:32px 32px 0 0}
+.weekdrawer{position:fixed;z-index:3;left:0;right:0;bottom:0;height:var(--drawer-h);pointer-events:auto;display:flex;flex-direction:column;gap:8px;margin:0;padding:8px 16px 0;overflow:hidden;color:var(--paper);background:var(--ink);border-radius:32px 32px 0 0}
 .weekdrawer.peek .weekthis>*:not(.r2-drive){display:none}
 .weekthis{display:flex;flex-direction:column;gap:12px;min-height:0}
 .weekdrawer.full{border-radius:0}
