@@ -1393,6 +1393,8 @@ button.earlier{width:100%;height:auto;min-height:0;margin:0;padding:8px 0 4px;ba
 .resolvebar select:not([multiple]):not([size]){appearance:none;-webkit-appearance:none;width:auto;min-height:0;height:36px;max-width:120px;margin:0;box-sizing:border-box;border-radius:999px;border:1px solid var(--r2-smoke);background:transparent!important;background-image:none!important;padding-right:12px!important;color:var(--r2-paper);padding:0 14px!important;font:700 13px/1 var(--r2-font-sans);text-overflow:ellipsis;vertical-align:middle}
 .resolvebar button{display:inline-flex;align-items:center;gap:6px;height:36px;margin:0;box-sizing:border-box;border-radius:999px;border:0;padding:0 14px 0 12px;background:var(--r2-lime);color:var(--r2-fixed-ink);font:700 13px/1 var(--r2-font-sans);white-space:nowrap}
 .resolvebar button .rg-glyph{width:14px;height:14px}
+.resolvebar button.ghost{background:transparent;border:1px solid var(--r2-smoke);color:var(--r2-paper)}
+.m.ev{align-items:center;text-align:center;margin:10px 0}.m.ev .evline{color:var(--smoke);font:600 12px/1.3 var(--r2-font-sans)}
 body:has(.resolvebar) .chatpad{height:calc(var(--composer-h, 76px) + var(--nav-clear) + env(safe-area-inset-bottom) + 72px)}
 .actnote{margin:0;padding:8px 10px;color:var(--r2-smoke);font:600 12px/1.3 var(--r2-font-sans)}
 .newrow.danger{color:var(--team-tangerine)}
@@ -6749,8 +6751,9 @@ function bodyHtml(m){
 function fill(d,m){
  var kept=d.querySelector&&d.querySelector('#seenLine');
  if(kept&&kept.parentNode) kept.parentNode.removeChild(kept);
- d.className='m'+(m.mine?' mine':'')+(m.ann&&!m.deleted?' ann':'');
+ d.className='m'+(m.ev?' ev':(m.mine?' mine':''))+(m.ann&&!m.deleted?' ann':'');
  d.dataset.g='';
+ if(m.ev){d.innerHTML='<div class=evline>'+esc(m.body)+' · '+esc(t(m.at))+'</div>';if(kept)d.appendChild(kept);return}
  var html=(m.deleted?'':`<button type=button class=more data-act=${m.id} aria-label="Message actions"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Z"/></svg></button>`)+
   '<div class=mstack>'+bodyHtml(m)+'<div class=msgfoot><span class="exact msgtime">'+esc(t(m.at))+'</span><div class=rx>'+rxHtml(m.id,m.rx)+'</div></div></div>';
  d.innerHTML=html;
@@ -6760,12 +6763,13 @@ function fill(d,m){
  else if(kept){ if(foot) foot.appendChild(kept); else d.appendChild(kept); }}
 let grouping=false;
 function sameGroup(prev,cur){
- if(!prev||!cur||prev.uid!==cur.uid) return false;
+ if(!prev||!cur||prev.uid!==cur.uid||prev.ev||cur.ev) return false;
  if(!!(prev.ann&&!prev.deleted)!==!!(cur.ann&&!cur.deleted)) return false;
  var delta=new Date(cur.at)-new Date(prev.at);
  // 30 minutes from this message, not from the first message of the burst.
  return delta>=0&&delta<30*60*1000}
 function placeWho(el,m,at){
+ if(m&&m.ev) return;
  var text=((m.ann&&!m.deleted)?'Announcement · ':'')+m.who;
  var who=el.querySelector('.who');
  if(!who){
@@ -6823,7 +6827,7 @@ function sameBubble(a,b){
  if(!a||!b) return false;
  var img=function(x){return x&&x.image?x.image.full+'|'+x.image.thumb:''};
  var rep=function(x){return x&&x.reply?x.reply.id+'|'+x.reply.who+'|'+x.reply.body:''};
- return (a.poll||'')===(b.poll||'')&&a.body===b.body&&!!a.deleted===!!b.deleted&&!!a.edited===!!b.edited&&!!a.ann===!!b.ann&&a.who===b.who&&!!a.mine===!!b.mine&&a.uid===b.uid&&img(a)===img(b)&&rep(a)===rep(b)}
+ return (a.poll||'')===(b.poll||'')&&a.body===b.body&&!!a.deleted===!!b.deleted&&!!a.edited===!!b.edited&&!!a.ann===!!b.ann&&!!a.ev===!!b.ev&&a.who===b.who&&!!a.mine===!!b.mine&&a.uid===b.uid&&img(a)===img(b)&&rep(a)===rep(b)}
 function upsert(m,force){m=mergeSeen(m);if(expiredDelete(m)){dropMessage(m.id);if(!grouping)groupMessages();return}var prev=msgs[m.id];msgs[m.id]=m;const d=document.getElementById('msg'+m.id);if(!d){if(!oldest||m.id>=oldest)add(m);return}last=Math.max(last,m.id);if(!force&&d.querySelector('.editbox'))return;if(!force&&sameBubble(prev,m))return;fill(d,m);if(!grouping)groupMessages()}
 function paintRx(map){var floor=last-300,rows=[].slice.call(box.querySelectorAll('.m')),pending=[];rows.forEach(function(el){var id=el.id.slice(3),rx=el.querySelector('.rx');if(!rx)return;var known=Object.prototype.hasOwnProperty.call(map,id);if(!known&&+id<=floor)return;var data=known?map[id]:{};if(msgs[id])msgs[id].rx=data;var h=rxHtml(id,data);if(rx.dataset.h===h)return;pending.push(rx,h)});if(!pending.length)return;var anchor=null,before=0,edge=box.getBoundingClientRect().top+4,follow=stick;for(var i=0;i<rows.length;i++){if(rows[i].getBoundingClientRect().bottom>edge){anchor=rows[i];before=anchor.getBoundingClientRect().top;break}}anchoring=true;box.style.overflowAnchor='none';for(var p=0;p<pending.length;p+=2){pending[p].innerHTML=pending[p+1];pending[p].dataset.h=pending[p+1]}if(follow)pinBottom();else if(anchor){var dy=anchor.getBoundingClientRect().top-before;if(dy)box.scrollTop+=dy}box.style.overflowAnchor='';requestAnimationFrame(function(){anchoring=false;if(!follow)stick=nearBottom()})}
 let pollGen=0;

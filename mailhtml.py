@@ -394,8 +394,8 @@ def chat_unread_html(base, first, where, count, items, earlier, url, unsub, org=
                      preheader="%s: %s" % (last_who, last_text) if last_who else "New messages in %s" % where)
 
 def request_resolved_html(base, first, resolver, dest, subject, items, earlier, url, org=ORG_NAME):
-    """Your request was resolved: who resolved it, the conversation, and one button to add a comment
-    (a comment reopens the request)."""
+    """Your request was resolved: who resolved it, the conversation, and one button to open it
+    (they can reopen it from the thread)."""
     extra = []
     if earlier:
         extra.append('<div class="r-muted" style="font-family:%s;font-size:12px;line-height:16px;font-weight:600;color:%s;">+%d earlier %s</div>'
@@ -404,6 +404,6 @@ def request_resolved_html(base, first, resolver, dest, subject, items, earlier, 
     extra.append(gap.join(_chat_item(w, c, t) for (w, c, t) in items))
     return render_v2(base, "lime", "%s\nYOUR REQUEST" % org.upper(), "Resolved", "", first,
                      ["%s marked your request to %s as resolved. Here's the conversation." % (resolver, dest)], org=org, extra=extra,
-                     note=("Have more to ask?", "Add a comment and the request reopens for %s." % dest),
-                     cta=("Add a comment", url), fallback=url, big_size=64,
+                     note=("Still need help?", "Open the request and tap Reopen to send it back to %s." % dest),
+                     cta=("Open request", url), fallback=url, big_size=64,
                      preheader="%s resolved your request" % resolver)
