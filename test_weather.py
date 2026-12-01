@@ -182,3 +182,12 @@ def test_post_and_cancel_close_the_request():
         assert d.execute("SELECT status FROM club_requests WHERE id=?", (rid2,)).fetchone()[0] == "resolved"
         d.execute("UPDATE practices SET cancelled=1 WHERE id=?", (pid,)); d.commit()
     assert "Severe weather possible" not in coach.get("/practices/%d" % pid).get_data(as_text=True)
+
+
+def test_short_details():
+    long = "Flood Watch issued November 30 at 8:55PM PST until December 1 at 10:00PM PST by NWS San Diego CA"
+    assert weather.short_detail("Flood Watch", long) == "until Dec 1, 10 PM"
+    assert weather.short_detail("Wind Advisory", "Wind Advisory issued November 30 at 8:51PM PST until December 1 at 7:30PM PST by NWS") == "until Dec 1, 7:30 PM"
+    assert weather.short_detail("Thunderstorms in the forecast", "Showers And Thunderstorms during practice") == "showers and thunderstorms during practice"
+    assert weather.short_detail("Extreme heat in the forecast", "99°F during practice") == "99°F during practice"
+    assert weather.until_text(dt.datetime(2026, 12, 2, 6, 0, tzinfo=UTC)) == "until Dec 1, 10 PM"

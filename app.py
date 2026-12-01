@@ -12984,7 +12984,7 @@ def run_weather_check(d, now=None, lookup=None):
         new = [h for h in found if not d.execute("SELECT 1 FROM weather_flags WHERE practice_id=? AND hazard=?", (p["id"], h[0])).fetchone()]
         if not new: continue
         label, place = _practice_label(p)
-        lines = ["• %s" % h[1] + (" (%s)" % h[2] if h[2] else "") for h in new]
+        lines = ["• %s" % h[1] + (" (%s)" % weather.short_detail(h[1], h[2]) if weather.short_detail(h[1], h[2]) else "") for h in new]
         bot = regulars_member_id(d)
         # One request per practice, ever. Later hazards are added to the practice page (and quietly to an
         # open request's thread) with no new notification, even if coaches already resolved it.
@@ -13131,7 +13131,11 @@ def practice_weather(p):
     req = d.execute("SELECT status FROM club_requests WHERE topic='weather' AND practice_id=? ORDER BY id DESC LIMIT 1", (p["id"],)).fetchone()
     decided = bool(req and req["status"] == "resolved")
     title = "Severe weather possible" if len(flags) == 1 else "Severe weather possible · %d alerts" % len(flags)
-    body = "; ".join((f["label"] or "Weather") + ((" (%s)" % f["detail"]) if f["detail"] else "") for f in flags) + "."
+    import weather
+    def one(f):
+        short = weather.short_detail(f["label"], f["detail"])
+        return (f["label"] or "Weather") + ((" (%s)" % short) if short else "")
+    body = "; ".join(one(f) for f in flags) + "."
     status = ("Practice is still on for now. Coaches are actively monitoring it and will let you know if anything changes."
               if decided else "Coaches haven't decided yet whether to cancel. You'll be notified if practice is cancelled.")
     return {"title": title, "body": body, "status": Markup("<p>%s</p>" % escape(status))}
