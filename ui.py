@@ -9281,7 +9281,7 @@ T["tools_weather"] = ADMIN_NAV + """<div class="rg-screen rg-remind"{% if not on
 </form>
 <div class=rg-remopts>
 <h3 class=rg-day>HOW IT WORKS</h3>
-<p class=rg-note>Every 30 minutes, practices in the next 24 hours are checked at their own location with the National Weather Service: official alerts (thunderstorms, lightning, heat, wind, air quality, flooding) and the hourly forecast during practice. If something's coming, that sport's coaches get a request from Regulars with three choices: cancel practice, email the people going, or post a heads-up in #everyone. One request per practice; a new hazard adds to it.</p>
+<p class=rg-note>Every 30 minutes, practices in the next 24 hours are checked at their own location with the National Weather Service: official alerts (thunderstorms, lightning, heat, wind, air quality, flooding) and the hourly forecast during practice. If something's coming, that sport's coaches get a request from Regulars with three choices: cancel practice, email everyone in that sport, or post a heads-up in #everyone. One request per practice; a new hazard adds to it.</p>
 <h3 class=rg-day>NEXT 7 DAYS</h3>
 {% for r in rows %}<a class=rg-srow href="{{ r.href }}"><span class=rg-srlabel>{{ r.label }}<br><small>{{ r.place }}</small></span><span class=rg-srvalue>{{ 'Checked' if r.pinned else 'No map pin — can’t check' }}</span>{{ rg_icon('chevron_right', 'sm') }}</a>
 {% else %}<p class=rg-note>No practices in the next 7 days.</p>{% endfor %}

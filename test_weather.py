@@ -45,6 +45,8 @@ def _setup():
     join(admin, "Eli", "Admin", "wx.admin@example.com")
     join(coach, "Nia", "Coach", "wx.coach@example.com")
     join(member, "Ada", "Swim", "wx.member@example.com")
+    join(client(), "Bo", "Past", "wx.bo@example.com")
+    join(client(), "Cy", "Other", "wx.cy@example.com")
     now = dt.datetime.now(UTC)
     start = (now + dt.timedelta(hours=3)).astimezone(A.PT)
     with A.app.app_context():
@@ -62,6 +64,13 @@ def _setup():
         nopin = d.execute("INSERT INTO practices(date, start, end, location) VALUES(?,?,?,?)",
                           (start.date().isoformat(), "05:00" if start.hour > 6 else "23:00", "06:00" if start.hour > 6 else "23:30", "Somewhere Pool")).lastrowid
         d.execute("INSERT INTO rsvps(practice_id, member_id, going) VALUES(?,?,1)", (pid, ada))
+        bo = d.execute("SELECT id FROM members WHERE email='wx.bo@example.com'").fetchone()[0]
+        cy = d.execute("SELECT id FROM members WHERE email='wx.cy@example.com'").fetchone()[0]
+        past = (start.date() - dt.timedelta(days=10)).isoformat()
+        p1 = d.execute("INSERT INTO practices(date, start, end, location, sport) VALUES(?,?,?,?,?)", (past, "19:00", "20:30", "Pool", program["name"])).lastrowid
+        p2 = d.execute("INSERT INTO practices(date, start, end, location, sport) VALUES(?,?,?,?,?)", (past, "19:00", "20:30", "Track", "Running")).lastrowid
+        d.execute("INSERT INTO rsvps(practice_id, member_id, going) VALUES(?,?,1)", (p1, bo))
+        d.execute("INSERT INTO rsvps(practice_id, member_id, going) VALUES(?,?,1)", (p2, cy))
         d.commit()
     return admin, coach, member, pid, now
 
@@ -101,7 +110,7 @@ def test_weather_flow():
     assert "haven&#39;t decided yet" in pg or "haven't decided yet" in pg
     # The coach sees it, from Regulars, with the three actions; the member doesn't.
     thread = coach.get("/chat?c=req:%d" % rid).get_data(as_text=True)
-    assert "Regulars" in thread and "Cancel practice" not in thread and "Email the 1 going" in thread and "Post in #everyone" in thread
+    assert "Regulars" in thread and "Cancel practice" not in thread and "Email Water Polo · 2" in thread and "Post in #everyone" in thread
     assert "/practices/%d#cancel" % pid not in thread          # Nia coaches but isn't an admin: can't cancel
     assert "/practices/%d#cancel" % pid in admin.get("/chat?c=req:%d" % rid).get_data(as_text=True)
     assert member.get("/chat?c=req:%d" % rid).status_code in (302, 403) or "Severe Thunderstorm" not in member.get("/chat?c=req:%d" % rid).get_data(as_text=True)
@@ -118,7 +127,7 @@ def test_weather_flow():
     finally:
         A.send_email, A.smtp_ready, A.threading.Thread = real_send, real_ready, real_thread
     assert r.status_code == 200
-    assert [s[0] for s in sent] == ["wx.member@example.com"] and sent[0][1].startswith("Weather update:") and "Update by 5 PM" in sent[0][2]
+    assert sorted(s[0] for s in sent) == ["wx.bo@example.com", "wx.member@example.com"] and sent[0][1].startswith("Weather update:") and "Update by 5 PM" in sent[0][2]
     with A.app.app_context():
         d = A.db()
         assert d.execute("SELECT status FROM club_requests WHERE id=?", (rid,)).fetchone()[0] == "resolved"

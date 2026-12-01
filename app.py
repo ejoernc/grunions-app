@@ -12998,7 +12998,7 @@ def run_weather_check(d, now=None, lookup=None):
             rid = d.execute("""INSERT INTO club_requests(member_id, audience, topic, subject, practice_id, sport, status, created_at, updated_at, last_side, staff_replied)
                 VALUES(?, 'coaches', 'weather', ?, ?, ?, 'open', ?, ?, 'member', 0)""",
                 (bot, subject, p["id"], _practice_sport_slug(d, p), stamp, stamp)).lastrowid
-            body = "Severe weather for %s at %s:\n" % (label, place) + "\n".join(lines) + "\n\nWant to cancel practice, email the people going that you're keeping an eye on it, or post a heads-up in #everyone? Or mark it resolved if no action is needed."
+            body = "Severe weather for %s at %s:\n" % (label, place) + "\n".join(lines) + "\n\nWant to cancel practice, email everyone in the sport that you're keeping an eye on it, or post a heads-up in #everyone? Or mark it resolved if no action is needed."
         d.execute("INSERT INTO messages(member_id, body, channel) VALUES(?,?,?)", (bot, body, "req:%d" % rid))
         for h in new:
             d.execute("INSERT OR IGNORE INTO weather_flags(practice_id, hazard, request_id, at, label, detail) VALUES(?,?,?,?,?,?)", (p["id"], h[0], rid, stamp, h[1], h[2]))
@@ -13022,12 +13022,24 @@ def _weather_texts(d, row):
              "before practice if anything changes." % (hazard.lower(), place, label))
     post = "Weather heads-up for %s at %s: %s. Coaches are watching it and will post here if anything changes." % (label, place, hazard.lower())
     return p, email, post
+def weather_sport_people(d, p):
+    """Everyone in this practice's sport: anyone who said Going to a practice in that sport in the last
+    6 months or coming up (the club keeps no separate sport roster)."""
+    sport = (p["sport"] or "").split(",")[0].strip()
+    since = (today_pt() - dt.timedelta(days=183)).isoformat()
+    match = "COALESCE(pr.sport,'') LIKE ?" if sport else "COALESCE(pr.sport,'')=''"
+    args = [sport + "%"] if sport else []
+    return d.execute("""SELECT DISTINCT m.* FROM members m JOIN rsvps r ON r.member_id=m.id JOIN practices pr ON pr.id=r.practice_id
+        WHERE r.going=1 AND pr.date>=? AND """ + match + """ AND COALESCE(m.role,'')!='system' AND COALESCE(m.email,'')!=''
+        ORDER BY m.first""", [since] + args).fetchall()
+def _weather_sport_name(p):
+    return (p["sport"] or "").split(",")[0].strip() or "the team"
 def _weather_actions(d, m, row):
     """Coaches' three choices on a weather request: cancel, email the people going, post in #everyone."""
     if not row or row["topic"] != "weather" or row["status"] != "open" or not _staff_view(row, m): return ""
     p, email, post = _weather_texts(d, row)
     if not p: return ""
-    going = d.execute("SELECT COUNT(*) FROM rsvps WHERE practice_id=? AND going=1", (p["id"],)).fetchone()[0]
+    people = len(weather_sport_people(d, p))
     rid = row["id"]
     sheet = lambda key, title, action, text, button: (
         '<dialog id=wx%s%d class="botsheet modal"><div class=sheet><div class=grab aria-hidden=true></div>'
@@ -13037,10 +13049,10 @@ def _weather_actions(d, m, row):
         % (key, rid, rid, action, csrf_field(), escape(title), escape(text), escape(button)))
     return ('<div class=wxactions><span class=wxactions-label>WHAT DO YOU WANT TO DO?</span>'
             + ('<a class="rg-btn secondary" href="/practices/%d#cancel">Cancel practice</a>' % p["id"] if m["is_admin"] else "")
-            + '<button type=button class="rg-btn secondary" data-open-dialog="wxmail%d">Email the %d going</button>'
+            + '<button type=button class="rg-btn secondary" data-open-dialog="wxmail%d">Email %s · %d</button>'
             '<button type=button class="rg-btn secondary" data-open-dialog="wxpost%d">Post in #everyone</button></div>'
-            % (rid, going, rid)
-            + sheet("mail", "Email the people going", "email", email, "Send email")
+            % (rid, escape(_weather_sport_name(p)), people, rid)
+            + sheet("mail", "Email everyone in %s" % _weather_sport_name(p), "email", email, "Send to %d" % people)
             + sheet("post", "Post in #everyone", "post", post, "Post"))
 def _weather_done(d, row, note):
     """Note what was done in the request and close it."""
@@ -13060,8 +13072,7 @@ def weather_email(rid):
     text = (request.form.get("message") or "").strip()[:2000]
     if not p or not text: return redirect("/chat?c=req:%d" % rid)
     label, place = _practice_label(p)
-    people = d.execute("""SELECT m.* FROM rsvps r JOIN members m ON m.id=r.member_id WHERE r.practice_id=? AND r.going=1
-        AND COALESCE(m.role,'')!='system' AND COALESCE(m.email,'')!=''""", (p["id"],)).fetchall()
+    people = weather_sport_people(d, p)
     url = app_base().rstrip("/") + "/practices/%d" % p["id"]
     jobs = []
     for person in people:
@@ -13070,7 +13081,7 @@ def weather_email(rid):
         jobs.append((person["email"], "Weather update: %s" % label, "Hi %s,\n\n%s\n\n%s\n" % (display_first(person), text, url), html))
     if jobs and smtp_ready():
         threading.Thread(target=lambda: [_send_quiet(*j) for j in jobs], daemon=True).start()
-    _weather_done(d, row, "%s emailed the %d going: %s" % (display_first(me()), len(jobs), text))
+    _weather_done(d, row, "%s emailed everyone in %s (%d): %s" % (display_first(me()), _weather_sport_name(p), len(jobs), text))
     flash("Email sent to %d" % len(jobs), "toast")
     return redirect("/chat?c=req:%d" % rid)
 @app.route("/weather/<int:rid>/post", methods=["POST"])
