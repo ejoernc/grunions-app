@@ -1372,6 +1372,7 @@ button.earlier{width:100%;height:auto;min-height:0;margin:0;padding:8px 0 4px;ba
 .reqpill span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .reqpill.is-resolved{background:var(--r2-lime);color:var(--r2-fixed-ink)}
 .pracewx{margin:0 0 16px}
+.pracewx .wxlist{margin:0;padding:0 0 0 1.2em;display:grid;gap:4px;font:var(--type-body)}
 .wxactions{display:flex;flex-direction:column;gap:8px;margin:0 0 16px;padding:16px;border-radius:var(--radius-card);background:var(--r2-carbon)}
 .wxactions-label{color:var(--r2-smoke);font:700 11px/1.25 var(--r2-font-sans);letter-spacing:.08em}
 .wxactions .rg-btn{width:100%;justify-content:center}

@@ -13135,10 +13135,10 @@ def practice_weather(p):
     def one(f):
         short = weather.short_detail(f["label"], f["detail"])
         return (f["label"] or "Weather") + ((" (%s)" % short) if short else "")
-    body = "; ".join(one(f) for f in flags) + "."
+    bullets = "".join("<li>%s</li>" % escape(one(f)) for f in flags)
     status = ("Practice is still on for now. Coaches are actively monitoring it and will let you know if anything changes."
               if decided else "Coaches haven't decided yet whether to cancel. You'll be notified if practice is cancelled.")
-    return {"title": title, "body": body, "status": Markup("<p>%s</p>" % escape(status))}
+    return {"title": title, "body": "", "status": Markup("<ul class=wxlist>%s</ul><p>%s</p>" % (bullets, escape(status)))}
 def weather_close_for_cancelled(d, p, who):
     """A practice was cancelled: close its open weather request."""
     for row in d.execute("SELECT * FROM club_requests WHERE topic='weather' AND practice_id=? AND status='open'", (p["id"],)).fetchall():
