@@ -13131,10 +13131,10 @@ def practice_weather(p):
     req = d.execute("SELECT status FROM club_requests WHERE topic='weather' AND practice_id=? ORDER BY id DESC LIMIT 1", (p["id"],)).fetchone()
     decided = bool(req and req["status"] == "resolved")
     title = "Severe weather possible" if len(flags) == 1 else "Severe weather possible · %d alerts" % len(flags)
-    body = "; ".join((f["label"] or "Weather") + ((" (%s)" % f["detail"]) if f["detail"] else "") for f in flags) + ". "
-    body += ("Coaches have reviewed it and practice is still on. Check back before you head out."
-             if decided else "Coaches haven't decided yet whether to cancel. You'll be notified if practice is cancelled.")
-    return {"title": title, "body": body}
+    body = "; ".join((f["label"] or "Weather") + ((" (%s)" % f["detail"]) if f["detail"] else "") for f in flags) + "."
+    status = ("Practice is still on for now. Coaches are actively monitoring it and will let you know if anything changes."
+              if decided else "Coaches haven't decided yet whether to cancel. You'll be notified if practice is cancelled.")
+    return {"title": title, "body": body, "status": Markup("<p>%s</p>" % escape(status))}
 def weather_close_for_cancelled(d, p, who):
     """A practice was cancelled: close its open weather request."""
     for row in d.execute("SELECT * FROM club_requests WHERE topic='weather' AND practice_id=? AND status='open'", (p["id"],)).fetchall():

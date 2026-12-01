@@ -134,7 +134,7 @@ def test_weather_flow():
     with A.app.app_context():
         d = A.db()
         assert d.execute("SELECT status FROM club_requests WHERE id=?", (rid,)).fetchone()[0] == "resolved"
-    assert "practice is still on" in member.get("/practices/%d" % pid).get_data(as_text=True)
+    assert "Practice is still on for now" in member.get("/practices/%d" % pid).get_data(as_text=True)
 
 
 def test_post_and_cancel_close_the_request():

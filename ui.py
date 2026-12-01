@@ -8193,7 +8193,7 @@ T["practice"] = """{% set p = x.p %}
 {% set clk = fmt_clock(p.start).split(' ') %}{% set dur = practice_minutes(p) if practice_minutes is defined else 0 %}
 {{ rg_event_card('', (p.sport or 'Water Polo')|upper, practice_title(p), clk[0], clk[1] if clk|length > 1 else '', practice_duration(p.start, p.end), p.location or '', [], 0, (x.mine == 1 and not practice_ended(p)) or (practice_ended(p) and me_checked_in(p.id)), 'graphite' if p.cancelled else event_tone(p.activity_type or 'practice', false, row_color(p)), 'Cancelled' if p.cancelled else ('Event passed' if practice_ended(p) and not me_checked_in(p.id) else ''), practice_ended(p) and me_checked_in(p.id)) }}
 {% if p.cancelled and p.cancel_reason %}<p class=rg-note>{{ p.cancel_reason }}</p>{% endif %}
-{% set wx = practice_weather(p) %}{% if wx %}<div class=pracewx>{{ rg_callout_card(wx.title, wx.body, tone='graphite') }}</div>{% endif %}
+{% set wx = practice_weather(p) %}{% if wx %}<div class=pracewx>{{ rg_callout_card(wx.title, wx.body, tone='graphite', extra=wx.status) }}</div>{% endif %}
 {% if not p.cancelled %}<form method=post action="/practices/{{ p.id }}" class="pills p5rsvp">{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page>{{ rsvp_base('p' ~ p.id) }}
 {{ rsvp_btn('Going', x.mine == 1, 'going') }}
 {{ rsvp_btn('Not going', x.mine == 0, 'notgoing') }}</form>{% endif %}
