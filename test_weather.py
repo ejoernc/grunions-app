@@ -147,11 +147,24 @@ def test_post_and_cancel_close_the_request():
         nia = A.db().execute("SELECT id FROM members WHERE email='wx.coach@example.com'").fetchone()[0]
     with coach.session_transaction() as s:
         s["mid"] = nia
+    thread = coach.get("/chat?c=req:%d" % rid).get_data(as_text=True)
+    assert "Post in #everyone" in thread and "name=channel value=\"team\"" in thread and "<select name=channel" not in thread
     r = coach.post("/weather/%d/post" % rid, data={"csrf": csrf(coach, "/chat?c=req:%d" % rid), "message": "Wind heads-up for tonight."}, follow_redirects=True)
+    with A.app.app_context():
+        d = A.db()
+        d.execute("INSERT INTO chat_channels(slug, title, kind) VALUES('polo','polo','official')"); d.commit()
+        d.execute("DELETE FROM weather_flags"); d.commit()
+        A.run_weather_check(d, dt.datetime.now(UTC), lookup=lambda *a: [("storms", "Thunderstorms in the forecast", "")])
+        rid3 = d.execute("SELECT id FROM club_requests WHERE topic='weather' AND status='open'").fetchone()[0]
+    thread = coach.get("/chat?c=req:%d" % rid3).get_data(as_text=True)
+    assert "Post in a channel" in thread and "<option value=\"ch:polo\">#polo</option>" in thread
+    coach.post("/weather/%d/post" % rid3, data={"csrf": csrf(coach, "/chat?c=req:%d" % rid3), "message": "Storms tonight.", "channel": "ch:polo"})
+    assert coach.post("/weather/%d/post" % rid3, data={"csrf": csrf(coach, "/chat?c=req:%d" % rid3), "message": "x", "channel": "dm:1:2"}).status_code in (400, 403)
     assert r.status_code == 200
     with A.app.app_context():
         d = A.db()
         assert d.execute("SELECT 1 FROM messages WHERE channel='team' AND body='Wind heads-up for tonight.'").fetchone()
+        assert d.execute("SELECT 1 FROM messages WHERE channel='ch:polo' AND body='Storms tonight.'").fetchone()
         assert d.execute("SELECT status FROM club_requests WHERE id=?", (rid,)).fetchone()[0] == "resolved"
         p = d.execute("SELECT * FROM practices WHERE id=?", (pid,)).fetchone()
         d.execute("DELETE FROM weather_flags"); d.commit()

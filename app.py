@@ -12998,7 +12998,7 @@ def run_weather_check(d, now=None, lookup=None):
             rid = d.execute("""INSERT INTO club_requests(member_id, audience, topic, subject, practice_id, sport, status, created_at, updated_at, last_side, staff_replied)
                 VALUES(?, 'coaches', 'weather', ?, ?, ?, 'open', ?, ?, 'member', 0)""",
                 (bot, subject, p["id"], _practice_sport_slug(d, p), stamp, stamp)).lastrowid
-            body = "Severe weather for %s at %s:\n" % (label, place) + "\n".join(lines) + "\n\nWant to cancel practice, email everyone in the sport that you're keeping an eye on it, or post a heads-up in #everyone? Or mark it resolved if no action is needed."
+            body = "Severe weather for %s at %s:\n" % (label, place) + "\n".join(lines) + "\n\nWant to cancel practice, email everyone in the sport that you're keeping an eye on it, or post a heads-up in a team channel? Or mark it resolved if no action is needed."
         d.execute("INSERT INTO messages(member_id, body, channel) VALUES(?,?,?)", (bot, body, "req:%d" % rid))
         for h in new:
             d.execute("INSERT OR IGNORE INTO weather_flags(practice_id, hazard, request_id, at, label, detail) VALUES(?,?,?,?,?,?)", (p["id"], h[0], rid, stamp, h[1], h[2]))
@@ -13032,6 +13032,14 @@ def weather_sport_people(d, p):
     return d.execute("""SELECT DISTINCT m.* FROM members m JOIN rsvps r ON r.member_id=m.id JOIN practices pr ON pr.id=r.practice_id
         WHERE r.going=1 AND pr.date>=? AND """ + match + """ AND COALESCE(m.role,'')!='system' AND COALESCE(m.email,'')!=''
         ORDER BY m.first""", [since] + args).fetchall()
+def weather_post_channels(d):
+    """Team channels a coach can post the heads-up in: #everyone plus the club's official channels."""
+    out = [("team", "everyone")]
+    try:
+        out += [("ch:%s" % r["slug"], r["title"]) for r in d.execute("SELECT slug, title FROM chat_channels WHERE kind='official' ORDER BY title")]
+    except Exception:
+        pass
+    return out
 def _weather_sport_name(p):
     return (p["sport"] or "").split(",")[0].strip() or "the team"
 def _weather_actions(d, m, row):
@@ -13041,19 +13049,26 @@ def _weather_actions(d, m, row):
     if not p: return ""
     people = len(weather_sport_people(d, p))
     rid = row["id"]
-    sheet = lambda key, title, action, text, button: (
+    chans = weather_post_channels(d)
+    post_label = "Post in #%s" % chans[0][1] if len(chans) == 1 else "Post in a channel"
+    if len(chans) == 1:
+        pick = '<input type=hidden name=channel value="%s">' % escape(chans[0][0])
+    else:
+        pick = ('<select name=channel class=wxsheet-pick aria-label="Channel">%s</select>'
+                % "".join('<option value="%s">#%s</option>' % (escape(k), escape(t)) for k, t in chans))
+    sheet = lambda key, title, action, text, button, extra="": (
         '<dialog id=wx%s%d class="botsheet modal"><div class=sheet><div class=grab aria-hidden=true></div>'
-        '<form method=post action="/weather/%d/%s">%s<h3 class=wxsheet-title>%s</h3>'
+        '<form method=post action="/weather/%d/%s">%s<h3 class=wxsheet-title>%s</h3>%s'
         '<textarea name=message rows=6 class=wxsheet-text maxlength=2000>%s</textarea>'
         '<button class="rg-btn primary rg-wide">%s</button></form></div></dialog>'
-        % (key, rid, rid, action, csrf_field(), escape(title), escape(text), escape(button)))
+        % (key, rid, rid, action, csrf_field(), escape(title), extra, escape(text), escape(button)))
     return ('<div class=wxactions><span class=wxactions-label>WHAT DO YOU WANT TO DO?</span>'
             + ('<a class="rg-btn secondary" href="/practices/%d#cancel">Cancel practice</a>' % p["id"] if m["is_admin"] else "")
             + '<button type=button class="rg-btn secondary" data-open-dialog="wxmail%d">Email %s · %d</button>'
-            '<button type=button class="rg-btn secondary" data-open-dialog="wxpost%d">Post in #everyone</button></div>'
-            % (rid, escape(_weather_sport_name(p)), people, rid)
+            '<button type=button class="rg-btn secondary" data-open-dialog="wxpost%d">%s</button></div>'
+            % (rid, escape(_weather_sport_name(p)), people, rid, escape(post_label))
             + sheet("mail", "Email everyone in %s" % _weather_sport_name(p), "email", email, "Send to %d" % people)
-            + sheet("post", "Post in #everyone", "post", post, "Post"))
+            + sheet("post", post_label, "post", post, "Post", pick))
 def _weather_done(d, row, note):
     """Note what was done in the request and close it."""
     now = dt.datetime.now(dt.timezone.utc).isoformat()
@@ -13090,12 +13105,15 @@ def weather_post(rid):
     d, row = _weather_request(rid)
     text = (request.form.get("message") or "").strip()[:2000]
     if not text: return redirect("/chat?c=req:%d" % rid)
-    d.execute("INSERT INTO messages(member_id, body, channel) VALUES(?,?,?)", (me()["id"], text, "team"))
+    chans = dict(weather_post_channels(d))
+    ch = request.form.get("channel") or "team"
+    if ch not in chans: abort(400)
+    d.execute("INSERT INTO messages(member_id, body, channel) VALUES(?,?,?)", (me()["id"], text, ch))
     d.commit()
-    try: notify_chat(d, "team", me(), text, False)
+    try: notify_chat(d, ch, me(), text, False)
     except Exception as exc: app.logger.warning("weather post notify failed: %s", exc)
-    _weather_done(d, row, "%s posted in #everyone: %s" % (display_first(me()), text))
-    flash("Posted in #everyone", "toast")
+    _weather_done(d, row, "%s posted in #%s: %s" % (display_first(me()), chans[ch], text))
+    flash("Posted in #%s" % chans[ch], "toast")
     return redirect("/chat?c=req:%d" % rid)
 @app.template_global()
 def practice_weather(p):

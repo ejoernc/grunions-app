@@ -1375,6 +1375,7 @@ button.earlier{width:100%;height:auto;min-height:0;margin:0;padding:8px 0 4px;ba
 .wxactions{display:flex;flex-direction:column;gap:8px;margin:0 0 16px;padding:16px;border-radius:var(--radius-card);background:var(--r2-carbon)}
 .wxactions-label{color:var(--r2-smoke);font:700 11px/1.25 var(--r2-font-sans);letter-spacing:.08em}
 .wxactions .rg-btn{width:100%;justify-content:center}
+.botsheet .sheet select.wxsheet-pick{width:100%;margin:0 0 12px}
 .wxsheet-title{margin:0 0 12px;color:var(--r2-paper);font:700 18px/1.2 var(--r2-font-display)}
 .botsheet .sheet textarea.wxsheet-text{height:auto;min-height:168px;width:100%;box-sizing:border-box;margin:0 0 12px;padding:14px 16px;border-radius:var(--radius-card);border:0;background:var(--r2-graphite);color:var(--r2-paper);font:500 15px/1.4 var(--r2-font-sans);resize:vertical}
 .reqmain{display:flex;align-items:flex-end;gap:10px;min-width:0}
@@ -9281,7 +9282,7 @@ T["tools_weather"] = ADMIN_NAV + """<div class="rg-screen rg-remind"{% if not on
 </form>
 <div class=rg-remopts>
 <h3 class=rg-day>HOW IT WORKS</h3>
-<p class=rg-note>Every 30 minutes, practices in the next 24 hours are checked at their own location with the National Weather Service: official alerts (thunderstorms, lightning, heat, wind, air quality, flooding) and the hourly forecast during practice. If something's coming, that sport's coaches get a request from Regulars with three choices: cancel practice, email everyone in that sport, or post a heads-up in #everyone. One request per practice; a new hazard adds to it.</p>
+<p class=rg-note>Every 30 minutes, practices in the next 24 hours are checked at their own location with the National Weather Service: official alerts (thunderstorms, lightning, heat, wind, air quality, flooding) and the hourly forecast during practice. If something's coming, that sport's coaches get a request from Regulars with three choices: cancel practice, email everyone in that sport, or post a heads-up in a team channel. One request per practice; a new hazard adds to it.</p>
 <h3 class=rg-day>NEXT 7 DAYS</h3>
 {% for r in rows %}<a class=rg-srow href="{{ r.href }}"><span class=rg-srlabel>{{ r.label }}<br><small>{{ r.place }}</small></span><span class=rg-srvalue>{{ 'Checked' if r.pinned else 'No map pin — can’t check' }}</span>{{ rg_icon('chevron_right', 'sm') }}</a>
 {% else %}<p class=rg-note>No practices in the next 7 days.</p>{% endfor %}
