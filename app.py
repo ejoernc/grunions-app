@@ -13036,10 +13036,10 @@ def _weather_actions(d, m, row):
         '<button class="rg-btn primary rg-wide">%s</button></form></div></dialog>'
         % (key, rid, rid, action, csrf_field(), escape(title), escape(text), escape(button)))
     return ('<div class=wxactions><span class=wxactions-label>WHAT DO YOU WANT TO DO?</span>'
-            '<a class="rg-btn secondary" href="/practices/%d#cancel">Cancel practice</a>'
-            '<button type=button class="rg-btn secondary" data-open-dialog="wxmail%d">Email the %d going</button>'
+            + ('<a class="rg-btn secondary" href="/practices/%d#cancel">Cancel practice</a>' % p["id"] if m["is_admin"] else "")
+            + '<button type=button class="rg-btn secondary" data-open-dialog="wxmail%d">Email the %d going</button>'
             '<button type=button class="rg-btn secondary" data-open-dialog="wxpost%d">Post in #everyone</button></div>'
-            % (p["id"], rid, going, rid)
+            % (rid, going, rid)
             + sheet("mail", "Email the people going", "email", email, "Send email")
             + sheet("post", "Post in #everyone", "post", post, "Post"))
 def _weather_done(d, row, note):

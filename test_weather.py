@@ -101,8 +101,9 @@ def test_weather_flow():
     assert "haven&#39;t decided yet" in pg or "haven't decided yet" in pg
     # The coach sees it, from Regulars, with the three actions; the member doesn't.
     thread = coach.get("/chat?c=req:%d" % rid).get_data(as_text=True)
-    assert "Regulars" in thread and "Cancel practice" in thread and "Email the 1 going" in thread and "Post in #everyone" in thread
-    assert "/practices/%d#cancel" % pid in thread
+    assert "Regulars" in thread and "Cancel practice" not in thread and "Email the 1 going" in thread and "Post in #everyone" in thread
+    assert "/practices/%d#cancel" % pid not in thread          # Nia coaches but isn't an admin: can't cancel
+    assert "/practices/%d#cancel" % pid in admin.get("/chat?c=req:%d" % rid).get_data(as_text=True)
     assert member.get("/chat?c=req:%d" % rid).status_code in (302, 403) or "Severe Thunderstorm" not in member.get("/chat?c=req:%d" % rid).get_data(as_text=True)
     sent = []
     real_send, real_ready, real_thread = A.send_email, A.smtp_ready, A.threading.Thread
