@@ -1371,6 +1371,12 @@ button.earlier{width:100%;height:auto;min-height:0;margin:0;padding:8px 0 4px;ba
 .reqpill{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:62%;padding:7px 12px;border-radius:999px;background:var(--r2-fixed-ink);color:var(--r2-sun);font:700 12px/1.25 var(--r2-font-sans);text-decoration:none;white-space:nowrap}
 .reqpill span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .reqpill.is-resolved{background:var(--r2-lime);color:var(--r2-fixed-ink)}
+.pracewx{margin:0 0 16px}
+.wxactions{display:flex;flex-direction:column;gap:8px;margin:0 0 16px;padding:16px;border-radius:var(--radius-card);background:var(--r2-carbon)}
+.wxactions-label{color:var(--r2-smoke);font:700 11px/1.25 var(--r2-font-sans);letter-spacing:.08em}
+.wxactions .rg-btn{width:100%;justify-content:center}
+.wxsheet-title{margin:0 0 12px;color:var(--r2-paper);font:700 18px/1.2 var(--r2-font-display)}
+.botsheet .sheet textarea.wxsheet-text{height:auto;min-height:168px;width:100%;box-sizing:border-box;margin:0 0 12px;padding:14px 16px;border-radius:var(--radius-card);border:0;background:var(--r2-graphite);color:var(--r2-paper);font:500 15px/1.4 var(--r2-font-sans);resize:vertical}
 .reqmain{display:flex;align-items:flex-end;gap:10px;min-width:0}
 .reqsubject{flex:1;min-width:0;border:0;background:transparent;padding:0;text-align:left;cursor:pointer;color:var(--r2-fixed-ink);font:700 56px/.95 var(--r2-font-display);letter-spacing:-.05em}
 .reqbar #threadName{display:block;height:auto;min-height:0}
@@ -3234,6 +3240,7 @@ window.grunionsSheetFromUrl=function(){ try{ var n=new URLSearchParams(location.
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', function(){ setTimeout(grunionsSheetFromUrl,0); }); else setTimeout(grunionsSheetFromUrl,0);
 // Shared: any [data-open-dialog=id] opens that dialog; tapping the backdrop closes it.
 if(!window.grunionsDialogs){window.grunionsDialogs=1;
+if(location.hash==='#cancel'){window.addEventListener('load',function(){var b=document.querySelector('[data-open-dialog^="cancel"]'); if(b) b.click();});}
 document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-open-dialog]');
  if(t){var d=document.getElementById(t.getAttribute('data-open-dialog')); if(d&&d.showModal){e.preventDefault(); if(window.grunionsOpenSheet&&d.classList.contains('botsheet')) grunionsOpenSheet(d); else d.showModal();} return;}
  var sh=e.target.closest&&e.target.closest('[data-share-text]');
@@ -8185,6 +8192,7 @@ T["practice"] = """{% set p = x.p %}
 {% set clk = fmt_clock(p.start).split(' ') %}{% set dur = practice_minutes(p) if practice_minutes is defined else 0 %}
 {{ rg_event_card('', (p.sport or 'Water Polo')|upper, practice_title(p), clk[0], clk[1] if clk|length > 1 else '', practice_duration(p.start, p.end), p.location or '', [], 0, (x.mine == 1 and not practice_ended(p)) or (practice_ended(p) and me_checked_in(p.id)), 'graphite' if p.cancelled else event_tone(p.activity_type or 'practice', false, row_color(p)), 'Cancelled' if p.cancelled else ('Event passed' if practice_ended(p) and not me_checked_in(p.id) else ''), practice_ended(p) and me_checked_in(p.id)) }}
 {% if p.cancelled and p.cancel_reason %}<p class=rg-note>{{ p.cancel_reason }}</p>{% endif %}
+{% set wx = practice_weather(p) %}{% if wx %}<div class=pracewx>{{ rg_callout_card(wx.title, wx.body, tone='graphite') }}</div>{% endif %}
 {% if not p.cancelled %}<form method=post action="/practices/{{ p.id }}" class="pills p5rsvp">{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page>{{ rsvp_base('p' ~ p.id) }}
 {{ rsvp_btn('Going', x.mine == 1, 'going') }}
 {{ rsvp_btn('Not going', x.mine == 0, 'notgoing') }}</form>{% endif %}
@@ -9264,6 +9272,21 @@ T["reminders"] = ADMIN_NAV + """<div class="rg-screen rg-remind"{% if not s.enab
 </div>
 <p class=rg-note>Sent once per practice, by email or notification, the way each member chose. Skips cancelled practices. Never changes anyone's RSVP.</p>
 <script>(function(){var f=document.getElementById('remForm'); if(!f) return; f.addEventListener('change',function(e){ if(e.target.name!=='enabled') return; var on=e.target.checked; var sc=f.closest('.rg-remind'); if(on) sc.removeAttribute('data-off'); else sc.setAttribute('data-off',''); var sm=e.target.closest('label').querySelector('small'); if(sm) sm.textContent=on?'Off until you turn it on':'Off — nothing is sent'; });})();</script>
+</div>"""
+
+T["tools_weather"] = ADMIN_NAV + """<div class="rg-screen rg-remind"{% if not on %} data-off{% endif %}>
+{{ rg_page_title('Weather tracking', 'Severe weather near a practice, sent to the coaches.') }}
+<form method=post data-autosave id=wxForm>{{ csrf_field() }}
+{{ rg_toggle('enabled', 'Weather tracking', 'On — checking every 30 minutes' if on else 'Off — nothing is checked', on) }}
+</form>
+<div class=rg-remopts>
+<h3 class=rg-day>HOW IT WORKS</h3>
+<p class=rg-note>Every 30 minutes, practices in the next 24 hours are checked at their own location with the National Weather Service: official alerts (thunderstorms, lightning, heat, wind, air quality, flooding) and the hourly forecast during practice. If something's coming, that sport's coaches get a request from Regulars with three choices: cancel practice, email the people going, or post a heads-up in #everyone. One request per practice; a new hazard adds to it.</p>
+<h3 class=rg-day>NEXT 7 DAYS</h3>
+{% for r in rows %}<a class=rg-srow href="{{ r.href }}"><span class=rg-srlabel>{{ r.label }}<br><small>{{ r.place }}</small></span><span class=rg-srvalue>{{ 'Checked' if r.pinned else 'No map pin — can’t check' }}</span>{{ rg_icon('chevron_right', 'sm') }}</a>
+{% else %}<p class=rg-note>No practices in the next 7 days.</p>{% endfor %}
+</div>
+<p class=rg-note>US locations only. Practices without a map pin can’t be checked: open the practice and pick its place.</p>
 </div>"""
 
 T["participants"] = ADMIN_NAV + """<div class="rg-screen rg-parts">

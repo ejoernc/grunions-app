@@ -4617,7 +4617,7 @@ def _request_thread_head(d, m, ch):
             '<div class=reqwho><b>%s</b><span>%s</span></div></div>'
             '</div>'
             ) % (escape(back), status_chip, attrs, escape(dest if mine else who),
-                 ("Your request" if mine else "To " + ("the board" if dest == "The board" else dest)), escape(opened))
+                 ("Your request" if mine else "To " + ("the board" if dest == "The board" else dest)), escape(opened)) + _weather_actions(d, m, row)
 def _request_resolve_bar(d, m, ch):
     row = d.execute("SELECT * FROM club_requests WHERE id=?", (int(ch.split(":", 1)[1]),)).fetchone()
     if not row:
@@ -6791,6 +6791,9 @@ def handle_practice_post(d):
         if p and p["cancelled"] and not practice_ended(p):
             try: notify_practice_cancelled(d, p)
             except Exception as e: app.logger.warning("cancel notify failed: %s", e)
+        if p and p["cancelled"]:
+            try: weather_close_for_cancelled(d, p, me())
+            except Exception as e: app.logger.warning("weather close failed: %s", e)
     return redirect_practice(pid, a)
 def practice_copy_prefill(d, src):
     """Fields for the create editor. The date is a week later. Repeats stays off. Nothing is written."""
@@ -9729,12 +9732,14 @@ def _manage_catalog(d):
         add("tools", "QR codes", "Join the club", "/manage/tools/qr", "qr", "qr code join check-in")
         add("tools", "Data transfer", "Import and export", "/manage/tools/transfer", "swap", "csv import export export csv")
         add("tools", "Usage", "Mapbox calls today", "/manage/tools/usage", "rules", "mapbox usage", mapbox_calls_today())
+        add("tools", "Weather tracking", "On · severe weather near practices goes to coaches" if weather_tracking_on(d) else "Off · turn on to warn coaches about severe weather",
+            "/manage/tools/weather", "flag", "weather storm lightning thunder heat wind alert forecast")
     return rows
 _AREA_COPY = {
     "activities": ("Activities", "Schedule, Lineup, requests and email"),
     "people": ("People", "Participants, members, coaches, admins, and referees"),
     "club": ("Club", "Sports, plans, and sharing"),
-    "tools": ("Tools", "QR codes, data transfer, and usage"),
+    "tools": ("Tools", "QR codes, data transfer, usage, and weather tracking"),
 }
 def _manage_week(d, admin):
     """This week's sessions for Manage home. Preview data only; no new rows."""
@@ -12916,6 +12921,212 @@ def notify_chat(d, channel, sender, body, has_image, url=None):
     for m in chat_push_recipients(d, ch, sender["id"]):
         if m["id"] in left or m["id"] in watching or chat_muted(d, m["id"], ch): continue
         push_member(d, m, kind, title, line, url)
+
+# ---------- weather tracking (Manage › Tools › Weather tracking) ----------
+WEATHER_EMAIL = "weather@regulars.local"
+WEATHER_LOOKAHEAD_H = 24
+def weather_tracking_on(d):
+    import clubadmin
+    clubadmin.ensure(d)
+    return clubadmin._meta(d, "weather_tracking") == "1"
+def regulars_member_id(d):
+    """The sender of automatic requests: shows as 'Regulars', never a person, never notified."""
+    r = d.execute("SELECT id FROM members WHERE email=?", (WEATHER_EMAIL,)).fetchone()
+    if r: return r["id"]
+    return d.execute("INSERT INTO members(first,last,email,phone,role) VALUES('Regulars','',?,'','system')", (WEATHER_EMAIL,)).lastrowid
+def ensure_weather_flags(d):
+    d.execute("""CREATE TABLE IF NOT EXISTS weather_flags(practice_id INTEGER NOT NULL, hazard TEXT NOT NULL, request_id INTEGER,
+        at TEXT, label TEXT, detail TEXT, PRIMARY KEY(practice_id, hazard))""")
+def _practice_window(p):
+    start = dt.datetime.strptime("%s %s" % (p["date"], p["start"] or "19:00"), "%Y-%m-%d %H:%M").replace(tzinfo=PT)
+    try: end = dt.datetime.strptime("%s %s" % (p["date"], p["end"] or "20:30"), "%Y-%m-%d %H:%M").replace(tzinfo=PT)
+    except ValueError: end = start + dt.timedelta(minutes=90)
+    if end <= start: end = start + dt.timedelta(minutes=90)
+    return start, end
+def _practice_sport_slug(d, p):
+    name = (p["sport"] or "").split(",")[0].strip().lower() if "sport" in p.keys() else ""
+    if not name: return ""
+    for item in club_sports(d):
+        if name in (item["slug"].lower(), (item["name"] or "").lower()): return item["slug"]
+    return ""
+def _practice_label(p):
+    start, end = _practice_window(p)
+    clock = "%s–%s" % (start.strftime("%I:%M").lstrip("0"), end.strftime("%I:%M %p").lstrip("0"))
+    return "%s practice (%s)" % (fmt_d(p["date"]), clock), (p["location"] or "the pool")
+def weather_upcoming(d, now=None, hours=WEATHER_LOOKAHEAD_H):
+    """Practices starting in the next `hours`, not cancelled, with or without a map pin."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    today = now.astimezone(PT).date()
+    rows = d.execute("""SELECT * FROM practices WHERE COALESCE(cancelled,0)=0 AND COALESCE(skipped,0)=0
+        AND COALESCE(date_precision,'exact')!='month' AND date BETWEEN ? AND ? ORDER BY date, start""",
+        (today.isoformat(), (today + dt.timedelta(days=hours // 24 + 1)).isoformat())).fetchall()
+    out = []
+    for p in rows:
+        try: start, _end = _practice_window(p)
+        except ValueError: continue
+        if now <= start <= now + dt.timedelta(hours=hours): out.append(p)
+    return out
+def run_weather_check(d, now=None, lookup=None):
+    """Every 30 minutes while Weather tracking is on: for each practice in the next 24 hours with a map pin,
+    ask the National Weather Service about that spot. Something new → a request from Regulars to that
+    sport's coaches (one request per practice; a new hazard adds to it)."""
+    if not weather_tracking_on(d): return 0
+    import weather
+    lookup = lookup or weather.hazards
+    ensure_weather_flags(d)
+    made = 0
+    for p in weather_upcoming(d, now):
+        if p["lat"] is None or p["lng"] is None: continue
+        start, end = _practice_window(p)
+        try: found = lookup(float(p["lat"]), float(p["lng"]), start.astimezone(dt.timezone.utc), end.astimezone(dt.timezone.utc))
+        except Exception as exc:
+            app.logger.warning("weather lookup failed for practice %s: %s", p["id"], exc); continue
+        new = [h for h in found if not d.execute("SELECT 1 FROM weather_flags WHERE practice_id=? AND hazard=?", (p["id"], h[0])).fetchone()]
+        if not new: continue
+        label, place = _practice_label(p)
+        lines = ["• %s" % h[1] + (" (%s)" % h[2] if h[2] else "") for h in new]
+        bot = regulars_member_id(d)
+        open_req = d.execute("""SELECT * FROM club_requests WHERE topic='weather' AND practice_id=? AND status='open'
+            ORDER BY id DESC LIMIT 1""", (p["id"],)).fetchone()
+        stamp = dt.datetime.now(dt.timezone.utc).isoformat()
+        if open_req:
+            rid = open_req["id"]
+            d.execute("UPDATE club_requests SET updated_at=?, last_side='member' WHERE id=?", (stamp, rid))
+            body = "Update for %s at %s:\n" % (label, place) + "\n".join(lines)
+        else:
+            subject = ("Weather: %s · %s" % (new[0][1], fmt_d(p["date"])))[:80]
+            rid = d.execute("""INSERT INTO club_requests(member_id, audience, topic, subject, practice_id, sport, status, created_at, updated_at, last_side, staff_replied)
+                VALUES(?, 'coaches', 'weather', ?, ?, ?, 'open', ?, ?, 'member', 0)""",
+                (bot, subject, p["id"], _practice_sport_slug(d, p), stamp, stamp)).lastrowid
+            body = "Severe weather for %s at %s:\n" % (label, place) + "\n".join(lines) + "\n\nWant to cancel practice, email the people going that you're keeping an eye on it, or post a heads-up in #everyone? Or mark it resolved if no action is needed."
+        d.execute("INSERT INTO messages(member_id, body, channel) VALUES(?,?,?)", (bot, body, "req:%d" % rid))
+        for h in new:
+            d.execute("INSERT OR IGNORE INTO weather_flags(practice_id, hazard, request_id, at, label, detail) VALUES(?,?,?,?,?,?)", (p["id"], h[0], rid, stamp, h[1], h[2]))
+        d.commit(); made += 1
+        _nudge_staff(d, rid, "Weather: %s near %s" % (new[0][1].lower() if new[0][1].islower() else new[0][1], place))
+    return made
+def run_weather_job():
+    d = open_db()
+    try:
+        if claim_job(d, "weather_check", 25 * 60): run_weather_check(d)
+    except Exception:
+        app.logger.exception("weather job failed")
+    finally:
+        d.close()
+def _weather_texts(d, row):
+    p = d.execute("SELECT * FROM practices WHERE id=?", (row["practice_id"],)).fetchone() if row["practice_id"] else None
+    hazard = (row["subject"] or "").replace("Weather: ", "").split(" · ")[0] or "Weather"
+    if not p: return p, "", ""
+    label, place = _practice_label(p)
+    email = ("Heads up: %s is in the forecast near %s for %s.\n\nWe're keeping an eye on it and will let you know "
+             "before practice if anything changes." % (hazard.lower(), place, label))
+    post = "Weather heads-up for %s at %s: %s. Coaches are watching it and will post here if anything changes." % (label, place, hazard.lower())
+    return p, email, post
+def _weather_actions(d, m, row):
+    """Coaches' three choices on a weather request: cancel, email the people going, post in #everyone."""
+    if not row or row["topic"] != "weather" or row["status"] != "open" or not _staff_view(row, m): return ""
+    p, email, post = _weather_texts(d, row)
+    if not p: return ""
+    going = d.execute("SELECT COUNT(*) FROM rsvps WHERE practice_id=? AND going=1", (p["id"],)).fetchone()[0]
+    rid = row["id"]
+    sheet = lambda key, title, action, text, button: (
+        '<dialog id=wx%s%d class="botsheet modal"><div class=sheet><div class=grab aria-hidden=true></div>'
+        '<form method=post action="/weather/%d/%s">%s<h3 class=wxsheet-title>%s</h3>'
+        '<textarea name=message rows=6 class=wxsheet-text maxlength=2000>%s</textarea>'
+        '<button class="rg-btn primary rg-wide">%s</button></form></div></dialog>'
+        % (key, rid, rid, action, csrf_field(), escape(title), escape(text), escape(button)))
+    return ('<div class=wxactions><span class=wxactions-label>WHAT DO YOU WANT TO DO?</span>'
+            '<a class="rg-btn secondary" href="/practices/%d#cancel">Cancel practice</a>'
+            '<button type=button class="rg-btn secondary" data-open-dialog="wxmail%d">Email the %d going</button>'
+            '<button type=button class="rg-btn secondary" data-open-dialog="wxpost%d">Post in #everyone</button></div>'
+            % (p["id"], rid, going, rid)
+            + sheet("mail", "Email the people going", "email", email, "Send email")
+            + sheet("post", "Post in #everyone", "post", post, "Post"))
+def _weather_done(d, row, note):
+    """Note what was done in the request and close it."""
+    now = dt.datetime.now(dt.timezone.utc).isoformat()
+    d.execute("INSERT INTO messages(member_id, body, channel) VALUES(?,?,?)", (me()["id"], note, "req:%d" % row["id"]))
+    d.execute("UPDATE club_requests SET status='resolved', resolved_by=?, resolved_at=?, updated_at=? WHERE id=?", (me()["id"], now, now, row["id"]))
+    d.commit()
+def _weather_request(rid):
+    d = db(); row = _load_request(d, rid)
+    if not row or row["topic"] != "weather" or not _staff_view(row, me()): abort(403)
+    return d, row
+@app.route("/weather/<int:rid>/email", methods=["POST"])
+@login_required
+def weather_email(rid):
+    d, row = _weather_request(rid)
+    p, _e, _p = _weather_texts(d, row)
+    text = (request.form.get("message") or "").strip()[:2000]
+    if not p or not text: return redirect("/chat?c=req:%d" % rid)
+    label, place = _practice_label(p)
+    people = d.execute("""SELECT m.* FROM rsvps r JOIN members m ON m.id=r.member_id WHERE r.practice_id=? AND r.going=1
+        AND COALESCE(m.role,'')!='system' AND COALESCE(m.email,'')!=''""", (p["id"],)).fetchall()
+    url = app_base().rstrip("/") + "/practices/%d" % p["id"]
+    jobs = []
+    for person in people:
+        html = mailhtml.render_v2(app_base(), "sun", "%s\nWEATHER" % org_name().upper(), "Heads up", label, display_first(person),
+                                  [x for x in text.split("\n") if x.strip()], org=org_name(), cta=("View practice", url), fallback=url)
+        jobs.append((person["email"], "Weather update: %s" % label, "Hi %s,\n\n%s\n\n%s\n" % (display_first(person), text, url), html))
+    if jobs and smtp_ready():
+        threading.Thread(target=lambda: [_send_quiet(*j) for j in jobs], daemon=True).start()
+    _weather_done(d, row, "%s emailed the %d going: %s" % (display_first(me()), len(jobs), text))
+    flash("Email sent to %d" % len(jobs), "toast")
+    return redirect("/chat?c=req:%d" % rid)
+@app.route("/weather/<int:rid>/post", methods=["POST"])
+@login_required
+def weather_post(rid):
+    d, row = _weather_request(rid)
+    text = (request.form.get("message") or "").strip()[:2000]
+    if not text: return redirect("/chat?c=req:%d" % rid)
+    d.execute("INSERT INTO messages(member_id, body, channel) VALUES(?,?,?)", (me()["id"], text, "team"))
+    d.commit()
+    try: notify_chat(d, "team", me(), text, False)
+    except Exception as exc: app.logger.warning("weather post notify failed: %s", exc)
+    _weather_done(d, row, "%s posted in #everyone: %s" % (display_first(me()), text))
+    flash("Posted in #everyone", "toast")
+    return redirect("/chat?c=req:%d" % rid)
+@app.template_global()
+def practice_weather(p):
+    """What the practice page shows everyone when Regulars flagged weather for it and it is still on."""
+    if not p or p["cancelled"] or practice_ended(p): return None
+    d = db()
+    if not d.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='weather_flags'").fetchone(): return None
+    flags = d.execute("SELECT label, detail FROM weather_flags WHERE practice_id=? ORDER BY at, hazard", (p["id"],)).fetchall()
+    if not flags: return None
+    req = d.execute("SELECT status FROM club_requests WHERE topic='weather' AND practice_id=? ORDER BY id DESC LIMIT 1", (p["id"],)).fetchone()
+    decided = bool(req and req["status"] == "resolved")
+    title = "Severe weather possible" if len(flags) == 1 else "Severe weather possible · %d alerts" % len(flags)
+    body = "; ".join((f["label"] or "Weather") + ((" (%s)" % f["detail"]) if f["detail"] else "") for f in flags) + ". "
+    body += ("Coaches have reviewed it and practice is still on. Check back before you head out."
+             if decided else "Coaches haven't decided yet whether to cancel. You'll be notified if practice is cancelled.")
+    return {"title": title, "body": body}
+def weather_close_for_cancelled(d, p, who):
+    """A practice was cancelled: close its open weather request."""
+    for row in d.execute("SELECT * FROM club_requests WHERE topic='weather' AND practice_id=? AND status='open'", (p["id"],)).fetchall():
+        now = dt.datetime.now(dt.timezone.utc).isoformat()
+        d.execute("INSERT INTO messages(member_id, body, channel) VALUES(?,?,?)", (who["id"], "%s cancelled practice" % display_first(who), "req:%d" % row["id"]))
+        d.execute("UPDATE club_requests SET status='resolved', resolved_by=?, resolved_at=?, updated_at=? WHERE id=?", (who["id"], now, now, row["id"]))
+    d.commit()
+@app.route("/manage/tools/weather", methods=["GET", "POST"])
+@login_required
+def tools_weather():
+    if not is_club_admin(): abort(403)
+    import clubadmin
+    d = db(); clubadmin.ensure(d)
+    if request.method == "POST":
+        on = request.form.get("enabled") == "1"
+        clubadmin._set_meta(d, "weather_tracking", "1" if on else "0"); d.commit()
+        if request.headers.get("X-Autosave") == "1":
+            return jsonify({"ok": True, "toast": "Weather tracking on" if on else "Weather tracking off", "reload": True})
+        return redirect("/manage/tools/weather")
+    on = weather_tracking_on(d)
+    week = weather_upcoming(d, hours=7 * 24)
+    rows = []
+    for p in week:
+        label, place = _practice_label(p)
+        rows.append({"label": label, "place": place, "pinned": p["lat"] is not None and p["lng"] is not None, "href": "/practices/%d" % p["id"]})
+    return page(T["tools_weather"], tab="manage", on=on, rows=rows)
 # ---------- unread chat emails ----------
 CHAT_EMAIL_AFTER_MIN = 30     # nobody has seen the newest messages for this long: email them
 CHAT_EMAIL_LOOKBACK_H = 3     # only messages this recent, so a deploy or a long-idle chat never sends a backlog
@@ -13390,6 +13601,8 @@ def start_scheduler():
     # person per practice (claim_notice) and the scan itself is claimed (claim_job), so an extra scan never double-sends.
     _scheduler.add_job(run_notify_jobs, "interval", minutes=15, start_date=dt.datetime.now() + dt.timedelta(minutes=1),
                        id="notify", max_instances=1, coalesce=True, misfire_grace_time=120)
+    _scheduler.add_job(run_weather_job, "interval", minutes=30, start_date=dt.datetime.now() + dt.timedelta(minutes=3),
+                       id="weather_check", max_instances=1, coalesce=True, misfire_grace_time=600)
     _scheduler.add_job(run_chat_email_job, "interval", minutes=5, start_date=dt.datetime.now() + dt.timedelta(minutes=2),
                        id="chat_email", max_instances=1, coalesce=True, misfire_grace_time=120)
     _scheduler.add_job(run_daily_sheet_sync, "cron", hour=3, minute=15, timezone=PT,

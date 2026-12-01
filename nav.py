@@ -198,6 +198,7 @@ route("export_page", "Data transfer", "tools_transfer", "manage", "redirect")
 route("import_page", "Data transfer", "tools_transfer", "manage", "redirect")
 route("usage_page", "Usage", "tools_usage", "manage", "redirect")
 route("tools_usage", "Usage", ("manage_area", {"area": "tools"}), "manage")
+route("tools_weather", "Weather tracking", ("manage_area", {"area": "tools"}), "manage")
 route("design_system_page", "Design system", ("manage_area", {"area": "tools"}), "manage")
 # Public / visitor
 route("discover", "Discover", None, "public", "root")
