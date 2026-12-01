@@ -12986,24 +12986,29 @@ def run_weather_check(d, now=None, lookup=None):
         label, place = _practice_label(p)
         lines = ["• %s" % h[1] + (" (%s)" % h[2] if h[2] else "") for h in new]
         bot = regulars_member_id(d)
-        open_req = d.execute("""SELECT * FROM club_requests WHERE topic='weather' AND practice_id=? AND status='open'
+        # One request per practice, ever. Later hazards are added to the practice page (and quietly to an
+        # open request's thread) with no new notification, even if coaches already resolved it.
+        existing = d.execute("""SELECT * FROM club_requests WHERE topic='weather' AND practice_id=?
             ORDER BY id DESC LIMIT 1""", (p["id"],)).fetchone()
         stamp = dt.datetime.now(dt.timezone.utc).isoformat()
-        if open_req:
-            rid = open_req["id"]
-            d.execute("UPDATE club_requests SET updated_at=?, last_side='member' WHERE id=?", (stamp, rid))
-            body = "Update for %s at %s:\n" % (label, place) + "\n".join(lines)
+        if existing:
+            rid = existing["id"]
+            if existing["status"] == "open":
+                d.execute("INSERT INTO messages(member_id, body, channel) VALUES(?,?,?)",
+                          (bot, "Also for %s at %s:\n" % (label, place) + "\n".join(lines), "req:%d" % rid))
         else:
             subject = ("Weather: %s · %s" % (new[0][1], fmt_d(p["date"])))[:80]
             rid = d.execute("""INSERT INTO club_requests(member_id, audience, topic, subject, practice_id, sport, status, created_at, updated_at, last_side, staff_replied)
                 VALUES(?, 'coaches', 'weather', ?, ?, ?, 'open', ?, ?, 'member', 0)""",
                 (bot, subject, p["id"], _practice_sport_slug(d, p), stamp, stamp)).lastrowid
             body = "Severe weather for %s at %s:\n" % (label, place) + "\n".join(lines) + "\n\nWant to cancel practice, email everyone in the sport that you're keeping an eye on it, or post a heads-up in a team channel? Or mark it resolved if no action is needed."
-        d.execute("INSERT INTO messages(member_id, body, channel) VALUES(?,?,?)", (bot, body, "req:%d" % rid))
+            d.execute("INSERT INTO messages(member_id, body, channel) VALUES(?,?,?)", (bot, body, "req:%d" % rid))
         for h in new:
             d.execute("INSERT OR IGNORE INTO weather_flags(practice_id, hazard, request_id, at, label, detail) VALUES(?,?,?,?,?,?)", (p["id"], h[0], rid, stamp, h[1], h[2]))
-        d.commit(); made += 1
-        _nudge_staff(d, rid, "Weather: %s near %s" % (new[0][1].lower() if new[0][1].islower() else new[0][1], place))
+        d.commit()
+        if existing: continue
+        made += 1
+        _nudge_staff(d, rid, "Weather: %s near %s" % (new[0][1], place))
     return made
 def run_weather_job():
     d = open_db()

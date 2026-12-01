@@ -100,7 +100,10 @@ def test_weather_flow():
         bot = d.execute("SELECT * FROM members WHERE id=?", (req["member_id"],)).fetchone()
         assert bot["first"] == "Regulars" and bot["role"] == "system"
         both = lambda *a: storm() + [("heat", "Extreme heat in the forecast", "99°F during practice")]
-        A.run_weather_check(d, now, lookup=both)
+        nudges = []; real_nudge = A._nudge_staff; A._nudge_staff = lambda *a: nudges.append(a)
+        try: assert A.run_weather_check(d, now, lookup=both) == 0      # added quietly, no second notification
+        finally: A._nudge_staff = real_nudge
+        assert nudges == []
         assert d.execute("SELECT COUNT(*) FROM club_requests WHERE topic='weather'").fetchone()[0] == 1
         assert d.execute("SELECT COUNT(*) FROM messages WHERE channel=?", ("req:%d" % req["id"],)).fetchone()[0] == 2
         rid = req["id"]
@@ -138,8 +141,12 @@ def test_post_and_cancel_close_the_request():
     with A.app.app_context():
         d = A.db()
         pid = d.execute("SELECT id FROM practices WHERE location='Marina High School'").fetchone()[0]
-        d.execute("DELETE FROM weather_flags"); d.commit()
         now = dt.datetime.now(UTC)
+        # Already resolved in test_weather_flow: a new hazard adds to the page, no new request, no reopening.
+        assert A.run_weather_check(d, now, lookup=lambda *a: [("wind", "High wind in the forecast", "30 mph")]) == 0
+        assert d.execute("SELECT COUNT(*) FROM club_requests WHERE topic='weather'").fetchone()[0] == 1
+        assert not d.execute("SELECT 1 FROM club_requests WHERE topic='weather' AND status='open'").fetchone()
+        d.execute("DELETE FROM weather_flags"); d.execute("DELETE FROM club_requests WHERE topic='weather'"); d.commit()
         A.run_weather_check(d, now, lookup=lambda *a: [("wind", "High wind in the forecast", "30 mph")])
         rid = d.execute("SELECT id FROM club_requests WHERE topic='weather' AND status='open'").fetchone()[0]
     coach = client()
@@ -153,7 +160,7 @@ def test_post_and_cancel_close_the_request():
     with A.app.app_context():
         d = A.db()
         d.execute("INSERT INTO chat_channels(slug, title, kind) VALUES('polo','polo','official')"); d.commit()
-        d.execute("DELETE FROM weather_flags"); d.commit()
+        d.execute("DELETE FROM weather_flags"); d.execute("DELETE FROM club_requests WHERE topic='weather'"); d.commit()
         A.run_weather_check(d, dt.datetime.now(UTC), lookup=lambda *a: [("storms", "Thunderstorms in the forecast", "")])
         rid3 = d.execute("SELECT id FROM club_requests WHERE topic='weather' AND status='open'").fetchone()[0]
     thread = coach.get("/chat?c=req:%d" % rid3).get_data(as_text=True)
@@ -167,7 +174,7 @@ def test_post_and_cancel_close_the_request():
         assert d.execute("SELECT 1 FROM messages WHERE channel='ch:polo' AND body='Storms tonight.'").fetchone()
         assert d.execute("SELECT status FROM club_requests WHERE id=?", (rid,)).fetchone()[0] == "resolved"
         p = d.execute("SELECT * FROM practices WHERE id=?", (pid,)).fetchone()
-        d.execute("DELETE FROM weather_flags"); d.commit()
+        d.execute("DELETE FROM weather_flags"); d.execute("DELETE FROM club_requests WHERE topic='weather'"); d.commit()
         A.run_weather_check(d, dt.datetime.now(UTC), lookup=lambda *a: [("heat", "Extreme heat in the forecast", "")])
         rid2 = d.execute("SELECT id FROM club_requests WHERE topic='weather' AND status='open'").fetchone()[0]
         with A.app.test_request_context("/"):
