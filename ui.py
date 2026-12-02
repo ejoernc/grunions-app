@@ -1372,6 +1372,7 @@ button.earlier{width:100%;height:auto;min-height:0;margin:0;padding:8px 0 4px;ba
 .reqpill span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .reqpill.is-resolved{background:var(--r2-lime);color:var(--r2-fixed-ink)}
 .pracewx{margin:0 0 16px}
+.lxreason{margin:0 0 16px}
 .rg-tiles3.is-cancelled .rg-metric.tone-graphite,.rg-tiles3.is-cancelled .rg-metric.tone-graphite b{color:var(--r2-smoke)}
 .pracewx .wxlist{margin:0;padding:0 0 0 1.2em;display:grid;gap:4px;font:var(--type-body)}
 .wxactions{display:flex;flex-direction:column;gap:8px;margin:0 0 16px;padding:16px;border-radius:var(--radius-card);background:var(--r2-carbon)}
@@ -7168,7 +7169,8 @@ T["lineup_event"] = """{{ event_hero('lineHero', e.pins, ('/lineup-image/' ~ e.i
 {{ rsvp_btn('Interested', e.mine == 'interested', 'interested') }}</div>
 {% if e.mine == 'notgoing' %}<button class=rg-cant name=action value=clear>You said you can't make it · Undo</button>{% else %}<button class=rg-cant name=action value=notgoing>Can't make it</button>{% endif %}</form>{% endif %}
 {% set _dl = days_left(e.date) if e.precision == 'exact' else none %}
-<div class="rg-tiles3 rg-evtiles">{{ rg_metric('%02d'|format(e.going_n), 'Going', 'lime') }}{{ rg_metric('%02d'|format(e.interested_n), 'Interested', 'carbon') }}{% if e.capacity %}{{ rg_metric('%02d'|format([e.capacity - e.going_n, 0]|max), 'Spots left', 'carbon') }}{% elif _dl is not none and _dl >= 0 %}{{ rg_metric('%02d'|format(_dl), 'Day to go' if _dl == 1 else 'Days to go', 'carbon') }}{% else %}{{ rg_metric('%02d'|format(e.wait_n), 'Waitlist', 'carbon') }}{% endif %}</div>
+{% set _cx = e.status == 'canceled' %}<div class="rg-tiles3 rg-evtiles{% if _cx %} is-cancelled{% endif %}">{{ rg_metric('%02d'|format(e.going_n), 'Going', 'graphite' if _cx else 'lime') }}{{ rg_metric('%02d'|format(e.interested_n), 'Interested', 'graphite' if _cx else 'carbon') }}{% if e.capacity %}{{ rg_metric('%02d'|format([e.capacity - e.going_n, 0]|max), 'Spots left', 'graphite' if _cx else 'carbon') }}{% elif _dl is not none and _dl >= 0 %}{{ rg_metric('%02d'|format(_dl), 'Day to go' if _dl == 1 else 'Days to go', 'graphite' if _cx else 'carbon') }}{% else %}{{ rg_metric('%02d'|format(e.wait_n), 'Waitlist', 'graphite' if _cx else 'carbon') }}{% endif %}</div>
+{% if _cx and cancel_reason %}<div class=lxreason>{{ rg_callout_card('Reason', cancel_reason, tone='graphite') }}</div>{% endif %}
 {% if not show_shifts %}{% elif e.shift_mine %}{{ rg_callout("You're volunteering", e.shift_mine.title, 'Your shift →', '/lineup/' ~ e.id ~ '/shifts/' ~ e.shift_mine.id, 'bubblegum') }}
 {% elif e.shifts_n %}{{ rg_callout('Volunteer shifts', (e.shifts_open ~ ' spot' ~ ('' if e.shifts_open == 1 else 's') ~ ' open') if e.shifts_open else 'All shifts are full', 'Pick a shift →', '/lineup/' ~ e.id ~ '/shifts', 'bubblegum') }}
 {% elif e.can_edit %}<a class=rg-calink href="/lineup/{{ e.id }}/shifts">Add volunteer shifts</a>{% endif %}
@@ -7199,6 +7201,7 @@ T["lineup_event"] = """{{ event_hero('lineHero', e.pins, ('/lineup-image/' ~ e.i
 {{ rg_settings_row('Edit event', 'All details', '/lineup/' ~ e.id ~ '/edit') }}
 {% if can_mail %}{{ rg_settings_row('Email this event', ('Sent ' ~ log[0].when.split(',')[0].split(' ', 1)[1]) if log else 'Not sent yet', '#', 'data-open-dialog=emailSheet') }}{% endif %}
 <button type=button class=rg-srow data-copy="{{ app_base() }}/lineup/{{ e.id }}"><span class=rg-srlabel>Copy link</span><span class=rg-srvalue>Share</span>{{ rg_icon('chevron_right', 'sm') }}</button>
+{% if can_cancel %}{{ rg_settings_row('Cancel event', 'Tell the club why', '#', 'data-open-dialog=cancelSheet') }}{% endif %}
 </div></div></dialog>
 {% if can_mail %}<dialog class="botsheet modal" id=emailSheet><form method=post action="/lineup/{{ e.id }}/email" class=sheet>{{ csrf_field() }}<div class=grab aria-hidden=true></div><h2>Email this event.</h2>
 <p class="ty-muted ty-sm">The event email with the banner. Your note shows at the top.</p>
@@ -7207,6 +7210,14 @@ T["lineup_event"] = """{{ event_hero('lineHero', e.pins, ('/lineup-image/' ~ e.i
 <div class=rg-day>Sent</div>
 <div class="list rg-evdetails">{% for r in log %}<div class="li prow"><span class=k>{{ r.when }}{% if r.who %} · {{ r.who }}{% endif %}{% if r.note %}<br><small class=ty-muted>{{ r.note }}</small>{% endif %}</span><span class=v>{{ r.what }} · {{ r.n }} sent</span></div>{% else %}<div class=li><span class=ty-muted>Not emailed yet.</span></div>{% endfor %}</div>
 </form></dialog>{% endif %}{% endif %}
+{% if can_cancel %}<dialog class="botsheet modal" id=cancelSheet><form method=post action="/lineup/{{ e.id }}" class=sheet>{{ csrf_field() }}<div class=grab aria-hidden=true></div><input type=hidden name=action value=cancel_event>
+<h2>Cancel this event.</h2>
+<p class="ty-muted ty-sm">It stays on the Lineup marked Cancelled. People who said Going or Interested get a notification with your reason.</p>
+<label>Reason<textarea class=planfield name=reason rows=4 maxlength=1000 required placeholder="The pool closed for repairs. We'll post a new date soon."></textarea></label>
+{{ rg_toggle('email', 'Email the club', 'Everyone who gets Lineup emails', true) }}
+<div class=evnav><button class="rg-btn primary">Cancel event</button><button type=button class="rg-btn secondary" onclick="this.closest('dialog').close()">Keep it</button></div>
+</form></dialog>
+<script>if(location.hash==='#cancel'){window.addEventListener('load',function(){var d=document.getElementById('cancelSheet'); if(d&&d.showModal) d.showModal();});}</script>{% endif %}
 <script>(function(){var q=new URLSearchParams(location.search).get('rsvp');if(q!=='going'&&q!=='interested')return;
  history.replaceState(null,'',location.pathname);
  var b=document.querySelector('form.rsvprow button[name=action][value="'+q+'"]');if(b)b.click();})();</script>
@@ -7936,7 +7947,7 @@ T["lineup_edit"] = """<form id=eventForm method=post action="{{ action }}" encty
 {% if organizer and not event_id %}<button class="rg-btn secondary full" name=action value=draft>Save draft</button>{% endif %}
 {% if event_id %}<button class="rg-btn primary full" name=action value=save>Save event</button>{% endif %}
 {% if show_cancel or show_delete %}<div class=eventacts>
-{% if show_cancel %}<button class="rg-btn secondary" name=action value=cancel formnovalidate onclick="return confirm('Cancel this event?')">Cancel event</button>{% endif %}
+{% if show_cancel %}<a class="rg-btn secondary" href="{{ action|replace('/edit', '') }}#cancel">Cancel event</a>{% endif %}
 {% if show_delete %}<button class="rg-btn secondary" name=action value=delete formnovalidate onclick="return confirm('Delete this event?')">Delete event</button>{% endif %}
 </div>{% endif %}
 </form>

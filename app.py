@@ -296,6 +296,8 @@ def migrate_lineup(d):
         d.execute("ALTER TABLE lineup_events ADD COLUMN stage TEXT")
     if "hosting" not in cols:
         d.execute("ALTER TABLE lineup_events ADD COLUMN hosting TEXT")
+    if "cancel_reason" not in cols:
+        d.execute("ALTER TABLE lineup_events ADD COLUMN cancel_reason TEXT")
     # Legacy single-field kinds, only before hosting is filled in. New rows already store Tournament, Clinic, or Social.
     d.execute("UPDATE lineup_events SET kind='Away tournament' WHERE kind='Tournament' AND (hosting IS NULL OR trim(hosting)='')")
     d.execute("UPDATE lineup_events SET kind='Team trip' WHERE kind IN ('Social', 'Team trip/Social') AND (hosting IS NULL OR trim(hosting)='')")
@@ -7549,6 +7551,7 @@ def lineup_seen(row, actor):
     if lineup_public(row): return True
     if not actor: return False
     if can_host_practice(actor): return True
+    if (row["status"] or "") == "canceled": return True   # members can open it from the cancellation email
     return actor["id"] in ((row["created_by"] or 0), (row["host_id"] or 0))
 def lineup_tile(row):
     """Date tile for a Lineup card. Month-only events show the month, not a day."""
@@ -7790,10 +7793,11 @@ def notify_lineup_review(d, event, kind):
             notify_lineup_people(d, [creator], "Event updated", body, "/lineup/%d" % event["id"])
         return
     elif kind == "canceled":
-        body = "%s was canceled." % title
+        reason = ((event["cancel_reason"] if "cancel_reason" in event.keys() else "") or "").strip()
+        body = "%s was cancelled." % title + ((" " + reason) if reason else "")
         people = list(lineup_rsvp_members(d, event["id"], ("going", "interested", "waitlist")))
         if creator and (not me() or creator["id"] != me()["id"]): people.append(creator)
-        notify_lineup_people(d, people, "Event canceled", body, "/lineup/%d" % event["id"])
+        notify_lineup_people(d, people, "Event cancelled", body, "/lineup/%d" % event["id"])
         return
     else:
         return
@@ -7814,7 +7818,7 @@ def lineup_email_log(d, eid):
     for r in d.execute("""SELECT l.*, m.first, m.preferred_first, m.last FROM lineup_emails l LEFT JOIN members m ON m.id=l.sent_by
             WHERE l.event_id=? ORDER BY l.id DESC""", (eid,)):
         who = (display_first(r) + " " + (r["last"] or "")[:1] + ".") if r["first"] else ""
-        what = {"auto": "When posted", "manual": "Everyone", "test": "Test"}.get(r["kind"] or "", "Everyone")
+        what = {"auto": "When posted", "manual": "Everyone", "test": "Test", "cancelled": "Cancelled"}.get(r["kind"] or "", "Everyone")
         out.append({"when": fmt_stamp(r["sent_at"]), "who": who, "what": what, "n": r["sent"] or 0, "note": r["note"] or ""})
     return out
 app.jinja_env.globals.update(lineup_email_log=lambda eid: lineup_email_log(db(), eid))
@@ -7871,6 +7875,48 @@ def announce_lineup_event(d, eid, actor_id=None, base=None, only=None, manual=Fa
     d.commit()
     app.logger.warning("lineup announce event %s: %d sent%s", eid, sent, " (manual)" if manual else "")
     return sent
+def email_lineup_cancelled(d, eid, actor_id=None, base=None):
+    """The event was cancelled: email everyone who gets Lineup emails (the same people the event was
+    announced to), with the reason. Logged with the event's other emails."""
+    row = lineup_event_row(d, eid)
+    if not row or (row["status"] or "") != "canceled": return 0
+    base = base or app_base()
+    url = base + "/lineup/%d" % eid
+    when = lineup_when_label(row)
+    place = (row["venue"] or row["city"] or "").strip()
+    reason = (row["cancel_reason"] or "").strip()
+    try: figure = lineup_figure(row)
+    except Exception: figure = ""
+    sent = 0
+    for m in d.execute("SELECT * FROM members WHERE COALESCE(role,'')!='system' AND COALESCE(email,'')!=''").fetchall():
+        if "lineup_email" in m.keys() and m["lineup_email"] == 0: continue
+        text = "Hi %s,\n\n%s has been cancelled.%s\n\n%s%s\n\nView the event: %s\n\nTurn Lineup emails off: %s/notifications\n" % (
+            display_first(m), row["title"], ("\n\n" + reason) if reason else "", when, ("\n" + place) if place else "", url, base)
+        try:
+            html = mailhtml.event_cancelled_html(base, display_first(m), row["title"], when, place, reason, url, org_name(), figure)
+            send_email(m["email"], "%s · Cancelled: %s" % (org_name(), row["title"]), text, html=html)
+            sent += 1
+        except Exception as exc:
+            app.logger.warning("lineup cancel email to member %s failed: %s", m["id"], exc)
+    ensure_lineup_emails(d)
+    d.execute("INSERT INTO lineup_emails(event_id, sent_at, sent_by, kind, note, sent) VALUES(?,?,?,?,?,?)",
+              (eid, stamp_pt(), actor_id, "cancelled", reason, sent))
+    d.commit()
+    return sent
+def email_lineup_cancelled_later(eid, actor_id):
+    base = app_base()
+    def run():
+        try:
+            with app.app_context():
+                d2 = open_db()
+                try: email_lineup_cancelled(d2, eid, actor_id, base)
+                finally: d2.close()
+        except Exception as e:
+            app.logger.warning("lineup cancel email failed: %s", e)
+    if app.config.get("TESTING") or os.environ.get("GRUNIONS_SYNC_PUSH") or "PYTEST_CURRENT_TEST" in os.environ:
+        run()
+    else:
+        threading.Thread(target=run, daemon=True).start()
 def announce_lineup_later(eid, actor_id, only=None, manual=False, note=""):
     """Send after the reply, so publishing feels instant (same pattern as poll emails)."""
     base = app_base()
@@ -8970,6 +9016,22 @@ def lineup_detail(eid):
                 announce_lineup_later(eid, me()["id"])
                 flash("Posted · the club is getting an email", "toast")
             return redirect("/lineup/%d" % eid)
+        if action == "cancel_event":
+            if not can_host_practice(): abort(403)
+            if (row["status"] or "") != "published" or lineup_ended(row):
+                flash(PAST_EVENT_MSG if lineup_ended(row) else "Only posted events can be cancelled."); return redirect("/lineup/%d" % eid)
+            reason = (request.form.get("reason") or "").strip()[:1000]
+            if not reason:
+                flash("Add a reason so people know why."); return redirect("/lineup/%d#cancel" % eid)
+            d.execute("UPDATE lineup_events SET status='canceled', cancel_reason=? WHERE id=?", (reason, eid)); d.commit()
+            row = lineup_event_row(d, eid)
+            notify_lineup_review(d, row, "canceled"); d.commit()
+            if request.form.get("email") == "1":
+                email_lineup_cancelled_later(eid, me()["id"])
+                flash("Event cancelled · emailing the club", "toast")
+            else:
+                flash("Event cancelled", "toast")
+            return redirect("/lineup/%d" % eid)
         if action in ("interested", "going", "notgoing", "clear") and not rsvp_seq_fresh("e%d" % eid):
             return redirect("/lineup/%d" % eid)
         try: set_lineup_rsvp(d, row, action)
@@ -8992,7 +9054,9 @@ def lineup_detail(eid):
         draft_back = {"nav_back_href": "/events/new?lane=lineup&draft=%d" % eid, "nav_back_title": "New event", "draft_back": "/events/new?lane=lineup&draft=%d" % eid}
     return page(T["lineup_event"], tab="lineup_event", e=packed, **draft_back, from_admin=request.args.get("from") == "admin", admin_date=(request.args.get("date") or row["date"] or "")[:10],
                 ic=ic, ic_res=ic_res, ic_mine=interest.mine(d, eid, me()["id"]) if ic else None, ic_host=bool(packed.get("can_edit") or packed.get("can_review")),
-                ic_considering=(row["team_intent"] or "") == "considering")
+                ic_considering=(row["team_intent"] or "") == "considering",
+                can_cancel=can_host_practice() and (row["status"] or "") == "published" and not lineup_ended(row),
+                cancel_reason=(row["cancel_reason"] if "cancel_reason" in row.keys() else "") or "")
 @app.route("/lineup/<int:eid>/email", methods=["POST"])
 @login_required
 def lineup_email(eid):

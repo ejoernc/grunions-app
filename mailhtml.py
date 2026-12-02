@@ -201,6 +201,17 @@ def practice_cancelled_html(base, first, when, place, reason, url, org=ORG_NAME,
     return render_v2(base, "tangerine", "SCHEDULE CHANGE", _day_figure(date_iso) or "Off", "Practice cancelled.", first, [line],
                      org=org, rows=rows, cta=("View the schedule", url), preheader=line)
 
+def event_cancelled_html(base, first, title, when, place, reason, url, org=ORG_NAME, figure=""):
+    """Lineup event cancelled: the same layout as 11.02 Practice Cancelled."""
+    rows = [("EVENT", title), ("WHEN", when)]
+    if place: rows.append(("WHERE", place))
+    rows.append(("STATUS", "Cancelled"))
+    paras = ["%s has been cancelled." % title]
+    if reason:
+        paras.append(reason)
+    return render_v2(base, "tangerine", "LINEUP CHANGE", figure or "Off", "Event cancelled.", first, paras,
+                     org=org, rows=rows, cta=("View the event", url), preheader="%s has been cancelled." % title)
+
 def practice_rows(sport, when, place):
     rows = [("SPORT", sport), ("WHEN", when)]
     if place:
@@ -335,6 +346,8 @@ def preview_catalog(base, org=ORG_NAME):
     req = [("You", "1:38 PM", "Hi, would there be per-practice payment options available? I'm still feeling out the practices."),
            ("Eli J.", "4:26 PM", "Yes! When you sign up for practice you'll be prompted to pick a membership or a drop-in fee.")]
     out.append(("11.%02d" % (n + 1), "Request Resolved", request_resolved_html(base, "Sam", "Eli", "the coaches", "", req, 0, b + "/chat?c=requests", org)))
+    out.append(("11.%02d" % (n + 2), "Event Cancelled", event_cancelled_html(base, "Sam", "Spring Clinic", "Sat Dec 12 · 9:00 AM", "Belmont Pool",
+                                                                          "The pool closed for repairs. We'll post a new date soon.", b + "/lineup", org, "12")))
     return out
 
 
