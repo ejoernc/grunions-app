@@ -234,6 +234,16 @@ def practice_signup_html(base, first, headline, sentence, sport, when, place, ur
                      [sentence], org=org, rows=practice_rows(sport, when, place), cta=("View practice", url),
                      calendar=(("Google Calendar", google), ("Apple / Outlook", ics_url)), fallback=url, preheader=sentence)
 
+def practice_signup_batch_html(base, first, headline, lines, url, org=ORG_NAME, count=0):
+    """11.09 Signup Confirmation, for several practices at once: the count as the figure, one row per practice."""
+    rows = [(day.upper(), detail) for day, detail in lines[:20]]
+    paras = [headline + "."]
+    if len(lines) > 20:
+        paras.append("And %d more on your schedule." % (len(lines) - 20))
+    paras.append("The attached calendar file adds them all.")
+    return render_v2(base, "lime", "YOU'RE SIGNED UP", "%02d" % count if count < 100 else str(count), "See you at practice.", first,
+                     paras, org=org, rows=rows, cta=("See your schedule", url), fallback=url, preheader=headline + ".")
+
 def expiry_eyebrow(kind):
     return {"membership": "MEMBERSHIP", "safesport": "SAFESPORT", "background": "BACKGROUND SCREENING", "trial": "FREE TRIAL"}.get(kind, "MEMBERSHIP")
 
@@ -346,6 +356,8 @@ def preview_catalog(base, org=ORG_NAME):
     req = [("You", "1:38 PM", "Hi, would there be per-practice payment options available? I'm still feeling out the practices."),
            ("Eli J.", "4:26 PM", "Yes! When you sign up for practice you'll be prompted to pick a membership or a drop-in fee.")]
     out.append(("11.%02d" % (n + 1), "Request Resolved", request_resolved_html(base, "Sam", "Eli", "the coaches", "", req, 0, b + "/chat?c=requests", org)))
+    out.append(("11.%02d" % (n + 3), "Signup Batch", practice_signup_batch_html(base, "Sam", "You're signed up for 12 Water Polo practices",
+               [("Tue Dec 1", "7:00 PM · Marina High School"), ("Thu Dec 3", "7:00 PM · Marina High School"), ("Tue Dec 8", "7:00 PM · Westminster HS")], b + "/practices", org, 12)))
     out.append(("11.%02d" % (n + 2), "Event Cancelled", event_cancelled_html(base, "Sam", "Spring Clinic", "Sat Dec 12 · 9:00 AM", "Belmont Pool",
                                                                           "The pool closed for repairs. We'll post a new date soon.", b + "/lineup", org, "12")))
     return out

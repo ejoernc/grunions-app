@@ -13604,24 +13604,74 @@ def practice_calendar(practice):
         "details": url, "location": place,
     })
     return ics, google, title, place, url
-def send_practice_signup(d, practice, member):
-    """Confirm a new Going RSVP once. Toggling off and on within 10 minutes does not send again."""
-    if not member:
-        return
+SIGNUP_BATCH_WAIT = dt.timedelta(minutes=5)
+def _signup_tables(d):
     d.execute("""CREATE TABLE IF NOT EXISTS practice_signup_mail(
         practice_id INTEGER NOT NULL, member_id INTEGER NOT NULL, sent_at TEXT NOT NULL,
         PRIMARY KEY(practice_id, member_id))""")
+    d.execute("""CREATE TABLE IF NOT EXISTS practice_signup_queue(
+        member_id INTEGER NOT NULL, practice_id INTEGER NOT NULL, queued_at TEXT NOT NULL,
+        PRIMARY KEY(member_id, practice_id))""")
+def send_practice_signup(d, practice, member):
+    """A new Going RSVP. The confirmation waits SIGNUP_BATCH_WAIT for more taps, then one email and one push
+    cover every practice signed up for in that run (flush_signup_confirmations). Toggling off and on within
+    10 minutes of a confirmation does not send again."""
+    if not member:
+        return
+    _signup_tables(d)
     row = d.execute("SELECT sent_at FROM practice_signup_mail WHERE practice_id=? AND member_id=?", (practice["id"], member["id"])).fetchone()
     if row and row["sent_at"]:
         try:
-            sent = dt.datetime.fromisoformat(row["sent_at"])
-            if dt.datetime.now() - sent < dt.timedelta(minutes=10):
+            if dt.datetime.now() - dt.datetime.fromisoformat(row["sent_at"]) < dt.timedelta(minutes=10):
                 return
         except ValueError:
             pass
-    choice = practice_reminder_choice(member)
-    if choice == "off":
+    if practice_reminder_choice(member) == "off":
         return
+    d.execute("""INSERT INTO practice_signup_queue(member_id, practice_id, queued_at) VALUES(?,?,?)
+        ON CONFLICT(member_id, practice_id) DO UPDATE SET queued_at=excluded.queued_at""",
+              (member["id"], practice["id"], dt.datetime.now().isoformat(timespec="seconds")))
+def flush_signup_confirmations(d, now=None, wait=SIGNUP_BATCH_WAIT):
+    """Send the waiting confirmations of everyone whose last Going tap is at least `wait` old."""
+    _signup_tables(d)
+    now = now or dt.datetime.now()
+    cutoff = (now - wait).isoformat(timespec="seconds")
+    sent = 0
+    for r in d.execute("SELECT member_id FROM practice_signup_queue GROUP BY member_id HAVING MAX(queued_at) <= ?", (cutoff,)).fetchall():
+        mid = r["member_id"]
+        member = d.execute("SELECT * FROM members WHERE id=?", (mid,)).fetchone()
+        practices = d.execute("""SELECT p.* FROM practice_signup_queue q JOIN practices p ON p.id=q.practice_id
+            JOIN rsvps r ON r.practice_id=p.id AND r.member_id=q.member_id AND r.going=1
+            WHERE q.member_id=? AND COALESCE(p.cancelled,0)=0 ORDER BY p.date, p.start""", (mid,)).fetchall()
+        practices = [p for p in practices if not practice_ended(p)]
+        d.execute("DELETE FROM practice_signup_queue WHERE member_id=?", (mid,))
+        d.commit()
+        if not member or not practices:
+            continue
+        try:
+            delivered = _send_signup_single(d, practices[0], member) if len(practices) == 1 else _send_signup_batch(d, practices, member)
+        except Exception as exc:
+            app.logger.error("signup confirmation for member %s failed: %s", mid, exc)
+            continue
+        if delivered:
+            stamp = dt.datetime.now().isoformat(timespec="seconds")
+            for p in practices:
+                d.execute("""INSERT INTO practice_signup_mail(practice_id, member_id, sent_at) VALUES(?,?,?)
+                    ON CONFLICT(practice_id, member_id) DO UPDATE SET sent_at=excluded.sent_at""", (p["id"], mid, stamp))
+            sent += 1
+        d.commit()
+    return sent
+def run_signup_confirm_job():
+    d = open_db()
+    try:
+        if claim_job(d, "signup_confirm", 50): flush_signup_confirmations(d)
+    except Exception:
+        app.logger.exception("signup confirmation job failed")
+    finally:
+        d.close()
+def _send_signup_single(d, practice, member):
+    """11.09 Signup Confirmation for one practice."""
+    choice = practice_reminder_choice(member)
     sport = practice_sport_name(practice)
     clock, place = practice_clock_place(practice)
     day = fmt_d(practice["date"])
@@ -13634,7 +13684,7 @@ def send_practice_signup(d, practice, member):
                                       dt.date.fromisoformat(practice["date"][:10]).strftime("%A"))
     text = "Hi %s,\n\n%s\n\nView practice\n%s\n\nAdd to Google Calendar\n%s\n\nDownload calendar file\n%s\n" % (
         display_first(member), sentence, url, google, ics_url)
-    delivered = False
+    delivered = choice == "inapp"
     if choice in ("email", "both") and member["email"] and smtp_ready():
         try:
             send_email(member["email"], headline, text, html=html, ics=ics)
@@ -13644,10 +13694,39 @@ def send_practice_signup(d, practice, member):
     if choice in ("inapp", "both") and wants_push(member, "practice_reminder"):
         if push_member(d, member, "practice_reminder", "You're signed up", headline, "/practices/%d" % practice["id"]):
             delivered = True
-    if delivered or choice == "inapp":
-        d.execute("""INSERT INTO practice_signup_mail(practice_id, member_id, sent_at) VALUES(?,?,?)
-            ON CONFLICT(practice_id, member_id) DO UPDATE SET sent_at=excluded.sent_at""",
-                  (practice["id"], member["id"], dt.datetime.now().isoformat(timespec="seconds")))
+    return delivered
+def _send_signup_batch(d, practices, member):
+    """One confirmation for several practices signed up for in one go: one email (every practice listed,
+    one calendar file with all of them) and one push."""
+    choice = practice_reminder_choice(member)
+    n = len(practices)
+    sports = sorted({practice_sport_name(p) for p in practices})
+    sport = sports[0] if len(sports) == 1 else "practice"
+    headline = "You're signed up for %d %s practices" % (n, sport) if len(sports) == 1 else "You're signed up for %d practices" % n
+    lines, events = [], []
+    for p in practices:
+        clock, place = practice_clock_place(p)
+        lines.append((fmt_d(p["date"]), "%s · %s" % (clock, place) if place else clock))
+        ics, _g, _t, _w, _u = practice_calendar(p)
+        events.append(ics.split("BEGIN:VEVENT", 1)[1].split("END:VEVENT", 1)[0])
+    head = ics.split("BEGIN:VEVENT", 1)[0]
+    ics_all = head + "".join("BEGIN:VEVENT%sEND:VEVENT\r\n" % e for e in events) + "END:VCALENDAR\r\n"
+    url = app_base().rstrip("/") + "/practices"
+    html = mailhtml.practice_signup_batch_html(app_base(), display_first(member), headline, lines, url, org_name(), n)
+    text = "Hi %s,\n\n%s:\n\n%s\n\nThe attached calendar file adds them all.\n\nYour schedule\n%s\n" % (
+        display_first(member), headline, "\n".join("%s  %s" % l for l in lines), url)
+    delivered = choice == "inapp"
+    if choice in ("email", "both") and member["email"] and smtp_ready():
+        try:
+            send_email(member["email"], headline, text, html=html, ics=ics_all)
+            delivered = True
+        except Exception as exc:
+            app.logger.error("signup confirmation to %s failed: %s", member["email"], exc)
+    if choice in ("inapp", "both") and wants_push(member, "practice_reminder"):
+        days = ", ".join(l[0] for l in lines[:3]) + (" and %d more" % (n - 3) if n > 3 else "")
+        if push_member(d, member, "practice_reminder", "You're signed up", "%d practices: %s" % (n, days), "/practices"):
+            delivered = True
+    return delivered
 def reminder_team(d):
     """The active roster. Going, no reply, and declines all receive the same reminder. RSVP rows are not written."""
     return d.execute("SELECT * FROM members WHERE COALESCE(role,'')!='system' ORDER BY last, first, id").fetchall()
@@ -13768,6 +13847,7 @@ def start_scheduler():
     # person per practice (claim_notice) and the scan itself is claimed (claim_job), so an extra scan never double-sends.
     _scheduler.add_job(run_notify_jobs, "interval", minutes=15, start_date=dt.datetime.now() + dt.timedelta(minutes=1),
                        id="notify", max_instances=1, coalesce=True, misfire_grace_time=120)
+    _scheduler.add_job(run_signup_confirm_job, "interval", minutes=1, id="signup_confirm", max_instances=1, coalesce=True, misfire_grace_time=120)
     _scheduler.add_job(run_weather_job, "interval", minutes=30, start_date=dt.datetime.now() + dt.timedelta(minutes=3),
                        id="weather_check", max_instances=1, coalesce=True, misfire_grace_time=600)
     _scheduler.add_job(run_chat_email_job, "interval", minutes=5, start_date=dt.datetime.now() + dt.timedelta(minutes=2),

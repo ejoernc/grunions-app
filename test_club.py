@@ -909,6 +909,10 @@ def test_a_new_going_rsvp_confirms_once_and_does_not_rewrite_the_rsvp():
         assert again.status_code == 302
         member.post("/practices/%d" % pid, data={"csrf": csrf(member, "/practices/%d" % pid), "pid": pid, "action": "notgoing"})
         member.post("/practices/%d" % pid, data={"csrf": csrf(member, "/practices/%d" % pid), "pid": pid, "action": "going"})
+        with A.app.app_context():
+            d = A.db()
+            assert A.flush_signup_confirmations(d) == 0 and sent == []      # waits for more sign-ups
+            assert A.flush_signup_confirmations(d, now=__import__("datetime").datetime.now() + A.SIGNUP_BATCH_WAIT) == 1
     finally:
         A.send_email, A.smtp_ready = real_send, real_ready
     assert len(sent) == 1
@@ -1256,3 +1260,39 @@ def test_admin_email_test_sends_one_preview():
         assert admin.get("/admin/email-test?email=Request Resolved&to=nope").status_code == 400
     finally:
         A.send_email, A.smtp_ready = real_send, real_ready
+
+
+def test_signups_in_one_go_are_one_email():
+    import datetime as _dt
+    member = client()
+    join(member, "Cam", "Batch", "cam.batch@example.com")
+    with A.app.app_context():
+        d = A.db()
+        d.execute("UPDATE members SET usawp_number='7654321' WHERE email='cam.batch@example.com'")
+        pids = []
+        for k in (3, 5, 7):
+            day = (A.today_pt() + _dt.timedelta(days=k)).isoformat()
+            pids.append(d.execute("INSERT INTO practices(date, start, end, location, sport, activity_type, cancelled) VALUES(?,?,?,?,?,?,0)",
+                                  (day, "19:00", "20:30", "Marina High School", "Water Polo", "practice")).lastrowid)
+        d.commit()
+    sent = []
+    real_send, real_ready = A.send_email, A.smtp_ready
+    A.send_email = lambda *a, **k: sent.append((a, k))
+    A.smtp_ready = lambda: True
+    try:
+        for pid in pids:
+            member.post("/practices/%d" % pid, data={"csrf": csrf(member, "/practices/%d" % pid), "pid": pid, "action": "going"})
+        member.post("/practices/%d" % pids[2], data={"csrf": csrf(member, "/practices/%d" % pids[2]), "pid": pids[2], "action": "notgoing"})
+        with A.app.app_context():
+            d = A.db()
+            A.flush_signup_confirmations(d)
+            assert not [s for s in sent if s[0][0] == "cam.batch@example.com"]
+            A.flush_signup_confirmations(d, now=_dt.datetime.now() + A.SIGNUP_BATCH_WAIT)
+            assert A.flush_signup_confirmations(d, now=_dt.datetime.now() + A.SIGNUP_BATCH_WAIT) == 0
+    finally:
+        A.send_email, A.smtp_ready = real_send, real_ready
+    sent = [s for s in sent if s[0][0] == "cam.batch@example.com"]
+    assert len(sent) == 1
+    (to, subject, text), extra = sent[0][0][:3], sent[0][1]
+    assert to == "cam.batch@example.com" and subject == "You're signed up for 2 Water Polo practices"   # the third was undone
+    assert extra["ics"].count("BEGIN:VEVENT") == 2 and "See you at practice." in extra["html"]
