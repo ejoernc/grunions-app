@@ -1,0 +1,44 @@
+---
+name: regulars-figma
+description: Use when designing or updating screens in the Regulars 2.0 Figma file (X1hA7Tpq3qoRN9fKMPEw3R), adding a feature's frames, updating screens a change affects, or checking that Figma uses only the library's components and variables.
+---
+
+# Designing in the Regulars 2.0 Figma file
+
+The file is the design source of truth. Designs here are assembled from the library, not drawn fresh.
+
+## Before you touch it
+
+1. `create_session` with the file key, then load the `figma-use` skill before any `use_figma` call.
+2. Read 00 Read me (how the file works, status labels, roles, nav, Decided) and 01 Foundations (variables, type, devices, rules).
+3. Find the components you need on 02 Components. If the design needs one that isn't there, stop: propose it as a new component on 02 Components and raise it in `docs/decisions.md` (Open). Never draw a one-off.
+
+## File structure (don't change it)
+
+- 00 Read me · 01 Foundations · 02 Components · 03 Navigation
+- 04–11 area pages: Home & Schedule, Practice & sign-up, Chat & notifications, Lineup & events, Manage & people, Me, Join/onboarding/public, Emails
+- 12–14 Workflows (Member, Coach, Admin) · 15 Map
+- 17 and Audit pages: audits · 20–22 LATER (Leagues, Tournaments)
+- `zz Source` pages are archive. Read them for history; never build from or edit them.
+
+## How a screen row is laid out (match the existing rows)
+
+Existing screen (if any) → 2.0 in four sizes: Galaxy Z Fold cover 476, phone 390, tablet/foldable 1112, desktop 1280, each dark and light → a spec card. Spec text layers are named `spec/<page>/<row>/<field>`: behavior, nav state, states and edge cases, components, color tokens, responsive rules, source node IDs. Every spec card has a status label: `EXISTING → UPDATE`, `NEW · NOW`, `SUPERSEDED → BUILD xx.xx INSTEAD`, or `LATER`.
+
+## Rules for every frame
+
+- Everything visible is an instance of a 02 Components component, or text/layout using 01 styles and variables.
+- Fills, strokes and text colors are bound to 01 variables; type uses 01 text styles. No raw hex, no detached instances, no local styles.
+- Auto layout with spacing from the spacing scale. Real-looking content from the domain (practices, teams, people), never lorem ipsum.
+- Show the states the spec lists (empty, loading, error, no permission), not only the happy path.
+
+## Changing something that exists
+
+- Change the main component on 02 Components so every instance updates. Don't override instances screen by screen.
+- Then go through the impact list: every frame using that component or flow. Check each still reads right at all four sizes.
+- Old screens are marked `SUPERSEDED → BUILD xx.xx INSTEAD`, not deleted.
+- Update the 12–14 Workflow page and 15 Map when a journey changes.
+
+## Audit before handing to Eli
+
+Run a `use_figma` read-only check on the frames you made or changed and report: fills/strokes/text not bound to a variable, text not using a 01 style, detached or non-library instances, and frames missing a size or theme. Fix what's yours; list the rest.

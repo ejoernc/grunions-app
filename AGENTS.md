@@ -1,5 +1,16 @@
 # Grunions
 
+## Guidance first
+
+You build from Eli's guidance, not your own design taste. Sources, in order: Eli's request › `docs/decisions.md` › Figma Regulars 2.0 › this file and `.cursor/skills/` › existing components and code. If none covers a visual or behavior choice, use the closest existing pattern, add the question to `docs/decisions.md` under Open, and tell Eli `NEEDS DECISION`. Don't ship invented design.
+
+- New feature, screen or flow: follow `.cursor/skills/regulars-feature-pipeline/SKILL.md` (spec → Figma → build → verify).
+- Designing in Figma: `.cursor/skills/regulars-figma/SKILL.md`.
+- Guardrails: hooks in `.cursor/hooks.json` block raw colors, protected and deploy files, and data-destroying commands; `scripts/check_design.py` runs on every pull request. Don't try to work around them. See `docs/guardrails.md`.
+- Work on a branch and open a pull request. Never push to `main`.
+
+## Building
+
 Before building anything, read `docs/regulars-2.0-flows.md`. Build from the Figma workflow pages (12 Member, 13 Coach, 14 Admin), not one frame at a time. A screen whose action is fake (hardcoded data, "Preview only", a sheet that sends nothing) is not done. Never delete or rewrite rows on boot: live data is on the Render disk.
 
 UI is built from components. Every repeated piece (event card, event row, event line, list row, chip, callout, metric, info block, section header, segmented control, filters, empty state, checklist, manage tile) is a function in `components.py`, named after its Figma component (page 02 · Components). Templates call them as `rg_*` Jinja globals; Python that builds HTML calls `components.*`. Change a component there and every screen updates. If a screen needs something that isn't there, add a component first. Don't hand-write card or row markup on a page.

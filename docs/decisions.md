@@ -1,0 +1,88 @@
+# Regulars decisions
+
+The log of what Eli has decided. Agents build from this before anything they'd choose themselves.
+
+**Where guidance comes from, in order**
+
+1. What Eli asked for in the current chat
+2. This file
+3. Figma Regulars 2.0 (`X1hA7Tpq3qoRN9fKMPEw3R`): 00 Read me (Decided, Nov 11), 01 Foundations, 02 Components, the area page (03–11), 12–14 Workflows, 15 Map
+4. `AGENTS.md` and `.cursor/skills/`
+5. Existing components and code
+
+If none of these answers a visual or behavior question, the agent doesn't invent an answer. It uses the closest existing pattern, adds the question under **Open** below, and tells Eli `NEEDS DECISION`.
+
+**How an entry moves**
+
+- An agent adds a question under **Open**: what's unclear, 1–3 options, its recommendation, and what's blocked.
+- Eli answers (in chat or by editing here). The agent moves it to **Decided** with the date and Eli's words. Agents never move an item to Decided on their own.
+- If a decision changes a design, Figma is updated to match, so Figma and this file never disagree.
+
+---
+
+## Open — needs Eli
+
+_None right now._
+
+<!-- Template:
+### Q-001 · Short question
+- **Context:** feature / screen, and what's unclear
+- **Options:** A) … B) … C) …
+- **Recommendation:** … because …
+- **Blocks:** what can't ship until this is answered
+- **Raised:** YYYY-MM-DD by <agent>
+-->
+
+---
+
+## Decided
+
+Decisions already recorded elsewhere still stand. Don't contradict them:
+
+- Figma › 00 Read me › "DECIDED (Nov 11) — build to these" (waiver, manual insurance, payment links, trial, adults only, members-only chat, who creates events, location privacy, nav, official vs personal chats)
+- `docs/regulars-2.0-flows.md` › "Decided (Nov 11)" and "Data that must survive"
+- `AGENTS.md` (components, colors, icons, Matching Figma)
+
+Added since:
+
+### D-001 · Roles are per club, never global (Nov 2026)
+People can belong to several clubs and be an admin of only one. Roles (Admin, Coach…) show per club, never as a global label under someone's name.
+
+### D-002 · Navigation depth and back (Nov 2026)
+Top-level areas may look different, but every drill-down page (2nd level and deeper) has the same back header. Back goes up one level to the parent view, never back through history into a deeper layer. A segmented control must never take you to a page that lacks that segmented control.
+
+### D-003 · Manage structure (Nov 2026)
+The main Manage page is the dashboard (charts and widget tiles). Activities, People, Club and Tools are areas opened from it, each with a back button to Manage. Tools' areas aren't designed yet.
+
+### D-004 · Insurance and compliance (Nov 13, 2026)
+No automatic USAWP lookup; admins check by hand via "Check insurance". There's no separate Compliance page, since compliance is covered per sport. Existing USAWP numbers are preserved so no one re-enters them. Members without one are asked only when they tap Going on a water polo practice. Membership data should allow other insurances (e.g. USMS) later. If a club's governing body isn't listed, admins can define one, or pick None or Self-insured.
+
+### D-005 · Leadership and board chat (Nov 13, 2026)
+Leadership is the Board plus leadership for each sport, each with defined roles and its own chat. Adding someone to leadership with a role puts them in that chat. If no board is defined, the board chat and member requests to the board are off.
+
+### D-006 · Practice page (Nov 2026)
+Participant, coach and admin views. Coaches and admins add coaches, assign the head coach, check in and add the practice plan right on the page. Editing the whole practice, cancel and delete live behind the ⋯ menu. The chat button is "Practice chat", with no dropdown.
+
+### D-007 · Me / Profile (Nov 2026)
+Lineup and Hosting live in the person's calendar, not as Profile tabs. Profile shows "Cleared sports" grouped by team (e.g. Grunions → sports), with no documents in that list.
+
+### D-008 · Lineup and messaging (Nov 2026)
+There's a Lineup event type for gauging interest before committing. Groups can block outside-group sign-up on Lineup events. Members can message individuals in groups they're in, ask the coaches, or ask the board. When the 2.0 branch merged, the main team chat became the "Everyone" chat.
+
+### D-009 · Club documents (Nov 2026)
+Clubs add a waiver, membership agreement or code of conduct by URL, PDF upload or pasted text. Members accept it at practice sign-up or when joining a team.
+
+### D-010 · Location and texts (Nov 2026)
+Each member's last location is stored for leave-by alerts and travel time. Sharing a trip by text from the member's phone is fine; the club itself doesn't send texts/SMS yet.
+
+### D-011 · Membership sex (Nov 2026)
+Store the sex on the member's governing-body membership profile, plus how they identify. Never ask what someone is legally. Both appear in the members CSV export.
+
+### D-012 · Club email and data transfer (Nov 2026)
+A club email page sends emails from a template builder and shows past emails. Google Sheet sync is removed from Data transfer.
+
+### D-013 · Leagues and tournaments (Nov 15, 2026)
+Next major feature. Any club can host; any sport with simple scoring. Build the structure first; payments come last.
+
+### D-014 · Guardrails (Dec 5, 2026)
+Agents follow this file, Figma and `AGENTS.md` instead of their own design taste. Hooks in `.cursor/hooks.json` enforce colors, protected files and data safety; `scripts/check_design.py` runs on every pull request. See `docs/guardrails.md`.

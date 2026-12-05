@@ -1,15 +1,23 @@
 ---
 name: regulars-design-system
-description: Use when changing Grunions UI. Tokens, shared classes, light and dark, and what not to restyle.
+description: Use when changing Regulars (Grunions) UI code. Tokens, components, shared classes, light and dark, and what not to restyle.
 ---
 
 # Regulars
 
-**Start with `components.py`.** Screens are composed from its functions (Jinja `rg_*`). Colors are only the Figma 2.0 palette (`--ink --carbon --graphite --smoke --paper --lime --team-*`). The older names below (Deep Forest, Clubhouse, Muted Lime, Deep Cyan, Coral) are aliases that now point at the Figma colors; don't use them in new code.
+`AGENTS.md` wins wherever this file disagrees. Decisions live in `docs/decisions.md`. For a new feature or screen, start with `.cursor/skills/regulars-feature-pipeline`.
+
+**Start with `components.py`.** Screens are composed from its functions (Jinja `rg_*`), listed in `docs/components.md`. If nothing fits, add a component first; don't hand-write card or row markup on a page.
 
 Flask, Jinja, and vanilla CSS. Do not add React, Tailwind, or shadcn code.
 
-The product paints dark. `[data-theme=light]` is the light theme for the preview. Colors are Deep Forest `#090D0B`, Dark Clubhouse `#0F1512`, Raised `#131A16`, Chalk text `#F2F6F1`, Muted Lime `#B2DE64`, Deep Cyan `#50C6CF`, Golden Yellow `#E4C84D`, Coral `#F48782`, and Cloud Gray `#ADB5B1`. Lime is the brand, not success. Cyan is cleared. Icons are Phosphor (Regular, Fill on the selected nav circle, Bold for emphasis) at 16, 20, or 24px. Headings use Space Grotesk. Everything else uses Plus Jakarta Sans.
+**Colors** are only the Figma 01 Foundations palette in `regulars/foundation.css`: `--ink #0B0B0C`, `--carbon #17181A`, `--graphite #24262A`, `--smoke #8B8F93`, `--paper #F6F4EF`, `--lime #C8FF3C`, `--tide`, and the `--team-*` colors, plus `--fixed-ink`/`--fixed-paper` for text on colored fills. Screens use those tokens or the semantic names that point at them (`--color-bg`, `--color-surface`, `--color-text`…). Event color comes from `components.event_tone(kind)`. The old names (Deep Forest, Clubhouse, Muted Lime, Deep Cyan, Coral, `--bg`, `--accent`…) are aliases; don't use them in new code. A raw color anywhere else is blocked by the hooks and fails the pull request check (`scripts/check_design.py`). Email HTML (`mailhtml.py`, `clubemail.py`) is the exception, because email clients don't support CSS variables.
+
+The product paints dark. `[data-theme=light]` is the light theme. Lime is primary action, selected and cleared. Tangerine is admin, destructive and not cleared. Sun is expiring.
+
+**Icons** are the 20×20 stroke set in `ui._NAV3_GLYPHS` (Figma 02 G), shown at 16 / 20 / 24 with `rg_icon`. Older notes below that say "Phosphor" describe the same slots; use `rg_icon`, not Phosphor files.
+
+**Type:** headings use Space Grotesk (`--font-display`), everything else Plus Jakarta Sans (`--font-sans`). Never set `font-family` directly.
 
 The Figma skill page (`2688:3905`) installs React, Tailwind, and `npx shadcn`. Do not run that. Map its roles onto the classes below.
 
@@ -35,7 +43,7 @@ All of these are in `regulars/foundation.css`. `:root` is dark. `[data-theme=lig
 
 Do not paste a new hex into a screen. Use a token or an existing class.
 
-Leave these as literals: the first-paint `background:#090D0B` on `html` and `body`, the date and time SVG icons (a variable cannot live inside the image; they use `#F2F6F1`), the Google mark, and the printed page.
+Allowed literals: SVG data URIs (a variable can't live inside the image), the Google mark's brand colors, CSS mask colors, and email HTML. Everything else uses a token.
 
 ## Classes
 

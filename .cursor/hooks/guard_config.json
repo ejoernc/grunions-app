@@ -1,0 +1,43 @@
+{
+  "_about": "Guardrail settings for the Cursor hooks in .cursor/hooks.json. Eli edits this file; agents are blocked from changing it.",
+
+  "protected_from_agent_edits": [
+    ".cursor/hooks.json",
+    ".cursor/hooks/",
+    "scripts/design_baseline.json",
+    "scripts/check_design.py",
+    ".github/workflows/"
+  ],
+  "deploy_files_need_eli": [
+    "render.yaml",
+    "Dockerfile",
+    "run.sh",
+    ".dockerignore"
+  ],
+  "never_delete": [
+    "AGENTS.md",
+    "components.py",
+    "regulars/foundation.css",
+    "docs/decisions.md",
+    "docs/regulars-2.0-flows.md",
+    "docs/components.md"
+  ],
+
+  "shell_deny": [
+    ["reset_real\\.py", "reset_real.py wipes the real member database. Only Eli runs it, by hand, after a backup."],
+    ["DATA_DIR=/data|/data/grunions\\.db", "That points at the live Render database. Use a local DATA_DIR."],
+    ["\\brm\\s+(-\\w*\\s+)*[^|;&]*\\.db\\b", "Deleting a database file. Live data must never be lost."],
+    ["\\brm\\s+-\\w*r\\w*f?\\s+(/|~|\\$HOME|/data)(\\s|$)", "Recursive delete of a root, home or data folder."],
+    ["git\\s+push\\b.*\\s(--force|-f\\b|--force-with-lease)", "Force push rewrites shared history."],
+    ["git\\s+push\\b.*(\\s|:)(main|master)(\\s|$)", "Never push to main. Push a branch and open a pull request for Eli."],
+    ["\\b(sqlite3|psql)\\b.*\\b(DROP\\s+(TABLE|COLUMN)|TRUNCATE)\\b", "Schema changes are additive only."],
+    ["check_design\\.py\\s+.*--update-baseline", "Only Eli accepts design debt into the baseline."],
+    ["(\\b(rm|mv|cp|tee|truncate|chmod|ln)\\b|sed\\s+-i|>|\\bgit\\s+(rm|mv|checkout|restore)\\b)[^|;&]*(\\.cursor/hooks|design_baseline\\.json|\\.github/workflows)", "The guardrail files are Eli's. Agents don't edit, move or delete them."]
+  ],
+  "shell_ask": [
+    ["git\\s+reset\\s+--hard|git\\s+clean\\s+-\\w*f|git\\s+checkout\\s+--\\s+\\.|git\\s+restore\\s+\\.", "This throws away uncommitted work."],
+    ["\\bseed_\\w+\\.py\\b", "Seed scripts write demo data. Fine locally; never against live data."],
+    ["sqlite3\\b.*\\b(DELETE|UPDATE)\\b", "Direct database edit."],
+    ["\\brender\\s+(deploys?|services?)\\b", "Render deploy or service change."]
+  ]
+}
