@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      { "command": "python3 .cursor/hooks/session_start.py", "timeout": 10 }
+    ],
+    "preToolUse": [
+      { "command": "python3 .cursor/hooks/guard_write.py", "matcher": "Write|Delete", "timeout": 10 }
+    ],
+    "postToolUse": [
+      { "command": "python3 .cursor/hooks/after_write.py", "matcher": "Write", "timeout": 15 }
+    ],
+    "beforeShellExecution": [
+      { "command": "python3 .cursor/hooks/guard_shell.py", "timeout": 10 }
+    ],
+    "stop": [
+      { "command": "python3 .cursor/hooks/stop_review.py", "timeout": 30, "loop_limit": 2 }
+    ]
+  }
+}

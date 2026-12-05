@@ -1,0 +1,65 @@
+{
+ "app.py": {
+  "color-literal|#0b0b0c": 5,
+  "color-literal|#17181a": 2,
+  "color-literal|#24262a": 1,
+  "color-literal|#8b8f93": 6,
+  "color-literal|#c8ff3c": 1,
+  "color-literal|#f6f4ef": 5,
+  "rg-markup|": 79
+ },
+ "app_v1_checkin.py": {
+  "color-literal|#2a7": 1,
+  "color-literal|#c33": 1,
+  "color-literal|#ddd": 2,
+  "color-literal|#eef": 1,
+  "color-literal|#fc3": 1,
+  "color-literal|#fff": 2,
+  "font-family|": 1
+ },
+ "clubadmin.py": {
+  "rg-markup|": 42
+ },
+ "flows2.py": {
+  "rg-markup|": 140
+ },
+ "publicfeed.py": {
+  "color-literal|#0b0b0c": 7,
+  "color-literal|#17181a": 1,
+  "color-literal|#24262a": 1,
+  "color-literal|#2ee6c8": 3,
+  "color-literal|#4f7bff": 1,
+  "color-literal|#6a6e73": 1,
+  "color-literal|#7cc8f4": 2,
+  "color-literal|#8b8f93": 1,
+  "color-literal|#a89cff": 2,
+  "color-literal|#c8ff3c": 3,
+  "color-literal|#e6e2d9": 1,
+  "color-literal|#f3f1eb": 1,
+  "color-literal|#f6f4ef": 2,
+  "color-literal|#ff3d57": 1,
+  "color-literal|#ff5a1f": 3,
+  "color-literal|#ff5fb8": 1,
+  "color-literal|#ff9f1c": 1,
+  "color-literal|#ffc61a": 2,
+  "color-literal|#ffffff": 1,
+  "font-family|": 5
+ },
+ "regulars/foundation.css": {
+  "new-palette|#000": 2,
+  "new-palette|#c6ff3c": 1
+ },
+ "ui.py": {
+  "color-literal|#0b0b0c": 2,
+  "color-literal|#17181a": 1,
+  "color-literal|#24262a": 1,
+  "color-literal|#34a853": 1,
+  "color-literal|#4285f4": 1,
+  "color-literal|#c6ff3c": 1,
+  "color-literal|#ea4335": 1,
+  "color-literal|#fbbc05": 1,
+  "color-literal|rgba()": 21,
+  "font-family|": 4,
+  "rg-markup|": 718
+ }
+}

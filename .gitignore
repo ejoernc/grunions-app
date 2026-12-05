@@ -9,3 +9,4 @@ __pycache__/
 *.tgz
 .pytest_cache/
 server.log
+.cursor/hooks/.state/
