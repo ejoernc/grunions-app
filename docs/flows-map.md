@@ -1,0 +1,52 @@
+# Flows map — every screen, consolidated
+
+Source of the screen list: **Figma `za2gIOHLfOZyYCWqp6rc4Z` (Regulars flows)**, pages 02–13 (roles) and 17–20 (competitions). Frames are named `role/area/NN-state`. They are captures of the app as coded today (pre-v3), so they tell us **what screens and states exist and who sees them**; the v3 library (`UawfbpdpVhsGuLY9yUlVsg`) and `docs/decisions.md` tell us **how they look now**. The Regulars 2.0 workflow pages (`X1hA7Tpq3qoRN9fKMPEw3R`, 12 Member / 13 Coach / 14 Admin) give the **journey order**.
+
+~1,200 captures collapse to **~190 unique screens and sheets**. Most roles see the same screen; differences are states, not new screens.
+
+## How we consolidate
+
+- **One screen page per area, not per role.** A role is a *state* of a screen (a banner, a button, a tab), drawn as a variant beside the default.
+- **Member states** (pending · uncleared · trial · expired · cleared) differ only by a gate/notice on Schedule, Practice and Lineup. One component state each, not five screens.
+- **Staff states** (practice coach · coach · board · admin lite · admin · owner) differ by coach tools, Manage access and which sheets open. "Same as …" captures are already deduped in the file.
+- **`*-open` frames are sheets/menus**, mapped to 07 recipes (see `.cursor/skills/regulars-design-system/overlay-map.md`). `crestmenu`, `mapsheet`, `createsheet` repeat on every area: they're the nav crest menu, the map sheet and the create sheet — one recipe each.
+- **`*-forbidden` frames are refusals**: one Empty/Error state pattern, worded per area.
+- Phone first (390), then tablet 1112 (rail) and desktop 1280 (sidebar); sheets become right side panels (D-030).
+
+## Areas
+
+| Page (v3) | Area (flows) | Unique screens & states | Roles that differ | Built |
+|---|---|---|---|---|
+| A1 · Event page | practice | detail, past, edit; coach: assigned (practice coach), hostedit, check-in entry | uncleared/expired/trial/pending: requirement gate on Going; coach: Start check-in, coach tools; admin: assign, cancel, delete, when, divisions, levels | **Partly** — member/coach/lineup, tabs, tablet/desktop. Missing: past event, member-state gates, edit screen |
+| A1 sheets (07) | practice `*-open` | pqmore (⋯), pqcoaches, pqask, pqwhen, pqdivs, pqlevels, notes, plan, message, image, social, cancel, delete, assign, cfocus, sheet* (name, sport, date, time, venue, cover, coaches, division, levels, social…) | coach vs admin/owner | **Partly** — Notes, Cancel, Assign coaches, Event details, When & where in 07. Missing: message, image/cover, social, plan, divisions, levels, name, sport |
+| A2 · Member flow | (2.0 workflow 12) | 15 steps, invite → profile | — | **Built** (journey). Re-point each step to its area page below |
+| A3 · Schedule | schedule | home, list (upcoming), past, empty, drawer peek/half/full (map + sheet) | member states: gate/notice; none for staff | **Not yet** (A2 step 6 is the first-run home only) |
+| A4 · Lineup | lineup | all, event, new (staff), email sheet, evmore, division/levels sheets | board/admin/owner create | **Partly** — lineup event in A1 |
+| A5 · Chat | chat | list, team, coaches (staff; admin-lite forbidden), message actions | coaches tab only for coaches/board/admin/owner | **Partly** — practice chat (A1 tab, A2 step 14), bubbles + composer components |
+| A6 · Me | calendar, profile | calendar upcoming, availability; profile me, settings, notifications, privacy, appearance; sheets edit, delete, photo, selfmenu; theme toast | none | **Partly** — A2 step 15 (profile) |
+| A7 · Check-in | checkin | today, going (board/admin/owner), check-in sheet, calendar popover | practice coach refused | **Not yet** (rule: only coaches check in, D-030) |
+| A8 · Create | create | event, create sheet, focus sheet, set notes/reg/social/vol, sheets coaches/days/division/ends/freq/lead/levels/skips, date, time | coach+ | **Not yet** (several bodies exist in 07) |
+| A9 · Manage | manage | home, activities, people, member, coaches, admins, leaders, permissions, plans (passes), documents (+read/edit/publish), waiver, email, reminders, requests, expiring, participants, venues, sports, usage, transfer, widget, QR; sheets color, embed, import, msg, opens, paidnew, passnew, status, tabs | coach & admin lite: activities + home only; board/admin/owner: all; paidnew admin/owner only | **Partly** — profile Manage tab, Paying member, USA Water Polo form, Change role |
+| A10 · Access | sign-in, sign-up, onboarding, refusal, errors, rsvp | splash, sign-in form, gate redirect, unknown-sent, landed-home; sign-up empty/filled/error/created; onboarding week; refusals (manage, people, checkin); 404; not-going saved | guest vs signed-in | **Partly** — A2 steps 1–6 |
+| A11 · Competitions | setup, workspace, join, public, embed | setup basics/sports/competition/registration/review (+empty/filled/error/date); workspace overview, schedule (planner, slate, select, time), teams/roster, results/standings, pricing, settings, sports; join open/closed/registered; public page; embed widget/register | organizer vs org host vs participant vs signed out | **Not yet** (nav place + crest only) |
+
+## What A1 and A2 need from the flows (audit, Dec 5)
+
+**A1 · Event page**
+1. **Member-state gate on Going** — uncleared/expired/pending/trial captures show "Requires USA Water Polo…" under the answer. v3: a Callout on the event page for any member who isn't cleared, opening First Going step 1 (D-036). One state, not four screens.
+2. **Past event** (`practice/past-ready`, all roles) — no answer, no getting there; attendance becomes "N went", chat read-only.
+3. **Coach entry to check-in** (`Start check-in`) — matches our Going-tab Check in button; route it to A7.
+4. **Edit screen** (`practice/edit-ready`, coach+) and its sheets (name, sport, date, time, venue, cover, coaches, division, levels, social, notes, plan, message, image) — the 07 bodies cover date/time/place/notes/coaches; missing image/cover, social, plan, message, division, levels, name, sport → reuse Field / Options / Upload bodies, no new markup.
+5. Today's capture still shows the **Numbers strip** (05 going · 02 coaches · 01 checked in) — removed by Eli in v3 (D-027); the code must drop it.
+
+**A2 · Member flow**
+1. Step 6 home is the **first-run** state of `schedule/home-ready`; build the normal state (A3) and point step 6 to it.
+2. Step 15 profile → `profile/me-ready`; settings, notifications, privacy, appearance are separate screens in the flows (A6).
+3. Step 14 practice chat → `chat/team-ready`; the chat list (`chat/list-ready`) is missing.
+4. Join steps 1–3 ↔ `sign-up/*` and `onboarding/week-ready`; add the **club waiver at team sign-up** (Eli, Dec 5).
+5. `rsvp/not-going-saved` → Pass saved state (toast) is missing.
+
+## Build order
+
+1. A3 Schedule (every member lands here) → 2. A1 gaps (gate, past, edit) → 3. A6 Me → 4. A5 Chat → 5. A4 Lineup → 6. A7 Check-in → 7. A8 Create → 8. A9 Manage → 9. A10 Access → 10. A11 Competitions.
+For each: list its screens from this map, pull the capture to see what the code shows, rebuild from v3 components and existing 07 recipes, add role/member states as variants, then phone → tablet → desktop, audit, and update this table.

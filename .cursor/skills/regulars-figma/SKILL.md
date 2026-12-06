@@ -75,9 +75,11 @@ The v3 library lives in its own file: Primitives → Color (Dark/Light) → Layo
 
 ## Screens come from the flows
 
-Build screens from the **workflow pages in the Regulars 2.0 file** (`X1hA7Tpq3qoRN9fKMPEw3R`): 12 · Workflow — Member (`2003:63187`), 13 Coach (`2003:63188`), 14 Admin (`2003:63189`), 15 Map. Each step names a screen number (e.g. `Step 6 · 10.33 · Join · Home + finish setup`) and has a `spec/12/step-N` note saying what happens. One screen page per workflow (`A2 · Member flow`, `A3 · Coach flow`…), screens named `N · screen# · name`, in step order, sections by stretch of the flow. Rebuild each step with v3 components; reuse screens you already built (A1 event page) and 07 recipes for its sheets.
-- The workflows file `za2gIOHLfOZyYCWqp6rc4Z` is the **captured current app** (per-role screenshots, issues, page 23 App components). Use it to check what the code does today and for component specs like Person profile — not as the screen list.
-- Before designing a body, sheet or component, search both files for it (read-only `use_figma`, TEXT search). If neither has it, it's a new feature: NEEDS DECISION.
+**The screen list comes from the flows file `za2gIOHLfOZyYCWqp6rc4Z`** (pages 02–13 by role, 17–20 competitions; frames `role/area/NN-state`). `docs/flows-map.md` consolidates its ~1,200 captures into ~190 unique screens by area, says which roles differ and what's built. Read it before starting any screen, and update its table when you finish one.
+- Captures show the app as coded today (pre-v3): use them for *which screens, states and roles exist*. Build them with v3 components and decisions, not the captured look.
+- **One screen page per area** (A3 · Schedule, A4 · Lineup…), not per role. Roles and member states (pending · uncleared · trial · expired · cleared) are variants of the same screen, drawn beside the default. `*-open` frames are 07 recipes; `*-forbidden` frames are one refusal pattern.
+- The Regulars 2.0 workflow pages (`X1hA7Tpq3qoRN9fKMPEw3R`, 12 Member / 13 Coach / 14 Admin) give the **journey order**; A2 · Member flow follows them and points at the area pages.
+- Before designing a body, sheet or component, search both files for it (read-only `use_figma`). If neither has it, it's a new feature: NEEDS DECISION.
 
 ## Check against the component (every screen, every time)
 
