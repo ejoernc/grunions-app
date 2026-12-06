@@ -24,7 +24,6 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 
 
-### Q-003 · Me tabs
 - **Context:** Navigation (08). Regulars 2.0 disagrees with itself: the Nav 3.0 component says Me = Calendar · Chat · Profile; an older note on its Navigation page says Settings · Calendar · Lineup.
 - **Options:** A) Calendar · Chat · Profile (component; Lineup and hosting live in Calendar) B) Settings · Calendar · Lineup
 - **Recommendation:** A — it is the component marked as the source, keeps Chat in the same slot everywhere, and matches "Lineup lives in your calendar".
@@ -176,3 +175,6 @@ Coaches and admins see the profile as About · Manage, Manage first. USA Water P
 
 ### D-032 · Asking for a ride (Dec 5, 2026)
 Anyone going can ask for a ride, whether or not anyone has offered seats; the button is always there (Rides tab and the profile). An ask emails (and pushes) everyone going to that event plus all of its coaches, whether or not the coaches are going. Today the code only pushes drivers with open offers (`practice_rides`, action ask) — change the recipients and add email. Ride requests stay visible on the Rides tab until someone picks them up.
+
+### D-033 · Me tabs (Dec 5, 2026)
+Answers Q-003: the Me place has three tabs — Calendar · Chat · Profile.
