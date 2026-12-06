@@ -22,14 +22,6 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ## Open — needs Eli
 
-
-
-- **Context:** Navigation (08). Regulars 2.0 disagrees with itself: the Nav 3.0 component says Me = Calendar · Chat · Profile; an older note on its Navigation page says Settings · Calendar · Lineup.
-- **Options:** A) Calendar · Chat · Profile (component; Lineup and hosting live in Calendar) B) Settings · Calendar · Lineup
-- **Recommendation:** A — it is the component marked as the source, keeps Chat in the same slot everywhere, and matches "Lineup lives in your calendar".
-- **Built as:** A, pending confirmation.
-- **Raised:** 2026-12-05 by Claude
-
 ### Q-004 · Competition tabs
 - **Context:** A competition you're registered and paid for is now a place (crest menu → Competitions). The workflows file models registration and the Playing list, not what a participant navigates inside a competition.
 - **Options:** A) Schedule · Standings · About B) Games · Standings · Teams · About C) also Chat
