@@ -102,9 +102,9 @@ Sources: `/practices` and `/home` → `combined_view` (app.py 7064), `T["home"]`
 | Drive chip: Show my drive time → "22 min · leave by 6:05 · updated 2m" | `.drivechip`, `drive_*` | going to next practice | off, saved, stale | Drive chip | ✗ |
 | Week drawer over the map: peek / half / full; greeting "Hi, Cleo." | `.weekdrawer`, `_start` | all | peek, half, full | Week drawer (bone) | ✗ |
 | + New event (top right) | `rg_plus('/events/new')` | `can_host_practice()` | — | Icon button Primary | ✗ |
-| Not cleared banner: "NOT CLEARED YET · Add your USAWP number…" → First Going step 1 | `.clearbanner` | pending/uncleared/expired/trial | — | Callout Attention + action | ✗ |
+| ~~Not cleared banner + USAWP card~~ | removed by D-037 | — | insurance asked per sport at first Going | — | n/a |
 | Finish setup (Teams · Account · Your week · Notifications, n of 4) | `setup_card()` | new sign-ups, first 2 weeks | done, dismissed | Checklist (component) | hand-built in A2 → make component |
-| Notifications ask (Allow notifications · settings; iOS hint; blocked) | `push_card` | no push yet | iOS, denied | Callout Tone=Lavender | ✗ |
+| ~~Notifications callout~~ | removed by D-037; Finish setup step opens the prompt | — | — | Checklist | n/a |
 | Notices / announcement card ("ELI · Bring both caps…") | `notices`, `ann`, `.anncard` | all | — | Announcement card | ✗ |
 | This week / Next week / Week of …, See all › | `.weekhead` | all | next week fallback | Section header | ✗ |
 | Day group: date gutter (TUE 24) + sessions | `schedule_feed` | all | today, cancelled | Day group (Date gutter) | ✗ |
@@ -117,4 +117,4 @@ Sources: `/practices` and `/home` → `combined_view` (app.py 7064), `T["home"]`
 | Empty: "Nothing coming up." (+ suggest one / ask) | `rg_empty` | all | can host vs not | Empty state ✓ | ✗ screen |
 | Tablet/desktop: map left, week on the right (side panel) | — | all | — | layout | ✗ |
 
-Schedule components built in the library (Dec 6, unpublished): Event row (8 types), Social card (Condensed, Joined), Checklist item + Checklist, Announcement. Reused: Date tile (day gutter), Section header (This week · See all), Callout (not cleared), Empty state, Segmented control. Added variants: Button and Button/Compact Style=On tone, Attendance Surface=Tone. Map & week section built: Map pin (Practice, Social, Teammate, You), Map legend, Map controls, Drive chip (Ask, Time), Map unavailable, Map canvas (Pins, Unavailable), Week drawer (Peek, Half, Full). Innovation proposal: Q-007 (one setup checklist).
+Schedule components built in the library (Dec 6, unpublished): Event row (8 types), Social card (Condensed, Joined), Checklist item + Checklist, Announcement. Reused: Date tile (day gutter), Section header (This week · See all), Callout (not cleared), Empty state, Segmented control. Added variants: Button and Button/Compact Style=On tone, Attendance Surface=Tone. Map & week section built: Map pin (Practice, Social, Teammate, You), Map legend, Map controls, Drive chip (Ask, Time), Map unavailable, Map canvas (Pins, Unavailable), Week drawer (Peek, Half, Full). Q-007 decided as D-037: insurance per sport at first Going; schedule has one setup checklist.

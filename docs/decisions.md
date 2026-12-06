@@ -22,26 +22,7 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ## Open — needs Eli
 
-### Q-007 · Merge the schedule's setup asks into one checklist (NEEDS DECISION)
 
-**Today (code):** a new member's schedule can show up to four separate setup surfaces at once:
-- the Finish setup checklist (Teams · Account · Your week · Notifications)
-- the Notifications callout (`push_card`), which asks for notifications a second time
-- the NOT CLEARED YET banner
-- the USAWP card with a number field and a trial link
-
-**Proposal:** show one Finish setup checklist with the steps Insurance (USAWP) · Your week · Notifications · Teams · Account.
-- Insurance comes first and shows red while the member is not cleared. Tapping it opens First Going step 1, the existing recipe.
-- Notifications opens the system prompt. The push callout goes away.
-- Done steps collapse. The card disappears when every step is done, the same rule as today.
-
-**What it merges or removes:** two callouts, one banner and one inline form become one existing component (Checklist). The same capability stays: every ask is still on the page, and there is one fewer concept.
-
-**Open points:**
-- Coaches still see "not cleared" on the person, which is unchanged.
-- The 2-week trial stays in First Going step 1 (D-036).
-
-<!-- Template:
 ### Q-001 · Short question
 - **Context:** feature / screen, and what's unclear
 - **Options:** A) … B) … C) …
@@ -53,6 +34,15 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 ---
 
 ## Decided
+### D-037 · Insurance is asked per sport, at the first Going; the schedule doesn't ask (Dec 6)
+
+Insurance belongs to the sport's governing body (`programs.governing_body`): USA Water Polo for water polo, USMS for swimming, none for some programs. So the schedule never asks for a USAWP number.
+- **Removed from Schedule:** the NOT CLEARED YET banner and the USAWP card (number field and trial link).
+- **Where it happens:** the first time someone taps Going on an event in a sport whose body requires insurance, First Going step 1 asks for that body's number and legal sex (options per body, D-035), with No number yet and the free trial where the body allows it (D-036). A sport with no body skips step 1.
+- **Finish setup** keeps Teams · Account · Your week · Notifications. The separate Notifications callout (`push_card`) goes; the checklist step opens the permission prompt.
+- **Status:** coaches still see per-sport cleared / not cleared on the person and the credential coin (D-029). A member who is cleared for water polo but not swimming is asked again at their first swim Going.
+- Code: drop `.clearbanner` and `rg_usawp_card` from `/home`; `push_card` off the schedule; First Going reads the event's program body. Additive only.
+
 
 Decisions already recorded elsewhere still stand. Don't contradict them:
 
