@@ -106,3 +106,6 @@ Eli compared three directions (Volt, Signal, Lane) and chose **Volt**: near-blac
 - **Team coins:** each team picks its own tone for its coin. The 2-letter sport code is text, so a coin never relies on color.
 - **Clearance ring:** the ring on a person's credential shows clearance for the sport of the event in view only, never a roll-up across sports. With no event in view (Home, roster browse, search), there is no ring (`Status=None`); Eli: "A is fine for now" (was Q-001). Per-sport clearance is spelled out at the Expanded level.
 - **Brand tile:** at most one Brand (lime) tile per view, so lime keeps its weight.
+
+### D-018 · v3 shape language (Dec 5, 2026)
+Eli approved the v3 push from his Cosmos board: pill (full-radius) buttons and segmented controls; a round 32px ↗ action as the "open the next layer" affordance on tiles, callouts and cards; and glass (background blur 24) for controls that float over imagery or color.
