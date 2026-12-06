@@ -90,4 +90,4 @@ Override audit (read-only `use_figma`): for every INSTANCE, read `instance.overr
 
 ## Audit before handing to Eli
 
-Run a `use_figma` read-only check on the frames you made or changed and report: multicolored icons or icons that don't match their label, fills/strokes/text not bound to a variable, text not using a 01 style, detached or non-library instances, instances with local visual overrides (see Check against the component), and frames missing a size or theme. Fix what's yours; list the rest.
+Run a `use_figma` read-only check on the frames you made or changed and report: multicolored icons or icons that don't match their label, fills/strokes/text not bound to a variable, text not using a 01 style, truncated button labels and caps labels (a button or metric label ending in “…” is a bug: drop the icon, shorten, or let it hug — never ship a cut-off action), detached or non-library instances, instances with local visual overrides (see Check against the component), and frames missing a size or theme. Fix what's yours; list the rest.
