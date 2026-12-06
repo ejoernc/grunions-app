@@ -19,6 +19,14 @@ Reference only, never built in: **Regulars 2.0** (`X1hA7Tpq3qoRN9fKMPEw3R`), the
 - A new feature page doesn't go in the library. If no area page fits, ask Eli before adding a page to the app file.
 - Need a part the library doesn't have? Add it to the library, publish, then place instances in the app file. Never draw it locally in the app file.
 
+## Publishing
+
+The app file can only use **published** library components. Anything new on the library (a variant, a recipe) has to be published by Eli (Assets › Publish) before it can be placed in Regulars · App. Agents can't publish. Finish and audit the library part first, ask Eli to publish, then build the screens.
+
+## App file layout
+
+Each area page is a column of Figma **sections**, one per role (Pending, Uncleared, Trial, Expired, Cleared member, Practice coach, Coach, Board, Admin lite, Admin, Owner), 2400 × 1100. Inside: the role title, a one-line `Note` (what's different for this role and the decision IDs), then 390 × 844 screen frames from x 40, y 140. Screens use library instances only.
+
 ## Before writing
 
 1. `create_session` with the key of the file you'll write to.
