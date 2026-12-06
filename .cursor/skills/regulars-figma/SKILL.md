@@ -7,6 +7,12 @@ description: Use when designing or updating screens in the Regulars 2.0 Figma fi
 
 The file is the design source of truth. Designs here are assembled from the library, not drawn fresh.
 
+## Two files: library and app
+
+- **Library** `UawfbpdpVhsGuLY9yUlVsg` (Regulars v3): foundations, icons, controls, building blocks, Regulars components, overlays (bones, bodies, recipes), navigation. No screens.
+- **App** `0SoNyF1LIJdCmYOVA58T2N` (Regulars · App): screens only. One page per area (A1–A11, Access, Refusals), one section per role that can reach it (Guest, Pending, Uncleared, Trial, Expired, Cleared member, Practice coach, Coach, Board, Admin lite, Admin, Owner; competitions: Organizer, Org host, Participant, Signed out). Every piece is an instance imported from the published library (`importComponentSetByKeyAsync`). Never draw or detach components in the app file; a missing piece goes into the library first, then publish.
+- Every area gets a screen per role, even when it matches another role; a role with no access gets its refusal screen.
+
 ## Before you touch it
 
 1. `create_session` with the file key, then load the `figma-use` skill before any `use_figma` call.
