@@ -40,6 +40,11 @@ Bodies: Calendar (Schedule day · Form day · Month · Year · Range · Multi) �
 | cfocus, focusSheet, hostedit | Full screen (Compact) / Side panel | Form — focus editor (full page when > 6 fields) |
 
 ## People
+
+**Tapping a person** (Going, Coaches, Rides, chat, Members) opens **Recipe / Person · Member / Coach / Admin view** = Sheet + **Body / Person** (`Viewer=`). Footer: Cancel · **Message <first name>** (opens the DM). Code ids: `personMenu` (member + staff branches), `roleSheet`, the member status drawer (`/members/<id>/status`, Mark paid), `editDetails`, `mergeSheet`, `removeSheet`.
+- Member viewer: Report · Block. No compliance, contact or role.
+- Coach viewer: this practice's check-in (Toggle), then read-only status (pills for compliance, meta text for payment).
+- Admin viewer: the same rows carry the action that marks them (**Mark paid** pushes Recipe / Mark payment: Paying member · Drop-in paid · Not paying; **Update** opens compliance), then Manage: Role (pushes Recipe / Change role: Member · Coach · Admin), Edit details, Merge duplicate, Remove (opens Confirm).
 | Code id | Shell | Body |
 |---|---|---|
 | assign, sheetCoaches, pqCoaches (coaches + head coach in ONE list: People · Coaches, Recipe / Assign coaches) | Sheet | People · Coaches |

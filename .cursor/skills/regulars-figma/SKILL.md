@@ -69,6 +69,9 @@ The v3 library lives in its own file: Primitives → Color (Dark/Light) → Layo
 - **Surface ladder:** bg → default (containers) → raised (items inside). Check every new container against what sits in it.
 - **Stress-test content:** longest real names, 10:30 PM, 4-digit counts. Fix overflow with a content rule before shrinking type.
 
+- **Text names:** setting `characters` after `name` renames a TEXT node to its content. Set `characters` first, then `name`, or `findOne(n => n.name === 'Text')` returns null later.
+- **Instance swap into a fixed slot scales the swapped component** (a 20 icon in a 48 Leading slot renders at 48 with thin strokes). Wrap it in a slot component (Slot/Icon) at the size you want.
+
 ## Check against the component (every screen, every time)
 
 The same thing looks the same everywhere because it *is* the component. Eli caught avatar stacks that were restyled inside Attendance (outside 2px rings, overlap that clipped initials, dashed rings drawn by hand), so the hero looked different from every other avatar in the app.

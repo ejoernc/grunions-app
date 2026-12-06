@@ -98,6 +98,7 @@ Structure lives in **bones**, look lives in **tokens**. Change a bone or a token
 - **Top bar:** Large on top-level pages (caps eyebrow = place, Display/M title, optional primary + for roles that can create; no border). Compact on every page below (‹ + the page you go back to, optional ⋯). Task for create/edit (✕ + task name + Save, disabled until valid).
 
 ## Same component, same treatment
+- **List row leading icons** use **Slot/Icon** (32 circle, the Avatar placeholder fill, 20 icon), never a bare icon in the 48 slot: a bare icon scales up and its stroke thins. Icon rows line up with avatar rows.
 Every repeated piece renders from its component with no local restyling, in Figma (`regulars-figma` "Check against the component") and in code (`components.py`: pass a variant argument; never add classes or inline styles on a page to restyle a component). Avatar stacks (Attendance): Avatar XS, side by side with a gap of 4, no overlap. Going = solid (`Ring=None`); Interested = dashed (`Ring=Interested`).
 
 ## Event page (Figma A1 · Event page)
@@ -107,5 +108,5 @@ Every repeated piece renders from its component with no local restyling, in Figm
   - **Going:** everyone going, in full — no "See all", no row limit. List rows with the credential split (avatar left, coins right). Coaches/admins get a Primary **Check in · N of M here** button at the top; members don't. Lineups list Going, then Interested.
   - **Coaches:** coaches/admins see **Coach tools** first (Check in · Practice plan · Assign coaches), then everyone coaching (head coach labeled). Members see only who's coaching. Coach tools never sit above the tabs.
   - **Rides:** Your ride (who's driving you, pickup time/place, Change) → Drivers with seats left (meta "2 of 3") → people Asking for a ride (drivers can Offer) → Ask for a ride · Offer seats.
-  - **Chat:** a practice picker row (calendar icon, "Tue Dec 8 · Tuesday practice") opens the Schedule-day calendar so you can read another practice's chat → latest messages → Message the practice.
+  - **Chat:** the practice chat itself, in the tab. On top, the date selector: month ▾ (opens the month sheet) with ‹ › and a **Week strip** whose dots are practices; the selected day is the practice whose chat you're reading (today stays an outline). Then a caps day label, **Chat message** rows (Them: Avatar XS + name/time + surface/raised bubble; Me: right-aligned lime bubble) and the **Chat composer** (pill field + Primary send).
 - **Tablet/desktop:** not yet rebuilt for tabs (NEEDS DESIGN). From a schedule, a card opens Event details in the side panel first; "Open event" lands on this page.

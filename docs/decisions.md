@@ -20,6 +20,9 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ---
 
+### D-028 · Tapping a person (Dec 5, 2026)
+Tapping anyone opens a Profile sheet (side panel on tablet/desktop) whose content depends on the viewer: members get Report · Block; coaches get this practice's check-in and read-only status; admins also mark payment and compliance from the status rows and manage role, details, merge and remove. "Message <name>" is always the footer primary. Leading icons in rows use Slot/Icon (32).
+
 ## Open — needs Eli
 
 ### Q-003 · Me tabs
@@ -158,4 +161,4 @@ The place beyond your own teams (other clubs, open events, pickup sessions, the 
 The crest menu lists **Leagues** and **Competitions** (tournaments, meets) as separate sections (Eli, Dec 5): ones hosted on Regulars that you're registered and paid for (Playing / Registered). Competitions not hosted on Regulars never appear. Competition crests are rounded squares. "Find or join a team" is removed from the crest menu (it lives in Explore); Saved stays. Eli, Dec 5. New icon: standings.
 
 ### D-027 · Event page (Dec 5, 2026)
-The event page follows one order for every event (see v3-patterns "Event page"): hero (no ↗, no RSVP) → your answer → notes (only if present) → getting there → tabs Going · Coaches · Rides · Chat. No numbers strip. Going is undone only here: tap the selected Going again. Lineup pages offer Interested · Going · Pass. Going lists everyone going with a Check in button for coaches/admins; coach tools live in the Coaches tab; Chat has a practice picker to read other practices' chats. From a schedule, cards open Event details in the side panel before the full page.
+The event page follows one order for every event (see v3-patterns "Event page"): hero (no ↗, no RSVP) → your answer → notes (only if present) → getting there → tabs Going · Coaches · Rides · Chat. No numbers strip. Going is undone only here: tap the selected Going again. Lineup pages offer Interested · Going · Pass. Going lists everyone going with a Check in button for coaches/admins; coach tools live in the Coaches tab; Chat shows the practice chat in the tab, with a Week strip date selector (dots = practices) to read another practice's chat. From a schedule, cards open Event details in the side panel before the full page.
