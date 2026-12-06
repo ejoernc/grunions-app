@@ -41,9 +41,9 @@ Bodies: Calendar (Schedule day · Form day · Month · Year · Range · Multi) �
 
 ## People
 
-**Tapping a person** (Going, Coaches, Rides, chat, roster) opens **Recipe / Person · Teammate / Coach / Admin / Outside team** = Sheet (no footer) + **Body / Person** (`Viewer=`), built from Regulars 2.0 / Person profile. Code ids: `personMenu` (member + staff branches), `roleSheet`, member status drawer (`/members/<id>/status`), `editDetails`, `mergeSheet`, `removeSheet`.
+**Tapping a person** (Going, Coaches, Rides, chat, roster) opens **Recipe / Person · Teammate / Coach / Admin / Outside team** = Sheet (no footer; right side panel on tablet/desktop) + **Body / Person** (`Viewer=`), built from Regulars 2.0 / Person profile. Code ids: `personMenu` (member + staff branches), `roleSheet`, member status drawer (`/members/<id>/status`), `editDetails`, `mergeSheet`, `removeSheet`.
 - Teammate: identity (pronouns, sports, since, teams), **Message · Ask for a ride**, Practices · Month · Events, About + sport chips, Teams in common · Going together · Drives to practice.
-- Coach / Admin add **Coaches & admins only**: Checked in for the event in view (Toggle — this is how staff mark attendance from a profile), Cleared to practice (status pill), Paying member, Attendance, Trial, Staff notes.
-- Admin also: Paying member **Change** → Recipe / Mark payment (Paying member · Drop-in paid · Not paying); Emergency contact; **Manage member** → Menu (Role → Recipe / Change role, Edit details, Merge duplicate, Remove → Confirm).
+- Coach / Admin add **Coaches & admins only**: Cleared to practice (status pill), Paying member, Attendance, Trial, Staff notes. **Coaches only:** Checked in for the event in view (Toggle) — only coaches check people in. Paying member is read-only for coaches.
+- Admin also (only admins mark payment): Paying member **Change** → Recipe / Mark payment (Paying member · Drop-in paid · Not paying); Emergency contact; **Manage member** → Menu (Role → Recipe / Change role, Edit details, Merge duplicate, Remove → Confirm).
 - Outside team (shares a network, not a team): no stats or together rows; Message disabled with "Jane only takes messages from teammates." when they've turned that off.
 

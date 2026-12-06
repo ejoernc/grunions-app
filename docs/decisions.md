@@ -22,9 +22,7 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ## Open — needs Eli
 
-- **Q-006 · Profile: sheet or screen?** 2.0 pushes a full Person profile screen; I built it as a sheet / side panel so you stay on the event. Keep the sheet, or sheet for a quick look plus "View full profile" for the screen?
 
-- **Q-005 · Coaches, payment and check-in.** Can coaches mark someone paid (drop-in at the pool), or only admins? Built: admins only; coaches see “Not paid”. Can members check themselves in from Going? Built: coaches/admins only.
 
 ### Q-003 · Me tabs
 - **Context:** Navigation (08). Regulars 2.0 disagrees with itself: the Nav 3.0 component says Me = Calendar · Chat · Profile; an older note on its Navigation page says Settings · Calendar · Lineup.
@@ -169,3 +167,6 @@ Tapping anyone opens the Profile sheet (side panel on tablet/desktop) with the R
 
 ### D-029 · Credential coins show rolled-up status (Dec 5, 2026)
 In list rows the avatar has no ring and the Regulars member badge is gone. Each sport coin is colored by that sport's rolled-up status, worst item wins: red if not paying (no membership, no paid drop-in) or the governing-body membership (e.g. USA Water Polo) is expired or missing, or the waiver is missing; yellow if anything expires within 30 days; green when all current. Replaces the D-017 avatar ring. The subtitle states the reason in words.
+
+### D-030 · Roles on the event page (Dec 5, 2026)
+Answers Q-005 and Q-006. Sheets (the profile included) become right side panels on tablet and desktop; the profile stays a sheet. Only admins mark payment (coaches see it read-only). Only coaches check people in: the Going tab's Check in button, the profile's Checked in toggle and the coach tools are for coaches, not admins who aren't coaching. Members only see who's coaching and the head coach. Lineup events have no coaches for now: tabs are Going · Rides · Chat. Coach lineup picking is parked.
