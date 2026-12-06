@@ -17,6 +17,7 @@ When you build any of these in code, add it to `components.py` under the Figma c
 One element instead of 4–6 chips. Depth: Inline → Expanded (in place or popover) → sheet → profile page.
 - **Inline:** avatar in a 2px ring, up to 2 sport coins (−2px overlap, left on top), "+N", member badge.
 - **Ring:** the clearance of the sport of the event in view only. No event in view (Home, roster browse, search) = no ring. Never a roll-up across sports (D-017).
+- **In list rows (who's going, people):** split it. Left = avatar with the ring (`Show sports` off); right = sport coins + member badge (`Show avatar` off). Identity left, credentials right; never coins between the avatar and the name.
 - **Expanded:** name + role, Member pill, one row per sport: coin, "Sport · governing body", clearance spelled out in its status color ("Cleared · Aug 2027", "Expires in 12 days", "Not cleared"). In an event context, the event's sport row comes first. Meaning never relies on ring color alone.
 
 ## Attendance (who's coming)
