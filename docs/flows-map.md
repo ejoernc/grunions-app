@@ -50,3 +50,40 @@ Source of the screen list: **Figma `za2gIOHLfOZyYCWqp6rc4Z` (Regulars flows)**, 
 
 1. A3 Schedule (every member lands here) → 2. A1 gaps (gate, past, edit) → 3. A6 Me → 4. A5 Chat → 5. A4 Lineup → 6. A7 Check-in → 7. A8 Create → 8. A9 Manage → 9. A10 Access → 10. A11 Competitions.
 For each: list its screens from this map, pull the capture to see what the code shows, rebuild from v3 components and existing 07 recipes, add role/member states as variants, then phone → tablet → desktop, audit, and update this table.
+
+## Inventory · Chat (area audit, Dec 6)
+
+Sources: `/chat` (app.py 3786), `T["chat"]`, `T["poll_*"]`, `T["chat_polls"]` (ui.py), `team_chat_html`, `personal_chat_html`, `practice_picker_html`, `practice_switcher`, `_thread_bar` + `_actions_bundle`, `requests_list_html`, `_request_*`, `pickPeople` / `newChat` / `channelSheet` (app.py 3264–3337), `/chat/channels`, `/chat/info`, `/chat/person`, `components.poll_card` / `poll_bar`; flows captures `*/chat/*`; 2.0 page 23.
+
+| Feature | Lives in | Who | States | v3 | Built |
+|---|---|---|---|---|---|
+| Chat list: Personal messages row, Practice chat, team channels (#everyone + channels, Following / Leave), Past practices · N, Ask the club, Your requests | `team_chat_html`, `/chat?view=list` | all | unread, muted, pinned, no practice chat | Chat row, List row, Event tile, Badge | ✓ (no muted/pinned/past) |
+| Personal (Me › Chat): Direct list, Board room (board only), "No direct messages yet" | `personal_chat_html` | all; board room = board | empty | Chat row | ✗ |
+| + New chat sheet: New message · New group · New channel (staff) | `newChat` | all; channel = staff | — | Recipe / New chat (Menu) | ✗ |
+| Pick people: search, Recent, Next · N, group name | `pickPeople` | all | empty search | Body / People Pick + Input | ✗ (recipe) |
+| New channel: name, everyone/by sport/by role/pick people, who can post, members can leave, auto-add/remove | `channelSheet`, `/chat/channels` | coaches & admins | — | Recipe / New channel (Body / Form) | ✗ |
+| Channels page: Create channel, list, "#everyone is always here" | `/chat/channels` | staff | — | screen | ✗ |
+| Chat header + ⋯ chat actions: Channel info, Edit channel, Mute (1 h / 8 h / until tomorrow / until I turn it on), Pin to top, Mark as read, Polls, Leave, Delete channel (typed name), DM: View profile, Block, Delete chat | `_thread_bar`, `_actions_bundle` | by channel type & role | muted | Top bar Type=Chat + Recipe / Chat actions, Mute, Delete channel | header ✓, sheets ✗ |
+| Practice chat switcher: Tonight · date, Up next, Earlier, Jump/Back to tonight, Cancelled, search | `practice_switcher`, `practice_picker_html` | all | cancelled, read-only after it ends | Week strip (A1/A2) + Practice chats screen | partial |
+| Messages: day divider, system line, theirs/mine, reactions, seen by | `T["chat"]` | all | — | Chat message, Chat divider | ✓ |
+| Photo message (up to 10, JPG/PNG/HEIC), save photo | `T["chat"]` | all | — | Chat message Content=Photo | ✗ |
+| Load earlier messages | `#earlier` | all | — | Button Ghost | ✗ |
+| Read-only: "this practice ended" | `chat_locked` | all | locked | Chat composer State=Locked | ✗ |
+| Composer: + attach (empty) ↔ Send (typing) | `#attach` | all | empty, typing, locked | Chat composer State | ✗ |
+| Reply bar (quote who + text, ✕) | `#quoteBar` | all | — | Chat composer State=Reply | ✗ |
+| Edit bar ("Editing", ✕) | `#editBar` | own msgs | — | Chat composer State=Edit | ✗ |
+| Attach sheet (phone): "Add to chat · A photo or a poll": Take photo, Choose photos, Poll, Cancel | `#attachSheet` | all; Poll if `polls_enabled` | — | Attach tile + Recipe / Add to chat | ✗ |
+| Attach (desktop): drop zone "Drop an image here", Choose from computer, New poll, count | `#attachSheet` wide, `#dropveil` | all | dragging, n images | Recipe / Add to chat · Desktop | ✗ |
+| Poll attached preview above composer (edit ✎ / remove ✕) | `#pollAttach` | author | — | Chat composer State=Poll attached + Poll card | ✗ |
+| Poll card in chat (kicker "POLL · N VOTED · ENDS …", title, lime bars + counts) | `poll_card` compact | all | open, closed, anonymous | Poll card | ✗ |
+| Sticky poll bar: unanswered "NEW POLL · ENDS … · title · Vote"; answered: leader % + Results | `poll_bar`, `#pollSticky` | all | unanswered, answered | Poll bar | ✗ |
+| New poll: title, questions (single/multiple), options (add/remove), settings (anonymous, let people add options), ends (optional), Preview poll | `T["poll_new"]`, `/polls/new` | all where enabled | errors | screen | ✗ |
+| Poll page: questions, choices, "Counts as your answer", Vote / Change vote, Results, End poll now, Edit poll | `T["poll_page"]`, `/polls/<id>` | all; end/edit = author/staff | voted, closed | screen | ✗ |
+| Edit poll | `T["poll_edit"]` | author | — | screen | ✗ |
+| Polls list: Open · Closed, empty "No polls yet. Start one from the + in the chat." | `T["chat_polls"]`, `/chat/polls` | all | empty | screen | ✗ |
+| Message actions: reactions + more emoji, Reply, Copy text / Save photo, Report, Edit, Delete (confirm), Seen by | `#actSheet` | theirs / mine, text / photo | — | Recipe / Message actions | ✓ text (photo ✗, delete confirm ✗) |
+| Who reacted | `#whoSheet` | all | — | Recipe / Who reacted (Body / People Seen) | ✗ |
+| Seen by | `#seenSheet` | own msgs | — | Recipe / Seen by | ✓ |
+| Requests: list (To coaches / To the board), New request sheet (to, which coaches, subject, message), thread head (status: waiting / replied / resolved), Resolve / Reopen / Assign | `requests_list_html`, `_request_*` | member asks; staff assign/resolve | open, resolved | screens + Recipe / New request | ✗ |
+| Coaches channel / board room | `ch=coaches`, `board` | coaches+/board; admin lite refused | forbidden | refusal pattern | ✗ |
+| Icons: camera, image, reply, copy, flag, trash, bell, pin, mute | `_NAV3_GLYPHS` | — | — | 03 Icons | ✗ |
