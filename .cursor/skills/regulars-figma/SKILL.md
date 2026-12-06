@@ -81,6 +81,12 @@ The v3 library lives in its own file: Primitives → Color (Dark/Light) → Layo
 - The Regulars 2.0 workflow pages (`X1hA7Tpq3qoRN9fKMPEw3R`, 12 Member / 13 Coach / 14 Admin) give the **journey order**; A2 · Member flow follows them and points at the area pages.
 - Before designing a body, sheet or component, search both files for it (read-only `use_figma`). If neither has it, it's a new feature: NEEDS DECISION.
 
+## Icon color follows its label — check every variant
+
+An icon is always the color of the text it sits with, **in every variant**: on a lime or tone fill that means `text/on-color` (ink); on a dark surface `text/primary`. An icon inside its own filled indicator (round action button, active nav pill) takes whichever of `text/on-color` / `text/primary` contrasts most with that fill. Eli caught a paper icon on the lime Brand Callout because only the default variant had been checked.
+- When you recolor icons in a component, scope it to the icon that belongs to the label, not every icon in the variant (recoloring all Callout icons turned the ↗ the same color as its circle).
+- After any change to a component with Tone/State variants, run the contrast scan: every `Icon/*` instance in every variant vs the nearest solid fill behind it must be ≥ 3:1; fix to the label color, or to on-color/primary inside a filled indicator. Report anything left.
+
 ## Check against the component (every screen, every time)
 
 The same thing looks the same everywhere because it *is* the component. Eli caught avatar stacks that were restyled inside Attendance (outside 2px rings, overlap that clipped initials, dashed rings drawn by hand), so the hero looked different from every other avatar in the app.
