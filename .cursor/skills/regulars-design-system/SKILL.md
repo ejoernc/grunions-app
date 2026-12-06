@@ -7,6 +7,8 @@ description: Use when changing Regulars (Grunions) UI code. Tokens, components, 
 
 `AGENTS.md` wins wherever this file disagrees. Decisions live in `docs/decisions.md`. For a new feature or screen, start with `.cursor/skills/regulars-feature-pipeline`.
 
+**v3 patterns:** before building a credential, attendance strip, RSVP buttons, event card, event or stat tile, week strip, or meter, read `v3-patterns.md` in this folder. It holds the approved behavior, data mapping, and content rules (D-015 to D-019). Where it conflicts with an older line below (for example RSVP "Not going"), `v3-patterns.md` wins.
+
 **Start with `components.py`.** Screens are composed from its functions (Jinja `rg_*`), listed in `docs/components.md`. If nothing fits, add a component first; don't hand-write card or row markup on a page.
 
 Flask, Jinja, and vanilla CSS. Do not add React, Tailwind, or shadcn code.

@@ -39,6 +39,35 @@ Existing screen (if any) → 2.0 in four sizes: Galaxy Z Fold cover 476, phone 3
 - Old screens are marked `SUPERSEDED → BUILD xx.xx INSTEAD`, not deleted.
 - Update the 12–14 Workflow page and 15 Map when a journey changes.
 
+## File layout (every page, every file)
+
+Follow `layout.md` in this folder: black canvas, one `Page · <name>` auto-layout frame per page, page header, titled sections, every component inside a section's Content row, no hand positioning, no duplicates. In Claude Code the hook `.claude/hooks/figma_layout_reminder.py` re-injects these rules after every Figma write. Run the layout audit in `layout.md` before handing off.
+
+## Building library components (Design System file `UawfbpdpVhsGuLY9yUlVsg`)
+
+The v3 library lives in its own file: Primitives → Color (Dark/Light) → Layout/Typography (size classes), components on 04 Controls, 05 Building blocks, 06 · Regulars. Approved patterns are summarized in `.cursor/skills/regulars-design-system/v3-patterns.md`. Plugin API lessons learned the hard way:
+
+- **Text properties on variant sets:** a TEXT property shared by every variant overwrites all variants' text with one value. Give per-variant labels their own text (no shared property), or set the text after binding and accept one default.
+- **Cloning a variant drops `componentPropertyReferences`.** After `clone()`, relink every text/visibility reference, then check with an instance.
+- **Setting `letterSpacing` (or other type props) after `textStyleId` detaches the style.** Use the style as-is, or reattach with `setTextStyleIdAsync`.
+- **Bound paints need a real fallback color.** `setBoundVariableForPaint` on a black placeholder can render black in screenshots; pass the resolved value as the paint's color.
+- **Instances go stale.** After restructuring a main component (moving children, changing sizing), existing instances can keep old overrides and overlap. Recreate them from the main component (keep their TEXT/BOOLEAN props and nested swaps) and compare child geometry with the main.
+- **Hug, don't fix.** Swappable components hug both axes with padding + a `minHeight` token; `strokesIncludedInLayout = false` everywhere. Empty spacer frames default to 100px tall: use `SPACE_BETWEEN` or `layoutGrow` instead.
+- **Space-between with auto height gives zero gaps.** Use `MIN` alignment + `itemSpacing` from the spacing tokens, and `layoutGrow = 1` on the group that should absorb extra height.
+- **`maxWidth` can't be overridden in instances or bound on text;** boolean variables take no `scopes`.
+- **Contrast is measured, not eyeballed.** For text over photos/glass, compute worst case (white and black photo, both modes) before choosing tokens.
+- **Swapping a property-bound instance changes the property default for every variant.** Set per-variant content after, or keep one default and vary it in recipes.
+- **Component props can't drive nested instance props.** Expose the nested instance (`isExposedInstance`) so its props surface on the parent (how Option row wraps `_Row`).
+- **Bones first:** structure in private `_` components, presets and shells built from their instances, recipes as components wrapping a configured shell. Never draw a sheet from scratch.
+- **Anchor bottom sheets in screen mockups** with a bottom-aligned auto-layout screen (page content and backdrop absolute), so the sheet stays on the bottom edge when its content changes height.
+- **Icons are single-color and single-vector.** Every Icon/* main is ONE vector (flatten multi-path icons), so a color override always covers the whole glyph. When recoloring an instance, set every vector. An icon takes its label's color variable. Audit: no icon instance with more than one stroke variable, and icon stroke = sibling label fill.
+- **A failed `use_figma` call rolls back completely.** Nothing is half-made; fix and rerun the whole script.
+- **Find frames by type when names repeat** (a section heading TEXT and its FRAME can share a name): `findOne(n => n.type === 'FRAME' && n.name === ...)`.
+- **Append before sizing:** set `layoutSizingHorizontal = 'FILL'` only after the node is inside an auto-layout parent.
+- **Slots = INSTANCE_SWAP.** For shells (Overlay), put one instance named Content in each variant and bind it to an INSTANCE_SWAP property with preferredValues listing the allowed contents.
+- **Surface ladder:** bg → default (containers) → raised (items inside). Check every new container against what sits in it.
+- **Stress-test content:** longest real names, 10:30 PM, 4-digit counts. Fix overflow with a content rule before shrinking type.
+
 ## Audit before handing to Eli
 
-Run a `use_figma` read-only check on the frames you made or changed and report: fills/strokes/text not bound to a variable, text not using a 01 style, detached or non-library instances, and frames missing a size or theme. Fix what's yours; list the rest.
+Run a `use_figma` read-only check on the frames you made or changed and report: multicolored icons or icons that don't match their label, fills/strokes/text not bound to a variable, text not using a 01 style, detached or non-library instances, and frames missing a size or theme. Fix what's yours; list the rest.

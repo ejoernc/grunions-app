@@ -86,3 +86,52 @@ Next major feature. Any club can host; any sport with simple scoring. Build the 
 
 ### D-014 · Guardrails (Dec 5, 2026)
 Agents follow this file, Figma and `AGENTS.md` instead of their own design taste. Hooks in `.cursor/hooks.json` enforce colors, protected files and data safety; `scripts/check_design.py` runs on every pull request. See `docs/guardrails.md`.
+
+### D-015 · Design System v2 foundations (Dec 5, 2026)
+Eli approved the v2 foundations in the **Regulars Design System** Figma library (`UawfbpdpVhsGuLY9yUlVsg`, page 01 · Foundations). From now on it's the source for tokens. The Regulars 2.0 file stays the reference for existing screens until the app file is rebuilt.
+1. **Window size classes, not devices:** Compact < 600 · Medium 600–839 · Expanded 840–1199 · Large ≥ 1200. Navigation: bottom bar → rail (96) → sidebar (260). List-detail (list pane 360) from Expanded up. These replace the 768 / 1280 breakpoints.
+2. **Two text weights:** Plus Jakarta Sans Medium (500) and Bold (700); Space Grotesk Bold (700). No SemiBold.
+3. **16 text styles** on one ladder (12 · 14 · 16 · 18 · 20 · 24 · 32 · 40 · 56 · 80 · 120), line heights on the 4-pt grid. Display sizes step up one rung at Expanded and Large (phones get 80/56/40/32); 32 and below never change. Body is 16. Display text containers never clip descenders.
+4. **Corners:** sm 8 · md 12 · lg 20 · xl 32 · full, nested (inner = outer − padding). Chips are pills.
+5. **Spacing:** 4 · 8 · 12 · 16 · 24 · 32 · 48 · 64 · 96 only.
+6. **Controls:** 32 / 40 / 48 heights with a 44 minimum hit area; chip 32, avatar 48, nav item 48.
+7. **Accessibility:** every text token ≥ 4.5:1 and every icon/control border ≥ 3:1 on every surface, dark and light. Text on any colored fill is ink. Each tone has a `/text` variant (deeper shade in light mode) for colored text.
+8. **Motion and layers:** 5 durations (0 · 150 · 250 · 400 · 700), 4 easings, 7 layers (0–60), one shadow (Overlay).
+Visual direction: **Volt** (D-016).
+
+### D-016 · Visual direction: Volt (Dec 5, 2026)
+Eli compared three directions (Volt, Signal, Lane) and chose **Volt**: near-black and paper neutrals, acid lime `#C8FF3C` brand, Space Grotesk display over Plus Jakarta Sans text. Brand color lives in its own primitives (`color/brand/*`), so a future rebrand is a primitive change, not a redraw. Known overlap kept from 2.0: brand lime is also the Cleared status color, so status always pairs color with a label.
+
+### D-017 · Credential and tile rules (Dec 5, 2026)
+- **Team coins:** each team picks its own tone for its coin. The 2-letter sport code is text, so a coin never relies on color.
+- **Clearance ring:** the ring on a person's credential shows clearance for the sport of the event in view only, never a roll-up across sports. With no event in view (Home, roster browse, search), there is no ring (`Status=None`); Eli: "A is fine for now" (was Q-001). Per-sport clearance is spelled out at the Expanded level.
+- **Brand tile:** at most one Brand (lime) tile per view, so lime keeps its weight.
+
+### D-018 · v3 shape language (Dec 5, 2026)
+Eli approved the v3 push from his Cosmos board: pill (full-radius) buttons and segmented controls; a round 32px ↗ action as the "open the next layer" affordance on tiles, callouts and cards; and glass (background blur 24) for controls that float over imagery or color.
+
+### D-019 · RSVP on the event card (Dec 5, 2026)
+Eli wants answers surfaced on the card, not behind a tap into the event.
+- **Labels:** Going · Pass on scheduled events (practice, game, scrimmage); Interested · Going on lineup event cards (no Pass on the card; Eli, Dec 5). "Pass" replaces "Not going" (shorter); its accessible name is "Pass, not going". "Waitlist" replaces Going when an event is full.
+- **Icons, always shown:** Going ✓ (check), Pass ✕ (close), Interested ✋ raised hand ("put me in"). The hand is a new glyph: add `hand` to `ui._NAV3_GLYPHS` when this ships.
+- **Data:** no schema change; writes `lineup_rsvps.state` (interested · going · notgoing · waitlist).
+- **Answer behavior (Eli, Dec 5):** Tap **Going** → the buttons are replaced by "✓ You're going" (no buttons on the card); to undo, open the event and tap Going there to deselect. Tap **Interested** or **Pass** → that answer stays highlighted and **Going** stays available on the card; tapping the highlighted answer again clears it. Square tiles show the going count only (tap opens the event); wide tiles show Going · Pass.
+
+### D-020 · Overlay system, surface ladder, selection rule (Dec 5, 2026)
+Eli asked for a componentized overlay system ("bones") where content plugs into sheets and sheets become right-side panels on tablet and desktop. Claude made the calls as the designer, per Eli's direction:
+- **Shells:** bottom sheet on phones; side panel on the right on tablet (400) and desktop (440), full height, page stays usable; centered dialog only for Confirm; ⋯ menus are a sheet on phones and a small popover at the button on bigger screens; toast for quiet confirmation.
+- **Bones → shells → bodies → recipes.** Structure in private bones (`_Header`, `_Footer`, `_Row`, `_Handle`), look in tokens. Every real sheet is a recipe: shell + body + text. Map: `.cursor/skills/regulars-design-system/overlay-map.md`.
+- **Push, don't stack.** One overlay at a time; pickers push into the same shell. Root view secondary = Cancel, pushed view = Back (Eli, Dec 5).
+- **Calendar:** separate Month and Year controls; Schedule day (practice dots, legend, past disabled) vs Form day (no dots, everything selectable) — Eli, Dec 5.
+- **Surface ladder:** page `surface/bg` → containers `surface/default` → items inside `surface/raised`.
+- **Selection rule:** rows select with a lime ring; pills and day cells with a lime fill; today is an outline.
+
+### D-021 · Going payment sheet (Dec 5, 2026)
+Shown only to people not marked paid. Choices: **Become a member** ($45/mo, finish on Club Assistant) or **Drop-in** (the club's drop-in fee via its payment link). No "I've already registered" option: paid members never see the sheet. The pick is recorded; the board tracks payment. The primary button follows the choice. (Eli, Dec 5; supersedes "drop-in hidden for now".)
+
+### D-022 · Sheet states and completed body blocks (Dec 5, 2026)
+Every sheet can show Loading, Empty, Error, Success, Keyboard-open and Typed confirm (overlay-map.md). Built bodies: Form (picker fields push), Stepper row (wraps the one Stepper control), Upload, Place (club pools first, verified ✓), Map, Team color (graphite excluded), Code, Calendar Range (away dates) and Multi (skip dates). Coaches and head coach are one list. One Toast (05) and one Stepper control (04): duplicates removed.
+
+### D-023 · Team colors (Dec 5, 2026)
+Teams can pick any tone **except lime** (brand, Selected and Cleared) **and graphite** (Cancelled). Eli, Dec 5 (was Q-002).
+Eli also approved a design-check rule flagging new hand-written `<dialog>` markup outside `components.py` (existing ~115 recorded as accepted debt). Pending: `scripts/check_design.py` and the baseline are protected files, so Eli applies that change.
