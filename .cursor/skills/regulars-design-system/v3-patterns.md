@@ -71,3 +71,15 @@ Rows select with a **lime ring** (and a lime radio/checkbox/check). Pills and da
 - **Time picker:** View=List (15-min steps from start, duration as meta, "Custom time…" last) and View=Custom (hour/minute Time fields, AM/PM = Segmented control, any minute, "720p" typing on desktop, end before start = inline error).
 - **Select list:** Single (radio rows, Done) or Multi (checkbox rows, Cancel + "Save · N selected"). More than 7 options: scroll + a search field under the header.
 - Months and parts of month use the existing **Chip**; time/list rows use **Option row**. Don't add new pill or row components for pickers.
+
+## Overlay system: bones → shells → bodies → recipes (supersedes "One shell, Overlay" above)
+Structure lives in **bones**, look lives in **tokens**. Change a bone or a token and every sheet updates.
+- **Bones** (private, `_` prefix): `_Handle` (bottom sheet grabber), `_Header` (Back · eyebrow/title/subtitle · Action · Close), `_Footer` (Secondary hugs · Primary fills · optional helper; Tone Default/Destructive), `_Row` (Leading slot · title/subtitle · meta · Trailing slot; Selected = lime ring), `_Check`.
+- **Presets of bones:** Option row = `_Row` with radio/checkbox/check; Menu item; person rows = `_Row` with avatar or Credential leading.
+- **Shells:** `Sheet` with Presentation = Bottom sheet (Compact, 390, grabber, backdrop) · Side panel (Medium 400 / Expanded 440, floating 12 from the right, full height, footer pinned, no backdrop, page stays usable) · Dialog (360, centered, backdrop, Confirm only). `Menu` = sheet on Compact, 256 popover at the ⋯ on Medium+. `Toast` = inverse pill, one line, optional Undo/Retry, 4 s.
+- **Bodies** (no padding, fill the shell): Calendar (Schedule day · Form day · Month · Year), Time (List · Custom), Options (Single · Multi), Field (Single · Multi line), People, Payment, Document, Summary, Message.
+- **Recipes** = shell + body + header/footer text, one component per real sheet (Going · Membership, Waiver, Pick date, Assign coaches, Notes, Cancel practice, Event details). The full code-to-recipe map is `overlay-map.md`.
+- **Push, don't stack:** a field inside a shell pushes its picker into the same shell. Root view footer secondary = **Cancel** (closes); pushed view = **Back** (returns). No inline "← Back" links. A pushed view with no footer shows Back in the header.
+- **Calendar:** Month ▾ and Year ▾ are separate controls (Year pages a decade). Schedule day shows practice dots + legend and disables past days; Form day has no dots, no legend, every day selectable (birthdays, deadlines).
+- **Input:** `Lines=Multi` is the text area (min 112, grows to 6 lines then scrolls).
+- **In code:** one `components.sheet(...)` renders the shell; the presentation is CSS by size class, not separate markup. Don't write a new `<dialog>` by hand.

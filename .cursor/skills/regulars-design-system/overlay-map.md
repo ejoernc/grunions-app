@@ -1,0 +1,71 @@
+# Overlay map: every sheet, panel, menu and dialog in the app
+
+Figma: Regulars Design System › **07 · Overlays & pickers**. System rules are in `v3-patterns.md` (Overlay system). Use this map when you touch any `<dialog>` in the code: rebuild it as **shell + body block + header/footer text**, never as new markup.
+
+Shells: **Sheet** (Compact = Bottom sheet · Medium = Side panel 400 · Expanded/Large = Side panel 440 · Dialog only for Confirm), **Menu** (Compact = sheet · Medium+ = popover 256 at the ⋯), **Toast**.
+Bodies: Calendar · Time · Options · Field · People · Payment · Document · Summary · Message. ⚑ = body block not built yet (NEEDS DESIGN before building that sheet).
+
+## Gates on an action (open on Going / Join / Check in)
+| Code id | Moment | Shell | Body | Recipe |
+|---|---|---|---|---|
+| goingMemSheet | Going, not a paying member | Sheet | Payment | Recipe / Going · Membership |
+| trialDialog | Going on water polo without USAWP (trial pledge) | Sheet | Document (agree) | Recipe / Waiver pattern |
+| docRead | Required club document not accepted | Sheet | Document | Recipe / Waiver |
+| (USAWP prompt) | Going on water polo without a number | Sheet | Field | Notes pattern, title “Your USAWP number” |
+| (waitlist) | Going when full | — | — | RSVP pill reads “Waitlist”; Toast “You’re on the waitlist” |
+| ckSheet | Check in (here today as…) | Sheet | Options (radio) | Pick pattern |
+
+## Pickers
+| Code id | Shell | Body |
+|---|---|---|
+| calPop, sheetDate | Sheet | Calendar · Schedule day |
+| (birthday, deadlines, any form date) | Sheet | Calendar · Form day (or typed DOB field) |
+| sheetTime, sheetSocialTime, daySheet | Sheet | Time |
+| sheetFreq, sheetEnds, sheetSport, roleSheet, sexSheet, opensSheet, templateSheet, sheetDivision, pqDivs | Sheet | Options · Single |
+| sheetDays, sheetLevels, pqLevels, tabsSheet | Sheet | Options · Multi |
+| scheduleSheet | Sheet | Calendar → push Time |
+| sheetSkips | Sheet | ⚑ Calendar multi-date |
+| awaySheet | Sheet | ⚑ Calendar range |
+| colorSheet | Sheet | ⚑ Team color |
+
+## Edit one thing
+| Code id | Shell | Body |
+|---|---|---|
+| sheetName, notes, setNotes, plan, message, msgSheet, setVol, emailSheet | Sheet | Field (Single / Multi line) |
+| social, setSocial, sheetSocialPlace, sheetVenue | Sheet | Field + ⚑ Place (verified address) |
+| image, sheetCover, photoDlg, attachSheet (photo) | Sheet | ⚑ Upload |
+| importSheet | Sheet | ⚑ Upload (CSV) |
+| editSheet, editDetails, pqWhen, setReg, bodyAdd, bodySheet, roleAdd, passNew, ps_, paidNew, insSheet, icSetup, requestSheet | Sheet | ⚑ Form (stacked Fields, push pickers) |
+| rideAsk, rideOffer, rbAsk, rbOffer, fxAsk, fxOffer | Sheet | ⚑ Form (area field, seats stepper, toggle) |
+| cfocus, focusSheet, hostedit | Full screen (Compact) / Side panel | ⚑ Form — focus editor |
+
+## People
+| Code id | Shell | Body |
+|---|---|---|
+| assign, sheetCoaches, pqCoaches, pickPeople, newChat, boardSheet, seatSheet | Sheet | People (checkbox; radio for one person) |
+| sheetLead | Sheet | People (radio) |
+| channelSheet | Sheet | Field → push People |
+| mergeSheet | Sheet | People (radio) + Confirm |
+| seenSheet, whoSheet, statusSheet, bouncedSheet, unopenedSheet | Sheet | People (list, Credential leading) — Who’s going pattern |
+
+## Menus (⋯ and Create)
+crestMenu, selfMenu, personMenu, evMore, pqMore, chatActions, actSheet (message actions), createSheet → **Menu**. Destructive items go last after a divider and open a Confirm.
+
+## Confirm (Dialog everywhere)
+cancel, cancelSheet, delete, deleteSheet, removeSheet, sendSheet, sheetSocialAll (“this event / following / all”) → **Sheet · Dialog** + Message (+ Options for scope). Title = the question; primary = the verb (Tone=Destructive when it removes or cancels); secondary = “Keep it”.
+
+## Read / detail
+| Code id | Shell | Body |
+|---|---|---|
+| mapSheet | Sheet | ⚑ Map (pin, Open in Maps) |
+| docEdit, docPublish | Sheet | Document + ⚑ Form |
+| paidSheet, paidHistory, memSheet | Sheet | Summary (+ Options) |
+| embedSheet | Sheet | ⚑ Code (copy) |
+| wx | Sheet | Message (+ action) |
+| (event card on tablet/desktop) | Side panel | Summary + RSVP — Recipe / Event details |
+
+## Rules that keep this honest
+- One shell at a time. A field inside a shell pushes its picker into the same shell; footer secondary becomes **Back** (root view says **Cancel**).
+- Bottom sheet on Compact, side panel on Medium+ (page stays usable, no backdrop), Dialog only for Confirm, Menu popover only for ⋯.
+- Surface ladder: shell `surface/default`, items inside `surface/raised`.
+- When you build a ⚑ body, design it in Figma first (07 · Body blocks), add it here, then code it.

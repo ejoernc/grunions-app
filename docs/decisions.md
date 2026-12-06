@@ -116,3 +116,12 @@ Eli wants answers surfaced on the card, not behind a tap into the event.
 - **Icons, always shown:** Going ✓ (check), Pass ✕ (close), Interested ✋ raised hand ("put me in"). The hand is a new glyph: add `hand` to `ui._NAV3_GLYPHS` when this ships.
 - **Data:** no schema change; writes `lineup_rsvps.state` (interested · going · notgoing · waitlist).
 - **Answer behavior (Eli, Dec 5):** Tap **Going** → the buttons are replaced by "✓ You're going" (no buttons on the card); to undo, open the event and tap Going there to deselect. Tap **Interested** or **Pass** → that answer stays highlighted and **Going** stays available on the card; tapping the highlighted answer again clears it. Square tiles show the going count only (tap opens the event); wide tiles show Going · Pass.
+
+### D-020 · Overlay system, surface ladder, selection rule (Dec 5, 2026)
+Eli asked for a componentized overlay system ("bones") where content plugs into sheets and sheets become right-side panels on tablet and desktop. Claude made the calls as the designer, per Eli's direction:
+- **Shells:** bottom sheet on phones; side panel on the right on tablet (400) and desktop (440), full height, page stays usable; centered dialog only for Confirm; ⋯ menus are a sheet on phones and a small popover at the button on bigger screens; toast for quiet confirmation.
+- **Bones → shells → bodies → recipes.** Structure in private bones (`_Header`, `_Footer`, `_Row`, `_Handle`), look in tokens. Every real sheet is a recipe: shell + body + text. Map: `.cursor/skills/regulars-design-system/overlay-map.md`.
+- **Push, don't stack.** One overlay at a time; pickers push into the same shell. Root view secondary = Cancel, pushed view = Back (Eli, Dec 5).
+- **Calendar:** separate Month and Year controls; Schedule day (practice dots, legend, past disabled) vs Form day (no dots, everything selectable) — Eli, Dec 5.
+- **Surface ladder:** page `surface/bg` → containers `surface/default` → items inside `surface/raised`.
+- **Selection rule:** rows select with a lime ring; pills and day cells with a lime fill; today is an outline.
