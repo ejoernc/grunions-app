@@ -69,6 +69,17 @@ The v3 library lives in its own file: Primitives → Color (Dark/Light) → Layo
 - **Surface ladder:** bg → default (containers) → raised (items inside). Check every new container against what sits in it.
 - **Stress-test content:** longest real names, 10:30 PM, 4-digit counts. Fix overflow with a content rule before shrinking type.
 
+## Check against the component (every screen, every time)
+
+The same thing looks the same everywhere because it *is* the component. Eli caught avatar stacks that were restyled inside Attendance (outside 2px rings, overlap that clipped initials, dashed rings drawn by hand), so the hero looked different from every other avatar in the app.
+
+- **Never restyle an instance locally.** Fills, strokes, stroke weight/align, dash, radius, effects, text style, font size, padding and gap come from the main component. Allowed overrides: text content, instance swaps, boolean/variant props, the icon recolor to its label color, and FILL/HUG sizing.
+- **A new look is a variant, not an override.** Interested avatars are `Avatar · Ring=Interested`, not a dashed stroke painted on an instance. Add the variant (or property) to the component, then pick it.
+- **Before handing off, compare every new or changed screen with its components.** Put each element next to the component it comes from (e.g. hero attendance next to 06 Attendance and 04 Avatar) and run the override audit below. Anything that differs is either fixed or listed with a reason.
+- **Avatar stacks:** faces sit side by side (gap 4), never overlapped. An overlap needs a ring in the color of the surface behind it, and cards sit on every tone and on photos.
+
+Override audit (read-only `use_figma`): for every INSTANCE, read `instance.overrides` and flag `fills, strokes, strokeWeight, strokeAlign, dashPattern, cornerRadius, effects, opacity, fontSize, fontName, textStyleId, itemSpacing, padding*` — skipping icon vector strokes (label recolor) and width/height. Run it on library pages too: an instance inside a main component with a visual override is the worst case, because it spreads to every screen.
+
 ## Audit before handing to Eli
 
-Run a `use_figma` read-only check on the frames you made or changed and report: multicolored icons or icons that don't match their label, fills/strokes/text not bound to a variable, text not using a 01 style, detached or non-library instances, and frames missing a size or theme. Fix what's yours; list the rest.
+Run a `use_figma` read-only check on the frames you made or changed and report: multicolored icons or icons that don't match their label, fills/strokes/text not bound to a variable, text not using a 01 style, detached or non-library instances, instances with local visual overrides (see Check against the component), and frames missing a size or theme. Fix what's yours; list the rest.
