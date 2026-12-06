@@ -22,9 +22,7 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ## Open — needs Eli
 
-_None right now._
 
-<!-- Template:
 ### Q-001 · Short question
 - **Context:** feature / screen, and what's unclear
 - **Options:** A) … B) … C) …
@@ -36,6 +34,15 @@ _None right now._
 ---
 
 ## Decided
+### D-037 · Insurance is asked per sport, at the first Going; the schedule doesn't ask (Dec 6)
+
+Insurance belongs to the sport's governing body (`programs.governing_body`): USA Water Polo for water polo, USMS for swimming, none for some programs. So the schedule never asks for a USAWP number.
+- **Removed from Schedule:** the NOT CLEARED YET banner and the USAWP card (number field and trial link).
+- **Where it happens:** the first time someone taps Going on an event in a sport whose body requires insurance, First Going step 1 asks for that body's number and legal sex (options per body, D-035), with No number yet and the free trial where the body allows it (D-036). A sport with no body skips step 1.
+- **Finish setup** keeps Teams · Account · Your week · Notifications. The separate Notifications callout (`push_card`) goes; the checklist step opens the permission prompt.
+- **Status:** coaches still see per-sport cleared / not cleared on the person and the credential coin (D-029). A member who is cleared for water polo but not swimming is asked again at their first swim Going.
+- Code: drop `.clearbanner` and `rg_usawp_card` from `/home`; `push_card` off the schedule; First Going reads the event's program body. Additive only.
+
 
 Decisions already recorded elsewhere still stand. Don't contradict them:
 
@@ -135,3 +142,42 @@ Every sheet can show Loading, Empty, Error, Success, Keyboard-open and Typed con
 ### D-023 · Team colors (Dec 5, 2026)
 Teams can pick any tone **except lime** (brand, Selected and Cleared) **and graphite** (Cancelled). Eli, Dec 5 (was Q-002).
 Eli also approved a design-check rule flagging new hand-written `<dialog>` markup outside `components.py` (existing ~115 recorded as accepted debt). Pending: `scripts/check_design.py` and the baseline are protected files, so Eli applies that change.
+
+### D-024 · Navigation v3 (Dec 5, 2026)
+Rebuilt Nav 3.0 from Regulars 2.0 in the v3 library (page 08): crest + place tabs; floating glass bar on phones, floating rail on tablets, sidebar with switcher and a Manage group on desktop; crest menu; top bar Large / Compact / Task. Consolidation: 2.0's identical "Team · Coach" and "Team · Admin" bars are one "Team · Staff"; role differences live inside Manage. New icons: Info (About), Person (Profile).
+
+### D-025 · Explore (Dec 5, 2026)
+The place beyond your own teams (other clubs, open events, pickup sessions, the map — the Meetup-style network) is called **Explore**; its crest is a lime **compass** (new icon `compass`). Replaces "Everything" / `//` from Regulars 2.0. Tabs stay Discover · Map · Chat. Eli, Dec 5.
+
+### D-026 · Competitions in the crest menu (Dec 5, 2026)
+The crest menu lists **Leagues** and **Competitions** (tournaments, meets) as separate sections (Eli, Dec 5): ones hosted on Regulars that you're registered and paid for (Playing / Registered). Competitions not hosted on Regulars never appear. Competition crests are rounded squares. "Find or join a team" is removed from the crest menu (it lives in Explore); Saved stays. Eli, Dec 5. New icon: standings.
+
+### D-027 · Event page (Dec 5, 2026)
+The event page follows one order for every event (see v3-patterns "Event page"): hero (no ↗, no RSVP) → your answer → notes (only if present) → getting there → tabs Going · Coaches · Rides · Chat. No numbers strip. Going is undone only here: tap the selected Going again. Lineup pages offer Interested · Going · Pass. Going lists everyone going with a Check in button for coaches/admins; coach tools live in the Coaches tab; Chat shows the practice chat in the tab, with a Week strip date selector (dots = practices) to read another practice's chat. From a schedule, cards open Event details in the side panel before the full page.
+
+### D-028 · Tapping a person (Dec 5, 2026)
+Tapping anyone opens the Profile sheet (side panel on tablet/desktop) with the Regulars 2.0 Person profile content, by viewer: Teammate, Coach, Admin, Outside team. Message and Ask for a ride sit in the body (no footer). Coaches and admins get a "Coaches & admins only" block where they mark check-in for the event in view; admins also change payment and manage the member (role, details, merge, remove). Leading icons in rows use Slot/Icon (32). 2.0 shows the profile as a pushed screen; here it's a sheet, per Eli's request for overlays (Q-006).
+
+### D-029 · Credential coins show rolled-up status (Dec 5, 2026)
+In list rows the avatar has no ring and the Regulars member badge is gone. Each sport coin is colored by that sport's rolled-up status, worst item wins: red if not paying (no membership, no paid drop-in) or the governing-body membership (e.g. USA Water Polo) is expired or missing, or the waiver is missing; yellow only if the USA Water Polo / NGB insurance membership expires within 30 days (payment is never yellow: paid = green, not paid = red); green when all current. Replaces the D-017 avatar ring. The subtitle states the reason in words.
+
+### D-030 · Roles on the event page (Dec 5, 2026)
+Answers Q-005 and Q-006. Sheets (the profile included) become right side panels on tablet and desktop; the profile stays a sheet. Only admins mark payment (coaches see it read-only). Only coaches check people in: the Going tab's Check in button, the profile's Checked in toggle and the coach tools are for coaches, not admins who aren't coaching. Members only see who's coaching and the head coach. Lineup events have no coaches for now: tabs are Going · Rides · Chat. Coach lineup picking is parked.
+
+### D-031 · Profile tabs, USA Water Polo entry, no surprise keyboard (Dec 5, 2026)
+Coaches and admins see the profile as About · Manage, Manage first. USA Water Polo is entered as fields: number; Athlete · Coach · Referee tabs — athlete: level (Bronze/Silver/Gold) + valid until; coach: valid until + background check date; referee: valid until + referee test date; a blank date means none on file; SafeSport valid-until date; legal name; legal sex (as on the insurance; code: legal_gender / membership_sexes — gender identity is asked separately at sign-up). Status follows the dates, nobody marks it current. Code needs additive columns for coach/referee valid-until, referee test date, athlete level and SafeSport date where missing (background expiry already exists). The identity line shows only the team in view; About lists all teams and groups. Check-in is a button with Undo, never a switch. No page or sheet opens the keyboard unless the person taps a field (global guard in ui.py, test in test_redesign.py).
+
+### D-032 · Asking for a ride (Dec 5, 2026)
+Anyone going can ask for a ride, whether or not anyone has offered seats; the button is always there (Rides tab and the profile). An ask emails (and pushes) everyone going to that event plus all of its coaches, whether or not the coaches are going. Today the code only pushes drivers with open offers (`practice_rides`, action ask) — change the recipients and add email. Ride requests stay visible on the Rides tab until someone picks them up.
+
+### D-033 · Me tabs (Dec 5, 2026)
+Answers Q-003: the Me place has three tabs — Calendar · Chat · Profile.
+
+### D-034 · Competition tabs (Dec 5, 2026)
+Answers Q-004: a competition place has Schedule · Standings · Chat · About (nav bar, rail and sidebar).
+
+### D-035 · Legal sex is per governing body (Dec 5, 2026)
+Each insurance / governing body (USA Water Polo, USMS…) has its own legal-sex reporting options, and a person can answer differently for each. The options already come from each sport's settings (`clubadmin.sex_options(program)`, Club › Sports); the answer must be stored per governing-body membership, not as the single `members.legal_gender` (additive: a per-membership column/table; keep `legal_gender` as the fallback, migrate nothing destructively). The membership form is one layout per governing body with its own fields and roles. Gender identity stays separate, asked at sign-up.
+
+### D-036 · First Going is three steps (Dec 5, 2026, revised)
+The first time someone taps Going, one sheet walks three steps with a step bar (Segment meter, 3 segments): 1 · Your insurance — USA Water Polo # and legal sex (that body's options, D-035), once; A **No number yet** checkbox under the number disables the member # field; they can only start the free week (step 2 shows Free trial alone). **When the free week ends**, the next Going asks step 1 again without that checkbox (number required) and step 2 no longer offers Free trial. 2 · How are you coming? — the club's passes (Membership · Practice pass · Drop-in · Free trial, `passes.NEW_KINDS`). 3 · Sport waiver — only if the sport has its own: read, agree, typed name. Root step says Cancel, later steps Back. The final primary follows the pass (Go to Club Assistant · Buy pass · Pay drop-in · Start my free week). **The club waiver is not here — it's signed at team sign-up.** Later unpaid Goings still get the D-021 sheet. Sheet titles wrap; they never truncate.

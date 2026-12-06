@@ -32,3 +32,10 @@ for (const [n, pages] of Object.entries(names)) if (pages.length > 1 && !n.start
 return issues;
 ```
 Then the color/style audit from SKILL.md (unbound paints, text without a style). Report what's left; never hand over with an unexplained issue.
+
+## Screen pages (below the divider)
+Pages named `A1 · Event page`, `A2 · …` hold screens built only from library instances. Same layout rules: black canvas, one `Page · <name>` frame, sections per size (Phone · 390 / Tablet & desktop). Phone screens are full-length frames (390 wide, hug height, radius 28) with the nav pinned 24 from the bottom; tablet 1112×834 with the rail; desktop 1280×800 with the sidebar.
+Audit also: **no icon the same color as the shape behind it** (the merge/swap of icons can leave an arrow the color of its own circle).
+
+## Pinned nav and overlays are bottom-bound
+On every screen frame, the phone Nav bar is absolute with constraints **horizontal CENTER, vertical MAX (bottom)**, 24 from the bottom; scrims are STRETCH × STRETCH; bottom sheets are STRETCH × MAX (top no higher than 64). Then adding or removing content (e.g. “Load earlier messages”) can’t leave the nav floating over the composer. Eli caught a nav sitting on the message box after the screen grew. After any change to a screen’s content, re-run the pin check: every Nav bar’s `y == frame.height - height - 24`.
