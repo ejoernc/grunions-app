@@ -41,40 +41,9 @@ Bodies: Calendar (Schedule day · Form day · Month · Year · Range · Multi) �
 
 ## People
 
-**Tapping a person** (Going, Coaches, Rides, chat, Members) opens **Recipe / Person · Member / Coach / Admin view** = Sheet + **Body / Person** (`Viewer=`). Footer: Cancel · **Message <first name>** (opens the DM). Code ids: `personMenu` (member + staff branches), `roleSheet`, the member status drawer (`/members/<id>/status`, Mark paid), `editDetails`, `mergeSheet`, `removeSheet`.
-- Member viewer: Report · Block. No compliance, contact or role.
-- Coach viewer: this practice's check-in (Toggle), then read-only status (pills for compliance, meta text for payment).
-- Admin viewer: the same rows carry the action that marks them (**Mark paid** pushes Recipe / Mark payment: Paying member · Drop-in paid · Not paying; **Update** opens compliance), then Manage: Role (pushes Recipe / Change role: Member · Coach · Admin), Edit details, Merge duplicate, Remove (opens Confirm).
-| Code id | Shell | Body |
-|---|---|---|
-| assign, sheetCoaches, pqCoaches (coaches + head coach in ONE list: People · Coaches, Recipe / Assign coaches) | Sheet | People · Coaches |
-| pickPeople, newChat, boardSheet, seatSheet | Sheet | People (checkbox; radio for one person) |
-| sheetLead | Sheet | People · Coaches (same list as coaches: Head pill, “Make head”) |
-| channelSheet | Sheet | Field → push People |
-| mergeSheet | Sheet | People (radio) + Confirm |
-| seenSheet, whoSheet, statusSheet, bouncedSheet, unopenedSheet | Sheet | People (list, Credential leading) — Who’s going pattern |
+**Tapping a person** (Going, Coaches, Rides, chat, roster) opens **Recipe / Person · Teammate / Coach / Admin / Outside team** = Sheet (no footer) + **Body / Person** (`Viewer=`), built from Regulars 2.0 / Person profile. Code ids: `personMenu` (member + staff branches), `roleSheet`, member status drawer (`/members/<id>/status`), `editDetails`, `mergeSheet`, `removeSheet`.
+- Teammate: identity (pronouns, sports, since, teams), **Message · Ask for a ride**, Practices · Month · Events, About + sport chips, Teams in common · Going together · Drives to practice.
+- Coach / Admin add **Coaches & admins only**: Checked in for the event in view (Toggle — this is how staff mark attendance from a profile), Cleared to practice (status pill), Paying member, Attendance, Trial, Staff notes.
+- Admin also: Paying member **Change** → Recipe / Mark payment (Paying member · Drop-in paid · Not paying); Emergency contact; **Manage member** → Menu (Role → Recipe / Change role, Edit details, Merge duplicate, Remove → Confirm).
+- Outside team (shares a network, not a team): no stats or together rows; Message disabled with "Jane only takes messages from teammates." when they've turned that off.
 
-## Menus (⋯ and Create)
-crestMenu, selfMenu, personMenu, evMore, pqMore, chatActions, actSheet (message actions), createSheet → **Menu**. Destructive items go last after a divider and open a Confirm.
-
-## Confirm (Dialog everywhere)
-cancel, cancelSheet, delete, deleteSheet, removeSheet, sendSheet, sheetSocialAll (“this event / following / all”) → **Sheet · Dialog** + Message (+ Options for scope). Title = the question; primary = the verb (Tone=Destructive when it removes or cancels); secondary = “Keep it”.
-
-## Read / detail
-| Code id | Shell | Body |
-|---|---|---|
-| mapSheet | Sheet | Map |
-| docEdit, docPublish | Sheet | Document + Form |
-| paidSheet, paidHistory, memSheet | Sheet | Summary (+ Options) |
-| embedSheet | Sheet | Code |
-| wx | Sheet | Message (+ action) |
-| (event card on tablet/desktop) | Side panel | Summary + RSVP — Recipe / Event details |
-
-## Rules that keep this honest
-- One shell at a time. A field inside a shell pushes its picker into the same shell; footer secondary becomes **Back** (root view says **Cancel**).
-- Bottom sheet on Compact, side panel on Medium+ (page stays usable, no backdrop), Dialog only for Confirm, Menu popover only for ⋯.
-- Surface ladder: shell `surface/default`, items inside `surface/raised`.
-- When you build a ⚑ body, design it in Figma first (07 · Body blocks), add it here, then code it.
-
-## States every sheet can show
-Loading (skeleton shaped like the content, after 300 ms; primary disabled) · Empty (what happened + next step, ≤ 1 action) · Error (Critical callout at the top + Try again; never auto-close; field problems use Input State=Error) · Success (end of a gated flow: lime check, what's true now, single "Done") · Keyboard open (sheet rides above the keyboard; footer always visible) · Typed confirm (irreversible actions: primary disabled until the exact word is typed).

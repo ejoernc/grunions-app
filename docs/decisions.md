@@ -22,6 +22,8 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ## Open — needs Eli
 
+- **Q-006 · Profile: sheet or screen?** 2.0 pushes a full Person profile screen; I built it as a sheet / side panel so you stay on the event. Keep the sheet, or sheet for a quick look plus "View full profile" for the screen?
+
 - **Q-005 · Coaches, payment and check-in.** Can coaches mark someone paid (drop-in at the pool), or only admins? Built: admins only; coaches see “Not paid”. Can members check themselves in from Going? Built: coaches/admins only.
 
 ### Q-003 · Me tabs
@@ -163,7 +165,7 @@ The crest menu lists **Leagues** and **Competitions** (tournaments, meets) as se
 The event page follows one order for every event (see v3-patterns "Event page"): hero (no ↗, no RSVP) → your answer → notes (only if present) → getting there → tabs Going · Coaches · Rides · Chat. No numbers strip. Going is undone only here: tap the selected Going again. Lineup pages offer Interested · Going · Pass. Going lists everyone going with a Check in button for coaches/admins; coach tools live in the Coaches tab; Chat shows the practice chat in the tab, with a Week strip date selector (dots = practices) to read another practice's chat. From a schedule, cards open Event details in the side panel before the full page.
 
 ### D-028 · Tapping a person (Dec 5, 2026)
-Tapping anyone opens a Profile sheet (side panel on tablet/desktop) whose content depends on the viewer: members get Report · Block; coaches get this practice's check-in and read-only status; admins also mark payment and compliance from the status rows and manage role, details, merge and remove. "Message <name>" is always the footer primary. Leading icons in rows use Slot/Icon (32).
+Tapping anyone opens the Profile sheet (side panel on tablet/desktop) with the Regulars 2.0 Person profile content, by viewer: Teammate, Coach, Admin, Outside team. Message and Ask for a ride sit in the body (no footer). Coaches and admins get a "Coaches & admins only" block where they mark check-in for the event in view; admins also change payment and manage the member (role, details, merge, remove). Leading icons in rows use Slot/Icon (32). 2.0 shows the profile as a pushed screen; here it's a sheet, per Eli's request for overlays (Q-006).
 
 ### D-029 · Credential coins show rolled-up status (Dec 5, 2026)
 In list rows the avatar has no ring and the Regulars member badge is gone. Each sport coin is colored by that sport's rolled-up status, worst item wins: red if not paying (no membership, no paid drop-in) or the governing-body membership (e.g. USA Water Polo) is expired or missing, or the waiver is missing; yellow if anything expires within 30 days; green when all current. Replaces the D-017 avatar ring. The subtitle states the reason in words.
