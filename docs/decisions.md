@@ -160,3 +160,6 @@ Any plan can require approval (financial aid, military…). Admins build the app
 
 ### D-025 · Who handles pricing and charges (Dec 6, 2026)
 Admin lite doesn't touch pricing or settle charges (Eli, Dec 6). Pricing setup (plans, club fees, applications, hidden plans) is Admin and Owner. Settling charges (Mark paid, Waive) and Review request are Board, Admin and Owner. "Admins" in a plan's Who approves means Admin and Owner, never Admin lite.
+
+### D-026 · Insurance "No number yet" is the club's free trial (Dec 6, 2026)
+The "No number yet" choice at the first Going's insurance step is the club's **Free trial plan**, not a separate free week. It shows only when a Free trial plan covering that sport is on and set to "Offer it at the insurance step". A Free trial's length can be days, sessions, or **Insurance**: it then matches the sport's governing-body trial, which is set on the sport (USA Water Polo trial: 2 weeks, editable). Copy says "2-week free trial", never "free week". Today's `offer_code = usawp_trial` and `length_days = 14` carry over as Insurance length. (Eli, Dec 6)
