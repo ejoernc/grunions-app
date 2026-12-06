@@ -47,3 +47,8 @@ EOF
 grep -on '<dialog[^>]*id=[a-zA-Z]*' ui.py | sort -u
 grep -on "data-open=[a-zA-Z]*\|getElementById('[a-zA-Z]*')\.showModal" ui.py | sort -u
 ```
+
+## Two rules learned on Schedule
+
+- Read the area's template top to bottom in render order and list every block it can render, including macros it calls. Grepping for names you already expect misses things (the Drive card was missed this way).
+- When a flows capture and the code disagree, the code wins and the capture is stale (the drawer "peek" capture vs `metrics()` where peek = half).

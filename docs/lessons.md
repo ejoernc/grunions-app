@@ -2,6 +2,8 @@
 
 Every correction from Eli, with the rule it became. Newest first. Format: date · what went wrong · rule (and where it lives).
 
+- 2026-12-06 · Schedule audit missed the Drive card and trusted old captures for a drawer peek the code no longer has · Read the template top to bottom in render order, not just grep for names; when a capture and the code disagree, the code wins (regulars-area-audit).
+
 - 2026-12-06 · Swapped button icons kept their own color (14 instances), Event card used overrides on tone and lineup was aqua · Icon check after swaps; on-tone variants; event color from EVENT_TONE (regulars-figma Pitfalls).
 
 - 2026-12-06 · Screens were built inside the library file · Library = components only; screens live in Regulars · App and use library instances, one per role (regulars-figma "Two files").

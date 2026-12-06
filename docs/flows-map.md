@@ -100,7 +100,7 @@ Sources: `/practices` and `/home` → `combined_view` (app.py 7064), `T["home"]`
 | Map behind the week (pins, legend, pin chip, controls) | `map_boot`, `r2_legend`, `.mappinchip`, `.mapcontrols` | all | no pins → Map unavailable | Map canvas, Map pin, Map controls, Legend | ✗ |
 | Map unavailable ("We can’t show the map right now. Your week is below…") | `components.map_unavailable` | all | — | Map canvas State=Unavailable | ✗ |
 | Drive chip: Show my drive time → "22 min · leave by 6:05 · updated 2m" | `.drivechip`, `drive_*` | going to next practice | off, saved, stale | Drive chip | ✗ |
-| Week drawer over the map: peek / half / full; greeting "Hi, Cleo." | `.weekdrawer`, `_start` | all | peek, half, full | Week drawer (bone) | ✗ |
+| Week drawer over the map: half / full (no peek: half is the floor, code 04.01); ≥768 a floating right panel | `.weekdrawer`, `metrics()` | all | half, full, panel | Week drawer (Half, Full, Panel) | ✓ library |
 | + New event (top right) | `rg_plus('/events/new')` | `can_host_practice()` | — | Icon button Primary | ✗ |
 | ~~Not cleared banner + USAWP card~~ | removed by D-037 | — | insurance asked per sport at first Going | — | n/a |
 | Finish setup (Teams · Account · Your week · Notifications, n of 4) | `setup_card()` | new sign-ups, first 2 weeks | done, dismissed | Checklist (component) | hand-built in A2 → make component |
@@ -111,6 +111,7 @@ Sources: `/practices` and `/home` → `combined_view` (app.py 7064), `T["home"]`
 | Featured next session (big card with RSVP) | `ns.featured` | all | going, pass, cancelled | Event card ✓ | ✓ component |
 | Other sessions (compact: sport, title, 7:00 PM · venue, N GOING, ›) | `components.event_row` | all | cancelled, past | Event row | ✗ |
 | Before/after socials (condensed row: icon · when · place · going · Join; joined: who’s there, Directions) | `components.social_card` | all | condensed, joined | Social card | ✗ |
+| Drive card (YOUR DRIVE · 22 MIN · Leave by, traffic tone) at the top of the week when going | `r2_drive_card`, `show_drive` | going to next practice, coffee window | clear, slow, jammed | Drive card | ✓ library (missed in first pass) |
 | Ride buttons when going today (Need a ride? · Offer a ride) | `.ridebtns`, `rideAsk`/`rideOffer` | going today | — | Buttons + Recipe / Ask for a ride, Offer a ride ✓ | partial |
 | View full schedule › | `.fullsched` | all | — | Button Ghost | ✗ |
 | List: My week › Schedule., Upcoming · Past · All, month headers, day groups, socials | `?view=list&when=` | all | upcoming, past (N WENT), all, empty | Segmented ✓, Event row, Day group | ✗ |
