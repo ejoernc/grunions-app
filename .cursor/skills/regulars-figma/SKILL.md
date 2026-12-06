@@ -39,6 +39,10 @@ Existing screen (if any) → 2.0 in four sizes: Galaxy Z Fold cover 476, phone 3
 - Old screens are marked `SUPERSEDED → BUILD xx.xx INSTEAD`, not deleted.
 - Update the 12–14 Workflow page and 15 Map when a journey changes.
 
+## File layout (every page, every file)
+
+Follow `layout.md` in this folder: black canvas, one `Page · <name>` auto-layout frame per page, page header, titled sections, every component inside a section's Content row, no hand positioning, no duplicates. In Claude Code the hook `.claude/hooks/figma_layout_reminder.py` re-injects these rules after every Figma write. Run the layout audit in `layout.md` before handing off.
+
 ## Building library components (Design System file `UawfbpdpVhsGuLY9yUlVsg`)
 
 The v3 library lives in its own file: Primitives → Color (Dark/Light) → Layout/Typography (size classes), components on 04 Controls, 05 Building blocks, 06 · Regulars. Approved patterns are summarized in `.cursor/skills/regulars-design-system/v3-patterns.md`. Plugin API lessons learned the hard way:

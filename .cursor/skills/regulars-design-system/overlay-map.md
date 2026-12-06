@@ -2,7 +2,7 @@
 
 Figma: Regulars Design System › **07 · Overlays & pickers**. System rules are in `v3-patterns.md` (Overlay system). Use this map when you touch any `<dialog>` in the code: rebuild it as **shell + body block + header/footer text**, never as new markup.
 
-Shells: **Sheet** (Compact = Bottom sheet · Medium = Side panel 400 · Expanded/Large = Side panel 440 · Dialog only for Confirm), **Menu** (Compact = sheet · Medium+ = popover 256 at the ⋯), **Toast**.
+Shells: **Sheet** (Compact = Bottom sheet · Medium = Side panel 400 · Expanded/Large = Side panel 440 · Dialog only for Confirm), **Menu** (Compact = sheet · Medium+ = popover 256 at the ⋯), **Toast** (one component, in 05 · Building blocks).
 Bodies: Calendar · Time · Options · Field · People · Payment · Document · Summary · Message. ⚑ = body block not built yet (NEEDS DESIGN before building that sheet).
 
 ## Gates on an action (open on Going / Join / Check in)
