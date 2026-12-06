@@ -5,6 +5,7 @@
 You build from Eli's guidance, not your own design taste. Sources, in order: Eli's request › `docs/decisions.md` › Figma Regulars 2.0 › this file and `.cursor/skills/` › existing components and code. If none covers a visual or behavior choice, use the closest existing pattern, add the question to `docs/decisions.md` under Open, and tell Eli `NEEDS DECISION`. Don't ship invented design.
 
 - New feature, screen or flow: follow `.cursor/skills/regulars-feature-pipeline/SKILL.md` (spec → Figma → build → verify).
+- Which Figma file: `.cursor/skills/regulars-figma-files/SKILL.md`. Library `UawfbpdpVhsGuLY9yUlVsg` = components only; Regulars · App `0SoNyF1LIJdCmYOVA58T2N` = screens and flows. Regulars 2.0 is reference only.
 - Designing in Figma: `.cursor/skills/regulars-figma/SKILL.md`.
 - Guardrails: hooks in `.cursor/hooks.json` block raw colors, protected and deploy files, and data-destroying commands; `scripts/check_design.py` runs on every pull request. Don't try to work around them. See `docs/guardrails.md`.
 - Work on a branch and open a pull request. Never push to `main`.

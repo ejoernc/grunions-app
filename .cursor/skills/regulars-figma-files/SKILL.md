@@ -1,0 +1,28 @@
+---
+name: regulars-figma-files
+description: Use before any Figma read or write for Regulars. Says which of the two Figma files a piece of work belongs in (the design-system library or the app file) and what each one is for.
+---
+
+# The two Regulars Figma files
+
+| File | Key | What it holds | What never goes in it |
+|---|---|---|---|
+| **Regulars Design System** (library) | `UawfbpdpVhsGuLY9yUlVsg` | Tokens and the reusable parts: 01 Foundations, 02 Brand, 03 Icons, 04 Controls, 05 Building blocks, 06 · Regulars (domain components), 07 · Overlays & pickers (bones, bodies, shells, recipes), 08 · Navigation. Published and used by the app file. | Screens, flows, feature pages, role rows, specs for one feature, data models. |
+| **Regulars · App** | `0SoNyF1LIJdCmYOVA58T2N` | Every screen and flow, built from library instances: 01 Roles & permissions, A1 Event page, A2 Member flow, A3 Schedule, A4 Lineup, A5 Chat, A6 Me, A7 Check-in, A8 Create, A9 Manage, A10 Access, A11 Competitions, Refusals, Email. Pages are laid out as one row per role (Pending, Uncleared, Trial, Expired, Cleared member, Practice coach, Coach, Board, Admin lite). | New components or variants (make them in the library first), local styles or variables. |
+
+Reference only, never built in: **Regulars 2.0** (`X1hA7Tpq3qoRN9fKMPEw3R`), the earlier handoff file.
+
+## Where does it go?
+
+- A reusable part (a row, a field, a body, a sheet pattern) → **library**. A recipe (a real sheet: shell + body + text) is a library component on 07.
+- A screen, a flow, a feature's model or spec, anything per role → **app file**, on the area page it belongs to (pricing and payments → A9 Manage for admin, A6 Me for members, A7 Check-in, A2 Member flow for Going).
+- A new feature page doesn't go in the library. If no area page fits, ask Eli before adding a page to the app file.
+- Need a part the library doesn't have? Add it to the library, publish, then place instances in the app file. Never draw it locally in the app file.
+
+## Before writing
+
+1. `create_session` with the key of the file you'll write to.
+2. Follow `.cursor/skills/regulars-figma/SKILL.md` and `layout.md` (black canvas, one `Page ·` frame, sections).
+3. Read the target page first and match its rows and frames.
+
+Lesson (Dec 6, 2026): pricing screens and the feature model were put on a new library page (09 · Pricing & payments), because the app file's key wasn't recorded anywhere. They belong in Regulars · App.

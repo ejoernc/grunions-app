@@ -3,7 +3,9 @@ name: regulars-figma
 description: Use when designing or updating screens in the Regulars 2.0 Figma file (X1hA7Tpq3qoRN9fKMPEw3R), adding a feature's frames, updating screens a change affects, or checking that Figma uses only the library's components and variables.
 ---
 
-# Designing in the Regulars 2.0 Figma file
+# Designing in the Regulars Figma files
+
+**Which file first:** `.cursor/skills/regulars-figma-files/SKILL.md`. Screens and flows go in Regulars · App (`0SoNyF1LIJdCmYOVA58T2N`); reusable parts go in the library (`UawfbpdpVhsGuLY9yUlVsg`). The Regulars 2.0 file below is reference only now.
 
 The file is the design source of truth. Designs here are assembled from the library, not drawn fresh.
 
