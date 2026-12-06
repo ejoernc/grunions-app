@@ -163,3 +163,10 @@ Admin lite doesn't touch pricing or settle charges (Eli, Dec 6). Pricing setup (
 
 ### D-026 · Insurance "No number yet" is the club's free trial (Dec 6, 2026)
 The "No number yet" choice at the first Going's insurance step is the club's **Free trial plan**, not a separate free week. It shows only when a Free trial plan covering that sport is on and set to "Offer it at the insurance step". A Free trial's length can be days, sessions, or **Insurance**: it then matches the sport's governing-body trial, which is set on the sport (USA Water Polo trial: 2 weeks, editable). Copy says "2-week free trial", never "free week". Today's `offer_code = usawp_trial` and `length_days = 14` carry over as Insurance length. (Eli, Dec 6)
+
+### D-027 · Pricing per scheduled event (Dec 6, 2026)
+Creating a practice, scrimmage or game has a **Pricing** choice (Eli, Dec 6):
+- **Club plans** (default): the club's memberships, packs, trials and drop-ins apply by sport and activity.
+- **Free:** no one pays, members or not.
+- **Custom price:** a separate fee for this event, with "Memberships still cover it" (off = members pay too) and when it's charged (Going, check-in or end of period).
+The Going payment sheet is titled **"Pay for this practice"** (not "How are you coming?").
