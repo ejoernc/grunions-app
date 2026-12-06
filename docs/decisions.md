@@ -143,3 +143,6 @@ Eli also approved a design-check rule flagging new hand-written `<dialog>` marku
 
 ### D-024 · Navigation v3 (Dec 5, 2026)
 Rebuilt Nav 3.0 from Regulars 2.0 in the v3 library (page 08): crest + place tabs; floating glass bar on phones, floating rail on tablets, sidebar with switcher and a Manage group on desktop; crest menu; top bar Large / Compact / Task. Consolidation: 2.0's identical "Team · Coach" and "Team · Admin" bars are one "Team · Staff"; role differences live inside Manage. New icons: Info (About), Person (Profile).
+
+### D-025 · Explore (Dec 5, 2026)
+The place beyond your own teams (other clubs, open events, pickup sessions, the map — the Meetup-style network) is called **Explore**; its crest is a lime **compass** (new icon `compass`). Replaces "Everything" / `//` from Regulars 2.0. Tabs stay Discover · Map · Chat. Eli, Dec 5.
