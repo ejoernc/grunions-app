@@ -75,6 +75,8 @@ The v3 library lives in its own file: Primitives → Color (Dark/Light) → Layo
 
 ## Screens come from the flows
 
+**First run the area audit** (`.cursor/skills/regulars-area-audit/SKILL.md`): inventory the area from the code (routes, templates, dialogs, button handlers, components.py), then the captures, then 2.0. Captures only show resting states — the + sheet, polls and photo messages were missed in chat because nobody read the code.
+
 **The screen list comes from the flows file `za2gIOHLfOZyYCWqp6rc4Z`** (pages 02–13 by role, 17–20 competitions; frames `role/area/NN-state`). `docs/flows-map.md` consolidates its ~1,200 captures into ~190 unique screens by area, says which roles differ and what's built. Read it before starting any screen, and update its table when you finish one.
 - Captures show the app as coded today (pre-v3): use them for *which screens, states and roles exist*. Build them with v3 components and decisions, not the captured look.
 - **One screen page per area** (A3 · Schedule, A4 · Lineup…), not per role. Roles and member states (pending · uncleared · trial · expired · cleared) are variants of the same screen, drawn beside the default. `*-open` frames are 07 recipes; `*-forbidden` frames are one refusal pattern.

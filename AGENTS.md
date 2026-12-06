@@ -6,6 +6,7 @@ You build from Eli's guidance, not your own design taste. Sources, in order: Eli
 
 - New feature, screen or flow: follow `.cursor/skills/regulars-feature-pipeline/SKILL.md` (spec → Figma → build → verify).
 - Designing in Figma: `.cursor/skills/regulars-figma/SKILL.md`.
+- Before designing or rebuilding any area or screen: `.cursor/skills/regulars-area-audit/SKILL.md` — inventory every feature from the code, the flows captures and 2.0 first, so nothing the live app does gets dropped.
 - Guardrails: hooks in `.cursor/hooks.json` block raw colors, protected and deploy files, and data-destroying commands; `scripts/check_design.py` runs on every pull request. Don't try to work around them. See `docs/guardrails.md`.
 - Work on a branch and open a pull request. Never push to `main`.
 
