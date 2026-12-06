@@ -22,13 +22,6 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ## Open — needs Eli
 
-### Q-004 · Competition tabs
-- **Context:** A competition you're registered and paid for is now a place (crest menu → Competitions). The workflows file models registration and the Playing list, not what a participant navigates inside a competition.
-- **Options:** A) Schedule · Standings · About B) Games · Standings · Teams · About C) also Chat
-- **Recommendation:** A, mirroring Visiting; add Chat only if competitions get their own chat.
-- **Built as:** A, pending confirmation.
-- **Raised:** 2026-12-05 by Claude
-
 <!-- Template:
 ### Q-001 · Short question
 - **Context:** feature / screen, and what's unclear
@@ -170,3 +163,6 @@ Anyone going can ask for a ride, whether or not anyone has offered seats; the bu
 
 ### D-033 · Me tabs (Dec 5, 2026)
 Answers Q-003: the Me place has three tabs — Calendar · Chat · Profile.
+
+### D-034 · Competition tabs (Dec 5, 2026)
+Answers Q-004: a competition place has Schedule · Standings · Chat · About (nav bar, rail and sidebar).
