@@ -102,6 +102,9 @@ Structure lives in **bones**, look lives in **tokens**. Change a bone or a token
 - **Crest menu** (Body / Places): Go to (Explore, Me) · Your teams with your role chip · Leagues (season play, "Week 4 of 8") and Competitions (tournaments, meets) as separate sections — only ones hosted on Regulars that you're registered and paid for; rounded-square crest; Playing / Registered chip · Saved · Log out — no "Find or join a team" (that's Explore); current place has the lime ring. Sheet on phones, popover on tablet, dropdown from the switcher on desktop.
 - **Top bar:** Large on top-level pages (caps eyebrow = place, Display/M title, optional primary + for roles that can create; no border). Compact on every page below (‹ + the page you go back to, optional ⋯). Task for create/edit (✕ + task name + Save, disabled until valid).
 
+## Sheet titles wrap
+The `_Header` title wraps to as many lines as it needs; it never truncates (Eli caught "First time with the Grunio…").
+
 ## Keyboard only when asked (D-031)
 No page, sheet or dialog opens the keyboard on its own. The keyboard appears only when the person taps a text field.
 - Never `autofocus` a text input or textarea. A dialog's own `showModal()` focuses its first field, so every sheet is guarded globally (`grunionsNoAutoKeyboard` in `ui.py` blurs a text field that got focus on open and focuses the sheet panel instead). Don't remove it; don't work around it.

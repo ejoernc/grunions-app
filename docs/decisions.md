@@ -169,3 +169,6 @@ Answers Q-004: a competition place has Schedule · Standings · Chat · About (n
 
 ### D-035 · Legal sex is per governing body (Dec 5, 2026)
 Each insurance / governing body (USA Water Polo, USMS…) has its own legal-sex reporting options, and a person can answer differently for each. The options already come from each sport's settings (`clubadmin.sex_options(program)`, Club › Sports); the answer must be stored per governing-body membership, not as the single `members.legal_gender` (additive: a per-membership column/table; keep `legal_gender` as the fallback, migrate nothing destructively). The membership form is one layout per governing body with its own fields and roles. Gender identity stays separate, asked at sign-up.
+
+### D-036 · First Going: member, drop-in or free trial (Dec 5, 2026)
+The first time someone taps Going, one sheet asks how they're coming: Become a member ($/mo, finish on Club Assistant) · Drop-in (pay the club's link for this practice) · Free trial week. Member and drop-in also take the USA Water Polo # and legal sex (that body's options, D-035) once; the trial skips them until the week ends. The waiver checkbox is always there. The primary button follows the choice (Go to Club Assistant · Pay drop-in · Start my free week). Later unpaid Goings still get the D-021 sheet. Sheet titles wrap; they never truncate.
