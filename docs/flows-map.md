@@ -116,3 +116,5 @@ Sources: `/practices` and `/home` → `combined_view` (app.py 7064), `T["home"]`
 | List: My week › Schedule., Upcoming · Past · All, month headers, day groups, socials | `?view=list&when=` | all | upcoming, past (N WENT), all, empty | Segmented ✓, Event row, Day group | ✗ |
 | Empty: "Nothing coming up." (+ suggest one / ask) | `rg_empty` | all | can host vs not | Empty state ✓ | ✗ screen |
 | Tablet/desktop: map left, week on the right (side panel) | — | all | — | layout | ✗ |
+
+Schedule components built in the library (Dec 6, unpublished): Event row (8 types), Social card (Condensed, Joined), Checklist item + Checklist, Announcement. Reused: Date tile (day gutter), Section header (This week · See all), Callout (not cleared), Empty state, Segmented control. Added variants: Button and Button/Compact Style=On tone, Attendance Surface=Tone. Still to build: map pieces (canvas, pin, legend, controls, unavailable), drive chip, week drawer.

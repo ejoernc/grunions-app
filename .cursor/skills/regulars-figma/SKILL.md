@@ -110,3 +110,9 @@ Override audit (read-only `use_figma`): for every INSTANCE, read `instance.overr
 ## Audit before handing to Eli
 
 Run a `use_figma` read-only check on the frames you made or changed and report: multicolored icons or icons that don't match their label, fills/strokes/text not bound to a variable, text not using a 01 style, truncated button labels and caps labels (a button or metric label ending in “…” is a bug: drop the icon, shorten, or let it hug — never ship a cut-off action), detached or non-library instances, instances with local visual overrides (see Check against the component), and frames missing a size or theme. Fix what's yours; list the rest.
+
+## Pitfalls
+
+- **Swapping a button icon resets its color.** An INSTANCE_SWAP on a Button / Button/Compact / Icon button icon takes the icon's own color (icon/primary), not the variant's. After every icon swap, set the icon vectors to the variant's icon color, and run the library-wide icon check (every button instance: visible icon color = its main variant's icon color) before handoff. Found 14 wrong on Dec 6.
+- **On colored fills use the on-tone variants**, never overrides: Button and Button/Compact `Style=On tone`, Attendance `Surface=Tone`, RSVP `Surface=Tone`. The avatar ring stroke matching the card fill is the only allowed instance override.
+- **Event color follows code `EVENT_TONE`** (practice sun, scrimmage aqua, game tangerine, lineup lavender, coaching sky, social mango, volunteer bubblegum, cancelled graphite). Event row and Date tile take the same Type set.
