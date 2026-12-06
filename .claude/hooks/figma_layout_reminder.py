@@ -21,6 +21,7 @@ if writes:
         "one color = their label's color; tokens only. Before handing off, run the layout audit in layout.md and the "
         "color/style audit, and report anything left. Check against the component: never restyle an instance "
         "(fills, strokes, dash, radius, text style, spacing); a new look is a variant on the main. Run the override "
-        "audit in regulars-figma/SKILL.md and compare each screen element with its component before handing off."
+        "audit in regulars-figma/SKILL.md and compare each screen element with its component before handing off. "
+        "If a pattern exists in a core component (e.g. stacks = Credential Sport stack), copy that spec; never fork it."
     )
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": msg}}))
