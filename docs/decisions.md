@@ -156,3 +156,6 @@ The place beyond your own teams (other clubs, open events, pickup sessions, the 
 
 ### D-026 · Competitions in the crest menu (Dec 5, 2026)
 The crest menu lists **Leagues** and **Competitions** (tournaments, meets) as separate sections (Eli, Dec 5): ones hosted on Regulars that you're registered and paid for (Playing / Registered). Competitions not hosted on Regulars never appear. Competition crests are rounded squares. "Find or join a team" is removed from the crest menu (it lives in Explore); Saved stays. Eli, Dec 5. New icon: standings.
+
+### D-027 · Event page (Dec 5, 2026)
+The event page follows one order for every event (see v3-patterns "Event page"). Going is undone only here: tap the selected Going again. Lineup pages offer Interested · Going · Pass. Coach tools appear for coaches and admins. Tablet/desktop use two columns; from a schedule, cards open Event details in the side panel before the full page.

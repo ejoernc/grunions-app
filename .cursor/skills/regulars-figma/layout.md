@@ -32,3 +32,7 @@ for (const [n, pages] of Object.entries(names)) if (pages.length > 1 && !n.start
 return issues;
 ```
 Then the color/style audit from SKILL.md (unbound paints, text without a style). Report what's left; never hand over with an unexplained issue.
+
+## Screen pages (below the divider)
+Pages named `A1 · Event page`, `A2 · …` hold screens built only from library instances. Same layout rules: black canvas, one `Page · <name>` frame, sections per size (Phone · 390 / Tablet & desktop). Phone screens are full-length frames (390 wide, hug height, radius 28) with the nav pinned 24 from the bottom; tablet 1112×834 with the rail; desktop 1280×800 with the sidebar.
+Audit also: **no icon the same color as the shape behind it** (the merge/swap of icons can leave an arrow the color of its own circle).
