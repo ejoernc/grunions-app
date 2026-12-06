@@ -65,13 +65,14 @@ Today's default plan is picked by name ("monthly" and not "coach", `app.py`, `de
 
 ## Figma
 
-Regulars Design System (`UawfbpdpVhsGuLY9yUlVsg`):
+**Regulars · App** (`0SoNyF1LIJdCmYOVA58T2N`), one row per role:
 
-- **09 · Pricing & payments** (new page): Model, Admin, Member, Board, Open.
-- **07 · Overlays & pickers › Body / Form**: new variants Plan · Type, Plan · Membership (and · Part of each session, · Set number), Plan · Club fee, Plan · Drop-in, Plan · Session pack, Plan · Free trial, Going · Member price, Going · Club fee due, My balance, Member charges.
-- **07 › Recipes**: one recipe per variant above (`Recipe / Plan · …`, `Recipe / Going · Member price`, `Recipe / Going · Club fee due`, `Recipe / My balance`, `Recipe / Member charges`).
+- **A9 · Manage:** Admin row has Pricing (empty: "Practices are free"), the plan list, New plan, and every plan editor (membership ×3, club fee, drop-in, session pack, free trial, Who can get it: approval or hidden, Application question). Board row has a person's Charges, Review request, Change plan and Mark payment. Owner: same as Admin. Admin lite: none (D-025). Coach: none.
+- **A2 · Member flow:** Cleared member row has Pay for this practice, Before your first practice (club fee), plans with Apply and Pending, Apply · Financial aid, and Apply · Military. Notes on Pending, Uncleared, Trial and Expired.
+- **A6 · Me:** Cleared member row has What you owe (end-of-period billing only).
+- **A7 · Check-in:** Coach row has a pending request on the check-in row and a Military review (a plan coaches can approve). Admin row has the same with Financial aid. Notes on Board, Admin lite and Owner.
 
-Built only from existing library components (Input, Option row, Segmented control, Stepper row, Callout, Metric, Sheet, _Footer). No new components.
+**Regulars Design System** (`UawfbpdpVhsGuLY9yUlVsg`), page 07: the Body / Form variants and `Recipe / …` sheets these screens use. No feature page in the library.
 
 ## Workflow
 
