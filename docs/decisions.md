@@ -22,6 +22,25 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ## Open — needs Eli
 
+### Q-007 · Merge the schedule's setup asks into one checklist (NEEDS DECISION)
+
+**Today (code):** a new member's schedule can show up to four separate setup surfaces at once:
+- the Finish setup checklist (Teams · Account · Your week · Notifications)
+- the Notifications callout (`push_card`), which asks for notifications a second time
+- the NOT CLEARED YET banner
+- the USAWP card with a number field and a trial link
+
+**Proposal:** show one Finish setup checklist with the steps Insurance (USAWP) · Your week · Notifications · Teams · Account.
+- Insurance comes first and shows red while the member is not cleared. Tapping it opens First Going step 1, the existing recipe.
+- Notifications opens the system prompt. The push callout goes away.
+- Done steps collapse. The card disappears when every step is done, the same rule as today.
+
+**What it merges or removes:** two callouts, one banner and one inline form become one existing component (Checklist). The same capability stays: every ask is still on the page, and there is one fewer concept.
+
+**Open points:**
+- Coaches still see "not cleared" on the person, which is unchanged.
+- The 2-week trial stays in First Going step 1 (D-036).
+
 <!-- Template:
 ### Q-001 · Short question
 - **Context:** feature / screen, and what's unclear
