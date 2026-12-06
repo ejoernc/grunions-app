@@ -22,7 +22,12 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ## Open — needs Eli
 
-_None right now._
+### Q-003 · Me tabs
+- **Context:** Navigation (08). Regulars 2.0 disagrees with itself: the Nav 3.0 component says Me = Calendar · Chat · Profile; an older note on its Navigation page says Settings · Calendar · Lineup.
+- **Options:** A) Calendar · Chat · Profile (component; Lineup and hosting live in Calendar) B) Settings · Calendar · Lineup
+- **Recommendation:** A — it is the component marked as the source, keeps Chat in the same slot everywhere, and matches "Lineup lives in your calendar".
+- **Built as:** A, pending confirmation.
+- **Raised:** 2026-12-05 by Claude
 
 <!-- Template:
 ### Q-001 · Short question
@@ -135,3 +140,6 @@ Every sheet can show Loading, Empty, Error, Success, Keyboard-open and Typed con
 ### D-023 · Team colors (Dec 5, 2026)
 Teams can pick any tone **except lime** (brand, Selected and Cleared) **and graphite** (Cancelled). Eli, Dec 5 (was Q-002).
 Eli also approved a design-check rule flagging new hand-written `<dialog>` markup outside `components.py` (existing ~115 recorded as accepted debt). Pending: `scripts/check_design.py` and the baseline are protected files, so Eli applies that change.
+
+### D-024 · Navigation v3 (Dec 5, 2026)
+Rebuilt Nav 3.0 from Regulars 2.0 in the v3 library (page 08): crest + place tabs; floating glass bar on phones, floating rail on tablets, sidebar with switcher and a Manage group on desktop; crest menu; top bar Large / Compact / Task. Consolidation: 2.0's identical "Team · Coach" and "Team · Admin" bars are one "Team · Staff"; role differences live inside Manage. New icons: Info (About), Person (Profile).

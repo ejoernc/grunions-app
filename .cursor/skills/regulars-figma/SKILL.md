@@ -64,6 +64,7 @@ The v3 library lives in its own file: Primitives → Color (Dark/Light) → Layo
 - **A failed `use_figma` call rolls back completely.** Nothing is half-made; fix and rerun the whole script.
 - **Find frames by type when names repeat** (a section heading TEXT and its FRAME can share a name): `findOne(n => n.type === 'FRAME' && n.name === ...)`.
 - **Append before sizing:** set `layoutSizingHorizontal = 'FILL'` only after the node is inside an auto-layout parent.
+- **Swapping an icon resets its color.** After every icon swap (instance swap property or swapComponent), recolor all its vectors to the label's color (on-color inside a filled indicator/button).
 - **Slots = INSTANCE_SWAP.** For shells (Overlay), put one instance named Content in each variant and bind it to an INSTANCE_SWAP property with preferredValues listing the allowed contents.
 - **Surface ladder:** bg → default (containers) → raised (items inside). Check every new container against what sits in it.
 - **Stress-test content:** longest real names, 10:30 PM, 4-digit counts. Fix overflow with a content rule before shrinking type.
