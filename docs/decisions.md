@@ -22,12 +22,7 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ## Open — needs Eli
 
-### Q-002 · Which tones can a team pick?
-- **Context:** Team color picker (D-017). The tone palette has 15 colors. Graphite is already excluded (it means Cancelled).
-- **Options:** A) All remaining 14 B) Also exclude lime (it is the brand, Selected and Cleared color) C) Also exclude lime and stone (stone reads as disabled)
-- **Recommendation:** B, so a team color never looks like a selection or a clearance.
-- **Blocks:** team setup, website widget color
-- **Raised:** 2026-12-05 by Claude
+_None right now._
 
 <!-- Template:
 ### Q-001 · Short question
@@ -136,3 +131,7 @@ Shown only to people not marked paid. Choices: **Become a member** ($45/mo, fini
 
 ### D-022 · Sheet states and completed body blocks (Dec 5, 2026)
 Every sheet can show Loading, Empty, Error, Success, Keyboard-open and Typed confirm (overlay-map.md). Built bodies: Form (picker fields push), Stepper row (wraps the one Stepper control), Upload, Place (club pools first, verified ✓), Map, Team color (graphite excluded), Code, Calendar Range (away dates) and Multi (skip dates). Coaches and head coach are one list. One Toast (05) and one Stepper control (04): duplicates removed.
+
+### D-023 · Team colors (Dec 5, 2026)
+Teams can pick any tone **except lime** (brand, Selected and Cleared) **and graphite** (Cancelled). Eli, Dec 5 (was Q-002).
+Eli also approved a design-check rule flagging new hand-written `<dialog>` markup outside `components.py` (existing ~115 recorded as accepted debt). Pending: `scripts/check_design.py` and the baseline are protected files, so Eli applies that change.
