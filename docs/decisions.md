@@ -157,3 +157,6 @@ Eli also approved a design-check rule flagging new hand-written `<dialog>` marku
 
 ### D-024 · Plans that need approval (Dec 6, 2026)
 Any plan can require approval (financial aid, military…). Admins build the application questions. **Who approves is set per plan:** Admins, or Admins and coaches (Eli, Dec 6). Only approvers see the answers. The approver approves, or changes the person's plan to another one, with a note; there's no plain decline. Coaches can decide at practice from the check-in row. Spec: `docs/features/pricing-and-payments.md`.
+
+### D-025 · Who handles pricing and charges (Dec 6, 2026)
+Admin lite doesn't touch pricing or settle charges (Eli, Dec 6). Pricing setup (plans, club fees, applications, hidden plans) is Admin and Owner. Settling charges (Mark paid, Waive) and Review request are Board, Admin and Owner. "Admins" in a plan's Who approves means Admin and Owner, never Admin lite.

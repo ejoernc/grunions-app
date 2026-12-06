@@ -28,7 +28,7 @@
 ## Goal and scope
 
 - Goal: any club can set up its own mix of plans, decide when sessions are charged, and track what each person owes in one ledger that a payment provider can settle later.
-- Roles: Admin (sets up pricing, settles charges), Member (pays, sees a balance only under end-of-period billing), Coach (check-in can create a charge).
+- Roles: Admin and Owner (set up pricing; settle charges with Board). Admin lite doesn't touch pricing or charges (D-025), Member (pays, sees a balance only under end-of-period billing), Coach (check-in can create a charge).
 - In scope: plan types and rules, membership coverage, charge timing, club fees, charges ledger, member balance, merge plan for existing data.
 - Out of scope: league and tournament payments (designed with Leagues; they share the charges ledger), Stripe or any card payments (until Regulars is a legal business), proration (open question), the Club › Pricing list and club-wide Charges screens (wait for the rebuilt app file).
 
