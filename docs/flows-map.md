@@ -89,4 +89,4 @@ Sources: `/chat` (app.py 3786), `T["chat"]`, `T["poll_*"]`, `T["chat_polls"]` (u
 | Icons: camera, image, reply, copy, flag, trash, bell, pin, mute | `_NAV3_GLYPHS` | — | — | 03 Icons | ✓ 9 icons in 03 + ui._NAV3_GLYPHS |
 
 
-Still open in chat: Load earlier messages, practice-chat switcher screen (Practice chats search · Earlier · Jump to tonight), Channels page (/chat/channels), Edit poll, request Assign sheet, photo Message actions (Save photo), drop veil, Edit channel, DM chat actions (View profile · Block · Delete chat), tablet layout.
+All chat rows built (Dec 6): also Load earlier (A5 2), Practice chats (30), Channels (31), Edit poll (32), photo actions (33), DM actions (34), Edit channel (35), Assign request (36), desktop drop veil, tablet, Nav item unread badge. Open: none in design; code still needs the v3 components (components.py) to match.
