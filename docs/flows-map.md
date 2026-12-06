@@ -90,3 +90,29 @@ Sources: `/chat` (app.py 3786), `T["chat"]`, `T["poll_*"]`, `T["chat_polls"]` (u
 
 
 All chat rows built (Dec 6): also Load earlier (A5 2), Practice chats (30), Channels (31), Edit poll (32), photo actions (33), DM actions (34), Edit channel (35), Assign request (36), desktop drop veil, tablet, Nav item unread badge. Open: none in design; code still needs the v3 components (components.py) to match.
+
+## Inventory · Schedule (area audit, Dec 6)
+
+Sources: `/practices` and `/home` → `combined_view` (app.py 7064), `T["home"]` (ui.py: `schedule_feed` macro, week drawer, map, rides), `schedule_rows`, `schedule_home_rows`, `setup_card` (flows2.setup_steps), `push_card`, `components.event_card / event_row / social_card / checklist / callout_card / usawp_card / map_unavailable`, `rideAsk` / `rideOffer`; flows captures `*/schedule/*` (home, list, past, empty, drawer peek/half/full) all roles.
+
+| Feature | Lives in | Who | States | v3 | Built |
+|---|---|---|---|---|---|
+| Map behind the week (pins, legend, pin chip, controls) | `map_boot`, `r2_legend`, `.mappinchip`, `.mapcontrols` | all | no pins → Map unavailable | Map canvas, Map pin, Map controls, Legend | ✗ |
+| Map unavailable ("We can’t show the map right now. Your week is below…") | `components.map_unavailable` | all | — | Map canvas State=Unavailable | ✗ |
+| Drive chip: Show my drive time → "22 min · leave by 6:05 · updated 2m" | `.drivechip`, `drive_*` | going to next practice | off, saved, stale | Drive chip | ✗ |
+| Week drawer over the map: peek / half / full; greeting "Hi, Cleo." | `.weekdrawer`, `_start` | all | peek, half, full | Week drawer (bone) | ✗ |
+| + New event (top right) | `rg_plus('/events/new')` | `can_host_practice()` | — | Icon button Primary | ✗ |
+| Not cleared banner: "NOT CLEARED YET · Add your USAWP number…" → First Going step 1 | `.clearbanner` | pending/uncleared/expired/trial | — | Callout Attention + action | ✗ |
+| Finish setup (Teams · Account · Your week · Notifications, n of 4) | `setup_card()` | new sign-ups, first 2 weeks | done, dismissed | Checklist (component) | hand-built in A2 → make component |
+| Notifications ask (Allow notifications · settings; iOS hint; blocked) | `push_card` | no push yet | iOS, denied | Callout Tone=Lavender | ✗ |
+| Notices / announcement card ("ELI · Bring both caps…") | `notices`, `ann`, `.anncard` | all | — | Announcement card | ✗ |
+| This week / Next week / Week of …, See all › | `.weekhead` | all | next week fallback | Section header | ✗ |
+| Day group: date gutter (TUE 24) + sessions | `schedule_feed` | all | today, cancelled | Day group (Date gutter) | ✗ |
+| Featured next session (big card with RSVP) | `ns.featured` | all | going, pass, cancelled | Event card ✓ | ✓ component |
+| Other sessions (compact: sport, title, 7:00 PM · venue, N GOING, ›) | `components.event_row` | all | cancelled, past | Event row | ✗ |
+| Before/after socials (condensed row: icon · when · place · going · Join; joined: who’s there, Directions) | `components.social_card` | all | condensed, joined | Social card | ✗ |
+| Ride buttons when going today (Need a ride? · Offer a ride) | `.ridebtns`, `rideAsk`/`rideOffer` | going today | — | Buttons + Recipe / Ask for a ride, Offer a ride ✓ | partial |
+| View full schedule › | `.fullsched` | all | — | Button Ghost | ✗ |
+| List: My week › Schedule., Upcoming · Past · All, month headers, day groups, socials | `?view=list&when=` | all | upcoming, past (N WENT), all, empty | Segmented ✓, Event row, Day group | ✗ |
+| Empty: "Nothing coming up." (+ suggest one / ask) | `rg_empty` | all | can host vs not | Empty state ✓ | ✗ screen |
+| Tablet/desktop: map left, week on the right (side panel) | — | all | — | layout | ✗ |
