@@ -55,6 +55,7 @@ The v3 library lives in its own file: Primitives → Color (Dark/Light) → Layo
 - **Swapping a property-bound instance changes the property default for every variant.** Set per-variant content after, or keep one default and vary it in recipes.
 - **Component props can't drive nested instance props.** Expose the nested instance (`isExposedInstance`) so its props surface on the parent (how Option row wraps `_Row`).
 - **Bones first:** structure in private `_` components, presets and shells built from their instances, recipes as components wrapping a configured shell. Never draw a sheet from scratch.
+- **Anchor bottom sheets in screen mockups** with a bottom-aligned auto-layout screen (page content and backdrop absolute), so the sheet stays on the bottom edge when its content changes height.
 - **Slots = INSTANCE_SWAP.** For shells (Overlay), put one instance named Content in each variant and bind it to an INSTANCE_SWAP property with preferredValues listing the allowed contents.
 - **Surface ladder:** bg → default (containers) → raised (items inside). Check every new container against what sits in it.
 - **Stress-test content:** longest real names, 10:30 PM, 4-digit counts. Fix overflow with a content rule before shrinking type.

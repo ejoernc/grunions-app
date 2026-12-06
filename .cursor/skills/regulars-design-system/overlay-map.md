@@ -42,8 +42,9 @@ Bodies: Calendar · Time · Options · Field · People · Payment · Document ·
 ## People
 | Code id | Shell | Body |
 |---|---|---|
-| assign, sheetCoaches, pqCoaches, pickPeople, newChat, boardSheet, seatSheet | Sheet | People (checkbox; radio for one person) |
-| sheetLead | Sheet | People (radio) |
+| assign, sheetCoaches, pqCoaches (coaches + head coach in ONE list: People · Coaches, Recipe / Assign coaches) | Sheet | People · Coaches |
+| pickPeople, newChat, boardSheet, seatSheet | Sheet | People (checkbox; radio for one person) |
+| sheetLead | Sheet | People · Coaches (same list as coaches: Head pill, “Make head”) |
 | channelSheet | Sheet | Field → push People |
 | mergeSheet | Sheet | People (radio) + Confirm |
 | seenSheet, whoSheet, statusSheet, bouncedSheet, unopenedSheet | Sheet | People (list, Credential leading) — Who’s going pattern |
