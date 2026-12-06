@@ -19,6 +19,8 @@
 
 > A club may not need to have fees for practices.
 
+> Memberships with discounts could be financial aid or a military offer. We should have a questionnaire and an approval from the admin for members to select a certain membership or payment plan. Admins should be able to build that questionnaire for someone to apply to. Then a coach or admin at practice can approve them, or change the plan for them to something else if they don't meet it. (Who approves is set per plan: yes.)
+
 > Build these features in the new Figma, with the mindset that you'll be rebuilding the app and need to keep or merge the existing data and data structures into the new build.
 
 ## Goal and scope
@@ -38,6 +40,7 @@
 | Session price | that sport's drop-in price minus the discount | If no drop-in price is set, the session is $0 and the board sees a warning. |
 | Charge timing | charge on: Going, check-in, or end of period (week or month) | Set per plan that can charge for a session. The due date comes from the rule, so no month-end job is needed. Taking a Going back or undoing a check-in voids an unpaid charge. |
 | Club fee | plan of type club fee: required, all sports or chosen sports, drop-ins pay it too (yes or no), due before the first Going or on a set date | Stacks on top of any plan. |
+| Plans that need approval | audience `approved`; application questions (yes or no, pick from a list, short answer, upload; required or optional); approval lasts (until removed, 6 months, 1 year); who approves (Admins, or Admins and coaches) | A member applies from the plan choice. While pending, they can come another way. The approver approves, or uses Change plan to put them on another plan, with a note. Only approvers see the answers. A pending request shows on the check-in row, and coaches who can approve decide there. |
 | Charge (ledger) | person, plan, event, amount, reason, due date, status (owed, paid, waived, void), paid how (link, by hand, Regulars later), who, when | $0 sessions are logged too, so packs and session limits count from the same rows. |
 | Leagues and tournaments | not plans: priced per registration (team fee, player fee, or both) with their own deadlines | Designed with Leagues (LATER). They write to the same charges ledger (reason: league or tournament), so balances and the board's Charges show everything in one place. |
 | Member balance | owed and upcoming charges for end-of-period plans | Shown only to that member and to admins. |
@@ -52,6 +55,7 @@
 | `payment_checks` (picks at Going) | Become `charges` with status `owed`. |
 | `payment_providers` | Kept. Stripe stays off. |
 | `rsvps`, `checkins` | Unchanged. They only create charges. |
+| `plan_people` (audience `specific`) | Approved people stay here; an approval adds a row with an end date. New: `plan_questions` (plan, prompt, type, choices, required, order) and `plan_applications` (plan, person, answers, uploads, status pending · approved · changed, decided by, decided at, note, new plan, expires). |
 | — | New club setting **Track charges**, off by default, so Grunions works as it does today until the board turns it on. |
 
 Today's default plan is picked by name ("monthly" and not "coach", `app.py`, `default_plan_id`). It will be replaced by the plan's `is_default` field. "No end date" is already on by default in Mark payment.
@@ -75,6 +79,7 @@ Built only from existing library components (Input, Option row, Segmented contro
   - Charged at Going and not covered: `Recipe / Going · Member price` (pay link today).
   - Charged at check-in: no step at Going; the coach's check-in adds the charge.
   - Club fee not paid yet: `Recipe / Going · Club fee due`, combined with the plan choice in one sheet.
+- **Approval:** Admin: plan › Who can get it › Approved members → build the questions (`Recipe / Application question`) → Who approves. Member: plan choice shows "Apply" → `Recipe / Apply · …` → Send request; the plan shows "Pending" until decided. Coach or admin: from the person or the check-in row → `Recipe / Review application` → Approve, or Change plan (`Recipe / Change plan`).
 - **Board:** People → person → Charges (`Recipe / Member charges`): Mark paid or Waive. Both stay in the history.
 
 ## Open questions (also in docs/decisions.md › Open)
