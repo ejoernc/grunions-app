@@ -164,3 +164,6 @@ The event page follows one order for every event (see v3-patterns "Event page"):
 
 ### D-028 · Tapping a person (Dec 5, 2026)
 Tapping anyone opens a Profile sheet (side panel on tablet/desktop) whose content depends on the viewer: members get Report · Block; coaches get this practice's check-in and read-only status; admins also mark payment and compliance from the status rows and manage role, details, merge and remove. "Message <name>" is always the footer primary. Leading icons in rows use Slot/Icon (32).
+
+### D-029 · Credential coins show rolled-up status (Dec 5, 2026)
+In list rows the avatar has no ring and the Regulars member badge is gone. Each sport coin is colored by that sport's rolled-up status, worst item wins: red if not paying (no membership, no paid drop-in) or the governing-body membership (e.g. USA Water Polo) is expired or missing, or the waiver is missing; yellow if anything expires within 30 days; green when all current. Replaces the D-017 avatar ring. The subtitle states the reason in words.

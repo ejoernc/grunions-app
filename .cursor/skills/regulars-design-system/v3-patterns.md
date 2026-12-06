@@ -15,9 +15,14 @@ When you build any of these in code, add it to `components.py` under the Figma c
 
 ## Credential (personal chip)
 One element instead of 4–6 chips. Depth: Inline → Expanded (in place or popover) → sheet → profile page.
-- **Inline:** avatar in a 2px ring, up to 2 sport coins (−2px overlap, left on top), "+N", member badge.
-- **Ring:** the clearance of the sport of the event in view only. No event in view (Home, roster browse, search) = no ring. Never a roll-up across sports (D-017).
-- **In list rows (who's going, people):** split it. Left = avatar with the ring (`Show sports` off); right = sport coins + member badge (`Show avatar` off). Identity left, credentials right; never coins between the avatar and the name.
+- **Inline:** plain avatar (no ring) and one coin per sport ("+N" past two). **No Regulars member badge.**
+- **Coin color = that sport's rolled-up status**, worst item wins (D-029):
+  - **Red · Not cleared:** not paying (no current membership and no paid drop-in for this event), governing-body membership (USA Water Polo, USMS…) expired or missing, or waiver missing.
+  - **Yellow · Attention:** paying and current, but something expires within 30 days.
+  - **Green · Cleared:** paying, membership current, waiver signed.
+  - Unknown (grey): nothing on file yet.
+  Status tones (`Sport dot` Tone=Cleared/Attention/Not cleared/Unknown) are used only inside a Credential; team tones everywhere else. The subtitle always says why in words ("Not cleared · waiver missing", "Drop-in · not paid", "expires in 12 days"); color never carries the meaning alone.
+- **In list rows (who's going, people):** split it. Left = plain avatar (`Show sports` off); right = the status coins (`Show avatar` off). Identity left, credentials right; never coins between the avatar and the name.
 - **Expanded:** name + role, Member pill, one row per sport: coin, "Sport · governing body", clearance spelled out in its status color ("Cleared · Aug 2027", "Expires in 12 days", "Not cleared"). In an event context, the event's sport row comes first. Meaning never relies on ring color alone.
 
 ## Attendance (who's coming)
