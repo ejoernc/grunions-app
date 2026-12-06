@@ -166,3 +166,6 @@ Answers Q-003: the Me place has three tabs — Calendar · Chat · Profile.
 
 ### D-034 · Competition tabs (Dec 5, 2026)
 Answers Q-004: a competition place has Schedule · Standings · Chat · About (nav bar, rail and sidebar).
+
+### D-035 · Legal sex is per governing body (Dec 5, 2026)
+Each insurance / governing body (USA Water Polo, USMS…) has its own legal-sex reporting options, and a person can answer differently for each. The options already come from each sport's settings (`clubadmin.sex_options(program)`, Club › Sports); the answer must be stored per governing-body membership, not as the single `members.legal_gender` (additive: a per-membership column/table; keep `legal_gender` as the fallback, migrate nothing destructively). The membership form is one layout per governing body with its own fields and roles. Gender identity stays separate, asked at sign-up.
