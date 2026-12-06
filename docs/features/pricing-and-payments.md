@@ -21,6 +21,8 @@
 
 > Memberships with discounts could be financial aid or a military offer. We should have a questionnaire and an approval from the admin for members to select a certain membership or payment plan. Admins should be able to build that questionnaire for someone to apply to. Then a coach or admin at practice can approve them, or change the plan for them to something else if they don't meet it. (Who approves is set per plan: yes.)
 
+> I want secret plans that allow teams to apply memberships specifically to particular people.
+
 > Build these features in the new Figma, with the mindset that you'll be rebuilding the app and need to keep or merge the existing data and data structures into the new build.
 
 ## Goal and scope
@@ -41,6 +43,7 @@
 | Charge timing | charge on: Going, check-in, or end of period (week or month) | Set per plan that can charge for a session. The due date comes from the rule, so no month-end job is needed. Taking a Going back or undoing a check-in voids an unpaid charge. |
 | Club fee | plan of type club fee: required, all sports or chosen sports, drop-ins pay it too (yes or no), due before the first Going or on a set date | Stacks on top of any plan. |
 | Plans that need approval | audience `approved`; application questions (yes or no, pick from a list, short answer, upload; required or optional); approval lasts (until removed, 6 months, 1 year); who approves (Admins, or Admins and coaches) | A member applies from the plan choice. While pending, they can come another way. The approver approves, or uses Change plan to put them on another plan, with a note. Only approvers see the answers. A pending request shows on the check-in row, and coaches who can approve decide there. |
+| Hidden plans | audience `specific` (Who can get it › Specific people) + its people list | Never shown to anyone else: not on the Going sheet, Me, the team page or the website. Only admins see it, in Pricing and Mark payment. Adding a person puts them on it: no picking, no application. For a coaches rate, a sponsor comp, a one-off deal. Uses today's `plan_people`. |
 | Charge (ledger) | person, plan, event, amount, reason, due date, status (owed, paid, waived, void), paid how (link, by hand, Regulars later), who, when | $0 sessions are logged too, so packs and session limits count from the same rows. |
 | Leagues and tournaments | not plans: priced per registration (team fee, player fee, or both) with their own deadlines | Designed with Leagues (LATER). They write to the same charges ledger (reason: league or tournament), so balances and the board's Charges show everything in one place. |
 | Member balance | owed and upcoming charges for end-of-period plans | Shown only to that member and to admins. |
