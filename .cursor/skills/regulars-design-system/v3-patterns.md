@@ -102,9 +102,24 @@ Structure lives in **bones**, look lives in **tokens**. Change a bone or a token
 - **Crest menu** (Body / Places): Go to (Explore, Me) · Your teams with your role chip · Leagues (season play, "Week 4 of 8") and Competitions (tournaments, meets) as separate sections — only ones hosted on Regulars that you're registered and paid for; rounded-square crest; Playing / Registered chip · Saved · Log out — no "Find or join a team" (that's Explore); current place has the lime ring. Sheet on phones, popover on tablet, dropdown from the switcher on desktop.
 - **Top bar:** Large on top-level pages (caps eyebrow = place, Display/M title, optional primary + for roles that can create; no border). Compact on every page below (‹ + the page you go back to, optional ⋯). Task for create/edit (✕ + task name + Save, disabled until valid).
 
+## Keyboard only when asked (D-031)
+No page, sheet or dialog opens the keyboard on its own. The keyboard appears only when the person taps a text field.
+- Never `autofocus` a text input or textarea. A dialog's own `showModal()` focuses its first field, so every sheet is guarded globally (`grunionsNoAutoKeyboard` in `ui.py` blurs a text field that got focus on open and focuses the sheet panel instead). Don't remove it; don't work around it.
+- No `.focus()` on a text field on page load, on sheet open, after a save or after a validation error. On an error, scroll to the field and show the message; the person taps to fix it.
+- Allowed: focusing a field right after the person taps a control whose only job is to type there (Reply, Edit message, Add option, Customize title).
+- In Figma, sheets are drawn with the keyboard closed; a keyboard-open frame only shows a field the person tapped.
+
+## Actions are buttons, settings are switches
+A Toggle is only for a setting that stays on or off (notifications, appearance). An action on a person or event — check in, mark paid, RSVP — is a button: Primary "Check in"; once done, the time and who did it, with Secondary "Undo". Never a switch.
+
 ## Same component, same treatment
 - **List row leading icons** use **Slot/Icon** (32 circle, the Avatar placeholder fill, 20 icon), never a bare icon in the 48 slot: a bare icon scales up and its stroke thins. Icon rows line up with avatar rows.
 Every repeated piece renders from its component with no local restyling, in Figma (`regulars-figma` "Check against the component") and in code (`components.py`: pass a variant argument; never add classes or inline styles on a page to restyle a component). When a pattern already exists in a core component, every other use copies that spec. **Stacks** (avatars in Attendance, coins in Credential): 24 circles, overlap 2 (gap −2), first on top, 2px ring in the color of the surface behind. In CSS that is one shared `.stack` rule (negative margin + `box-shadow: 0 0 0 2px var(--surface)`, set `--surface` on the card), never a per-component copy. Going = solid avatar; Interested = dashed (`Ring=Interested`).
+
+## Profile sheet (Body / Person)
+From Regulars 2.0 / Person profile; a sheet that becomes a right side panel on tablet/desktop. Identity: avatar, name, pronouns · sports, and **only the team in view** ("Grunions since 2023"). Message · Ask for a ride.
+- Teammate / Outside team: no tabs — practices · this month · events, About + sport chips, **Teams & groups** (every team and group they're on), Going together, Drives to practice.
+- Coaches and admins: tabs **About · Manage**, **Manage open by default**. Manage: (coaches) this practice's check-in (button, not switch); **Membership** — USA Water Polo row opens Recipe / USA Water Polo (Body / Form Form=USA Water Polo: membership number, type, valid until, legal first/last, sex on membership). Nothing to mark: status is computed from Valid until (past = red, within 30 days = yellow, else green) and shown under the fields; Liability waiver; Paying member (admins: Change). Season: attendance, trial, staff notes; admins: emergency contact, Manage member.
 
 ## Event page (Figma A1 · Event page)
 - **Order, every event:** Compact top bar (‹ Schedule / Lineup, ⋯) → hero (Event card with `Show RSVP` and `Show action` off — no ↗, you're already here) → **Your answer** → **Notes** (only when the event has notes; no empty state) → **Getting there** (List row: pin, "22 min drive · leave by 6:05 PM", opens directions) → **Tabs** → tab content. Edit, cancel and delete live in ⋯ (Menu). No numbers/stats strip.

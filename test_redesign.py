@@ -789,3 +789,11 @@ def test_ended_practice_says_you_went_only_when_checked_in():
     sql("INSERT INTO checkins(member_id, practice_date, location) VALUES(?,?,?)", (RAE, day, "Ended Pool"))
     page = member.get("/practices/%d" % pid).get_data(as_text=True)
     assert "You went" in page and "Event passed" not in page
+
+
+def test_dialogs_never_open_the_keyboard_on_their_own():
+    """D-031: a sheet or dialog opening must not focus a text field (that pops the phone keyboard)."""
+    for path in ("/practices", "/profile", "/settings"):
+        html = member.get(path).get_data(as_text=True)
+        assert "grunionsNoAutoKeyboard" in html, path
+        assert html.count("grunionsNoAutoKeyboard=1") == 1, path

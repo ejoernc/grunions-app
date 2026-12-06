@@ -3874,6 +3874,12 @@ window.addEventListener('popstate',function(){
  else if(document.querySelector('main')&&!document.body.classList.contains('homefull')) location.reload(); /* left a no-nav task (event create): bring the nav back */
  else if(window.grunionsWakeHome) grunionsWakeHome();
 });
+/* No keyboard unless the person taps a field: opening a dialog must not focus a text field. */
+(function(){ if(window.grunionsNoAutoKeyboard||!window.HTMLDialogElement) return; window.grunionsNoAutoKeyboard=1;
+ var typing=function(el){ if(!el) return false; if(el.tagName==='TEXTAREA'||el.isContentEditable) return true; if(el.tagName!=='INPUT') return false; return !/^(button|checkbox|radio|submit|reset|range|color|file|hidden|image)$/i.test(el.type||'text'); };
+ var orig=HTMLDialogElement.prototype.showModal;
+ HTMLDialogElement.prototype.showModal=function(){ orig.apply(this,arguments); var a=document.activeElement; if(a&&this.contains(a)&&typing(a)){ a.blur(); var p=this.querySelector('.sheet')||this; if(!p.hasAttribute('tabindex')) p.setAttribute('tabindex','-1'); try{p.focus({preventScroll:true})}catch(e){} } };
+})();
 window.grunionsOpenSheet=function(d){
  if(!d||d.classList.contains('closing')) return;
  var panel=d.querySelector('.sheet');
