@@ -22,7 +22,7 @@ Source of the screen list: **Figma `za2gIOHLfOZyYCWqp6rc4Z` (Regulars flows)**, 
 | A2 · Member flow | (2.0 workflow 12) | 15 steps, invite → profile | — | **Built** (journey). Re-point each step to its area page below |
 | A3 · Schedule | schedule | home, list (upcoming), past, empty, drawer peek/half/full (map + sheet) | member states: gate/notice; none for staff | **Not yet** (A2 step 6 is the first-run home only) |
 | A4 · Lineup | lineup | all, event, new (staff), email sheet, evmore, division/levels sheets | board/admin/owner create | **Partly** — lineup event in A1 |
-| A5 · Chat | chat | list, team, coaches (staff; admin-lite forbidden), message actions | coaches tab only for coaches/board/admin/owner | **Partly** — practice chat (A1 tab, A2 step 14), bubbles + composer components |
+| A5 · Chat | chat | list, team, coaches (staff; admin-lite forbidden), message actions | coaches tab only for coaches/board/admin/owner | **Phone built** — list, #everyone, message actions (theirs/mine), seen by. Missing: coaches channel + refusal, DM, new chat, tablet/desktop |
 | A6 · Me | calendar, profile | calendar upcoming, availability; profile me, settings, notifications, privacy, appearance; sheets edit, delete, photo, selfmenu; theme toast | none | **Partly** — A2 step 15 (profile) |
 | A7 · Check-in | checkin | today, going (board/admin/owner), check-in sheet, calendar popover | practice coach refused | **Not yet** (rule: only coaches check in, D-030) |
 | A8 · Create | create | event, create sheet, focus sheet, set notes/reg/social/vol, sheets coaches/days/division/ends/freq/lead/levels/skips, date, time | coach+ | **Not yet** (several bodies exist in 07) |
