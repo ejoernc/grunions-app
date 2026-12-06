@@ -8,7 +8,7 @@ Bodies: Calendar · Time · Options · Field · People · Payment · Document ·
 ## Gates on an action (open on Going / Join / Check in)
 | Code id | Moment | Shell | Body | Recipe |
 |---|---|---|---|---|
-| goingMemSheet | Going, not a paying member | Sheet | Payment | Recipe / Going · Membership |
+| goingMemSheet | Going, not marked paid (paid members never see it) | Sheet | Payment (Membership · Drop-in) | Recipe / Going · Membership, Recipe / Going · Drop-in — primary follows the choice: “Go to Club Assistant” / “Pay drop-in fee” (club’s payment link; pick recorded, board tracks payment) |
 | trialDialog | Going on water polo without USAWP (trial pledge) | Sheet | Document (agree) | Recipe / Waiver pattern |
 | docRead | Required club document not accepted | Sheet | Document | Recipe / Waiver |
 | (USAWP prompt) | Going on water polo without a number | Sheet | Field | Notes pattern, title “Your USAWP number” |

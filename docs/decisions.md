@@ -125,3 +125,6 @@ Eli asked for a componentized overlay system ("bones") where content plugs into 
 - **Calendar:** separate Month and Year controls; Schedule day (practice dots, legend, past disabled) vs Form day (no dots, everything selectable) — Eli, Dec 5.
 - **Surface ladder:** page `surface/bg` → containers `surface/default` → items inside `surface/raised`.
 - **Selection rule:** rows select with a lime ring; pills and day cells with a lime fill; today is an outline.
+
+### D-021 · Going payment sheet (Dec 5, 2026)
+Shown only to people not marked paid. Choices: **Become a member** ($45/mo, finish on Club Assistant) or **Drop-in** (the club's drop-in fee via its payment link). No "I've already registered" option: paid members never see the sheet. The pick is recorded; the board tracks payment. The primary button follows the choice. (Eli, Dec 5; supersedes "drop-in hidden for now".)
