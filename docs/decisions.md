@@ -22,7 +22,12 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ## Open — needs Eli
 
-_None right now._
+### Q-002 · Which tones can a team pick?
+- **Context:** Team color picker (D-017). The tone palette has 15 colors. Graphite is already excluded (it means Cancelled).
+- **Options:** A) All remaining 14 B) Also exclude lime (it is the brand, Selected and Cleared color) C) Also exclude lime and stone (stone reads as disabled)
+- **Recommendation:** B, so a team color never looks like a selection or a clearance.
+- **Blocks:** team setup, website widget color
+- **Raised:** 2026-12-05 by Claude
 
 <!-- Template:
 ### Q-001 · Short question
@@ -128,3 +133,6 @@ Eli asked for a componentized overlay system ("bones") where content plugs into 
 
 ### D-021 · Going payment sheet (Dec 5, 2026)
 Shown only to people not marked paid. Choices: **Become a member** ($45/mo, finish on Club Assistant) or **Drop-in** (the club's drop-in fee via its payment link). No "I've already registered" option: paid members never see the sheet. The pick is recorded; the board tracks payment. The primary button follows the choice. (Eli, Dec 5; supersedes "drop-in hidden for now".)
+
+### D-022 · Sheet states and completed body blocks (Dec 5, 2026)
+Every sheet can show Loading, Empty, Error, Success, Keyboard-open and Typed confirm (overlay-map.md). Built bodies: Form (picker fields push), Stepper row (wraps the one Stepper control), Upload, Place (club pools first, verified ✓), Map, Team color (graphite excluded), Code, Calendar Range (away dates) and Multi (skip dates). Coaches and head coach are one list. One Toast (05) and one Stepper control (04): duplicates removed.

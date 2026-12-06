@@ -61,6 +61,9 @@ The v3 library lives in its own file: Primitives → Color (Dark/Light) → Layo
 - **Bones first:** structure in private `_` components, presets and shells built from their instances, recipes as components wrapping a configured shell. Never draw a sheet from scratch.
 - **Anchor bottom sheets in screen mockups** with a bottom-aligned auto-layout screen (page content and backdrop absolute), so the sheet stays on the bottom edge when its content changes height.
 - **Icons are single-color and single-vector.** Every Icon/* main is ONE vector (flatten multi-path icons), so a color override always covers the whole glyph. When recoloring an instance, set every vector. An icon takes its label's color variable. Audit: no icon instance with more than one stroke variable, and icon stroke = sibling label fill.
+- **A failed `use_figma` call rolls back completely.** Nothing is half-made; fix and rerun the whole script.
+- **Find frames by type when names repeat** (a section heading TEXT and its FRAME can share a name): `findOne(n => n.type === 'FRAME' && n.name === ...)`.
+- **Append before sizing:** set `layoutSizingHorizontal = 'FILL'` only after the node is inside an auto-layout parent.
 - **Slots = INSTANCE_SWAP.** For shells (Overlay), put one instance named Content in each variant and bind it to an INSTANCE_SWAP property with preferredValues listing the allowed contents.
 - **Surface ladder:** bg → default (containers) → raised (items inside). Check every new container against what sits in it.
 - **Stress-test content:** longest real names, 10:30 PM, 4-digit counts. Fix overflow with a content rule before shrinking type.

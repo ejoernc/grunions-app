@@ -3,7 +3,7 @@
 Figma: Regulars Design System › **07 · Overlays & pickers**. System rules are in `v3-patterns.md` (Overlay system). Use this map when you touch any `<dialog>` in the code: rebuild it as **shell + body block + header/footer text**, never as new markup.
 
 Shells: **Sheet** (Compact = Bottom sheet · Medium = Side panel 400 · Expanded/Large = Side panel 440 · Dialog only for Confirm), **Menu** (Compact = sheet · Medium+ = popover 256 at the ⋯), **Toast** (one component, in 05 · Building blocks).
-Bodies: Calendar · Time · Options · Field · People · Payment · Document · Summary · Message. ⚑ = body block not built yet (NEEDS DESIGN before building that sheet).
+Bodies: Calendar (Schedule day · Form day · Month · Year · Range · Multi) · Time · Options · Field · Form · People (Pick · Coaches) · Payment · Document · Summary · Message (Default · Typed) · Upload · Place · Map · Team color · Code. States: Loading · Empty · Error · Success.
 
 ## Gates on an action (open on Going / Join / Check in)
 | Code id | Moment | Shell | Body | Recipe |
@@ -24,20 +24,20 @@ Bodies: Calendar · Time · Options · Field · People · Payment · Document ·
 | sheetFreq, sheetEnds, sheetSport, roleSheet, sexSheet, opensSheet, templateSheet, sheetDivision, pqDivs | Sheet | Options · Single |
 | sheetDays, sheetLevels, pqLevels, tabsSheet | Sheet | Options · Multi |
 | scheduleSheet | Sheet | Calendar → push Time |
-| sheetSkips | Sheet | ⚑ Calendar multi-date |
-| awaySheet | Sheet | ⚑ Calendar range |
-| colorSheet | Sheet | ⚑ Team color |
+| sheetSkips | Sheet | Calendar · Multi |
+| awaySheet | Sheet | Calendar · Range |
+| colorSheet | Sheet | Team color |
 
 ## Edit one thing
 | Code id | Shell | Body |
 |---|---|---|
 | sheetName, notes, setNotes, plan, message, msgSheet, setVol, emailSheet | Sheet | Field (Single / Multi line) |
-| social, setSocial, sheetSocialPlace, sheetVenue | Sheet | Field + ⚑ Place (verified address) |
-| image, sheetCover, photoDlg, attachSheet (photo) | Sheet | ⚑ Upload |
-| importSheet | Sheet | ⚑ Upload (CSV) |
-| editSheet, editDetails, pqWhen, setReg, bodyAdd, bodySheet, roleAdd, passNew, ps_, paidNew, insSheet, icSetup, requestSheet | Sheet | ⚑ Form (stacked Fields, push pickers) |
-| rideAsk, rideOffer, rbAsk, rbOffer, fxAsk, fxOffer | Sheet | ⚑ Form (area field, seats stepper, toggle) |
-| cfocus, focusSheet, hostedit | Full screen (Compact) / Side panel | ⚑ Form — focus editor |
+| social, setSocial, sheetSocialPlace, sheetVenue | Sheet | Field + Place (verified address) |
+| image, sheetCover, photoDlg, attachSheet (photo) | Sheet | Upload |
+| importSheet | Sheet | Upload (CSV) |
+| editSheet, editDetails, pqWhen, setReg, bodyAdd, bodySheet, roleAdd, passNew, ps_, paidNew, insSheet, icSetup, requestSheet | Sheet | Form (Input, picker fields push, Stepper row, Toggle row) |
+| rideAsk, rideOffer, rbAsk, rbOffer, fxAsk, fxOffer | Sheet | Form · Ride offer (Recipe / Offer a ride) |
+| cfocus, focusSheet, hostedit | Full screen (Compact) / Side panel | Form — focus editor (full page when > 6 fields) |
 
 ## People
 | Code id | Shell | Body |
@@ -58,10 +58,10 @@ cancel, cancelSheet, delete, deleteSheet, removeSheet, sendSheet, sheetSocialAll
 ## Read / detail
 | Code id | Shell | Body |
 |---|---|---|
-| mapSheet | Sheet | ⚑ Map (pin, Open in Maps) |
-| docEdit, docPublish | Sheet | Document + ⚑ Form |
+| mapSheet | Sheet | Map |
+| docEdit, docPublish | Sheet | Document + Form |
 | paidSheet, paidHistory, memSheet | Sheet | Summary (+ Options) |
-| embedSheet | Sheet | ⚑ Code (copy) |
+| embedSheet | Sheet | Code |
 | wx | Sheet | Message (+ action) |
 | (event card on tablet/desktop) | Side panel | Summary + RSVP — Recipe / Event details |
 
@@ -70,3 +70,6 @@ cancel, cancelSheet, delete, deleteSheet, removeSheet, sendSheet, sheetSocialAll
 - Bottom sheet on Compact, side panel on Medium+ (page stays usable, no backdrop), Dialog only for Confirm, Menu popover only for ⋯.
 - Surface ladder: shell `surface/default`, items inside `surface/raised`.
 - When you build a ⚑ body, design it in Figma first (07 · Body blocks), add it here, then code it.
+
+## States every sheet can show
+Loading (skeleton shaped like the content, after 300 ms; primary disabled) · Empty (what happened + next step, ≤ 1 action) · Error (Critical callout at the top + Try again; never auto-close; field problems use Input State=Error) · Success (end of a gated flow: lime check, what's true now, single "Done") · Keyboard open (sheet rides above the keyboard; footer always visible) · Typed confirm (irreversible actions: primary disabled until the exact word is typed).
