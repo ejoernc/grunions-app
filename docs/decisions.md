@@ -151,9 +151,9 @@ Shown only to people not marked paid. Choices: **Become a member** ($45/mo, fini
 ### D-022 · Sheet states and completed body blocks (Dec 5, 2026)
 Every sheet can show Loading, Empty, Error, Success, Keyboard-open and Typed confirm (overlay-map.md). Built bodies: Form (picker fields push), Stepper row (wraps the one Stepper control), Upload, Place (club pools first, verified ✓), Map, Team color (graphite excluded), Code, Calendar Range (away dates) and Multi (skip dates). Coaches and head coach are one list. One Toast (05) and one Stepper control (04): duplicates removed.
 
-### D-024 · Plans that need approval (Dec 6, 2026)
-Any plan can require approval (financial aid, military…). Admins build the application questions. **Who approves is set per plan:** Admins, or Admins and coaches (Eli, Dec 6). Only approvers see the answers. The approver approves, or changes the person's plan to another one, with a note; there's no plain decline. Coaches can decide at practice from the check-in row. Spec: `docs/features/pricing-and-payments.md`.
-
 ### D-023 · Team colors (Dec 5, 2026)
 Teams can pick any tone **except lime** (brand, Selected and Cleared) **and graphite** (Cancelled). Eli, Dec 5 (was Q-002).
 Eli also approved a design-check rule flagging new hand-written `<dialog>` markup outside `components.py` (existing ~115 recorded as accepted debt). Pending: `scripts/check_design.py` and the baseline are protected files, so Eli applies that change.
+
+### D-024 · Plans that need approval (Dec 6, 2026)
+Any plan can require approval (financial aid, military…). Admins build the application questions. **Who approves is set per plan:** Admins, or Admins and coaches (Eli, Dec 6). Only approvers see the answers. The approver approves, or changes the person's plan to another one, with a note; there's no plain decline. Coaches can decide at practice from the check-in row. Spec: `docs/features/pricing-and-payments.md`.
