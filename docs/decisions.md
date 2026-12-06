@@ -29,6 +29,13 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 - **Built as:** A, pending confirmation.
 - **Raised:** 2026-12-05 by Claude
 
+### Q-004 · Competition tabs
+- **Context:** A competition you're registered and paid for is now a place (crest menu → Competitions). The workflows file models registration and the Playing list, not what a participant navigates inside a competition.
+- **Options:** A) Schedule · Standings · About B) Games · Standings · Teams · About C) also Chat
+- **Recommendation:** A, mirroring Visiting; add Chat only if competitions get their own chat.
+- **Built as:** A, pending confirmation.
+- **Raised:** 2026-12-05 by Claude
+
 <!-- Template:
 ### Q-001 · Short question
 - **Context:** feature / screen, and what's unclear
