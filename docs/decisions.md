@@ -97,4 +97,7 @@ Eli approved the v2 foundations in the **Regulars Design System** Figma library 
 6. **Controls:** 32 / 40 / 48 heights with a 44 minimum hit area; chip 32, avatar 48, nav item 48.
 7. **Accessibility:** every text token ≥ 4.5:1 and every icon/control border ≥ 3:1 on every surface, dark and light. Text on any colored fill is ink. Each tone has a `/text` variant (deeper shade in light mode) for colored text.
 8. **Motion and layers:** 5 durations (0 · 150 · 250 · 400 · 700), 4 easings, 7 layers (0–60), one shadow (Overlay).
-Visual refresh direction: next step, not yet decided.
+Visual direction: **Volt** (D-016).
+
+### D-016 · Visual direction: Volt (Dec 5, 2026)
+Eli compared three directions (Volt, Signal, Lane) and chose **Volt**: near-black and paper neutrals, acid lime `#C8FF3C` brand, Space Grotesk display over Plus Jakarta Sans text. Brand color lives in its own primitives (`color/brand/*`), so a future rebrand is a primitive change, not a redraw. Known overlap kept from 2.0: brand lime is also the Cleared status color, so status always pairs color with a label.
