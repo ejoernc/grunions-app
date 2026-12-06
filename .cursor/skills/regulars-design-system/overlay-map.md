@@ -8,6 +8,8 @@ Bodies: Calendar (Schedule day · Form day · Month · Year · Range · Multi) �
 ## Gates on an action (open on Going / Join / Check in)
 | Code id | Moment | Shell | Body | Recipe |
 |---|---|---|---|---|
+| (first Going) | First Going only, 3 steps with a step bar: insurance (USA Water Polo # + legal sex; “No number yet” checkbox disables the # → free week only; after the trial the checkbox is gone and Free trial drops from step 2) → pass (membership · practice pass · drop-in · free trial) → sport waiver if the sport has one (D-036). Club waiver is at team sign-up. | Sheet (pushed steps) | Form · First Going · 1 Insurance / 2 Pass / 3 Sport waiver | Recipe / First Going · 1 Insurance / 2 Pass / 3 Sport waiver (flow 12 step 8) |
+| rideAsk | Ask for a ride (always available, D-032) | Sheet | Form · Ride ask | Recipe / Ask for a ride (flow 12 step 10) |
 | goingMemSheet | Going, not marked paid (paid members never see it) | Sheet | Payment (Membership · Drop-in) | Recipe / Going · Membership, Recipe / Going · Drop-in — primary follows the choice: “Go to Club Assistant” / “Pay drop-in fee” (club’s payment link; pick recorded, board tracks payment) |
 | trialDialog | Going on water polo without USAWP (trial pledge) | Sheet | Document (agree) | Recipe / Waiver pattern |
 | docRead | Required club document not accepted | Sheet | Document | Recipe / Waiver |
@@ -40,36 +42,10 @@ Bodies: Calendar (Schedule day · Form day · Month · Year · Range · Multi) �
 | cfocus, focusSheet, hostedit | Full screen (Compact) / Side panel | Form — focus editor (full page when > 6 fields) |
 
 ## People
-| Code id | Shell | Body |
-|---|---|---|
-| assign, sheetCoaches, pqCoaches (coaches + head coach in ONE list: People · Coaches, Recipe / Assign coaches) | Sheet | People · Coaches |
-| pickPeople, newChat, boardSheet, seatSheet | Sheet | People (checkbox; radio for one person) |
-| sheetLead | Sheet | People · Coaches (same list as coaches: Head pill, “Make head”) |
-| channelSheet | Sheet | Field → push People |
-| mergeSheet | Sheet | People (radio) + Confirm |
-| seenSheet, whoSheet, statusSheet, bouncedSheet, unopenedSheet | Sheet | People (list, Credential leading) — Who’s going pattern |
 
-## Menus (⋯ and Create)
-crestMenu, selfMenu, personMenu, evMore, pqMore, chatActions, actSheet (message actions), createSheet → **Menu**. Destructive items go last after a divider and open a Confirm.
+**Tapping a person** (Going, Coaches, Rides, chat, roster) opens **Recipe / Person · Teammate / Coach / Admin / Outside team / Staff · About tab** (coaches and admins land on Manage; see v3-patterns "Profile sheet"); the USA Water Polo row opens **Recipe / USA Water Polo** = Sheet (no footer; right side panel on tablet/desktop) + **Body / Person** (`Viewer=`), built from Regulars 2.0 / Person profile. Code ids: `personMenu` (member + staff branches), `roleSheet`, member status drawer (`/members/<id>/status`), `editDetails`, `mergeSheet`, `removeSheet`.
+- Teammate: identity (pronouns, sports, since, teams), **Message · Ask for a ride**, Practices · Month · Events, About + sport chips, Teams in common · Going together · Drives to practice.
+- Coach / Admin add **Coaches & admins only**: Cleared to practice (status pill), Paying member, Attendance, Trial, Staff notes. **Coaches only:** Checked in for the event in view (Toggle) — only coaches check people in. Paying member is read-only for coaches.
+- Admin also (only admins mark payment): Paying member **Change** → Recipe / Mark payment (Body / Form Form=Paid membership = `paidSheet`/`paidNew`: Plan, Status, Valid from, Paid through, Notes, End membership); Emergency contact. Header **Edit** → Menu (Edit details → `editDetails`, Role → Recipe / Change role = `roleSheet`, Merge duplicate → `mergeSheet`, Remove → Confirm = `removeSheet`).
+- Outside team (shares a network, not a team): no stats or together rows; Message disabled with "Jane only takes messages from teammates." when they've turned that off.
 
-## Confirm (Dialog everywhere)
-cancel, cancelSheet, delete, deleteSheet, removeSheet, sendSheet, sheetSocialAll (“this event / following / all”) → **Sheet · Dialog** + Message (+ Options for scope). Title = the question; primary = the verb (Tone=Destructive when it removes or cancels); secondary = “Keep it”.
-
-## Read / detail
-| Code id | Shell | Body |
-|---|---|---|
-| mapSheet | Sheet | Map |
-| docEdit, docPublish | Sheet | Document + Form |
-| paidSheet, paidHistory, memSheet | Sheet | Summary (+ Options) |
-| embedSheet | Sheet | Code |
-| wx | Sheet | Message (+ action) |
-| (event card on tablet/desktop) | Side panel | Summary + RSVP — Recipe / Event details |
-
-## Rules that keep this honest
-- One shell at a time. A field inside a shell pushes its picker into the same shell; footer secondary becomes **Back** (root view says **Cancel**).
-- Bottom sheet on Compact, side panel on Medium+ (page stays usable, no backdrop), Dialog only for Confirm, Menu popover only for ⋯.
-- Surface ladder: shell `surface/default`, items inside `surface/raised`.
-- When you build a ⚑ body, design it in Figma first (07 · Body blocks), add it here, then code it.
-
-## States every sheet can show
-Loading (skeleton shaped like the content, after 300 ms; primary disabled) · Empty (what happened + next step, ≤ 1 action) · Error (Critical callout at the top + Try again; never auto-close; field problems use Input State=Error) · Success (end of a gated flow: lime check, what's true now, single "Done") · Keyboard open (sheet rides above the keyboard; footer always visible) · Typed confirm (irreversible actions: primary disabled until the exact word is typed).
