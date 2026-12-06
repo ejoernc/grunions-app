@@ -73,9 +73,11 @@ The v3 library lives in its own file: Primitives → Color (Dark/Light) → Layo
 - **Text names:** setting `characters` after `name` renames a TEXT node to its content. Set `characters` first, then `name`, or `findOne(n => n.name === 'Text')` returns null later.
 - **Instance swap into a fixed slot scales the swapped component** (a 20 icon in a 48 Leading slot renders at 48 with thin strokes). Wrap it in a slot component (Slot/Icon) at the size you want.
 
-## Search Regulars 2.0 before designing anything new
+## Screens come from the flows
 
-Before building a new screen, sheet or body, search the 2.0 workflows file (`za2gIOHLfOZyYCWqp6rc4Z`, especially page 23 · App components and pages 12–14) for it: run a read-only `use_figma` that searches TEXT nodes for the feature's words ("profile", "tap any person", "roster"…). If 2.0 has it, rebuild that content with v3 components; only the presentation may change. (I built the person sheet from scratch and missed 2.0 / Person profile, which already defined Teammate, Coach·Admin and Outside-team views.) If 2.0 doesn't have it, it's a new feature: NEEDS DECISION before designing.
+Build screens from the **workflow pages in the Regulars 2.0 file** (`X1hA7Tpq3qoRN9fKMPEw3R`): 12 · Workflow — Member (`2003:63187`), 13 Coach (`2003:63188`), 14 Admin (`2003:63189`), 15 Map. Each step names a screen number (e.g. `Step 6 · 10.33 · Join · Home + finish setup`) and has a `spec/12/step-N` note saying what happens. One screen page per workflow (`A2 · Member flow`, `A3 · Coach flow`…), screens named `N · screen# · name`, in step order, sections by stretch of the flow. Rebuild each step with v3 components; reuse screens you already built (A1 event page) and 07 recipes for its sheets.
+- The workflows file `za2gIOHLfOZyYCWqp6rc4Z` is the **captured current app** (per-role screenshots, issues, page 23 App components). Use it to check what the code does today and for component specs like Person profile — not as the screen list.
+- Before designing a body, sheet or component, search both files for it (read-only `use_figma`, TEXT search). If neither has it, it's a new feature: NEEDS DECISION.
 
 ## Check against the component (every screen, every time)
 

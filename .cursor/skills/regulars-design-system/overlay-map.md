@@ -8,6 +8,8 @@ Bodies: Calendar (Schedule day · Form day · Month · Year · Range · Multi) �
 ## Gates on an action (open on Going / Join / Check in)
 | Code id | Moment | Shell | Body | Recipe |
 |---|---|---|---|---|
+| (first Going) | First Going only: USA Water Polo # + club waiver | Sheet | Form · First time going | Recipe / First time going (flow 12 step 8); Going · Membership follows if not paid |
+| rideAsk | Ask for a ride (always available, D-032) | Sheet | Form · Ride ask | Recipe / Ask for a ride (flow 12 step 10) |
 | goingMemSheet | Going, not marked paid (paid members never see it) | Sheet | Payment (Membership · Drop-in) | Recipe / Going · Membership, Recipe / Going · Drop-in — primary follows the choice: “Go to Club Assistant” / “Pay drop-in fee” (club’s payment link; pick recorded, board tracks payment) |
 | trialDialog | Going on water polo without USAWP (trial pledge) | Sheet | Document (agree) | Recipe / Waiver pattern |
 | docRead | Required club document not accepted | Sheet | Document | Recipe / Waiver |
