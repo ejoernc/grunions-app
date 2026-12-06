@@ -15,6 +15,8 @@
 
 > No Stripe yet: Regulars isn't a legal business. Set the structure up. The Club Assistant URL for Grunions is temporary; we don't want it long-term.
 
+> This is for practices. It may not cover games or scrimmages, and payments are different for leagues.
+
 > Build these features in the new Figma, with the mindset that you'll be rebuilding the app and need to keep or merge the existing data and data structures into the new build.
 
 ## Goal and scope
@@ -22,18 +24,19 @@
 - Goal: any club can set up its own mix of plans, decide when sessions are charged, and track what each person owes in one ledger that a payment provider can settle later.
 - Roles: Admin (sets up pricing, settles charges), Member (pays, sees a balance only under end-of-period billing), Coach (check-in can create a charge).
 - In scope: plan types and rules, membership coverage, charge timing, club fees, charges ledger, member balance, merge plan for existing data.
-- Out of scope: Stripe or any card payments (until Regulars is a legal business), proration (open question), the Club › Pricing list and club-wide Charges screens (wait for the rebuilt app file).
+- Out of scope: league and tournament payments (designed with Leagues; they share the charges ledger), Stripe or any card payments (until Regulars is a legal business), proration (open question), the Club › Pricing list and club-wide Charges screens (wait for the rebuilt app file).
 
 ## Model
 
 | Concept | Fields | Notes |
 |---|---|---|
-| Plan | type (membership, session pack, drop-in, free trial, club fee), price history, billed every (week, month, quarter, year), sports, activities, Lineup categories, audience, active dates, one per person, default plan, how it's paid | Price history is the existing `payment_prices` (effective dates). |
+| Plan | type (membership, session pack, drop-in, free trial, club fee), price history, billed every (week, month, quarter, year), sports, activities, Lineup categories, audience, active dates, one per person, default plan, how it's paid | Price history is the existing `payment_prices` (effective dates). Activities default to **practices**; scrimmages and games are covered only if the club checks them, otherwise they use their own drop-in or plan. |
 | Membership coverage | discount kind (percent or dollar) + value; sessions included (unlimited or N) + per (week or month) | Every session = 100% and unlimited. Part = 20% or $5 off. Set number = 100% with 8 a month. Past the limit: the drop-in price. |
 | Session price | that sport's drop-in price minus the discount | If no drop-in price is set, the session is $0 and the board sees a warning. |
 | Charge timing | charge on: Going, check-in, or end of period (week or month) | Set per plan that can charge for a session. The due date comes from the rule, so no month-end job is needed. Taking a Going back or undoing a check-in voids an unpaid charge. |
 | Club fee | plan of type club fee: required, all sports or chosen sports, drop-ins pay it too (yes or no), due before the first Going or on a set date | Stacks on top of any plan. |
 | Charge (ledger) | person, plan, event, amount, reason, due date, status (owed, paid, waived, void), paid how (link, by hand, Regulars later), who, when | $0 sessions are logged too, so packs and session limits count from the same rows. |
+| Leagues and tournaments | not plans: priced per registration (team fee, player fee, or both) with their own deadlines | Designed with Leagues (LATER). They write to the same charges ledger (reason: league or tournament), so balances and the board's Charges show everything in one place. |
 | Member balance | owed and upcoming charges for end-of-period plans | Shown only to that member and to admins. |
 
 ## Merge from today's data (additive only)
