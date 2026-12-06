@@ -1,0 +1,19 @@
+# Lessons
+
+Every correction from Eli, newest first: `date · what went wrong · the rule · where it lives now`. Agents read the top of this file at session start (hook) and add a line in the same turn as any correction (`regulars-definition-of-done` › Learning loop).
+
+- 2026-12-06 · Agents understood the rules but didn't apply them: changes landed in one place, checks were skipped, "done" was claimed without proof · Find every place with the system map, spread every change, prove it, end with a Spread to block · `regulars-system-map`, `regulars-change-propagation`, `regulars-definition-of-done`, Claude Code hooks
+- 2026-12-06 · Interest-check screens used "In / Maybe / Out" copied from old code · Answers are only Going · Interested · Pass; banned words live in the glossary and are scanned by hooks · `regulars-signups`, `docs/glossary.json`
+- 2026-12-06 · Going payment sheet titled "How are you coming?" · Title is "Pay for this practice"; lists say "Choose one" · D-027, glossary
+- 2026-12-06 · "No number yet" offered a separate "free week" · It is the club's Free trial plan; length can match the insurance trial (USA Water Polo 2 weeks) · D-026, `regulars-pricing`
+- 2026-12-06 · Pricing screens and a feature page were put in the library · Library = components only; screens and flows go in Regulars · App · `regulars-figma-files`, PreToolUse hook asks before adding a library page
+- 2026-12-06 · App screens sat on top of an old "Page ·" frame and each other · Restack rows after every write; run the app audit · `regulars-definition-of-done`
+- 2026-12-06 · New library sheets weren't usable in the app file · Library changes need Eli to publish; list them under Needs publish · `regulars-figma-files`, PostToolUse tracker
+- 2026-12-06 · Admin lite was going to see pricing · Admin lite never touches pricing or charges · D-025
+
+## Hook ideas
+
+Ideas for checks a hook could run. Eli adds them to `.cursor/hooks.json` (protected) or `.claude/settings.json`.
+
+- Cursor `sessionStart` (`.cursor/hooks/session_start.py`, protected): mention both Figma files, `docs/system-map.md` and the top of this file, like the Claude Code session hook does.
+- Cursor `stop` (`stop_review.py`, protected): require the Spread to block when files changed, like the Claude Code stop gate.

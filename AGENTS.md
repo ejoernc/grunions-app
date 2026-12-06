@@ -2,6 +2,8 @@
 
 ## Guidance first
 
+**Every task:** find the concept in `docs/system-map.md` (`.cursor/skills/regulars-system-map`), spread the change to every place (`regulars-change-propagation`), prove it and end with a Spread to block (`regulars-definition-of-done`), use only words in `docs/glossary.json` (`regulars-glossary`), and log any correction from Eli in `docs/lessons.md`. Claude Code hooks in `.claude/settings.json` enforce this.
+
 You build from Eli's guidance, not your own design taste. Sources, in order: Eli's request › `docs/decisions.md` › Figma Regulars 2.0 › this file and `.cursor/skills/` › existing components and code. If none covers a visual or behavior choice, use the closest existing pattern, add the question to `docs/decisions.md` under Open, and tell Eli `NEEDS DECISION`. Don't ship invented design.
 
 - New feature, screen or flow: follow `.cursor/skills/regulars-feature-pipeline/SKILL.md` (spec → Figma → build → verify).
