@@ -52,6 +52,8 @@ The v3 library lives in its own file: Primitives → Color (Dark/Light) → Layo
 - **Space-between with auto height gives zero gaps.** Use `MIN` alignment + `itemSpacing` from the spacing tokens, and `layoutGrow = 1` on the group that should absorb extra height.
 - **`maxWidth` can't be overridden in instances or bound on text;** boolean variables take no `scopes`.
 - **Contrast is measured, not eyeballed.** For text over photos/glass, compute worst case (white and black photo, both modes) before choosing tokens.
+- **Slots = INSTANCE_SWAP.** For shells (Overlay), put one instance named Content in each variant and bind it to an INSTANCE_SWAP property with preferredValues listing the allowed contents.
+- **Surface ladder:** bg → default (containers) → raised (items inside). Check every new container against what sits in it.
 - **Stress-test content:** longest real names, 10:30 PM, 4-digit counts. Fix overflow with a content rule before shrinking type.
 
 ## Audit before handing to Eli

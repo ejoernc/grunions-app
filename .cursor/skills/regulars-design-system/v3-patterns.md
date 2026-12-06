@@ -53,3 +53,21 @@ One element instead of 4–6 chips. Depth: Inline → Expanded (in place or popo
 
 ## Text overflow (applies to all)
 Components hug content between min/max widths. Labels: 1 line + ellipsis. Subtitles: 2 lines. Body and helper text wrap. Display numbers never clip, so keep them short by content rule, not by shrinking type.
+
+## Surface ladder (applies everywhere)
+Page = `surface/bg` → containers (cards, sheets, popovers, dialogs) = `surface/default` → items inside a container (rows, fields, segmented tracks, time boxes) = `surface/raised`. In light mode raised is a darker inset (#E6E2D9 on #FFFFFF), so the ladder still separates. Never put an item on a container of the same surface.
+
+## Selection rule
+Rows select with a **lime ring** (and a lime radio/checkbox/check). Pills and day cells select with a **lime fill** and ink text. Today = outline (`border/control`), never lime.
+
+## Overlays and pickers (Figma page 07 · Overlays & pickers)
+- **One shell, `Overlay`,** with a swappable Content: Date picker, Time picker, Select list (and later Confirm, Menu).
+  - Compact = **Sheet**: full width, grabber, top radius xl, backdrop `overlay/backdrop`, drag down or tap backdrop to close.
+  - Medium+ = **Popover**: 360 wide, radius lg, anchored under the field that opened it, no backdrop, Esc / click outside closes.
+  - **Dialog** (360, centered, radius xl, backdrop) only for decisions that must be answered (Confirm), or date/time with no anchor.
+- **Every picker** = Picker header (caps eyebrow + live value: "Thu, Dec 11", "7:30 PM", "2 selected") → content → Picker footer.
+- **Picker footer:** Cancel (secondary) hugs its label, Done (primary) fills the rest; Done can read "Save · 2 selected". Single-choice lists hide Cancel.
+- **Date picker:** View=Day (month label ▾ jumps to View=Month; prev/next icon buttons; 7×40 grid; legend Today / Has practice) and View=Month (year nav, 3×4 month chips, Part of month chips: All month (default) · Early · Mid · Late). Past days disabled only when creating an event. Never for birthdays: date of birth is three typed fields (MM · DD · YYYY), 18+ only.
+- **Time picker:** View=List (15-min steps from start, duration as meta, "Custom time…" last) and View=Custom (hour/minute Time fields, AM/PM = Segmented control, any minute, "720p" typing on desktop, end before start = inline error).
+- **Select list:** Single (radio rows, Done) or Multi (checkbox rows, Cancel + "Save · N selected"). More than 7 options: scroll + a search field under the header.
+- Months and parts of month use the existing **Chip**; time/list rows use **Option row**. Don't add new pill or row components for pickers.
