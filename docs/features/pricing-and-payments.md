@@ -17,6 +17,8 @@
 
 > This is for practices. It may not cover games or scrimmages, and payments are different for leagues.
 
+> A club may not need to have fees for practices.
+
 > Build these features in the new Figma, with the mindset that you'll be rebuilding the app and need to keep or merge the existing data and data structures into the new build.
 
 ## Goal and scope
@@ -30,6 +32,7 @@
 
 | Concept | Fields | Notes |
 |---|---|---|
+| Free (default) | no plan for an activity | Every plan type is optional, and so is having any. With no plan covering an activity, Going has no payment step, no charges are created and no balance shows. Any mix works: free practices with paid games, only a club fee, only drop-ins. Club › Pricing with no plans reads "Practices are free" with one action, Add a plan. |
 | Plan | type (membership, session pack, drop-in, free trial, club fee), price history, billed every (week, month, quarter, year), sports, activities, Lineup categories, audience, active dates, one per person, default plan, how it's paid | Price history is the existing `payment_prices` (effective dates). Activities default to **practices**; scrimmages and games are covered only if the club checks them, otherwise they use their own drop-in or plan. |
 | Membership coverage | discount kind (percent or dollar) + value; sessions included (unlimited or N) + per (week or month) | Every session = 100% and unlimited. Part = 20% or $5 off. Set number = 100% with 8 a month. Past the limit: the drop-in price. |
 | Session price | that sport's drop-in price minus the discount | If no drop-in price is set, the session is $0 and the board sees a warning. |
