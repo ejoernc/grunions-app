@@ -22,12 +22,7 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ## Open — needs Eli
 
-### Q-001 · Credential ring when no event is in view
-- **Context:** Credential (Inline). D-017 says the ring shows clearance for the event's sport only. Home, roster browse and search have no event.
-- **Options:** A) No ring (`Status=None`) B) Ring for the person's primary sport C) Worst status across sports
-- **Recommendation:** A, because a ring with no event to anchor it would contradict D-017's meaning.
-- **Blocks:** Credential use outside event screens
-- **Raised:** 2026-12-05 by Claude
+_None right now._
 
 <!-- Template:
 ### Q-001 · Short question
@@ -109,5 +104,5 @@ Eli compared three directions (Volt, Signal, Lane) and chose **Volt**: near-blac
 
 ### D-017 · Credential and tile rules (Dec 5, 2026)
 - **Team coins:** each team picks its own tone for its coin. The 2-letter sport code is text, so a coin never relies on color.
-- **Clearance ring:** the ring on a person's credential shows clearance for the sport of the event in view only, never a roll-up across sports. Per-sport clearance is spelled out at the Expanded level.
+- **Clearance ring:** the ring on a person's credential shows clearance for the sport of the event in view only, never a roll-up across sports. With no event in view (Home, roster browse, search), there is no ring (`Status=None`); Eli: "A is fine for now" (was Q-001). Per-sport clearance is spelled out at the Expanded level.
 - **Brand tile:** at most one Brand (lime) tile per view, so lime keeps its weight.
