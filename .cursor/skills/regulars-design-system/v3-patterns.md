@@ -83,3 +83,7 @@ Structure lives in **bones**, look lives in **tokens**. Change a bone or a token
 - **Calendar:** Month ▾ and Year ▾ are separate controls (Year pages a decade). Schedule day shows practice dots + legend and disables past days; Form day has no dots, no legend, every day selectable (birthdays, deadlines).
 - **Input:** `Lines=Multi` is the text area (min 112, grows to 6 lines then scrolls).
 - **In code:** one `components.sheet(...)` renders the shell; the presentation is CSS by size class, not separate markup. Don't write a new `<dialog>` by hand.
+
+## Icons are one color
+- An icon is **one color, always the color of the label next to it** (destructive ✕ is the same tangerine as "Cancel event"; on lime it is ink like the text). Never two colors in one icon, never an icon a different color from its label.
+- In code every glyph uses `stroke="currentColor"` / `fill="currentColor"` and inherits from its text; no named or hex colors inside an SVG.

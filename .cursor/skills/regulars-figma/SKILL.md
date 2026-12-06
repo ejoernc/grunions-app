@@ -56,10 +56,11 @@ The v3 library lives in its own file: Primitives → Color (Dark/Light) → Layo
 - **Component props can't drive nested instance props.** Expose the nested instance (`isExposedInstance`) so its props surface on the parent (how Option row wraps `_Row`).
 - **Bones first:** structure in private `_` components, presets and shells built from their instances, recipes as components wrapping a configured shell. Never draw a sheet from scratch.
 - **Anchor bottom sheets in screen mockups** with a bottom-aligned auto-layout screen (page content and backdrop absolute), so the sheet stays on the bottom edge when its content changes height.
+- **Icons are single-color and single-vector.** Every Icon/* main is ONE vector (flatten multi-path icons), so a color override always covers the whole glyph. When recoloring an instance, set every vector. An icon takes its label's color variable. Audit: no icon instance with more than one stroke variable, and icon stroke = sibling label fill.
 - **Slots = INSTANCE_SWAP.** For shells (Overlay), put one instance named Content in each variant and bind it to an INSTANCE_SWAP property with preferredValues listing the allowed contents.
 - **Surface ladder:** bg → default (containers) → raised (items inside). Check every new container against what sits in it.
 - **Stress-test content:** longest real names, 10:30 PM, 4-digit counts. Fix overflow with a content rule before shrinking type.
 
 ## Audit before handing to Eli
 
-Run a `use_figma` read-only check on the frames you made or changed and report: fills/strokes/text not bound to a variable, text not using a 01 style, detached or non-library instances, and frames missing a size or theme. Fix what's yours; list the rest.
+Run a `use_figma` read-only check on the frames you made or changed and report: multicolored icons or icons that don't match their label, fills/strokes/text not bound to a variable, text not using a 01 style, detached or non-library instances, and frames missing a size or theme. Fix what's yours; list the rest.
