@@ -86,3 +86,15 @@ Next major feature. Any club can host; any sport with simple scoring. Build the 
 
 ### D-014 · Guardrails (Dec 5, 2026)
 Agents follow this file, Figma and `AGENTS.md` instead of their own design taste. Hooks in `.cursor/hooks.json` enforce colors, protected files and data safety; `scripts/check_design.py` runs on every pull request. See `docs/guardrails.md`.
+
+### D-015 · Design System v2 foundations (Dec 5, 2026)
+Eli approved the v2 foundations in the **Regulars Design System** Figma library (`UawfbpdpVhsGuLY9yUlVsg`, page 01 · Foundations). From now on it's the source for tokens. The Regulars 2.0 file stays the reference for existing screens until the app file is rebuilt.
+1. **Window size classes, not devices:** Compact < 600 · Medium 600–839 · Expanded 840–1199 · Large ≥ 1200. Navigation: bottom bar → rail (96) → sidebar (260). List-detail (list pane 360) from Expanded up. These replace the 768 / 1280 breakpoints.
+2. **Two text weights:** Plus Jakarta Sans Medium (500) and Bold (700); Space Grotesk Bold (700). No SemiBold.
+3. **16 text styles** on one ladder (12 · 14 · 16 · 18 · 20 · 24 · 32 · 40 · 56 · 80 · 120), line heights on the 4-pt grid. Display sizes step up one rung at Expanded and Large (phones get 80/56/40/32); 32 and below never change. Body is 16. Display text containers never clip descenders.
+4. **Corners:** sm 8 · md 12 · lg 20 · xl 32 · full, nested (inner = outer − padding). Chips are pills.
+5. **Spacing:** 4 · 8 · 12 · 16 · 24 · 32 · 48 · 64 · 96 only.
+6. **Controls:** 32 / 40 / 48 heights with a 44 minimum hit area; chip 32, avatar 48, nav item 48.
+7. **Accessibility:** every text token ≥ 4.5:1 and every icon/control border ≥ 3:1 on every surface, dark and light. Text on any colored fill is ink. Each tone has a `/text` variant (deeper shade in light mode) for colored text.
+8. **Motion and layers:** 5 durations (0 · 150 · 250 · 400 · 700), 4 easings, 7 layers (0–60), one shadow (Overlay).
+Visual refresh direction: next step, not yet decided.
