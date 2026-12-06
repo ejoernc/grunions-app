@@ -39,6 +39,21 @@ Existing screen (if any) → 2.0 in four sizes: Galaxy Z Fold cover 476, phone 3
 - Old screens are marked `SUPERSEDED → BUILD xx.xx INSTEAD`, not deleted.
 - Update the 12–14 Workflow page and 15 Map when a journey changes.
 
+## Building library components (Design System file `UawfbpdpVhsGuLY9yUlVsg`)
+
+The v3 library lives in its own file: Primitives → Color (Dark/Light) → Layout/Typography (size classes), components on 04 Controls, 05 Building blocks, 06 · Regulars. Approved patterns are summarized in `.cursor/skills/regulars-design-system/v3-patterns.md`. Plugin API lessons learned the hard way:
+
+- **Text properties on variant sets:** a TEXT property shared by every variant overwrites all variants' text with one value. Give per-variant labels their own text (no shared property), or set the text after binding and accept one default.
+- **Cloning a variant drops `componentPropertyReferences`.** After `clone()`, relink every text/visibility reference, then check with an instance.
+- **Setting `letterSpacing` (or other type props) after `textStyleId` detaches the style.** Use the style as-is, or reattach with `setTextStyleIdAsync`.
+- **Bound paints need a real fallback color.** `setBoundVariableForPaint` on a black placeholder can render black in screenshots; pass the resolved value as the paint's color.
+- **Instances go stale.** After restructuring a main component (moving children, changing sizing), existing instances can keep old overrides and overlap. Recreate them from the main component (keep their TEXT/BOOLEAN props and nested swaps) and compare child geometry with the main.
+- **Hug, don't fix.** Swappable components hug both axes with padding + a `minHeight` token; `strokesIncludedInLayout = false` everywhere. Empty spacer frames default to 100px tall: use `SPACE_BETWEEN` or `layoutGrow` instead.
+- **Space-between with auto height gives zero gaps.** Use `MIN` alignment + `itemSpacing` from the spacing tokens, and `layoutGrow = 1` on the group that should absorb extra height.
+- **`maxWidth` can't be overridden in instances or bound on text;** boolean variables take no `scopes`.
+- **Contrast is measured, not eyeballed.** For text over photos/glass, compute worst case (white and black photo, both modes) before choosing tokens.
+- **Stress-test content:** longest real names, 10:30 PM, 4-digit counts. Fix overflow with a content rule before shrinking type.
+
 ## Audit before handing to Eli
 
 Run a `use_figma` read-only check on the frames you made or changed and report: fills/strokes/text not bound to a variable, text not using a 01 style, detached or non-library instances, and frames missing a size or theme. Fix what's yours; list the rest.
