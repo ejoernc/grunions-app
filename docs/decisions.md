@@ -112,6 +112,6 @@ Eli approved the v3 push from his Cosmos board: pill (full-radius) buttons and s
 
 ### D-019 · RSVP on the event card (Dec 5, 2026)
 Eli wants answers surfaced on the card, not behind a tap into the event.
-- **Labels:** Going · Pass on scheduled events (practice, game, scrimmage); Interested · Going · Pass on lineup events at the interest stage. "Pass" replaces "Not going" (shorter); its accessible name is "Pass, not going". "Waitlist" replaces Going when an event is full.
+- **Labels:** Going · Pass on scheduled events (practice, game, scrimmage); Interested · Going on lineup event cards (no Pass on the card; Eli, Dec 5). "Pass" replaces "Not going" (shorter); its accessible name is "Pass, not going". "Waitlist" replaces Going when an event is full.
 - **Icons, always shown:** Going ✓ (check), Pass ✕ (close), Interested ✋ raised hand ("put me in"). The hand is a new glyph: add `hand` to `ui._NAV3_GLYPHS` when this ships.
 - **Data:** no schema change; writes `lineup_rsvps.state` (interested · going · notgoing · waitlist).
