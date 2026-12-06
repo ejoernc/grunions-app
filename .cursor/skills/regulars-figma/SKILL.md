@@ -67,6 +67,10 @@ The v3 library lives in its own file: Primitives → Color (Dark/Light) → Layo
 - **Slots = INSTANCE_SWAP.** For shells (Overlay), put one instance named Content in each variant and bind it to an INSTANCE_SWAP property with preferredValues listing the allowed contents.
 - **Surface ladder:** bg → default (containers) → raised (items inside). Check every new container against what sits in it.
 - **Stress-test content:** longest real names, 10:30 PM, 4-digit counts. Fix overflow with a content rule before shrinking type.
+- **Scope text edits to the bone.** Recipe headers and rows both have a TEXT named `Title`. Edit header text with `header.findAll(...)` on the `Header` instance, never `sheet.findAll(...)`, or every row title in the body changes too. If it happens, `content.resetOverrides()` restores the body.
+- **Spacing variables are named in 4-pt steps:** `space/6` = 24 and `space/24` = 96. Check the resolved value before binding padding.
+- **New recipe = clone a recipe, swap `Content` to a new `Body / *` variant**, set the header text inside `Header`, and set the footer through `_Footer` properties (`Show secondary`), not by hiding children.
+- **A feature page in the library** (e.g. 09 · Pricing & payments) holds Model doc cards and recipe instances by role, until the app file is rebuilt. Recipes themselves stay on 07.
 
 ## Audit before handing to Eli
 

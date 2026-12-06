@@ -22,7 +22,26 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ## Open — needs Eli
 
-_None right now._
+### Q-003 · Pricing screens in Manage
+- **Context:** Flexible pricing (`docs/features/pricing-and-payments.md`). The sheets are designed (Figma library 07 and 09), but Club › Pricing (the plan list) and a club-wide Charges list have no screens, because the app file isn't rebuilt yet.
+- **Options:** A) The plan list uses List rows (name · price · scope), and Charges is the People list filtered to "Owes", with each row opening Charges. B) Charges gets its own Manage area with totals.
+- **Recommendation:** A, because it adds no new screen type and reuses People.
+- **Blocks:** the Club › Pricing and Charges screens.
+- **Raised:** 2026-12-06 by Claude
+
+### Q-004 · Prorating
+- **Context:** A membership or club fee that starts mid-period.
+- **Options:** A) Charge the full price. B) Prorate by days.
+- **Recommendation:** A. It's simpler and matches Club Assistant.
+- **Blocks:** the charge amount for a membership's first period.
+- **Raised:** 2026-12-06 by Claude
+
+### Q-005 · Two plans at once
+- **Context:** Someone has a membership and a session pack. Which one pays for a session?
+- **Options:** A) The one that costs them least. B) The membership always goes first.
+- **Recommendation:** A, the same rule as coaches passes today; if both are free, the membership goes first.
+- **Blocks:** charge calculation when plans overlap.
+- **Raised:** 2026-12-06 by Claude
 
 <!-- Template:
 ### Q-001 · Short question

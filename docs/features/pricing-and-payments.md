@@ -1,0 +1,78 @@
+# Feature: Flexible pricing and payments
+
+**Status:** In Figma (waiting for Eli's review)
+**Branch / PR:** `payments-structure`
+
+## Eli's request (his words)
+
+> Clubs do plans differently: some clubs have monthly, set week, set annual, set quarterly plans. Some have free trials based on number of practices, a week or set time, or it's only for one sport, or all the sports, and one may want to have practice passes or drop-in fees. A club may have an annual members fee on top of that, or may not, or it could be a quarterly fee or not, and it could be sport specific or not. There needs to be flexibility.
+
+> Payments could take place at the time you hit Going, once a coach marks you present, or at the end of the week or month of practices you hit Going. Monthly memberships could be 100% the fee, a portion, or a set number of practices you can attend per week or per month.
+
+> A portion could be a dollar amount or a percentage, like $5 off or 20% off.
+
+> If the club charges at the end of a period (like the end of the month), reveal to members, only to themselves, what they owe or will be charged when that period comes, and admins can see that too. If the club charges at check-in or when they hit Going, there's no need to show it.
+
+> No Stripe yet: Regulars isn't a legal business. Set the structure up. The Club Assistant URL for Grunions is temporary; we don't want it long-term.
+
+> Build these features in the new Figma, with the mindset that you'll be rebuilding the app and need to keep or merge the existing data and data structures into the new build.
+
+## Goal and scope
+
+- Goal: any club can set up its own mix of plans, decide when sessions are charged, and track what each person owes in one ledger that a payment provider can settle later.
+- Roles: Admin (sets up pricing, settles charges), Member (pays, sees a balance only under end-of-period billing), Coach (check-in can create a charge).
+- In scope: plan types and rules, membership coverage, charge timing, club fees, charges ledger, member balance, merge plan for existing data.
+- Out of scope: Stripe or any card payments (until Regulars is a legal business), proration (open question), the Club › Pricing list and club-wide Charges screens (wait for the rebuilt app file).
+
+## Model
+
+| Concept | Fields | Notes |
+|---|---|---|
+| Plan | type (membership, session pack, drop-in, free trial, club fee), price history, billed every (week, month, quarter, year), sports, activities, Lineup categories, audience, active dates, one per person, default plan, how it's paid | Price history is the existing `payment_prices` (effective dates). |
+| Membership coverage | discount kind (percent or dollar) + value; sessions included (unlimited or N) + per (week or month) | Every session = 100% and unlimited. Part = 20% or $5 off. Set number = 100% with 8 a month. Past the limit: the drop-in price. |
+| Session price | that sport's drop-in price minus the discount | If no drop-in price is set, the session is $0 and the board sees a warning. |
+| Charge timing | charge on: Going, check-in, or end of period (week or month) | Set per plan that can charge for a session. The due date comes from the rule, so no month-end job is needed. Taking a Going back or undoing a check-in voids an unpaid charge. |
+| Club fee | plan of type club fee: required, all sports or chosen sports, drop-ins pay it too (yes or no), due before the first Going or on a set date | Stacks on top of any plan. |
+| Charge (ledger) | person, plan, event, amount, reason, due date, status (owed, paid, waived, void), paid how (link, by hand, Regulars later), who, when | $0 sessions are logged too, so packs and session limits count from the same rows. |
+| Member balance | owed and upcoming charges for end-of-period plans | Shown only to that member and to admins. |
+
+## Merge from today's data (additive only)
+
+| Today | New build |
+|---|---|
+| `payment_plans` | Kept. `kind` adds `fee`. `frequency` adds `quarter`. New columns: `discount_kind`, `discount_value`, `included_sessions`, `included_per`, `charge_on`, `charge_period`, `required`, `dropins_pay`, `due_rule`, `is_default`. |
+| `payment_prices`, `access_entitlements`, `plan_programs`, `plan_people` | Kept as they are. |
+| `payment_records` (marked paid) | Become `charges` with status `paid`. |
+| `payment_checks` (picks at Going) | Become `charges` with status `owed`. |
+| `payment_providers` | Kept. Stripe stays off. |
+| `rsvps`, `checkins` | Unchanged. They only create charges. |
+| — | New club setting **Track charges**, off by default, so Grunions works as it does today until the board turns it on. |
+
+Today's default plan is picked by name ("monthly" and not "coach", `app.py`, `default_plan_id`). It will be replaced by the plan's `is_default` field. "No end date" is already on by default in Mark payment.
+
+## Figma
+
+Regulars Design System (`UawfbpdpVhsGuLY9yUlVsg`):
+
+- **09 · Pricing & payments** (new page): Model, Admin, Member, Board, Open.
+- **07 · Overlays & pickers › Body / Form**: new variants Plan · Type, Plan · Membership (and · Part of each session, · Set number), Plan · Club fee, Plan · Drop-in, Plan · Session pack, Plan · Free trial, Going · Member price, Going · Club fee due, My balance, Member charges.
+- **07 › Recipes**: one recipe per variant above (`Recipe / Plan · …`, `Recipe / Going · Member price`, `Recipe / Going · Club fee due`, `Recipe / My balance`, `Recipe / Member charges`).
+
+Built only from existing library components (Input, Option row, Segmented control, Stepper row, Callout, Metric, Sheet, _Footer). No new components.
+
+## Workflow
+
+- **Admin:** Club › Pricing → New plan → pick type → that type's editor → Save plan. Long editors open full screen on phones and as a side panel on tablet and desktop (overlay map, focus editor).
+- **Member, by billing rule:**
+  - Covered (membership, pack, trial): Going works with no extra step. A pack shows "3 of 10 left" in the toast.
+  - End of period: no sheet. The toast reads "Going · $16 added to December". The balance is on Me (`Recipe / My balance`).
+  - Charged at Going and not covered: `Recipe / Going · Member price` (pay link today).
+  - Charged at check-in: no step at Going; the coach's check-in adds the charge.
+  - Club fee not paid yet: `Recipe / Going · Club fee due`, combined with the plan choice in one sheet.
+- **Board:** People → person → Charges (`Recipe / Member charges`): Mark paid or Waive. Both stay in the history.
+
+## Open questions (also in docs/decisions.md › Open)
+
+- Q-003 Pricing screens in Manage
+- Q-004 Prorating
+- Q-005 Two plans at once
