@@ -34,3 +34,9 @@ Each area page is a column of Figma **sections**, one per role (Pending, Unclear
 3. Read the target page first and match its rows and frames.
 
 Lesson (Dec 6, 2026): pricing screens and the feature model were put on a new library page (09 · Pricing & payments), because the app file's key wasn't recorded anywhere. They belong in Regulars · App.
+
+## App file coverage (Dec 6, 2026)
+
+Phone (390, dark) on every page: A1 Event page, A2 Member flow (join steps on Pending, first-Going gates on Uncleared/Trial, payment by billing rule on Cleared member), A3 Schedule, A4 Lineup, A5 Chat, A6 Me, A7 Check-in, A8 Create, A9 Manage (all Activities, People, Club, Tools pages and pricing), A10 Access, A11 Competitions (Organizer, Org host, Participant, Signed out), Refusals, Email (every automatic email, 600 wide), 01 Roles & permissions (matrix + states). Rows that match another role carry a Note instead of copies. Future areas are marked LATER in row notes: networks (A5 Board), share to teams (A4 Coach), start a team (A10 Cleared member), competitions in Discover (A10 Guest).
+
+Not done yet: tablet (1112), foldable cover (476), desktop (1280) and light mode for the new screens; full-screen focus editors for long forms; QR image; Manage charts; library parts for "Check in as…" and the Create menu; an email kit in the library (emails are composed from app components for now).
