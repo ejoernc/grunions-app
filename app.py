@@ -3927,6 +3927,11 @@ def _request_visible(row, m):
 def _staff_view(row, m):
     """Staff tools are for someone else looking at a request they can answer."""
     return bool(row and m and row["member_id"] != m["id"] and _request_visible(row, m))
+def sport_short(name):
+    """Sport initials for a Sport dot: Water Polo -> WP, Swimming -> SW."""
+    words = [w for w in str(name or "Water Polo").replace("-", " ").split() if w]
+    return ("".join(w[0] for w in words[:2]) if len(words) > 1 else words[0][:2]).upper()
+app.jinja_env.globals.update(sport_short=sport_short)
 def short_ago(stamp):
     """Compact age for cards: just now · 5m · 2h · Dec 3 (Pacific)."""
     try:
@@ -7407,9 +7412,21 @@ def practice_page(pid):
         for key in ("going", "notgoing", "checked"): bundle[key] = _anon_people(bundle[key])
     going_ids = [r["id"] for r in bundle["going"]]
     to_play = {"ok": 0, "not": 0}
+    coin = {}  # Sport dot per person going (hosts only): cleared · attention (expires within 30 days) · not cleared
     if host and going_ids:
         for m in d.execute("SELECT * FROM members WHERE id IN (%s)" % ",".join("?" * len(going_ids)), going_ids).fetchall():
-            to_play["ok" if clearance(d, m)["ok"] else "not"] += 1
+            cl = clearance(d, m)
+            to_play["ok" if cl["ok"] else "not"] += 1
+            soon = any(c.get("days_left") is not None and c["days_left"] <= 30 for c in cl.get("checks") or [])
+            coin[m["id"]] = "not cleared" if not cl["ok"] else ("attention" if soon else "cleared")
+    tab = request.args.get("tab") if request.args.get("tab") in ("going", "coaches", "rides", "chat") else "going"
+    board, my_rides, chat_rows = None, None, []
+    viewer = me() if not g.get("public_view") else None
+    if viewer and tab == "rides":
+        board, my_rides = flows2.ride_board(d, pid, viewer), flows2.rides_for(d, pid, viewer["id"])
+    if viewer and tab == "chat":
+        chat_rows = list(reversed(d.execute("""SELECT m.*, p.first, p.last, p.preferred_first FROM messages m JOIN members p ON p.id=m.member_id
+            WHERE COALESCE(NULLIF(m.channel,''),'team')=? AND COALESCE(m.deleted,0)=0 ORDER BY m.id DESC LIMIT 40""", ("practice:%d" % pid,)).fetchall()))
     holds = {}
     if host:
         for g_ in bundle["going"]:
@@ -7420,7 +7437,7 @@ def practice_page(pid):
     level_opts = [(pid_, name, short, pid_ in lv) for pid_, name, short, _f in level_catalog(p["sport"], p["skill_levels"] or "")] if host else []
     div_opts = [(k, name, k in dv) for k, name in sports.DIVISIONS] if host else []
     sports_now = {"levels": sports.levels_label(p["skill_levels"] or "", level_catalog(p["sport"], p["skill_levels"] or "")), "division": sports.divisions_label(p["divisions"] or "", p["division_custom"] or "")}
-    return page(T["practice"], tab="practice", fx=practice_flows(d, p), x=bundle, to_play=to_play, holds=holds, level_opts=level_opts, div_opts=div_opts, sports_now=sports_now, editing=editing, plan_editing=plan_editing, pins=map_pins(p), coach_choices=coach_candidates(d) if host else [], from_admin=request.args.get("from") == "admin", social_cards=_practice_social_cards(p))
+    return page(T["practice"], tab="practice", fx=practice_flows(d, p), x=bundle, to_play=to_play, holds=holds, coin=coin, pq_tab=tab, board=board, my_rides=my_rides, chat_rows=chat_rows, chat_locked=practice_chat_locked(d, 'practice:%d' % pid), level_opts=level_opts, div_opts=div_opts, sports_now=sports_now, editing=editing, plan_editing=plan_editing, pins=map_pins(p), coach_choices=coach_candidates(d) if host else [], from_admin=request.args.get("from") == "admin", social_cards=_practice_social_cards(p))
 @app.route("/practices/series/new", methods=["GET", "POST"])
 @admin_required
 def series_new():

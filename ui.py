@@ -2516,7 +2516,7 @@ dialog.memberedit .help a{color:var(--t1)}
 {%- endmacro %}
 {% macro rsvp_btn(label, selected, on_value) -%}
 {%- set sweep = (not selected) and on_value == 'going' and label == 'Going' -%}
-<button class="btn {{ 'btn-primary' if selected else 'btn-secondary' }}"{% if sweep %} data-sweep{% endif %}{% if label == 'Pass' %} aria-label="Pass, not going"{% endif %} name=action value="{{ 'clear' if selected else on_value }}">{% if selected %}<svg class=rsvpcheck width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"/></svg>{% endif %}{{ label }}</button>
+<button class="btn {{ 'btn-primary' if selected else 'btn-secondary' }}"{% if sweep %} data-sweep{% endif %}{% if label == 'Pass' %} aria-label="Pass, not going"{% endif %} name=action value="{{ 'clear' if selected else on_value }}">{% if selected %}<svg class=rsvpcheck width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"/></svg>{% endif %}{% if label == 'Pass' %}{{ rg_icon('close', 'sm') }}{% endif %}{{ label }}</button>
 {%- endmacro %}
 {# Regulars 2.0 components live in components.py (Jinja globals rg_*). Don't add one-off card or row markup here. #}
 {% macro rsvp_base(key) -%}{% set _rb = (session.get('rsvp_seq') or {}).get(key, 0) %}<input type=hidden name=rsvp_base value="{{ _rb.s if _rb is mapping else _rb }}">{%- endmacro %}
@@ -2755,6 +2755,7 @@ _NAV3_GLYPHS = {
     "chevron_right": ("M7.5 4.5L13 10L7.5 15.5",),
     "plus": ("M10 4V16M4 10H16",),
     "minus": ("M4 10H16",),  # library Icon/Minus
+    "arrow_right": ("M4 10H16M16 10L11 5M16 10L11 15",),  # library Icon/Arrow Right
     "info": ("M10 9V13.5M10 6.5V6.6M10 2.5C14.1423 2.5 17.5 5.8577 17.5 10C17.5 14.1423 14.1423 17.5 10 17.5C5.8577 17.5 2.5 14.1423 2.5 10C2.5 5.8577 5.8577 2.5 10 2.5Z",),  # library Icon/Info
     "bell": ("M6 13.5V9C6 6.79 7.79 5 10 5C12.21 5 14 6.79 14 9V13.5L15.5 15H4.5L6 13.5Z", "M10 5V3M8.5 15.5C8.5 16.33 9.17 17 10 17C10.83 17 11.5 16.33 11.5 15.5"),  # library Icon/Bell
     "arrow_up_right": ("M6 14L14 6M14 6H7.5M14 6V12.5",),  # library Icon/Arrow Up Right: open / go deeper
@@ -8221,36 +8222,45 @@ T["practice"] = """{% set p = x.p %}
 {% set host = me().is_admin or is_staff() %}{% set admin = me().is_admin %}
 <div class="p5 pq">
 {% set clk = fmt_clock(p.start).split(' ') %}{% set dur = practice_minutes(p) if practice_minutes is defined else 0 %}
-{{ rg_event_card('', (p.sport or 'Water Polo')|upper, practice_title(p), clk[0], clk[1] if clk|length > 1 else '', practice_duration(p.start, p.end), p.location or '', [], 0, not p.cancelled and ((x.mine == 1 and not practice_ended(p)) or (practice_ended(p) and me_checked_in(p.id))), 'graphite' if p.cancelled else event_tone(p.activity_type or 'practice', false, row_color(p)), 'Cancelled' if p.cancelled else ('Event passed' if practice_ended(p) and not me_checked_in(p.id) else ''), practice_ended(p) and me_checked_in(p.id)) }}
+{% set ended = practice_ended(p) %}{% set went = ended and me_checked_in(p.id) %}{% set kind = (p.activity_type or 'practice') %}
+{% set inits = [] %}{% for r in x.going[:3] %}{% set _ = inits.append(initials(r)) %}{% endfor %}
+{# Event page (Figma A1 · Member · Going): header card · your answer · notes · getting there · tabs #}
+{{ rg_event_card('', (p.sport or 'Water Polo') ~ ' · ' ~ kind|capitalize, practice_title(p), practice_tile(p).wd|capitalize ~ ' ' ~ clk[0], clk[1] if clk|length > 1 else '', '', p.location or '', inits, x.going|length, went, 'graphite' if p.cancelled else event_tone(kind, false, row_color(p)), 'Cancelled' if p.cancelled else ('Event passed' if ended and not went else ''), went) }}
 {% if p.cancelled and p.cancel_reason %}<p class=rg-note>{{ p.cancel_reason }}</p>{% endif %}
 {% set wx = practice_weather(p) %}{% if wx %}<div class=pracewx>{{ rg_callout_card(wx.title, wx.body, tone='graphite', extra=wx.status) }}</div>{% endif %}
-{% if not p.cancelled %}<form method=post action="/practices/{{ p.id }}" class="pills p5rsvp">{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page>{{ rsvp_base('p' ~ p.id) }}
+{% if not p.cancelled and not ended and not g.public_view %}<section class=pqanswer><p class=pqeyebrow>Your answer</p>
+<form method=post action="/practices/{{ p.id }}" class=pqrsvp>{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page>{{ rsvp_base('p' ~ p.id) }}
 {{ rsvp_btn('Going', x.mine == 1, 'going') }}
-{{ rsvp_btn('Pass', x.mine == 0, 'notgoing') }}</form>{% endif %}
-<div class="rg-tiles3{% if p.cancelled %} is-cancelled{% endif %}">{{ rg_metric('%02d'|format(x.going|length), 'Going', 'graphite' if p.cancelled else 'lime') }}{{ rg_metric('%02d'|format(x.coaches|length), 'Coaches', 'graphite' if p.cancelled else 'carbon') }}{{ rg_metric('%02d'|format(x.checked|length), 'Checked in', 'graphite' if p.cancelled else 'carbon') }}</div>
-{% if not p.cancelled %}{{ r2_practice_actions('/chat?c=practice:' ~ p.id ~ ('&peek=1' if x.mine != 1 else ''), 'Practice chat', practice_chat_unread(p.id)) }}{% endif %}
-{% set check_href = '/admin?date=' ~ p.date ~ '&ev=p-' ~ p.id ~ '&from=practice' %}
+{{ rsvp_btn('Pass', x.mine == 0, 'notgoing') }}</form>{% if x.mine == 1 %}<p class=pqhint>You’re going. Tap Going again to undo.</p>{% endif %}</section>{% endif %}
 {% if fx and fx.gate_hint and not p.cancelled %}{{ rg_callout(fx.gate_hint, 'First time only', 'Once', '/practices/' ~ p.id ~ '/signup', 'graphite') }}{% endif %}
-{% if host and not p.cancelled %}<a class="rg-btn primary rg-wide" href="{{ check_href }}">Start check-in</a>{% endif %}
-{% if g.public_view %}{{ rg_section_count("Who's going · " ~ x.going|length, none, '', '', '', true) }}{% else %}
-{{ rg_section_count("Who's going · " ~ x.going|length, none, ('Check-in' if host else ('See all' if x.going|length > 4 else '')), (check_href if host else ''), ('' if host else 'data-seeall=pqGoing'), true) }}
-{% set in_ids = x.checked|map(attribute='id')|list %}
-<div class=rg-plist id=pqGoing>{% for r in x.going %}{% set why = holds.get(r.id, '') if host else '' %}<div{% if loop.index > 4 %} data-more hidden{% endif %}>{{ rg_person(display_first(r) ~ ' ' ~ r.last, why or (('Coach' if r.id in x.coach_ids else 'Player') ~ ' · ' ~ (p.sport or 'Water Polo')), initials(r), 'In' if r.id in in_ids else 'Going', 'going', '', '', 'sun', ('/avatar/' ~ r.id ~ '?v=' ~ r.photo) if r.photo else '') }}</div>{% else %}<p class=rg-note>No one yet.</p>{% endfor %}</div>
-{% if x.going|length > 4 %}<button type=button class=rg-seeall data-seeall=pqGoing>See all {{ x.going|length }} going</button>{% endif %}{% endif %}
-{% if p.location and not p.cancelled %}{{ rg_section('Getting there') }}
-{{ rg_drive('–', 'Tap to plan when to leave', '', 'ESTIMATED DRIVE TO PRACTICE', '/practices/' ~ p.id ~ '/leave-by') }}
-<div data-pqdrive="{{ p.id }}" hidden></div>
-{{ rg_settings_row('Rides', 'Ask for one · Offer seats', '/practices/' ~ p.id ~ '/rides') }}
-{% endif %}
+{% set check_href = '/admin?date=' ~ p.date ~ '&ev=p-' ~ p.id ~ '&from=practice' %}
+{% if host and not p.cancelled %}{{ rg_button('Start check-in', 'primary', check_href) }}{% endif %}
+{% if p.note %}<section class=pqnotes><h2 class=pqh>Notes</h2><p>{{ p.note }}</p></section>{% endif %}
+{% if p.location and not p.cancelled %}<div data-pqdrive="{{ p.id }}">{{ rg_row('Getting there', 'Tap to plan when to leave', '/practices/' ~ p.id ~ '/leave-by', rg_icon('pin')) }}</div>{% endif %}
 {% if false %}{#fxpanel#}{% endif %}
-{% for card in social_cards %}{{ rg_section('Before practice' if card.when == 'before' else 'After practice') }}{{ r2_social_card(card, 'open') }}{% endfor %}
-{% if p.note %}{{ rg_section('Notes') }}<p class=pqtext>{{ p.note }}</p>{% endif %}
+{% for card in social_cards %}{{ r2_social_card(card, 'open') }}{% endfor %}
+{% if not g.public_view %}{% set tabs = [('going', 'Going'), ('coaches', 'Coaches')] + ([('rides', 'Rides'), ('chat', 'Chat')] if not p.cancelled else []) %}
+{% set items = [] %}{% for k, l in tabs %}{% set _ = items.append((k, l, '/practices/' ~ p.id ~ '?tab=' ~ k ~ '#pqTabs')) %}{% endfor %}
+<div class=pqtabs id=pqTabs>{{ rg_seg(items, pq_tab) }}
+{% if pq_tab == 'going' %}<h2 class=pqh>{{ x.going|length }} going</h2>
+{% set in_ids = x.checked|map(attribute='id')|list %}
+<div class=rg-plist id=pqGoing>{% for r in x.going %}{% set why = holds.get(r.id, '') if host else '' %}{{ rg_person(display_first(r) ~ ' ' ~ r.last, why or ('Head coach' if r.id == x.lead_id else ('Coach' if r.id in x.coach_ids else 'Member')), initials(r), 'In' if r.id in in_ids else '', 'going', '', '', 'sun', ('/avatar/' ~ r.id ~ '?v=' ~ r.photo) if r.photo else '', [(sport_short(p.sport), coin[r.id])] if host and r.id in coin else []) }}{% else %}<p class=rg-note>No one yet.</p>{% endfor %}</div>
+{% if x.notgoing %}<h2 class=pqh>Pass · {{ x.notgoing|length }}</h2><p class="pqtext smoke">{% for r in x.notgoing %}{{ display_first(r) }} {{ r.last }}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+{% elif pq_tab == 'coaches' %}<h2 class=pqh>Coaches</h2>
+<div class="rg-plist pqcoaches">{% for c in x.coaches|sort(attribute='is_lead', reverse=true) %}{{ rg_person(display_first(c) ~ ' ' ~ c.last, ('Head coach' if c.is_lead else 'Coach') ~ ((' · ' ~ c.focus) if host and c.focus else ''), initials(c), '', 'neutral', '', '', 'sun', ('/avatar/' ~ c.id ~ '?v=' ~ c.photo) if c.photo else '') }}{% else %}<p class=rg-note>No coach assigned yet.</p>{% endfor %}</div>
+{% if host %}{{ rg_button('Assign coaches', 'secondary', submit=false, attrs='data-open-dialog=pqCoaches') }}{% endif %}
+{% elif pq_tab == 'rides' and board %}{% set mr = my_rides.mine if my_rides else none %}
+{% if mr %}<h2 class=pqh>Your ride</h2>{{ rg_row(((mr.dpref or mr.dfirst) ~ ' ' ~ (mr.dlast or '') ~ ' is driving') if mr.status == 'matched' else 'Asking for a ride', 'From ' ~ (mr.area or 'your area'), '/practices/' ~ p.id ~ '/rides', '', '', 'Confirmed' if mr.status == 'matched' else 'Waiting') }}{% endif %}
+<h2 class=pqh>Drivers · {{ board.seats_open }} seat{{ '' if board.seats_open == 1 else 's' }} left</h2>
+{% for o in board.offers %}{{ rg_person((o.preferred_first or o.first) ~ ' ' ~ (o.last or ''), 'From ' ~ (o.area or '—') ~ (' · round trip' if o.back else ' · one way'), '', o.seats_left ~ ' of ' ~ o.seats, 'neutral', '/practices/' ~ p.id ~ '/rides') }}{% else %}<p class=rg-note>No one is driving yet.</p>{% endfor %}
+{% if board.asking %}<h2 class=pqh>Asking for a ride</h2>{% for r in board.asking %}{{ rg_person((r.preferred_first or r.first) ~ ' ' ~ (r.last or ''), 'From ' ~ (r.area or '—') ~ (' · round trip' if r.back else ' · one way'), '', '', 'neutral', '/practices/' ~ p.id ~ '/rides') }}{% endfor %}{% endif %}
+<div class=pqridebtns>{{ rg_button('Ask for a ride', 'secondary', '/practices/' ~ p.id ~ '/rides#ask') }}{{ rg_button('Offer seats', 'secondary', '/practices/' ~ p.id ~ '/rides#offer', icon_name='plus') }}</div>
+{% elif pq_tab == 'chat' %}<div class=pqchat id=pqChat data-channel="practice:{{ p.id }}">{% for msg in chat_rows %}{% set mine_msg = msg.member_id == me().id %}<div class="pqmsg{% if mine_msg %} mine{% endif %}">{% if not mine_msg %}{{ rg_avatar(initials(msg)) }}{% endif %}<div><small>{% if not mine_msg %}{{ display_first(msg) }} {{ msg.last }} · {% endif %}{{ short_ago(msg.at) }}</small><p>{{ msg.body }}</p></div></div>{% else %}<p class=rg-note>No messages yet. Say hi to everyone going.</p>{% endfor %}</div>
+{% if not chat_locked %}<form class=pqcompose data-pqcompose="practice:{{ p.id }}"><input name=body placeholder="Message everyone going" autocomplete=off maxlength=2000 required><button class=pqsend aria-label="Send">{{ rg_icon('arrow_right') }}</button></form>{% endif %}
+{% endif %}</div>{% endif %}
 {% if host %}{{ rg_section_count('Practice plan', none, ('Edit' if p.coaching_plan else '+ Add'), '', 'data-open-dialog=plan' ~ p.id, true) }}
 <span class=pqchips>{{ rg_chip('Coaches only', 'neutral') }}</span>
 <p class="pqtext smoke">{{ p.coaching_plan or 'No plan yet.' }}</p>{% endif %}
-{% if x.coaches or host %}{{ rg_section_count('Coaches', none, ('+ Add · Head' if host else ''), '', 'data-open-dialog=pqCoaches' if host else '', true) }}
-<div class="rg-plist pqcoaches">{% for c in x.coaches|sort(attribute='is_lead', reverse=true) %}{{ rg_person(display_first(c) ~ ' ' ~ c.last, ('Head coach' if c.is_lead else 'Coach') ~ ((' · ' ~ c.focus) if host and c.focus else ''), initials(c), 'Head' if c.is_lead else '', 'going', '', '', 'sun', ('/avatar/' ~ c.id ~ '?v=' ~ c.photo) if c.photo else '') }}{% else %}<p class="pqtext smoke">No coaches yet.</p>{% endfor %}</div>{% endif %}
-{% if x.notgoing and not g.public_view %}{{ rg_section("Can't make it") }}<p class="pqtext smoke">{% for r in x.notgoing %}{{ display_first(r) }} {{ r.last }}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
 {% if admin %}{{ rg_section('Details') }}
 <div class=rg-stack8>
 {{ rg_settings_row('Skill level', sports_now.levels or 'Not set', '#', 'data-open-dialog=pqLevels') }}
@@ -8287,13 +8297,12 @@ T["practice"] = """{% set p = x.p %}
 <button class="rg-btn primary" name=action value=coaches>Save</button></form></dialog>
 <script>document.addEventListener('change',function(e){var i=e.target; if(i.matches&&i.matches('[data-leadpick]')){ document.querySelectorAll('#pqCoaches [data-leadpick]').forEach(function(r){ var sm=r.parentNode.querySelector('small'); if(sm) sm.textContent=r.checked?'Runs practice and check-in':'Coach'; }); return; } if(!i.matches||!i.matches('[data-coachpick]')) return; var row=document.querySelector('[data-leadfor="'+i.value+'"]'); if(row){ row.hidden=!i.checked; if(!i.checked){ var r=row.querySelector('input'); if(r&&r.checked){ r.checked=false; var none=document.querySelector('#pqCoaches input[name=lead][value=""]'); if(none) none.checked=true; } } }});</script>
 {% endif %}
-<script>(function(){var m=document.querySelector('[data-pqdrive]'); if(!m||!navigator.geolocation||!navigator.permissions) return; var card=m.previousElementSibling; if(!card||!card.classList.contains('rg-drive')) return;
+<script>(function(){var m=document.querySelector('[data-pqdrive]'); if(!m||!navigator.geolocation||!navigator.permissions) return; var sub=m.querySelector('.rg-txt small'); if(!sub) return;
  navigator.permissions.query({name:'geolocation'}).then(function(st){ if(st.state!=='granted') return;
   navigator.geolocation.getCurrentPosition(function(pos){ fetch('/api/leave-by',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF':(window.PUSH_CSRF||'')},body:JSON.stringify({id:+m.getAttribute('data-pqdrive'),lat:pos.coords.latitude,lng:pos.coords.longitude})}).then(function(r){return r.json();}).then(function(j){ if(!j||!j.ok) return;
-   var top=card.querySelector('.rg-drvk'); if(top&&j.miles) top.textContent='ESTIMATED DRIVE TO PRACTICE · '+j.miles+' MI';
-   var n=card.querySelector('.rg-drvnum b'); if(n) n.textContent=j.minutes;
-   var sm=card.querySelector('.rg-drvnum small'); if(sm) sm.textContent=j.estimated?'Estimate':'With traffic';
-   var t=card.querySelector('.rg-drvtop'); if(t&&j.leave_by){ var b=t.querySelector('.rg-drvleave')||document.createElement('span'); b.className='rg-drvleave'; b.textContent='Leave by '+j.leave_by; t.appendChild(b); } }).catch(function(){}); }, function(){}, {maximumAge:600000,timeout:8000}); }).catch(function(){}); })();</script>
+   sub.textContent=j.minutes+' min drive'+(j.leave_by?' · leave by '+j.leave_by:''); }).catch(function(){}); }, function(){}, {maximumAge:600000,timeout:8000}); }).catch(function(){}); })();</script>
+<script>(function(){var f=document.querySelector('[data-pqcompose]'); if(!f) return; f.addEventListener('submit',function(e){ e.preventDefault(); var i=f.querySelector('input[name=body]'), v=(i.value||'').trim(); if(!v) return;
+ fetch('/api/messages?c='+encodeURIComponent(f.getAttribute('data-pqcompose')),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF':(window.PUSH_CSRF||'')},body:JSON.stringify({body:v})}).then(function(r){ if(r.ok) location.reload(); }); });})();</script>
 <script>document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-seeall]'); if(!b) return; e.preventDefault(); var l=document.getElementById(b.getAttribute('data-seeall')); if(!l) return; l.querySelectorAll('[data-more]').forEach(function(r){ r.hidden=false; }); document.querySelectorAll('button[data-seeall="'+b.getAttribute('data-seeall')+'"]').forEach(function(x){ x.hidden=true; });});</script>
 {% if admin %}
 <dialog id=pqWhen class="botsheet modal"><form method=post action="/practices/{{ p.id }}" class=sheet>{{ csrf_field() }}<div class=grab aria-hidden=true></div><input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page>

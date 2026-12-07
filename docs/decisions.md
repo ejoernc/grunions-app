@@ -54,6 +54,13 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ---
 
+### Q-007 · Who sees teammates' clearance on the event page
+- **Context:** Figma A1 · Member · Going shows every going person's sport dot and line ("Not cleared · waiver missing", "Drop-in · not paid") to members. The code has only ever shown clearance to coaches and admins.
+- **Options:** A) Coaches and admins only (today's code). B) Everyone going, as in Figma.
+- **Recommendation:** A, because clearance and payment are personal; members still see names and roles. Built as A.
+- **Blocks:** nothing.
+- **Raised:** 2026-12-07 by Claude
+
 ## Decided
 
 Decisions already recorded elsewhere still stand. Don't contradict them:

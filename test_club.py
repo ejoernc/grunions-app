@@ -1136,7 +1136,8 @@ def test_rides_show_areas_only_and_match_one_driver():
     driver.post("/practices/%d/rides" % pid, data=dict(csrf=csrf(driver, "/practices/%d" % pid), action="offer", area="Long Beach", seats="2", back="1"))
     page = driver.get("/practices/%d/rides" % pid).get_data(as_text=True)
     assert "Belmont Shore" in page and "value=pick" in page
-    assert "/practices/%d/rides" % pid in driver.get("/practices/%d" % pid).get_data(as_text=True)
+    assert "/practices/%d?tab=rides" % pid in driver.get("/practices/%d" % pid).get_data(as_text=True)  # Event page Rides tab
+    assert "/practices/%d/rides" % pid in driver.get("/practices/%d?tab=rides" % pid).get_data(as_text=True)
     with A.app.app_context():
         rid = A.db().execute("SELECT r.id FROM ride_requests r JOIN members m ON m.id=r.rider_id WHERE m.email='rae.rider@example.com' AND status='open'").fetchone()[0]
     driver.post("/practices/%d/rides" % pid, data=dict(csrf=csrf(driver, "/practices/%d" % pid), action="pick", req_id=rid))

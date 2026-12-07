@@ -655,7 +655,7 @@ def test_practice_social_screen_saves_before_or_after():
     got = sql("SELECT social_kind, social_when, social_time FROM practices WHERE id=?", (pid,))[0]
     assert got == ("Coffee,Breakfast", "before", "06:30"), got
     page = boss.get("/practices/%d" % pid).get_data(as_text=True)
-    assert "Before practice" in page
+    assert "BEFORE PRACTICE" in page  # the joined Social card kicker (no section header, Figma A1)
 
 
 def test_new_event_error_keeps_everything_typed():

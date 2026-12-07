@@ -13,7 +13,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUT = pathlib.Path("/tmp/screens")
 
 
-def render(paths):
+def render(paths, admin=False, going=False):
     data = tempfile.mkdtemp()
     os.environ.update(DATA_DIR=data, ADMIN_EMAIL="boss@example.com", DEV_SHOW_LINKS="0")
     os.environ.pop("GRUNIONS_DB", None); os.environ.pop("GRUNIONS_UPLOADS", None)
@@ -24,7 +24,10 @@ def render(paths):
     c.post("/join", data=dict(birth_date="1990-03-04", csrf=tok, first="Cleo", last="Kim", email="cleo@example.com", phone="1"))
     con = sqlite3.connect(A.DB); t = A.today_pt(); nxt = (t.replace(day=1) + dt.timedelta(days=32)).replace(day=1)
     # Mirrors the Figma A3 list: practice (12 going), scrimmage (18 going), cancelled, next month (nobody yet).
-    people = [con.execute("INSERT INTO members(first,last,email) VALUES(?,?,?)", ("P%d" % i, "Test", "p%d@example.com" % i)).lastrowid for i in range(18)]
+    names = ["Ana Kim", "Marco Ruiz", "Sam Lee", "Dana Park", "Nia Wells", "Jordan Tate", "Priya Shah", "Leo Grant", "Mia Chen",
+             "Owen Ford", "Rosa Diaz", "Theo Banks", "Kai Moore", "Eva Lund", "Raj Patel", "Lena Fox", "Omar Said", "Ivy Cole"]
+    people = [con.execute("INSERT INTO members(first,last,email) VALUES(?,?,?)", (n.split()[0], n.split()[1], "p%d@example.com" % i)).lastrowid
+              for i, n in enumerate(names)]
     for d, title, kind, place, cancelled, n in [
             (t + dt.timedelta(days=1), "Tuesday practice", "practice", "Westminster HS", 0, 12),
             (t + dt.timedelta(days=3), "Open scrimmage", "scrimmage", "Marina HS", 0, 18),
@@ -44,6 +47,10 @@ def render(paths):
     cleo = con.execute("SELECT id FROM members WHERE email='cleo@example.com'").fetchone()[0]
     con.execute("INSERT INTO messages(member_id, body, announcement, channel) VALUES(?,?,1,'team')", (people[0], "Pool is 25 yards Thursday. Bring fins for the swim set."))
     con.execute("INSERT INTO notices(member_id, body) VALUES(?,?)", (cleo, "Saturday swim is cancelled: pool closed for maintenance."))
+    if admin:  # --admin: Cleo is a club admin (coach and admin tools)
+        con.execute("UPDATE members SET is_admin=1 WHERE id=?", (cleo,))
+    if going:  # --going: Cleo said Going to the first practice
+        con.execute("INSERT INTO rsvps(practice_id, member_id, going) VALUES((SELECT MIN(id) FROM practices), ?, 1)", (cleo,))
     con.commit(); con.close()
     OUT.mkdir(exist_ok=True)
     (OUT / "static").unlink(missing_ok=True); (OUT / "static").symlink_to(ROOT / "static")
@@ -55,7 +62,7 @@ def render(paths):
     return names
 
 
-async def shoot(names, selector, wait):
+async def shoot(names, selector, wait, full=False):
     from playwright.async_api import async_playwright
     handler = lambda *a, **k: http.server.SimpleHTTPRequestHandler(*a, directory=str(OUT), **k)
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
@@ -66,7 +73,7 @@ async def shoot(names, selector, wait):
         for n in names:
             await pg.goto("http://127.0.0.1:%d/%s.html" % (srv.server_port, n))
             await pg.wait_for_timeout(wait)  # the launch splash
-            await pg.screenshot(path=str(OUT / (n + ".png")))
+            await pg.screenshot(path=str(OUT / (n + ".png")), full_page=full)
             rows = await pg.evaluate("""sel => [...document.querySelectorAll(sel)].map(el => { const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
                 return [el.className, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height), cs.fontSize, cs.fontWeight, cs.letterSpacing, cs.color, el.textContent.trim().slice(0, 30)]; })""", selector)
             print(n, "->", OUT / (n + ".png"))
@@ -80,5 +87,8 @@ if __name__ == "__main__":
     ap.add_argument("paths", nargs="+")
     ap.add_argument("--selector", default="h1")
     ap.add_argument("--wait", type=int, default=3500)
+    ap.add_argument("--full", action="store_true", help="full-page screenshot")
+    ap.add_argument("--admin", action="store_true", help="sign in as a club admin")
+    ap.add_argument("--going", action="store_true", help="answer Going to the first practice")
     a = ap.parse_args()
-    asyncio.run(shoot(render(a.paths), a.selector, a.wait))
+    asyncio.run(shoot(render(a.paths, a.admin, a.going), a.selector, a.wait, a.full))

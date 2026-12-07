@@ -234,7 +234,7 @@ def row(title, sub="", href="", lead="", lead_tone="", trail="", chip_label="", 
         side += '<span class=rg-side>%s%s</span>' % (('<span class=rg-trail>%s</span>' % _e(trail)) if trail else "",
                                                     ('<span class=rg-count>%s</span>' % _e(badge)) if badge else "")
     if href and chevron and kind == "settings":
-        side += '<span class=rg-chev aria-hidden=true>→</span>'
+        side += '<span class=rg-chev aria-hidden=true>%s</span>' % icon("chevron_right")
     inner = '%s<span class=rg-txt><b>%s</b>%s</span>%s' % (lead_html, _e(title), ('<small>%s</small>' % _e(sub)) if sub else "", side)
     return _tag(href, "rg-row rg-%s%s" % (kind, " muted" if muted else ""), inner, extra)
 
@@ -313,10 +313,16 @@ def social_card(card, csrf_html, back="home", clock_label="", expanded=False):
                      form, join, q, icon("arrow_up_right")))
 
 
+def avatar(initials, size="xs", photo=""):
+    """Avatar (library 28:236): XS 24 with the coin ring. Initials on surface/raised; photo when set. Never recolored."""
+    face = ('<img src="%s" alt="" loading=lazy decoding=async>' % _e(photo)) if photo else _e(initials)
+    return Markup('<span class="rg-avxs" aria-hidden=true>%s</span>' % face)
+
+
 def announcement(author, message, ago="", initials=""):
     """Announcement (library 31:216): a coach or admin post on the schedule. Avatar XS · author · time, then the message."""
-    return Markup('<div class=rg-ann><div class=rg-anntop><span class=rg-avxs aria-hidden=true>%s</span><b>%s</b>%s</div><p>%s</p></div>' % (
-        _e(initials), _e(author), ('<small>%s</small>' % _e(ago)) if ago else "", _e(message)))
+    return Markup('<div class=rg-ann><div class=rg-anntop>%s<b>%s</b>%s</div><p>%s</p></div>' % (
+        avatar(initials), _e(author), ('<small>%s</small>' % _e(ago)) if ago else "", _e(message)))
 
 
 def practice_actions(href, label="Practice Chat", count=0, more_href=""):
@@ -510,7 +516,7 @@ def checklist(title, steps, done_label=""):
     """Finish-setup style checklist card: [(label, done, href)]."""
     done = sum(1 for s in steps if s[1])
     rows = "".join('<a class="rg-step%s" href="%s"><span class=rg-tick>%s</span><b>%s</b>%s</a>' % (
-        " ok" if ok else "", _e(href or "#"), _CHECK if ok else "", _e(label), "" if ok else '<span class=rg-chev aria-hidden=true>›</span>')
+        " ok" if ok else "", _e(href or "#"), _CHECK if ok else "", _e(label), "" if ok else '<span class=rg-chev aria-hidden=true>%s</span>' % icon("chevron_right"))
         for label, ok, href in steps)
     return Markup('<div class=rg-check><div class=rg-checkhead><b>%s</b>%s</div>%s</div>' % (
         _e(title), chip("%d of %d" % (done, len(steps)), "neutral"), rows))
@@ -746,13 +752,28 @@ def membership_sex(current="", body="USA Water Polo", name="membership_sex", opt
 
 
 
-def person_row(name, sub="", initials="", chip_label="", chip_status="neutral", href="", attrs="", tone="sun", photo=""):
-    """2.0 / People row (Figma 62 L2, Q1, N1): 52 avatar, bold name, smoke line, chip on the right.
-    href makes it a link; attrs (e.g. data-open-dialog) on a row without href makes it a button."""
+_COIN_STATUS = {"cleared": "cleared", "attention": "attention", "not cleared": "not-cleared", "not-cleared": "not-cleared"}
+
+
+def sport_dot(label, status="cleared"):
+    """Sport dot (library Sport dot / Credential coin): 24 circle, the sport's initials, colored by that sport's
+    clearance (cleared lime · attention sun · not cleared tangerine · anything else unknown gray, D-028)."""
+    st = _COIN_STATUS.get(str(status or "").lower(), "unknown")
+    return Markup('<span class="rg-coin %s" title="%s">%s</span>' % (st, _e(status or ""), _e(label)))
+
+
+def person_row(name, sub="", initials="", chip_label="", chip_status="neutral", href="", attrs="", tone="sun", photo="", coins=()):
+    """Person row (library _Row preset): Avatar S (32, initials on surface/raised, photo when set) in a 4 ring,
+    Body/Strong name, Small line, then a chip or the sport stack (coins = [(label, status)]).
+    href makes it a link; attrs (e.g. data-open-dialog) on a row without href makes it a button.
+    tone is kept for callers; avatars are never recolored (library Avatar)."""
     ini = initials or ("".join(p[:1] for p in str(name).split()[:2]) or "?").upper()
     face = ('<img src="%s" alt="" loading=lazy decoding=async>' % _e(photo)) if photo else _e(ini)
-    inner = '<span class="rg-pav tone-%s%s" aria-hidden=true>%s</span><span class=rg-txt><b>%s</b>%s</span>%s' % (
-        _tone(tone, "sun"), " hasphoto" if photo else "", face, _e(name), ('<small>%s</small>' % _e(sub)) if sub else "", str(chip(chip_label, chip_status)) if chip_label else "")
+    trail = str(chip(chip_label, chip_status)) if chip_label else ""
+    if coins:
+        trail += '<span class=rg-coins>%s</span>' % "".join(str(sport_dot(lbl, st)) for lbl, st in coins)
+    inner = '<span class="rg-pav%s" aria-hidden=true>%s</span><span class=rg-txt><b>%s</b>%s</span>%s' % (
+        " hasphoto" if photo else "", face, _e(name), ('<small>%s</small>' % _e(sub)) if sub else "", trail)
     extra = (" " + attrs) if attrs else ""
     if href:
         return Markup('<a class=rg-person href="%s"%s>%s</a>' % (_e(href), extra, inner))
@@ -856,7 +877,7 @@ def drive_card(minutes, note="", leave="", kicker="ESTIMATED DRIVE TO PRACTICE",
 
 def jinja_globals():
     return dict(rg_icon=icon, rg_chip=chip, rg_head=head, rg_section=section, rg_seg=seg, rg_seg_choice=seg_choice, rg_map_unavailable=map_unavailable, rg_month=month_divider, rg_callout_card=callout_card, rg_usawp_card=usawp_card, rg_ride_row=ride_row, rg_ride_pick=ride_pick, rg_week_grid=week_grid, rg_filters=filters, rg_day=day, rg_label=label,
-                rg_event=event_line, rg_event_line=event_line, rg_event_row=event_row, rg_date_tile=date_tile, rg_attendance=attendance, rg_announcement=announcement, rg_rsvp_bar=rsvp_bar, rg_event_card=event_card, rg_row=row, rg_callout=callout, rg_metric=metric,
+                rg_event=event_line, rg_event_line=event_line, rg_event_row=event_row, rg_date_tile=date_tile, rg_attendance=attendance, rg_sport_dot=sport_dot, rg_announcement=announcement, rg_avatar=avatar, rg_rsvp_bar=rsvp_bar, rg_event_card=event_card, rg_row=row, rg_callout=callout, rg_metric=metric,
                 rg_info=info, rg_empty=empty, rg_manage_tile=manage_tile, rg_social_card=social_card, rg_practice_actions=practice_actions, rg_search=search_field, rg_stat=stat_card, rg_chart_switch=chart_switch, rg_top_bar=top_bar, rg_qr_card=qr_card, rg_sheet_head=sheet_head, rg_page_title=page_title, rg_button=button, rg_settings_row=settings_row, rg_hub=hub_tile, rg_stack_tile=stack_tile, rg_counts=count_chips, rg_checklist=checklist, rg_checkin_hero=checkin_hero, rg_checkin_row=checkin_row, rg_plus=plus_button, rg_event_hero=event_hero, rg_back=back_button, rg_toggle=toggle, rg_choice=choice, rg_section_count=section_count, rg_status_toggle=status_toggle, rg_choice_chips=choice_chips, rg_code=code_block, rg_steps=steps, rg_block_row=block_row, rg_auth_head=auth_head, rg_brand=brand_mark, rg_notice=notice, rg_divider=divider, rg_dob=dob_field, rg_membership_sex=membership_sex, rg_info_block=info_block, rg_person=person_row, rg_group_card=group_card, rg_detail_group=detail_group, rg_doc_card=doc_card, rg_notif=notif_preview, rg_person_status=person_status, rg_status_list=status_list, rg_pass=pass_card, rg_kv=kv_rows, rg_progress=progress_card, rg_drive=drive_card, rg_color_dots=color_dots, rg_poll=poll_card, rg_poll_bar=poll_bar, event_tone=event_tone, row_color=row_color, EVENT_COLORS=EVENT_COLORS)
 
 
