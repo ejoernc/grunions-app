@@ -62,6 +62,11 @@ def render(paths, admin=False, going=False):
     con.execute("""UPDATE lineup_events SET end_time='17:00', cost='$40', capacity=24, reg_deadline=?, link='https://example.com/register'
         WHERE title='Southwest Zone Championships'""", ((t + dt.timedelta(days=27)).isoformat(),))
     champ = con.execute("SELECT id FROM lineup_events WHERE title='Southwest Zone Championships'").fetchone()[0]
+    # Banner=Image (library 63:206): a synthetic pool photo on the Championships (no people in it).
+    import shutil
+    up = os.path.join(os.environ["DATA_DIR"], "uploads"); os.makedirs(up, exist_ok=True)
+    shutil.copy(os.path.join(os.path.dirname(__file__), "fixtures", "banner-pool.webp"), os.path.join(up, "bannerpool0000000000000.webp"))
+    con.execute("UPDATE lineup_events SET banner='bannerpool0000000000000.webp' WHERE id=?", (champ,))
     for st, en, ttl, cap in [("08:00", "11:00", "Timing table", 4), ("11:00", "14:00", "Hospitality", 3)]:
         con.execute("INSERT INTO lineup_shifts(event_id,start,end,title,capacity) VALUES(?,?,?,?,?)", (champ, st, en, ttl, cap))
     if admin:  # --admin: Cleo is a club admin (coach and admin tools)
@@ -74,7 +79,15 @@ def render(paths, admin=False, going=False):
     names = []
     for p in paths:
         name = re.sub(r"[^a-z0-9]+", "-", p.lower()).strip("-") or "home"
-        (OUT / (name + ".html")).write_text(c.get(p).get_data(as_text=True), encoding="utf-8")
+        html = c.get(p).get_data(as_text=True)
+        # Logged-in images (banners) don't load from the static copy: save each one next to the page and point at it.
+        for src in sorted(set(re.findall(r"/lineup-image/\d+", html))):
+            img = c.get(src)
+            if img.status_code == 200:
+                local = "img-" + src.strip("/").replace("/", "-") + ".webp"
+                (OUT / local).write_bytes(img.get_data())
+                html = html.replace(src, "/" + local)
+        (OUT / (name + ".html")).write_text(html, encoding="utf-8")
         names.append(name)
     return names
 

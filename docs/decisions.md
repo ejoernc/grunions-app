@@ -178,6 +178,12 @@ Admin lite doesn't touch pricing or settle charges (Eli, Dec 6). Pricing setup (
 ### D-026 · Insurance "No number yet" is the club's free trial (Dec 6, 2026)
 The "No number yet" choice at the first Going's insurance step is the club's **Free trial plan**, not a separate free week. It shows only when a Free trial plan covering that sport is on and set to "Offer it at the insurance step". A Free trial's length can be days, sessions, or **Insurance**: it then matches the sport's governing-body trial, which is set on the sport (USA Water Polo trial: 2 weeks, editable). Copy says "2-week free trial", never "free week". Today's `offer_code = usawp_trial` and `length_days = 14` carry over as Insurance length. (Eli, Dec 6)
 
+### D-037 · Pass on every Lineup event (Dec 7, 2026)
+Eli: "allow for pass on an official event still". The Lineup RSVP bar is Interested · Going · Pass on cards and on the event page, at the interest stage and once official. Pass writes lineup_rsvps.state = notgoing; tapping it again clears it. Library RSVP bar (68:450) got Pass in every Lineup variant plus Answer=Pass variants; pills Fill with a min width of their label (Interested 122 · Going 92 · Pass 82).
+
+### D-038 · Photo banner Event card (Dec 7, 2026)
+Eli asked to design the photo banner card. Library Event card Banner=Image (63:206 / 73:506): the uploaded banner covers the card over its tone, sport chip and ↗ on glass pills, Info + Response on a glass panel inset 8 (radius md). On glass every word is text/primary: Attendance uses Surface=Default with its count labels set to text/primary. RSVP on glass: unselected glass, Interested/Going selected lime, Pass selected text/primary. Built as `components.event_card(image=...)`; Lineup events with a banner use it on the list and the event page.
+
 ### D-036 · Lineup filters: one chip row + Filter (Dec 7, 2026)
 Eli picked "One row + Filter chip" (was Q-008). Lineup has one chip row: Upcoming · Past · All · Filter. Filter opens a sheet (Option rows, radio) with All types · Competitions · Camps · Trips · Community; Show applies it. A picked type replaces Filter with a selected chip "✓ Camps ×"; × clears it, tapping the chip reopens the sheet. Component: `components.filter_chip` (`rg_filter_chip`). Old `?group=` links still work.
 

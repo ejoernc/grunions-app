@@ -202,21 +202,24 @@ def attendance(people=(), going_n=0, tone="sun", label="going", interested=(), i
 
 
 def rsvp_bar_lineup(eid, mine, csrf_html, base_html="", back="/lineup", page=False, full=False):
-    """RSVP bar · Lineup (library 28:610): Interested (hand, dashed until chosen) · Going. Interested stays
-    highlighted and tapping it again clears it; Going replaces the bar with "You're going". On the event page
+    """RSVP bar · Lineup (library 68:450): Interested (hand, dashed until chosen) · Going · Pass (D-037). Interested
+    and Pass stay highlighted and tapping one again clears it; Going replaces the bar with "You're going". On the event page
     (page=True) Going stays a pill too, highlighted, so tapping it again deselects it. Going reads "Waitlist"
     when the event is full (or you're on it)."""
     if mine in ("going", "waitlist") and not page:
         return Markup('<span class=rg-rsvpdone>%s<span>%s</span></span>' % (icon("check", "sm"), "You’re going" if mine == "going" else "You’re on the waitlist"))
     picked = mine == "interested"
+    passed = mine == "notgoing"
     gon = mine in ("going", "waitlist")
     glabel = "Waitlist" if (mine == "waitlist" or (full and not gon)) else "Going"
-    return Markup('<form method=post action="%s" class=rg-rsvp>%s%s<input type=hidden name=event_id value="%d"><input type=hidden name=back value="%s">'
+    return Markup('<form method=post action="%s" class="rg-rsvp lineup">%s%s<input type=hidden name=event_id value="%d"><input type=hidden name=back value="%s">'
                   '<button class="rg-rsvpopt dashed%s" name=action value="%s" aria-pressed="%s">%s<span>Interested</span></button>'
-                  '<button class="rg-rsvpopt%s" name=action value="%s" aria-pressed="%s">%s<span>%s</span></button></form>' % (
+                  '<button class="rg-rsvpopt%s" name=action value="%s" aria-pressed="%s">%s<span>%s</span></button>'
+                  '<button class="rg-rsvpopt pass%s" name=action value="%s" aria-pressed="%s" aria-label="Pass, not going">%s<span>Pass</span></button></form>' % (
                       ("/lineup/%d" % int(eid)) if page else "/lineup", csrf_html, base_html, int(eid), _e(back), " on" if picked else "", "clear" if picked else "interested",
                       "true" if picked else "false", icon("hand", "sm"), " on" if gon else "", "clear" if gon else "going",
-                      "true" if gon else "false", icon("check", "sm"), glabel))
+                      "true" if gon else "false", icon("check", "sm"), glabel,
+                      " on" if passed else "", "clear" if passed else "notgoing", "true" if passed else "false", icon("close", "sm")))
 
 
 def rsvp_bar(pid, mine, csrf_html, base_html="", back="home"):
@@ -233,7 +236,7 @@ def rsvp_bar(pid, mine, csrf_html, base_html="", back="home"):
 
 
 def event_card(href, sport, title, clock, meridiem="", duration="", venue="", people=(), going_n=0, going=False,
-               tone="sun", chip_label="", went=False, rsvp="", interested=(), interested_n=0, who_dialog=""):
+               tone="sun", chip_label="", went=False, rsvp="", interested=(), interested_n=0, who_dialog="", image=""):
     """Event card · Scheduled, Banner=Tone (library 28:623). Sport chip + ↗, Title, Display/S time, venue,
     attendance, then the RSVP bar (rsvp markup) or the answer: You're going / You went / chip_label
     (e.g. Event passed). href makes the whole card open the event; no href = on the event page (no ↗).
@@ -251,11 +254,13 @@ def event_card(href, sport, title, clock, meridiem="", duration="", venue="", pe
     if who and who_dialog:  # Attendance tap → Who's going sheet (library Attendance)
         who = '<button type=button class=rg-attbtn data-open-dialog="%s" aria-label="Who’s going">%s</button>' % (_e(who_dialog), who)
     resp = ('<span class=rg-ecresp>%s%s</span>' % (who, answer)) if (who or answer) else ""
+    # Body = Info + Response. Banner=Image: the uploaded banner fills the card and the body is a glass panel inset 8.
     inner = ('<span class=rg-ectop><span class=rg-ecsport>%s</span>%s</span>'
-             '<span class=rg-ecinfo><b class=rg-ectitle>%s</b><span class=rg-ecwhen><b>%s</b>%s</span>%s</span>%s') % (
+             '<span class=rg-ecbody><span class=rg-ecinfo><b class=rg-ectitle>%s</b><span class=rg-ecwhen><b>%s</b>%s</span>%s</span>%s</span>') % (
         _e(sport), act, title_html, _e(clock), ('<span>%s</span>' % _e(meridiem)) if meridiem else "",
         ('<small class=rg-ecvenue>%s</small>' % _e(venue)) if venue else "", resp)
-    return Markup('<div class="rg-ecard tone-%s%s">%s</div>' % (t, " going" if going else "", inner))
+    style = (' style="background-image:url(&quot;%s&quot;)"' % _e(image)) if image else ""
+    return Markup('<div class="rg-ecard tone-%s%s%s"%s>%s</div>' % (t, " going" if going else "", " img" if image else "", style, inner))
 
 
 def row(title, sub="", href="", lead="", lead_tone="", trail="", chip_label="", chip_status="neutral",

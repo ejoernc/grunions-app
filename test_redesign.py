@@ -839,7 +839,7 @@ def test_lineup_list_matches_figma_a4_and_the_card_answers_interested_then_going
     assert 'aria-label="When"' in main and "aria-current=true>" in main.split('aria-label="When"', 1)[1].split("</nav>", 1)[0]
     assert main.count("rg-metric tone-surface") == 3 and ">Signed up<" in main and ">To decide<" in main
     pinned = main.split("<h2>Pinned</h2>", 1)[1].split("<h2>Coming up</h2>", 1)[0]
-    assert "Pinned Cup A4" in pinned and 'action="/lineup" class=rg-rsvp' in pinned and ">Interested<" in pinned and ">Going<" in pinned
+    assert "Pinned Cup A4" in pinned and 'action="/lineup" class="rg-rsvp lineup"' in pinned and ">Interested<" in pinned and ">Going<" in pinned
     assert "Row Social A4" in main.split("<h2>Coming up</h2>", 1)[1] and "tone-mango" in main.split("<h2>Coming up</h2>", 1)[1]
     form = re.search(r'name=rsvp_base value="(\d+)"', pinned).group(1)
     r = member.post("/lineup", data=dict(csrf=csrf(member, "/lineup"), event_id=eid, action="interested", back="/lineup?when=upcoming", rsvp_base=form))
@@ -880,7 +880,7 @@ def test_lineup_event_page_answer_rows_dates_pass_official_and_whos_going():
     assert sql("SELECT state FROM lineup_rsvps WHERE event_id=? AND member_id=?", (ic_id, RAE)) == [("notgoing",)]
     page = member.get("/lineup/%d" % off).get_data(as_text=True)
     main = page.split("<main>", 1)[1]
-    assert "<h2>Your answer</h2>" not in main and 'action="/lineup/%d" class=rg-rsvp' % off in main
+    assert "<h2>Your answer</h2>" not in main and 'action="/lineup/%d" class="rg-rsvp lineup"' % off in main
     assert ">When<" in main and "9:00 AM – 5:00 PM" in main and ">Where<" in main and "Mission Bay, San Diego" in main
     assert "<h2>Registration</h2>" in main and ">$40<" in main and "/ 24" in main and 'href="https://example.com/reg"' in main
     assert "<h2>Volunteers</h2>" in main and "Timing table" in main and "8–11 AM · 0 of 4 filled" in main
@@ -888,3 +888,23 @@ def test_lineup_event_page_answer_rows_dates_pass_official_and_whos_going():
     member.post("/lineup/%d" % off, data=dict(csrf=csrf(member, "/lineup/%d" % off), event_id=off, action="going", rsvp_base=tok))
     main = member.get("/lineup/%d" % off).get_data(as_text=True).split("<main>", 1)[1]
     assert 'value="clear" aria-pressed="true"' in main and "data-open-dialog=\"whoSheet\"" in main and "Going today" in main
+
+
+def test_lineup_pass_on_official_card_and_banner_image_card():
+    day = (A.today_pt() + dt.timedelta(days=33)).isoformat()
+    os.makedirs(A.UPLOADS, exist_ok=True)
+    with open(os.path.join(A.UPLOADS, "bannertest00000000000000.webp"), "wb") as f:
+        f.write(open(os.path.join(os.path.dirname(__file__), "scripts", "fixtures", "banner-pool.webp"), "rb").read())
+    con = sqlite3.connect(A.DB)
+    eid = con.execute("""INSERT INTO lineup_events(kind,title,date,end_date,city,start_time,event_type,sport,status,official,banner)
+        VALUES('tournament','Banner Cup D037',?,?,'Irvine','09:00','Tournament','Water Polo','published',1,'bannertest00000000000000.webp')""", (day, day)).lastrowid
+    con.commit(); con.close()
+    main = member.get("/lineup/%d" % eid).get_data(as_text=True).split("<main>", 1)[1]
+    assert "rg-ecard tone-lavender img" in main and "/lineup-image/%d" % eid in main
+    assert 'class="rg-rsvpopt pass" name=action value="notgoing"' in main and 'aria-label="Pass, not going"' in main
+    tok = re.search(r'name=rsvp_base value="(\d+)"', main).group(1)
+    member.post("/lineup/%d" % eid, data=dict(csrf=csrf(member, "/lineup/%d" % eid), event_id=eid, action="notgoing", rsvp_base=tok))
+    assert sql("SELECT state FROM lineup_rsvps WHERE event_id=? AND member_id=?", (eid, RAE)) == [("notgoing",)]
+    main = member.get("/lineup/%d" % eid).get_data(as_text=True).split("<main>", 1)[1]
+    assert 'class="rg-rsvpopt pass on" name=action value="clear" aria-pressed="true"' in main
+    assert member.get("/lineup-image/%d" % eid).status_code == 200
