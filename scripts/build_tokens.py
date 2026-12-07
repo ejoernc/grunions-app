@@ -50,6 +50,9 @@ def build(t):
         out.append("  %s: %s;" % (var(name), val))
     for name, val in t["Elevation"].items():
         out.append("  %s: %s;" % (var(name), val))
+    for name, val in t.get("Families", {}).items():
+        fallback = '"Plus Jakarta Sans", system-ui, sans-serif' if name.endswith("display") else "system-ui, sans-serif"
+        out.append('  %s: "%s", %s;' % (var(name), val, fallback))
     for name, vals in t["Color"]["vars"].items():
         out.append("  %s: var(%s);" % (var(name), var(vals[0])))
     for group in ("Typography", "Layout"):
@@ -57,6 +60,13 @@ def build(t):
             if name in SKIP:
                 continue
             out.append("  %s: %s;" % (var(name), px(vals[0])))
+    # Text styles: font shorthand + tracking + case, named after the library style (Small/Strong -> --style-small-strong).
+    for name, st in t.get("TextStyles", {}).items():
+        slug = name.lower().replace("/", "-")
+        out.append("  --style-%s: %d var(--size-%s)/var(--line-%s) var(--family-%s);" % (slug, st["weight"], st["scale"], st["scale"], st["family"]))
+        out.append("  --style-%s-tracking: %s;" % (slug, st["tracking"]))
+        if st["case"] != "none":
+            out.append("  --style-%s-case: %s;" % (slug, st["case"]))
     out.append("}")
     out.append('[data-theme="light"] {')
     for name, vals in t["Color"]["vars"].items():
