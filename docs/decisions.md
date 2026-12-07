@@ -61,13 +61,6 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 - **Blocks:** nothing.
 - **Raised:** 2026-12-07 by Claude
 
-### Q-008 · Lineup type filters (Competitions · Camps · Trips · Community)
-- **Context:** Figma A4 · Lineup · upcoming has one chip row (Upcoming · Past · All). The code also filters by type, and those links are in use (old `?group=` links still open them).
-- **Options:** A) Keep a second chip row under When (built, wraps to two lines on a phone). B) Drop type filters; the list is short enough. C) Move type into a Filter chip that opens a sheet (one row, same capability).
-- **Recommendation:** C: one row as in Figma, no lost capability. Built as A until decided.
-- **Blocks:** nothing.
-- **Raised:** 2026-12-07 by Claude
-
 ### Q-009 · + on Lineup for members
 - **Context:** Figma A4 (member) shows no + in the top bar. The code gives members a + that opens Suggest an event; coaches and admins get Create.
 - **Options:** A) Keep + for members (suggest). B) Hide it for members; suggest from an empty state or the ⋯ menu.
@@ -184,6 +177,9 @@ Admin lite doesn't touch pricing or settle charges (Eli, Dec 6). Pricing setup (
 
 ### D-026 · Insurance "No number yet" is the club's free trial (Dec 6, 2026)
 The "No number yet" choice at the first Going's insurance step is the club's **Free trial plan**, not a separate free week. It shows only when a Free trial plan covering that sport is on and set to "Offer it at the insurance step". A Free trial's length can be days, sessions, or **Insurance**: it then matches the sport's governing-body trial, which is set on the sport (USA Water Polo trial: 2 weeks, editable). Copy says "2-week free trial", never "free week". Today's `offer_code = usawp_trial` and `length_days = 14` carry over as Insurance length. (Eli, Dec 6)
+
+### D-036 · Lineup filters: one chip row + Filter (Dec 7, 2026)
+Eli picked "One row + Filter chip" (was Q-008). Lineup has one chip row: Upcoming · Past · All · Filter. Filter opens a sheet (Option rows, radio) with All types · Competitions · Camps · Trips · Community; Show applies it. A picked type replaces Filter with a selected chip "✓ Camps ×"; × clears it, tapping the chip reopens the sheet. Component: `components.filter_chip` (`rg_filter_chip`). Old `?group=` links still work.
 
 ### D-035 · Event page answer says Pass (Dec 7, 2026)
 Eli: "It should say pass". The event page's answer buttons are **Going · Pass**, the same as the Event card's RSVP bar (D-019). Pass saves the same answer Not going did (`rsvps.going = 0`); screen readers hear "Pass, not going". Lineup keeps Interested · Going.

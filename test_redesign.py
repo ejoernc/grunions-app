@@ -846,5 +846,7 @@ def test_lineup_list_matches_figma_a4_and_the_card_answers_interested_then_going
     assert r.status_code == 302 and sql("SELECT state FROM lineup_rsvps WHERE event_id=? AND member_id=?", (eid, RAE)) == [("interested",)]
     again = member.get("/lineup").get_data(as_text=True).split("<h2>Pinned</h2>", 1)[1].split("<h2>Coming up</h2>", 1)[0]
     assert 'value="clear" aria-pressed="true"' in again and "1</b> interested" in again
+    typed = member.get("/lineup?when=upcoming&group=community").get_data(as_text=True)
+    assert 'aria-label="Remove filter Community"' in typed and 'name="group" value="community" checked' in typed and 'data-open-dialog="lnTypes"' in typed
     past = member.get("/lineup?when=past").get_data(as_text=True).split("<main>", 1)[1]
     assert "Pinned Cup A4" not in past and "Row Social A4" not in past

@@ -25,6 +25,8 @@ The Figma skill page (`2688:3905`) installs React, Tailwind, and `npx shadcn`. D
 
 **Strokes:** read each stroke's alignment in Figma (`strokeAlign`). INSIDE = `border` with `box-sizing:border-box`; OUTSIDE (Avatar XS, Attendance faces, Sport dot coin rings) = `box-shadow: 0 0 0 <w> <color>` on a content-box element, so the content keeps its full size.
 
+**Controls Figma lacks:** when the code has a filter or control the Figma frame doesn't, design the merge first (e.g. one chip row with a Filter chip that opens a sheet, D-036) and ask Eli before shipping a stacked second row.
+
 ## Where to change things
 
 All of these are in `regulars/foundation.css`. `:root` is dark. `[data-theme=light]` overrides the same names.

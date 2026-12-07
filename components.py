@@ -130,12 +130,22 @@ def month_divider(label, suffix=""):
     return Markup('<div class=rg-month role=separator aria-label="%s"><span aria-hidden=true>%s</span></div>' % (_e(full), _e(shown)))
 
 
-def filters(items, current, label="Filter"):
+def filter_chip(dialog_id, picked="", clear_href="", label="Filter"):
+    """Chip that opens a filter sheet (library Chip 14:265). Nothing picked: the label. Picked: selected chip with
+    check + the picked value + Remove (×), which clears it. Sits at the end of a chip row (filters(extra=...))."""
+    if not picked:
+        return Markup('<span class=rg-chipf><button type=button data-open-dialog="%s" aria-haspopup=dialog>%s</button></span>' % (_e(dialog_id), _e(label)))
+    return Markup('<span class="rg-chipf on"><button type=button data-open-dialog="%s" aria-haspopup=dialog aria-label="%s: %s, change">%s%s</button>'
+                  '<a href="%s" aria-label="Remove filter %s">%s</a></span>' % (
+                      _e(dialog_id), _e(label), _e(picked), icon("check", "sm"), _e(picked), _e(clear_href), _e(picked), icon("close", "sm")))
+
+
+def filters(items, current, label="Filter", extra=""):
     """Chip row (library Chip 14:265): items = [(key, label, href)]. 32 high (44 hit area), surface/raised;
     selected = brand fill + check, so selection never relies on color alone."""
     return Markup('<nav class=rg-filters data-seg aria-label="%s">%s</nav>' % (_e(label), "".join(
         '<a href="%s"%s>%s%s</a>' % (_e(h), ' class=on aria-current=true' if k == current else "", icon("check", "sm") if k == current else "", _e(l))
-        for k, l, h in items)))
+        for k, l, h in items) + str(extra)))
 
 
 def day(label):
@@ -346,7 +356,7 @@ def avatar(initials, size="xs", photo=""):
 _CLOSE_SHEET = "var d=this.closest('dialog'); if(window.grunionsCloseSheet) grunionsCloseSheet(d); else d.close()"
 
 
-def sheet(dialog_id, title, body, footer="", eyebrow="", form_action="", hidden=""):
+def sheet(dialog_id, title, body, footer="", eyebrow="", form_action="", hidden="", method="post"):
     """Sheet (library 13:284): the shell for sheets — _Handle · _Header (caps eyebrow, Heading/M title that wraps,
     Close) · Body · _Footer. Compact = bottom sheet (top radius xl). body/footer/hidden are safe HTML.
     With form_action the whole shell is one form, so the footer's Primary submits it."""
@@ -357,7 +367,7 @@ def sheet(dialog_id, title, body, footer="", eyebrow="", form_action="", hidden=
     # Focus goes to a field that asks for it (Body / Field); otherwise to the sheet itself, never to Close.
     focus = "" if "autofocus" in str(body) else " tabindex=-1 autofocus"
     if form_action:
-        inner = '<form method=post action="%s" class=sheet%s>%s%s</form>' % (_e(form_action), focus, hidden, inner)
+        inner = '<form method=%s action="%s" class=sheet%s>%s%s</form>' % ("get" if method == "get" else "post", _e(form_action), focus, hidden, inner)
     else:
         inner = '<div class=sheet%s>%s</div>' % (focus, inner)
     return Markup('<dialog class="botsheet modal rg-shell" id="%s">%s</dialog>' % (_e(dialog_id), inner))
@@ -938,7 +948,7 @@ def drive_card(minutes, note="", leave="", kicker="ESTIMATED DRIVE TO PRACTICE",
     return Markup(_tag(href, "rg-drive", inner, ' aria-label="Plan when to leave"' if href else ""))
 
 def jinja_globals():
-    return dict(rg_icon=icon, rg_chip=chip, rg_head=head, rg_section=section, rg_seg=seg, rg_seg_choice=seg_choice, rg_map_unavailable=map_unavailable, rg_month=month_divider, rg_callout_card=callout_card, rg_usawp_card=usawp_card, rg_ride_row=ride_row, rg_ride_pick=ride_pick, rg_week_grid=week_grid, rg_filters=filters, rg_day=day, rg_label=label,
+    return dict(rg_icon=icon, rg_chip=chip, rg_head=head, rg_section=section, rg_seg=seg, rg_seg_choice=seg_choice, rg_map_unavailable=map_unavailable, rg_month=month_divider, rg_callout_card=callout_card, rg_usawp_card=usawp_card, rg_ride_row=ride_row, rg_ride_pick=ride_pick, rg_week_grid=week_grid, rg_filters=filters, rg_filter_chip=filter_chip, rg_day=day, rg_label=label,
                 rg_event=event_line, rg_event_line=event_line, rg_event_row=event_row, rg_date_tile=date_tile, rg_attendance=attendance, rg_sport_dot=sport_dot, rg_announcement=announcement, rg_sheet=sheet, rg_sheet_footer=sheet_footer, rg_text_area=text_area, rg_avatar=avatar, rg_rsvp_bar=rsvp_bar, rg_rsvp_bar_lineup=rsvp_bar_lineup, rg_event_card=event_card, rg_row=row, rg_callout=callout, rg_metric=metric,
                 rg_info=info, rg_empty=empty, rg_manage_tile=manage_tile, rg_social_card=social_card, rg_practice_actions=practice_actions, rg_search=search_field, rg_stat=stat_card, rg_chart_switch=chart_switch, rg_top_bar=top_bar, rg_qr_card=qr_card, rg_sheet_head=sheet_head, rg_page_title=page_title, rg_button=button, rg_settings_row=settings_row, rg_hub=hub_tile, rg_stack_tile=stack_tile, rg_counts=count_chips, rg_checklist=checklist, rg_checkin_hero=checkin_hero, rg_checkin_row=checkin_row, rg_plus=plus_button, rg_event_hero=event_hero, rg_back=back_button, rg_toggle=toggle, rg_choice=choice, rg_section_count=section_count, rg_status_toggle=status_toggle, rg_choice_chips=choice_chips, rg_code=code_block, rg_steps=steps, rg_block_row=block_row, rg_auth_head=auth_head, rg_brand=brand_mark, rg_notice=notice, rg_divider=divider, rg_dob=dob_field, rg_membership_sex=membership_sex, rg_info_block=info_block, rg_person=person_row, rg_group_card=group_card, rg_detail_group=detail_group, rg_doc_card=doc_card, rg_notif=notif_preview, rg_person_status=person_status, rg_status_list=status_list, rg_pass=pass_card, rg_kv=kv_rows, rg_progress=progress_card, rg_drive=drive_card, rg_color_dots=color_dots, rg_poll=poll_card, rg_poll_bar=poll_bar, event_tone=event_tone, row_color=row_color, EVENT_COLORS=EVENT_COLORS)
 

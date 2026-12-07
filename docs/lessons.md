@@ -2,6 +2,7 @@
 
 Every correction from Eli, newest first: `date · what went wrong · the rule · where it lives now`. Agents read the top of this file at session start (hook) and add a line in the same turn as any correction (`regulars-definition-of-done` › Learning loop).
 
+- 2026-12-07 · Lineup kept the code's type chips as a second wrapping row next to Figma's When chips, with the simpler option only written up as a question ("Did you rethink these filters to simplify?") · When the code has a control Figma lacks, design the merge first (one row, a Filter chip opening a sheet) and ask before building the stacked version · D-036, `craftsmanship-standard` (Merge patterns)
 - 2026-12-07 · The Attendance faces (and Avatar XS, Sport dot) drew their 2px ring inside the 24 circle, so initials like "DP" ran past the edge · Read stroke alignment from Figma: an OUTSIDE stroke is a `box-shadow: 0 0 0 2px` ring around a content-box circle, never a border · `.cursor/skills/regulars-design-system/SKILL.md`
 - 2026-12-06 · Signed-out screens had no Regulars brand; my first fix stacked an oversized lockup on a back-arrow bar and crammed the spacing · Signed-out screens: brand area (mark 28, 32 top) → Large title → 24 → content; root screens have no back · A10 Guest
 - 2026-12-06 · Lineup Coming up was out of order (April, June, then December) with no years · Date lists are sorted by date with month-year dividers · D-032

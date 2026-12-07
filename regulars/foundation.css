@@ -1680,11 +1680,6 @@ dialog.pqsheet .sheet>form>*{margin:0 !important}
 label.plancard{text-transform:none !important;letter-spacing:normal !important;font:400 16px/16px var(--font-sans) !important;padding:16px !important}
 label.plancard b{font:650 16px/24px var(--font-sans) !important;text-transform:none !important;letter-spacing:normal !important}
 label.plancard .plantxt>span{font:400 14px/20px var(--font-sans) !important;text-transform:none !important;letter-spacing:normal !important;opacity:.8}
-/* 2.0 / Select option (Figma 63 · 4): graphite, r20, 60 min, 16 px sides, 2px lime ring when chosen, 24 control (r8 checkbox) */
-.rg-choice{border-radius:20px;padding:10px 16px;gap:12px}
-.rg-choice .rg-txt b{font:700 16px/normal var(--font-sans)}
-.rg-choice .rg-txt small{font:500 13px/normal var(--font-sans)}
-.rg-choice.checkbox i{border-radius:8px}
 .signupopts{display:flex;flex-direction:column;gap:8px}
 .signupopts .rg-choice{margin:0}
 body.editor label.rg-choice,body.editor label.rg-choice b,body.editor label.rg-choice small{text-transform:none !important;letter-spacing:normal !important;opacity:1 !important}
@@ -2263,10 +2258,17 @@ dialog.rg-shell .rg-shacts .rg-btn{width:auto;min-width:88px;max-width:360px;mar
 /* Lineup (Figma A4): content gap 24; chip rows; month groups gap 8 */
 .lnpage{display:flex;flex-direction:column;gap:24px;padding-top:4px}
 .lnpage>*{margin:0}.lnpage .rg-sec{margin:0}.lnpage .rg-ecard{margin:0}
-.lnfilters{display:flex;flex-direction:column;gap:8px}.lnfilters .rg-filters{margin:0}
+
 .lnlist{display:flex;flex-direction:column;gap:8px}.lnlist>*{margin:0}
 /* Lineup page: Top bar Large (Figma A4 50:3): padding 12/16/8, no full stop; content inset 16 */
 body.lineuppage main{padding-left:16px;padding-right:16px;padding-top:0}
 body.lineuppage header.homehead:has(.displayhead){height:auto;min-height:0;padding:calc(12px + env(safe-area-inset-top)) 16px 8px}
 body.lineuppage header.homehead .displayhead h1::after{content:none}
 .rg-metric.tone-surface b{color:var(--text-primary)}
+/* Filter chip (library Chip 14:265 at the end of a chip row): opens a sheet; picked = brand fill, check, Remove */
+.rg-chipf{display:inline-flex;align-items:center;gap:var(--gap-hairline);box-sizing:border-box;max-width:240px;min-height:32px;padding:4px var(--inset-compact);border-radius:var(--radius-full);background:var(--surface-raised);color:var(--text-primary);font:var(--style-small-strong);white-space:nowrap}
+.rg-chipf.on{background:var(--action-primary);color:var(--text-on-color)}
+.rg-filters .rg-chipf button,.rg-filters .rg-chipf a{position:relative;display:inline-flex;height:auto;width:auto;box-shadow:none;align-items:center;gap:var(--gap-hairline);min-width:0;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:none;color:inherit;font:inherit;cursor:pointer}
+.rg-filters .rg-chipf button::after,.rg-filters .rg-chipf a::after{content:"";position:absolute;inset:-12px -6px}
+.rg-chipf .rg-ic{width:var(--size-icon-sm);height:var(--size-icon-sm);margin:0}
+.rg-shbody .rg-choices{display:flex;flex-direction:column;gap:8px}
