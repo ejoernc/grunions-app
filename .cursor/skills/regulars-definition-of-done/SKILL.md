@@ -12,7 +12,7 @@ description: Use before saying any Regulars task is done, built, fixed or ready.
 | Work | Required proof (after the last write) |
 |---|---|
 | Library part or recipe | Screenshot of the changed main component(s); the layout audit (`regulars-figma/layout.md`) and color/style audit on the changed page; no duplicate names; listed under **Needs publish** |
-| App-file screens | A screenshot of **every** new or changed screen (batch them: clone into a temporary row, screenshot, delete); the app audit below; each role row has screens or a Note; rows restacked with no overlap |
+| App-file screens | A screenshot of **every** new or changed screen (batch them: clone into a temporary row, screenshot, delete); the app audit below; every role row has screens (linked copies count; a Note alone does not); rows restacked with no overlap |
 | Wording | The propagation search returns 0 hits for the old words in both Figma files and the code (or listed exceptions); glossary updated |
 | Rule / decision | Decision entry written; roles matrix (app 01) updated if access changed; spec and skills updated; every affected row note updated |
 | Code | Tests for the behavior; the affected test files run and pass (paste the summary); `python3 scripts/check_design.py --changed` clean; `python3 scripts/build_system_map.py --check` passes; Playwright measurements against the Figma frame for UI (AGENTS.md › Matching Figma) |
@@ -25,9 +25,9 @@ const out = {};
 for (const pg of figma.root.children) { await pg.loadAsync();
   const secs = pg.children.filter(c => c.type === 'SECTION').sort((a, b) => a.y - b.y); const issues = [];
   for (let i = 1; i < secs.length; i++) if (secs[i].y < secs[i-1].y + secs[i-1].height) issues.push('row overlap ' + secs[i].name);
-  for (const s of secs) { const fr = s.children.filter(c => c.type === 'FRAME').sort((a, b) => a.x - b.x);
+  for (const s of secs) { const fr = s.children.filter(c => ['FRAME','INSTANCE','COMPONENT'].includes(c.type)).sort((a, b) => a.x - b.x);
     for (let i = 1; i < fr.length; i++) if (fr[i].x < fr[i-1].x + fr[i-1].width) issues.push('screen overlap ' + s.name);
-    if (!fr.length && !s.children.some(c => c.name === 'Note')) issues.push('empty row ' + s.name);
+    if (!fr.length) issues.push('empty row ' + s.name);
     for (const f of fr) if (f.x + f.width > s.width || f.y + f.height > s.height) issues.push('outside row ' + f.name); }
   const loose = pg.children.filter(c => c.type !== 'SECTION'); if (loose.length && pg.name !== '00 Cover') issues.push('loose nodes');
   out[pg.name] = issues; }

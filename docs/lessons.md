@@ -2,6 +2,7 @@
 
 Every correction from Eli, newest first: `date · what went wrong · the rule · where it lives now`. Agents read the top of this file at session start (hook) and add a line in the same turn as any correction (`regulars-definition-of-done` › Learning loop).
 
+- 2026-12-06 · Role rows that matched another role had only a Note, so they read as missing pages · Every role row shows its screens: turn the source screen into a local component and place linked instances (nav swapped per role); a Note explains, never replaces · `regulars-definition-of-done` (app audit fails an empty row), `regulars-figma-files`
 - 2026-12-06 · Agents understood the rules but didn't apply them: changes landed in one place, checks were skipped, "done" was claimed without proof · Find every place with the system map, spread every change, prove it, end with a Spread to block · `regulars-system-map`, `regulars-change-propagation`, `regulars-definition-of-done`, Claude Code hooks
 - 2026-12-06 · Interest-check screens used "In / Maybe / Out" copied from old code · Answers are only Going · Interested · Pass; banned words live in the glossary and are scanned by hooks · `regulars-signups`, `docs/glossary.json`
 - 2026-12-06 · Going payment sheet titled "How are you coming?" · Title is "Pay for this practice"; lists say "Choose one" · D-027, glossary
