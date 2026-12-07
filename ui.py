@@ -8234,7 +8234,6 @@ T["practice"] = """{% set p = x.p %}
 {{ rsvp_btn('Pass', x.mine == 0, 'notgoing') }}</form>{% if x.mine == 1 %}<p class=pqhint>You’re going. Tap Going again to undo.</p>{% endif %}</section>{% endif %}
 {% if fx and fx.gate_hint and not p.cancelled %}{{ rg_callout(fx.gate_hint, 'First time only', 'Once', '/practices/' ~ p.id ~ '/signup', 'graphite') }}{% endif %}
 {% set check_href = '/admin?date=' ~ p.date ~ '&ev=p-' ~ p.id ~ '&from=practice' %}
-{% if host and not p.cancelled %}{{ rg_button('Start check-in', 'primary', check_href) }}{% endif %}
 {% if p.note %}<section class=pqnotes><h2 class=pqh>Notes</h2><p>{{ p.note }}</p></section>{% endif %}
 {% if p.location and not p.cancelled %}<div data-pqdrive="{{ p.id }}">{{ rg_row('Getting there', 'Tap to plan when to leave', '/practices/' ~ p.id ~ '/leave-by', rg_icon('pin')) }}</div>{% endif %}
 {% if false %}{#fxpanel#}{% endif %}
@@ -8242,13 +8241,17 @@ T["practice"] = """{% set p = x.p %}
 {% if not g.public_view %}{% set tabs = [('going', 'Going'), ('coaches', 'Coaches')] + ([('rides', 'Rides'), ('chat', 'Chat')] if not p.cancelled else []) %}
 {% set items = [] %}{% for k, l in tabs %}{% set _ = items.append((k, l, '/practices/' ~ p.id ~ '?tab=' ~ k ~ '#pqTabs')) %}{% endfor %}
 <div class=pqtabs id=pqTabs>{{ rg_seg(items, pq_tab) }}
-{% if pq_tab == 'going' %}<h2 class=pqh>{{ x.going|length }} going</h2>
+{% if pq_tab == 'going' %}{% if host and not p.cancelled %}<div class=pqcheckin>{{ rg_button('Check in · ' ~ x.checked|length ~ ' of ' ~ x.going|length ~ ' here', 'primary', check_href, icon_name='check') }}</div>{% endif %}<h2 class=pqh>{{ x.going|length }} going</h2>
 {% set in_ids = x.checked|map(attribute='id')|list %}
 <div class=rg-plist id=pqGoing>{% for r in x.going %}{% set why = holds.get(r.id, '') if host else '' %}{{ rg_person(display_first(r) ~ ' ' ~ r.last, why or ('Head coach' if r.id == x.lead_id else ('Coach' if r.id in x.coach_ids else 'Member')), initials(r), 'In' if r.id in in_ids else '', 'going', '', '', 'sun', ('/avatar/' ~ r.id ~ '?v=' ~ r.photo) if r.photo else '', [(sport_short(p.sport), coin[r.id])] if host and r.id in coin else []) }}{% else %}<p class=rg-note>No one yet.</p>{% endfor %}</div>
 {% if x.notgoing %}<h2 class=pqh>Pass · {{ x.notgoing|length }}</h2><p class="pqtext smoke">{% for r in x.notgoing %}{{ display_first(r) }} {{ r.last }}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
-{% elif pq_tab == 'coaches' %}<h2 class=pqh>Coaches</h2>
+{% elif pq_tab == 'coaches' %}{% if host %}<h2 class=pqh>Coach tools</h2>
+<div class=pqrows>{% if not p.cancelled %}{{ rg_row('Check in', x.checked|length ~ ' of ' ~ x.going|length ~ ' here', check_href, rg_icon('check')) }}{% endif %}
+{{ rg_row('Practice plan', 'Only coaches and admins see this', '', rg_icon('edit'), extra=' data-open-dialog=plan' ~ p.id) }}
+{% set cnames = [] %}{% for c in x.coaches|sort(attribute='is_lead', reverse=true) %}{% set _ = cnames.append(display_first(c) ~ ' ' ~ c.last ~ (' (head)' if c.is_lead else '')) %}{% endfor %}
+{{ rg_row('Assign coaches', cnames|join(' · ') or 'No one yet', '', rg_icon('people'), extra=' data-open-dialog=pqCoaches') }}</div>{% endif %}
+<h2 class=pqh>{{ x.coaches|length }} coaching</h2>
 <div class="rg-plist pqcoaches">{% for c in x.coaches|sort(attribute='is_lead', reverse=true) %}{{ rg_person(display_first(c) ~ ' ' ~ c.last, ('Head coach' if c.is_lead else 'Coach') ~ ((' · ' ~ c.focus) if host and c.focus else ''), initials(c), '', 'neutral', '', '', 'sun', ('/avatar/' ~ c.id ~ '?v=' ~ c.photo) if c.photo else '') }}{% else %}<p class=rg-note>No coach assigned yet.</p>{% endfor %}</div>
-{% if host %}{{ rg_button('Assign coaches', 'secondary', submit=false, attrs='data-open-dialog=pqCoaches') }}{% endif %}
 {% elif pq_tab == 'rides' and board %}{% set mr = my_rides.mine if my_rides else none %}
 {% if mr %}<h2 class=pqh>Your ride</h2>{{ rg_row(((mr.dpref or mr.dfirst) ~ ' ' ~ (mr.dlast or '') ~ ' is driving') if mr.status == 'matched' else 'Asking for a ride', 'From ' ~ (mr.area or 'your area'), '/practices/' ~ p.id ~ '/rides', '', '', 'Confirmed' if mr.status == 'matched' else 'Waiting') }}{% endif %}
 <h2 class=pqh>Drivers · {{ board.seats_open }} seat{{ '' if board.seats_open == 1 else 's' }} left</h2>
@@ -8258,9 +8261,6 @@ T["practice"] = """{% set p = x.p %}
 {% elif pq_tab == 'chat' %}<div class=pqchat id=pqChat data-channel="practice:{{ p.id }}">{% for msg in chat_rows %}{% set mine_msg = msg.member_id == me().id %}<div class="pqmsg{% if mine_msg %} mine{% endif %}">{% if not mine_msg %}{{ rg_avatar(initials(msg)) }}{% endif %}<div><small>{% if not mine_msg %}{{ display_first(msg) }} {{ msg.last }} · {% endif %}{{ short_ago(msg.at) }}</small><p>{{ msg.body }}</p></div></div>{% else %}<p class=rg-note>No messages yet. Say hi to everyone going.</p>{% endfor %}</div>
 {% if not chat_locked %}<form class=pqcompose data-pqcompose="practice:{{ p.id }}"><input name=body placeholder="Message everyone going" autocomplete=off maxlength=2000 required><button class=pqsend aria-label="Send">{{ rg_icon('arrow_right') }}</button></form>{% endif %}
 {% endif %}</div>{% endif %}
-{% if host %}{{ rg_section_count('Practice plan', none, ('Edit' if p.coaching_plan else '+ Add'), '', 'data-open-dialog=plan' ~ p.id, true) }}
-<span class=pqchips>{{ rg_chip('Coaches only', 'neutral') }}</span>
-<p class="pqtext smoke">{{ p.coaching_plan or 'No plan yet.' }}</p>{% endif %}
 {% if admin %}{{ rg_section('Details') }}
 <div class=rg-stack8>
 {{ rg_settings_row('Skill level', sports_now.levels or 'Not set', '#', 'data-open-dialog=pqLevels') }}

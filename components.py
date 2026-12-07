@@ -233,9 +233,12 @@ def row(title, sub="", href="", lead="", lead_tone="", trail="", chip_label="", 
     if trail or badge:
         side += '<span class=rg-side>%s%s</span>' % (('<span class=rg-trail>%s</span>' % _e(trail)) if trail else "",
                                                     ('<span class=rg-count>%s</span>' % _e(badge)) if badge else "")
-    if href and chevron and kind == "settings":
+    opens = (not href) and "data-open-dialog" in (extra or "")  # a row that opens a sheet is a button with a chevron
+    if (href or opens) and chevron and kind == "settings":
         side += '<span class=rg-chev aria-hidden=true>%s</span>' % icon("chevron_right")
     inner = '%s<span class=rg-txt><b>%s</b>%s</span>%s' % (lead_html, _e(title), ('<small>%s</small>' % _e(sub)) if sub else "", side)
+    if opens:
+        return Markup('<button type=button class="rg-row rg-%s%s"%s>%s</button>' % (kind, " muted" if muted else "", extra, inner))
     return _tag(href, "rg-row rg-%s%s" % (kind, " muted" if muted else ""), inner, extra)
 
 

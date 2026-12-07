@@ -1515,7 +1515,10 @@ body.practicepage:not(.editor):has(.pq) main{padding-left:16px;padding-right:16p
 .pqh{margin:0;color:var(--text-primary);font:var(--style-heading-s);letter-spacing:var(--style-heading-s-tracking)}
 .pqnotes{display:flex;flex-direction:column;gap:8px}.pqnotes p{margin:0;color:var(--text-secondary);font:var(--style-body);white-space:pre-wrap}
 .pq [data-pqdrive] .rg-row{margin:0}
-.pqtabs{display:flex;flex-direction:column;gap:16px}.pqtabs>.rg-seg{margin:0}.pqtabs .rg-row{margin:0}
+.pqtabs{display:flex;flex-direction:column;gap:16px}
+.pqrows{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}.pqrows .rg-row{margin:0}
+button.rg-row{height:auto;min-height:56px;padding:var(--inset-compact) var(--inset-default);border:0;font:inherit;text-align:left;cursor:pointer;color:var(--text-primary)}
+.pqcheckin{display:flex;margin-bottom:8px}.pqcheckin .rg-btn{flex:1 1 0;width:100%}.pqtabs>.rg-seg{margin:0}.pqtabs .rg-row{margin:0}
 .pqridebtns{display:flex;gap:8px}.pqridebtns .rg-btn{flex:1 1 0;min-width:0}
 .pqchat{display:flex;flex-direction:column;gap:12px}
 .pqmsg{display:flex;align-items:flex-end;gap:8px;max-width:85%}
