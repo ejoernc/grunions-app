@@ -2225,6 +2225,7 @@ html body .m .rg-poll{width:min(78vw,360px);box-sizing:border-box}
 dialog.botsheet.rg-shell{width:100%;max-width:none;margin:auto 0 0;left:0;right:0;padding:0}
 @media (min-width:600px){dialog.botsheet.rg-shell{width:min(640px,100%);margin:auto auto 0}}
 dialog.botsheet.rg-shell .sheet>*{margin:0}
+dialog.botsheet.rg-shell .sheet:focus{outline:none}
 dialog.botsheet.rg-shell .sheet{display:flex;flex-direction:column;gap:0;box-sizing:border-box;width:100%;max-width:none;margin:0;padding:0 0 env(safe-area-inset-bottom);border:0;border-radius:var(--radius-xl) var(--radius-xl) 0 0;background:var(--surface-default);color:var(--text-primary)}
 .rg-shhandle{display:flex;flex:none;align-items:center;justify-content:center;height:20px}
 .rg-shhandle::after{content:"";width:36px;height:4px;border-radius:var(--radius-full);background:var(--border-control)}

@@ -333,10 +333,12 @@ def sheet(dialog_id, title, body, footer="", eyebrow="", form_action="", hidden=
             '<button type=button class=rg-shclose aria-label="Close" onclick="%s">%s</button></div>') % (
         ('<p>%s</p>' % _e(eyebrow)) if eyebrow else "", _e(title), _CLOSE_SHEET, icon("close"))
     inner = '%s<div class=rg-shbody>%s</div>%s' % (head, body, ('<div class=rg-shfoot>%s</div>' % footer) if footer else "")
+    # Focus goes to a field that asks for it (Body / Field); otherwise to the sheet itself, never to Close.
+    focus = "" if "autofocus" in str(body) else " tabindex=-1 autofocus"
     if form_action:
-        inner = '<form method=post action="%s" class=sheet>%s%s</form>' % (_e(form_action), hidden, inner)
+        inner = '<form method=post action="%s" class=sheet%s>%s%s</form>' % (_e(form_action), focus, hidden, inner)
     else:
-        inner = '<div class=sheet>%s</div>' % inner
+        inner = '<div class=sheet%s>%s</div>' % (focus, inner)
     return Markup('<dialog class="botsheet modal rg-shell" id="%s">%s</dialog>' % (_e(dialog_id), inner))
 
 
