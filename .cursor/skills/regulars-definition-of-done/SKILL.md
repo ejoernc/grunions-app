@@ -36,6 +36,25 @@ return out;
 
 Name it with "audit" in the `use_figma` description; the stop hook looks for that.
 
+### Icon audit (read-only `use_figma`, after any Figma write; keep the `ICON_AUDIT` marker, the stop hook looks for it)
+
+```js
+// ICON_AUDIT: every visible icon is the color of the label next to it
+figma.skipInvisibleInstanceChildren = true;
+const hex = p => p && p.type === 'SOLID' && p.visible !== false ? [p.color.r, p.color.g, p.color.b].map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join('') : null;
+const bad = [];
+for (const pg of figma.root.children) { await pg.loadAsync();
+  for (const b of pg.findAll(n => n.type === 'INSTANCE' && /^(Button|Menu item|Chip|Nav item)/.test(n.mainComponent?.parent?.name || n.mainComponent?.name || ''))) {
+    const label = b.findAll(n => n.type === 'TEXT' && n.characters.trim())[0], icon = b.findAll(n => n.type === 'INSTANCE' && /^Icon/.test(n.name))[0];
+    if (!label || !icon) continue;
+    const lc = hex(label.fills[0]);
+    if (icon.findAll(n => /VECTOR|BOOLEAN_OPERATION|LINE|ELLIPSE/.test(n.type)).some(v => (hex((v.strokes || [])[0]) || hex((v.fills || [])[0])) !== lc)) bad.push(pg.name + ' › ' + b.id);
+  } }
+return bad;
+```
+Fix every hit by giving the icon's vectors the label's paint (same token), or fix the component if the main is wrong. Switching a Button's Style keeps an old icon color override: that's how the light "+" on New request happened (Dec 6, 2026).
+
+
 ## Report format (end of every task)
 
 1. What changed, in a sentence or two.

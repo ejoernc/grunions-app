@@ -49,6 +49,8 @@ last_write = -1
 code_or_figma = False
 last_verify = -1
 last_copies = -1
+last_icon = -1
+last_figma_write = -1
 last_role_pass = -1
 last_shot = -1
 final_text = ""
@@ -63,8 +65,11 @@ for i, e in enumerate(turn):
         name, inp = b.get("name", ""), b.get("input") or {}
         if name.endswith("use_figma"):
             code, desc = inp.get("code") or "", (inp.get("description") or "").lower()
+            if "ICON_AUDIT" in code:
+                last_icon = i
             if FIGMA_WRITE.search(code):
                 last_write, code_or_figma = i, True
+                last_figma_write = i
             if "createInstance" in code and re.search(r"Pending|Uncleared|Trial|Expired|Practice coach|Linked copies", code):
                 last_copies = i
             if "role differences" in desc:
@@ -93,6 +98,9 @@ if last_copies >= 0 and (last_role_pass < last_copies or last_shot < max(last_ro
     problems.append("you placed copies on role rows: apply each role's differences in a use_figma described as 'role "
                     "differences', then get_screenshot each changed row and read it against the list "
                     "(.cursor/skills/regulars-role-rows)")
+if last_figma_write >= 0 and last_icon < last_figma_write:
+    problems.append("run the ICON_AUDIT snippet (regulars-definition-of-done) after your last Figma write: every icon must be "
+                    "the color of its label; fix hits at the component or by giving the icon the label's paint")
 if problems:
     print(json.dumps({"decision": "block", "reason": "Before stopping: " + "; ".join(problems) +
                       ". See .cursor/skills/regulars-definition-of-done. If something truly can't be checked, say so in "

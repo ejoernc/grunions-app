@@ -164,6 +164,23 @@ Admin lite doesn't touch pricing or settle charges (Eli, Dec 6). Pricing setup (
 ### D-026 · Insurance "No number yet" is the club's free trial (Dec 6, 2026)
 The "No number yet" choice at the first Going's insurance step is the club's **Free trial plan**, not a separate free week. It shows only when a Free trial plan covering that sport is on and set to "Offer it at the insurance step". A Free trial's length can be days, sessions, or **Insurance**: it then matches the sport's governing-body trial, which is set on the sport (USA Water Polo trial: 2 weeks, editable). Copy says "2-week free trial", never "free week". Today's `offer_code = usawp_trial` and `length_days = 14` carry over as Insurance length. (Eli, Dec 6)
 
+### D-029 · People filters (Dec 6, 2026)
+Eli: "Can we rethink the filters too? Cause I want to be able to filter if they have a membership or not too and the potential membership types." Then: "adjust the filters based on role."
+- Manage › People: Search, then "48 people" with a **Filter** action (shows "Filter · 3" when filters are on), active filters as removable chips, then the list. Rows read "clearance · plan" (e.g. "Not cleared · No plan").
+- Filter sheet (library `Body / Filters`, `Recipe / People filters`): Role (Everyone · Members · Coaches · Admins · Referees), Sport, Clearance (Any · Cleared · Expiring · Not cleared, D-028), Membership (Any · Has a plan · No plan, then the club's plans incl. approval and hidden ones), Payment (Paid · Due, only when the club tracks charges). Groups combine. Footer: Clear all · Show N people.
+- Compliance is no longer a tab; it's Clearance = Expiring / Not cleared.
+- By role: People is for Admin, Board and Owner. Membership and Payment groups are hidden from anyone who can't see pricing (Admin lite, coaches; D-025).
+
+### D-030 · Start a team asks per sport (Dec 6, 2026)
+Eli: "Governing body is per sport.. btw" and "We should ask for an organization email and a website.. unless they check we'd like to use Regulars for our website."
+- Each selected sport gets its own governing body field (Water polo → USA Water Polo, Swimming → US Masters Swimming; admins can define one or pick None / Self-insured, D-004).
+- Organization email is asked. Website is asked unless "Use Regulars for our website" is checked (then Regulars hosts the public page). The checkbox sits above the Website field.
+- One primary action: Next. No Save in the header.
+
+### D-031 · Swimming events in a competition (Dec 6, 2026)
+Eli: "Instead of add event allow for select events. And then select genders to support and then select relays."
+- Setup step 2 shows Swimming as three rows: Events · Genders · Relays. They open one page with three groups in that order: 1 Events (18 individual events, Select all), 2 Genders (from the governing body's settings), 3 Relays (free and medley, plus mixed). Done shows the count.
+
 ### D-028 · Clearance is per sport, with a neutral state (Dec 6, 2026)
 Eli: "Especially if they haven't signed up for another sports practice. Maybe it's gray or has another indicator for haven't signed up.. but don't say that."
 - Every sport line on a credential has its own status (library `Clearance line`, Status = Cleared · Attention · Not cleared · None). Never one status for the whole card.
