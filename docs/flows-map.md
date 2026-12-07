@@ -20,9 +20,9 @@ Source of truth: routes in `app.py`, templates in `ui.py`, `clubemail.py`, `publ
 | Schedule (when, Pacific) | `scheduleSheet` | same | — | Yes |
 | Report (Duplicate, Didn't open, Bounced) | `/manage/email/<id>/report` | same | sent, sheets | Yes |
 | Unsubscribe page | `T["email_unsub"]` | anyone with the link | done | Yes (A10 Guest) |
-| Website widget (message, weekly, accent, embed code, platform steps, share link) | `/manage/widget` | Admin, Board, Owner, Admin lite | — | Partly (1 screen) |
+| Website widget (message, weekly, accent, embed code, platform steps, share link) | `/manage/widget` | Admin, Board, Owner, Admin lite | — | Yes (main screen); sheets Message · Tabs · Opens on · Color · Embed are library recipes (needs publish) |
 | Public widget preview | `/widget` | visitors | schedule, empty | No |
-| Public team page (D-030 “Use Regulars for our website”) | new | visitors | — | No |
+| Public team page (D-030 “Use Regulars for our website”) | new | visitors | — | Yes (A10 Guest › Team page · about / schedule) |
 | Club: Sports, Sport, divisions, requirements | `/manage/club/programs…` | Admin, Board, Owner | — | Yes |
 | Club: per-sport rules, usual schedule day | `…/rules`, `…/schedule` | same | — | No |
 | Club: venues, documents, staff, permissions, reminders | `/manage/club/…` | same | — | Yes |
