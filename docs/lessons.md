@@ -2,6 +2,7 @@
 
 Every correction from Eli, newest first: `date · what went wrong · the rule · where it lives now`. Agents read the top of this file at session start (hook) and add a line in the same turn as any correction (`regulars-definition-of-done` › Learning loop).
 
+- 2026-12-07 · The Attendance faces (and Avatar XS, Sport dot) drew their 2px ring inside the 24 circle, so initials like "DP" ran past the edge · Read stroke alignment from Figma: an OUTSIDE stroke is a `box-shadow: 0 0 0 2px` ring around a content-box circle, never a border · `.cursor/skills/regulars-design-system/SKILL.md`
 - 2026-12-06 · Signed-out screens had no Regulars brand; my first fix stacked an oversized lockup on a back-arrow bar and crammed the spacing · Signed-out screens: brand area (mark 28, 32 top) → Large title → 24 → content; root screens have no back · A10 Guest
 - 2026-12-06 · Lineup Coming up was out of order (April, June, then December) with no years · Date lists are sorted by date with month-year dividers · D-032
 - 2026-12-06 · Row notes grew to two lines and ran over the screens on 99 rows · Screens sit 24 below their note; the app audit fails a note that overlaps · `regulars-definition-of-done`

@@ -23,6 +23,8 @@ The product paints dark. `[data-theme=light]` is the light theme. Lime is primar
 
 The Figma skill page (`2688:3905`) installs React, Tailwind, and `npx shadcn`. Do not run that. Map its roles onto the classes below.
 
+**Strokes:** read each stroke's alignment in Figma (`strokeAlign`). INSIDE = `border` with `box-sizing:border-box`; OUTSIDE (Avatar XS, Attendance faces, Sport dot coin rings) = `box-shadow: 0 0 0 <w> <color>` on a content-box element, so the content keeps its full size.
+
 ## Where to change things
 
 All of these are in `regulars/foundation.css`. `:root` is dark. `[data-theme=light]` overrides the same names.
