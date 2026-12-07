@@ -28,6 +28,7 @@ for (const pg of figma.root.children) { await pg.loadAsync();
   for (const s of secs) { const fr = s.children.filter(c => ['FRAME','INSTANCE','COMPONENT'].includes(c.type)).sort((a, b) => a.x - b.x);
     for (let i = 1; i < fr.length; i++) if (fr[i].x < fr[i-1].x + fr[i-1].width) issues.push('screen overlap ' + s.name);
     if (!fr.length) issues.push('empty row ' + s.name);
+    const note = s.children.find(c => c.type === 'TEXT' && c.name === 'Note'); if (note && fr.some(f => f.y < note.y + note.height)) issues.push('note overlaps screens ' + s.name);
     for (const f of fr) if (f.x + f.width > s.width || f.y + f.height > s.height) issues.push('outside row ' + f.name); }
   const loose = pg.children.filter(c => c.type !== 'SECTION'); if (loose.length && pg.name !== '00 Cover') issues.push('loose nodes');
   out[pg.name] = issues; }
@@ -52,7 +53,7 @@ for (const pg of figma.root.children) { await pg.loadAsync();
   } }
 return bad;
 ```
-Exception: Nav item Layout=Rail (the active icon sits in a lime pill, the label sits outside it on the page background), so it's skipped. Fix every hit by giving the icon's vectors the label's paint (same token), or fix the component if the main is wrong. Switching a Button's Style keeps an old icon color override: that's how the light "+" on New request happened (Dec 6, 2026).
+The app file is big: if the audit errors, run it on `figma.root.children.slice(0, 8)` and `.slice(8)` separately. Exception: Nav item Layout=Rail (the active icon sits in a lime pill, the label sits outside it on the page background), so it's skipped. Fix every hit by giving the icon's vectors the label's paint (same token), or fix the component if the main is wrong. Switching a Button's Style keeps an old icon color override: that's how the light "+" on New request happened (Dec 6, 2026).
 
 
 ## Report format (end of every task)
