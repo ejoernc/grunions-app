@@ -3175,7 +3175,7 @@ def _chat_row(href, mark, title, sub, when="", n=0, tone="sun", muted=False):
     if found:
         channel = found.group(1)
     kind, _required, _manage, _profile, _permanent = _action_meta(channel)
-    attrs = (' ' + _action_attrs(channel, title)) if channel and kind else ""
+    attrs = (' ' + _action_attrs(channel, str(title).lstrip("#"))) if channel and kind else ""
     return str(components.row(Markup(title), sub or "", href, lead=Markup(mark), lead_tone=_ROW_TONE.get(tone, tone),
                               kind="chat", trail=("Muted" if muted else when), badge=("" if muted or not n else n), extra=attrs, muted=muted))
 def _clock_face(hhmm):
@@ -3207,8 +3207,11 @@ def _joined_people(d, mid):
         ORDER BY first, last""", (mid,)).fetchall()
 def _chat_title(mode):
     # Nov 13: everyone gets the +. Members: message someone on their teams, ask the coaches, ask the board.
-    return ('<div class=chathead><h1 class=chatdisplay>Chat</h1>'
-            '<button type=button class="chatplus rg-plus" data-scope="%s" aria-label="New chat"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>') % mode
+    # Top bar · Large (Figma A5 · 1): caps eyebrow = the place (team / YOU), Display/M "Chat", primary + (New chat).
+    eye = "You" if mode == "direct" else "Grunions"
+    return ('<div class="chathead rg-tbl"><span class=rg-tbltitles><span class=rg-tbleye>%s</span><h1 class=chatdisplay>Chat</h1></span>'
+            '<button type=button class="chatplus rg-plus rg-tblplus" data-scope="%s" aria-label="New chat">%s</button></div>') % (
+                escape(eye), mode, components.icon("plus"))
 def _person_tone(n):
     return ("sun", "sky", "bubble", "grape", "mango", "aqua")[n % 6]
 def _pick_button(person):
@@ -3218,7 +3221,8 @@ def _ask_rows(d, m):
     import leaders
     rows = []
     if not is_board(m) and leaders.board_requests_on(d) and leaders.board_people(d):
-        rows.append(str(components.person_row("The board", "Replies come from the board", "B", attrs="data-open-request data-to=board data-lock=board data-about=other")))
+        rows.append(str(components.row("The board", "Practices, dues, gear", "", lead="B", lead_tone="avatar", kind="chat",
+                                       extra=" data-open-request data-to=board data-lock=board data-about=other")))
     coached = {s["slug"] for s in _assigned_sports(d, m)}
     try:
         import clubadmin
@@ -3229,8 +3233,8 @@ def _ask_rows(d, m):
         if p["slug"] in coached or not leaders.leads_requests_on(d, p["slug"]) or not leaders.sport_coaches(d, p["id"]):
             continue
         name = p["public_name"] or p["name"]
-        rows.append(str(components.person_row("Ask the %s Coaches" % name, "Practices, gear, teams", name[:1].upper(),
-                    attrs='data-open-request data-to=coaches data-lock=sport data-sport="%s" data-about=other' % escape(p["slug"]))))
+        rows.append(str(components.row("%s coaches" % name.capitalize(), "Practices, gear, teams", "", lead=name[:1].upper(), lead_tone="avatar", kind="chat",
+                    extra=' data-open-request data-to=coaches data-lock=sport data-sport="%s" data-about=other' % escape(p["slug"]))))
     return rows
 def _pick_people(d, m, ask=False):
     import leaders
@@ -3589,10 +3593,10 @@ def team_chat_html(d, m):
             names.append(_other_dm_name(d, channel, mid).split(" ")[0])
         if len(names) == 2:
             break
-    sub = ("%d unread" % dm_n + ((" · " + ", ".join(names)) if names else "") + " · opens your personal chat") if dm_n else "Opens your personal chat"
-    personal = str(components.row("Personal messages", sub, "/inbox?place=me", lead=Markup(_ENVELOPE), lead_tone="sky",
-                                  kind="chat", trail="→", badge=(dm_n or "")))
-    nxt = d.execute("""SELECT p.id, p.date, p.start, p.title, p.sport, p.location FROM practices p
+    sub = ("%d unread" % dm_n + ((" · " + ", ".join(names)) if names else "")) if dm_n else "Your DMs and requests"
+    personal = str(components.row("Personal messages", sub, "/inbox?place=me", lead=components.icon("chat"), lead_tone="icon",
+                                  kind="chat", badge=(dm_n or ""), chevron="always"))
+    nxt = d.execute("""SELECT p.* FROM practices p
         JOIN rsvps r ON r.practice_id=p.id AND r.member_id=? AND r.going=1
         WHERE COALESCE(p.cancelled,0)=0 AND COALESCE(p.skipped,0)=0 AND p.date>=?
         ORDER BY p.date, p.start LIMIT 1""", (mid, today_pt().isoformat())).fetchone()
@@ -3606,11 +3610,15 @@ def team_chat_html(d, m):
         where = (nxt["location"] or "").strip()
         meta = "%s · %s" % (sport, where) if where else sport
         detail = "%d going" % going + ((" · " + preview) if preview else "")
-        when_label = _session_eyebrow(nxt["date"], nxt["start"])
-        practice = ('<a class=practcard href="/chat?c=%s" data-ch="%s" data-kind="practice" data-title="Practice chat"><span class=practtop><b>Practice chat · %s</b>%s</span>'
-                    '<span class=practbody><span class=practtime>%s</span><span class=practmeta><b>%s</b><small>%s</small></span></span></a>'
-                    % (ch, escape(ch), escape(when_label), '<span class=unread>%d new</span>' % n if n else "",
-                       escape(_clock_face(nxt["start"])), escape(meta), escape(detail)))
+        # Practice chat · Event tile Wide, no RSVP (Figma A5 · 1). Opens the practice chat.
+        faces = [initials(r) for r in d.execute("""SELECT m.* FROM rsvps r JOIN members m ON m.id=r.member_id
+            WHERE r.practice_id=? AND r.going=1 ORDER BY r.rowid LIMIT 3""", (nxt["id"],)).fetchall()]
+        clock = fmt_clock(nxt["start"]).split(" ") if nxt["start"] else [_chip_date(nxt["date"])]
+        try: tile_title = practice_title(nxt)
+        except (KeyError, IndexError): tile_title = (nxt["title"] or "Practice").strip()
+        practice = ('<section class=chatsec><p class=rg-day>Practice chat · next practice you’re going to</p>%s</section>' % str(
+            components.event_tile("/chat?c=%s" % ch, sport_short(sport), tile_title + ((" · %d new" % n) if n else ""), clock[0],
+                                  clock[1] if len(clock) > 1 else "", where or sport, faces, going, components.event_tone("Practice"))))
     else:
         following = d.execute("""SELECT p.id, p.date, p.title FROM practices p
             JOIN chat_follows f ON f.practice_id=p.id AND f.member_id=?
@@ -3633,27 +3641,28 @@ def team_chat_html(d, m):
     everyone_n = chat_unread_n(d, mid, "team")
     preview, when = channel_preview(d, "team")
     roster = d.execute("SELECT COUNT(*) FROM members WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1").fetchone()[0]
-    channels = [_chat_row("/chat?c=team", "#", "everyone <span class=count>%d</span>" % roster, preview or "The whole team", when, everyone_n, "lime", chat_muted(d, mid, "team"))]
+    # Team channels: crest in the team tone + initial, #channel, "Name: last message", time, unread badge (Chat row).
+    channels = [_chat_row("/chat?c=team", "G", "#everyone", preview or "The whole team", when, everyone_n, "sun", chat_muted(d, mid, "team"))]
     shown = set()
     for row in d.execute("SELECT slug, title FROM chat_channels WHERE kind='official' ORDER BY title"):
         ch = "ch:" + row["slug"]
         shown.add(ch)
         preview, when = channel_preview(d, ch)
         label = escape(row["title"] or row["slug"])
-        channels.append(_chat_row("/chat?c=%s" % escape(ch), "#", "%s <span class=count>%d</span>" % (label, roster), preview or "Team channel", when, chat_unread_n(d, mid, ch), _channel_tone(row["slug"]), chat_muted(d, mid, ch)))
+        channels.append(_chat_row("/chat?c=%s" % escape(ch), "G", "#" + str(label), preview or "Team channel", when, chat_unread_n(d, mid, ch), "sun", chat_muted(d, mid, ch)))
     for row in d.execute("SELECT DISTINCT channel FROM messages WHERE channel LIKE 'ch:%' ORDER BY channel"):
         ch = row["channel"]
         if ch in shown:
             continue
         slug = ch.split(":", 1)[1]
         preview, when = channel_preview(d, ch)
-        channels.append(_chat_row("/chat?c=%s" % escape(ch), "#", "%s <span class=count>%d</span>" % (escape(slug), roster), preview or "Team channel", when, chat_unread_n(d, mid, ch), _channel_tone(slug), chat_muted(d, mid, ch)))
+        channels.append(_chat_row("/chat?c=%s" % escape(ch), "G", "#" + str(escape(slug)), preview or "Team channel", when, chat_unread_n(d, mid, ch), "sun", chat_muted(d, mid, ch)))
     channels, left = _without_hidden(d, mid, channels)
     channels = _pins_first(d, mid, channels)
     left_html = ('<p class="rg-day">Left</p><div class=chatlist>%s</div>' % "".join(
         html + _rejoin_form(ch) for html in left for ch in [_row_channel(html)])) if left else ""
-    return (_chat_title("team") + '<div class=chatlist>%s</div>%s'
-            '<p class="rg-day">Grunions · team</p><div class=chatlist>%s</div>%s%s%s') % (
+    return (_chat_title("team") + '<div class=chatlistpage><div class=chatlist>%s</div>%s'
+            '<section class=chatsec><p class="rg-day">Grunions · team</p><div class=chatlist>%s</div></section>%s%s</div>%s') % (
                 personal, practice, "".join(channels), _inbox_role_sections(d, m), left_html, chat_sheets(d, m, "team"))
 def join_practice_chat(d, pid, mid):
     """Going, or opening that practice's Chat, keeps the session on My practices."""
@@ -4075,7 +4084,7 @@ def _open_scoped(d, m, audience, sport=""):
 def _section(label, rows):
     if not rows:
         return ""
-    return '<p class="rg-day">%s</p><div class=chatlist>%s</div>' % (escape(label), "".join(rows))
+    return '<section class=chatsec><p class="rg-day">%s</p><div class=chatlist>%s</div></section>' % (escape(label), "".join(rows))
 def _inbox_role_sections(d, m):
     """Coaches and Admin hold the staff inboxes. Ask the club is only for people who can still file one."""
     parts = []
@@ -4128,7 +4137,7 @@ def _inbox_role_sections(d, m):
         else:
             ask += _ask_rows(d, m)
             _n, sub, badge = _requests_inbox_meta(d, m)
-            ask.append(_chat_row("/chat?c=requests", "R", "Your requests", sub, "", badge, "sun", False))
+            ask.append(str(components.row("Your requests", sub, "/chat?c=requests", lead="R", lead_tone="avatar", kind="chat", badge=badge or "")))
     parts.append(_section("Ask the club", ask))
     return "".join(parts)
 def _thread_title(d, m, ch):

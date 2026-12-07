@@ -44,3 +44,42 @@ Source of truth: routes in `app.py`, templates in `ui.py`, `clubemail.py`, `publ
 | Check your email | `send_link` | sent, resend, different email | Yes |
 | Join (invite) | `/join`, `T["join"]` | form, under 18 | Yes |
 | Google not verified email | `/auth/google/callback` | notice | No |
+
+## Inventory · Chat (A5, Dec 7, 2026)
+
+Figma App file page A5 · Chat (cleared member row `1:92`, 37 screens; the same set repeats per role). Code: `/chat` (app.py ~3786), `team_chat_html`, `T["chat"]` (ui.py, thread + composer JS), `chat_sheets`, `_actions_bundle`, `_request_dialog`, polls routes (`/polls/*`, `/chat/polls`).
+
+| # | Screen (Figma) | Code | Who | v3 component / recipe | Built? |
+|---|---|---|---|---|---|
+| 1 | chat/list · Chat | `/chat?view=list` · `team_chat_html` | all | Top bar Large · Chat row · Event tile Wide · Slot/Icon row | ✅ Dec 7 |
+| 2 | chat/team · #everyone | `/chat?c=team` · `T["chat"]` | all | Top bar Chat · message bubbles · composer | ☐ |
+| 3 | Message actions · theirs | `#actSheet` (react, reply, copy, report) | all | Menu · Show reactions | ☐ |
+| 4 | Message actions · mine | `#actSheet` (edit, delete) | all | Menu · Show reactions | ☐ |
+| 5 / 5b | Seen by › Person | `#seenSheet` → `/chat/person/<id>` | all | Recipe / Seen by · Person | ☐ |
+| 6 | Typing | thread JS | all | typing row | ☐ |
+| 7 | Reply | `#quoteBar` | all | composer reply bar | ☐ |
+| 8 | Edit | `#editBar` | all | composer edit bar | ☐ |
+| 9 | Photo messages | photo bubbles · `/api/messages` | all | photo bubble | ☐ |
+| 10 | Read-only practice chat | `chat_locked` | all | locked composer | ☐ |
+| 11 | Add to chat (+) | `#attachSheet` (photo · poll) | all | Recipe / Add to chat | ☐ |
+| 12 / 32 | New poll · Edit poll | `T["poll_new"]` / `T["poll_edit"]` | all | Body / Form | ☐ |
+| 13 | Poll attached | `#pollAttach` | all | composer attachment | ☐ |
+| 14 | Poll in chat · not voted | `components.poll_card` | all | Poll card | ☐ |
+| 15 / 16 | Poll page · vote / results | `T["poll_page"]` | all | Option rows · results | ☐ |
+| 17 | Polls list | `/chat/polls` · `T["chat_polls"]` | all | List rows | ☐ |
+| 18 / 34 | Chat actions · DM actions | `data-kind` action sheet (`_actions_bundle`) | all | Menu | ☐ |
+| 19 | Mute | `/chat/mute` | all | Recipe / Mute | ☐ |
+| 20 / 21 | New chat · New group | `.chatplus` → `chat_sheets` | all | Recipe / New chat · Pick people | ☐ |
+| 22 / 35 | New channel · Edit channel | `/chat/channels` | admin, board, owner | Recipe / New channel · Edit channel | ☐ |
+| 23 | Personal messages (Me › Chat) | `/inbox?place=me` · `_chat_title("direct")` | all | Top bar Large (YOU) · Chat rows | ◐ top bar only |
+| 24 | Your requests | `/chat?c=requests` · `requests_list_html` | members | Chat rows | ☐ |
+| 25 | Ask the club | `_request_dialog` | members | Recipe / New request | ☐ |
+| 26 / 36 | Request thread · Assign | `/chat?c=req:<id>` · `/chat/requests/<id>/assign` | all · staff | thread · Recipe / Assign request | ☐ |
+| 27 | Coaches room · not for you | coach channel refusal | members | Empty / refusal | ☐ |
+| 28 | Who reacted | `#whoSheet` · `/api/messages/<id>/reactors` | all | Recipe / Who reacted | ☐ |
+| 29 | Delete message | `#actConfirm` | sender, admin | Confirm dialog | ☐ |
+| 30 | Practice chats | `/chat?view=practices` · `practice_picker_html` | all | Chat rows | ☐ |
+| 31 | Channels | `/chat/channels` | all | Chat rows · Browse | ☐ |
+| 33 | Photo actions | photo `#actSheet` | all | Menu | ☐ |
+| — | Left channels · Rejoin | `_rejoin_form` in list | all | Chat row + Rejoin | kept, restyled rows |
+| — | Following a practice (not going) | `chat_follows` row + Leave | all | Chat row | kept, restyled rows |
