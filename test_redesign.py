@@ -464,7 +464,7 @@ def test_practice_page_sheets_edit_when_coaches_notes_and_link_check_in():
     pid = _practice("Sheet Practice", 3)
     sql("INSERT OR IGNORE INTO coaching_list(member_id) VALUES(?)", (RAE,))
     page = boss.get("/practices/%d" % pid).get_data(as_text=True)
-    for bit in ("Start check-in", "id=pqMore", "id=pqCoaches", "Notes", "Check-in", "Practice plan", "Details", "/admin?date="):
+    for bit in ("Start check-in", "id=pqMore", 'id="pqCoaches"', "Notes", "Check-in", "Practice plan", "Details", "/admin?date="):
         assert bit in page, bit
     tok = csrf(boss, "/practices/%d" % pid)
     day = (A.today_pt() + dt.timedelta(days=4)).isoformat()

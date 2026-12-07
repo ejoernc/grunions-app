@@ -8284,18 +8284,16 @@ T["practice"] = """{% set p = x.p %}
 <button type=button class="rg-btn danger rg-wide" data-open-dialog="delete{{ p.id }}">Delete practice</button>
 <p class=rg-note>Cancel keeps it on the schedule as "Cancelled" and tells everyone going. Delete removes it completely.</p>{% endif %}
 </div></dialog>
-{% if not admin %}<dialog id=pqAsk class="botsheet modal pqsheet"><form method=post action="/practices/{{ p.id }}" class=sheet tabindex=-1 autofocus>{{ csrf_field() }}<div class=grab aria-hidden=true></div><input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page>
-<h2>Ask an admin.</h2><p class=ty-muted>{{ practice_title(p) }} · {{ fmt_card_date(p.date) }} is attached.</p>
-<label class=rg-field><span>WHAT SHOULD CHANGE?</span><textarea name=message rows=4 required maxlength=2000 placeholder="Move it to 7:30 — lanes open late"></textarea></label>
-<button class="rg-btn primary" name=action value=ask_admin>Send to the admins</button></form></dialog>{% endif %}
-<dialog id=pqCoaches class="botsheet modal pqsheet"><form method=post action="/practices/{{ p.id }}" class=sheet tabindex=-1 autofocus>{{ csrf_field() }}<div class=grab aria-hidden=true></div><input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page>
-<h2>Coaches</h2><p class=ty-muted>{{ practice_title(p) }} · {{ fmt_card_date(p.date)|replace(',', '') }}</p>
-<h3 class=rg-day>WHO'S COACHING</h3>
+{% set pq_hidden %}{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page>{% endset %}
+{% if not admin %}{% set ask_body %}{{ rg_text_area('message', 'What should change?', '', practice_title(p) ~ ' · ' ~ fmt_card_date(p.date) ~ ' is attached.', 'Move it to 7:30 — lanes open late', 2000) }}{% endset %}
+{{ rg_sheet('pqAsk', 'Ask an admin', ask_body, rg_sheet_footer('Send to the admins', 'ask_admin'), practice_title(p), '/practices/' ~ p.id, pq_hidden) }}{% endif %}
+{% set coach_body %}<p class=rg-shlabel>WHO'S COACHING</p>
 {% for c in coach_choices %}{{ rg_choice('coach', c.id|string, display_first(c) ~ ' ' ~ c.last, ('Head coach' if c.id == x.lead_id else ('Coach' if c.role == 'coach' or c.id in x.coach_ids else 'Player')) ~ ((' · ' ~ p.sport) if p.sport else ''), c.id in x.coach_ids, 'checkbox', 'data-coachpick') }}{% else %}<p class=rg-note>No one is on the coaching list yet. Add coaches on People.</p>{% endfor %}
-{% if coach_choices %}<h3 class=rg-day>HEAD COACH</h3>
+{% if coach_choices %}<p class=rg-shlabel>HEAD COACH</p>
 {% for c in coach_choices %}<div data-leadfor="{{ c.id }}"{% if c.id not in x.coach_ids %} hidden{% endif %}>{{ rg_choice('lead', c.id|string, display_first(c) ~ ' ' ~ c.last, 'Runs practice and check-in' if c.id == x.lead_id else 'Coach', c.id == x.lead_id, 'radio', 'data-leadpick') }}</div>{% endfor %}{% endif %}
 {% if p.series_id %}<input type=hidden name=series_all value=0>{{ rg_toggle('series_all', 'Use for every ' ~ weekday_name(p.date) ~ ' practice', '', false, attrs='', plain=True) }}{% endif %}
-<button class="rg-btn primary" name=action value=coaches>Save</button></form></dialog>
+{% endset %}
+{{ rg_sheet('pqCoaches', 'Assign coaches', coach_body, rg_sheet_footer('Save', 'coaches'), practice_title(p) ~ ' · ' ~ fmt_card_date(p.date)|replace(',', ''), '/practices/' ~ p.id, pq_hidden) }}
 <script>document.addEventListener('change',function(e){var i=e.target; if(i.matches&&i.matches('[data-leadpick]')){ document.querySelectorAll('#pqCoaches [data-leadpick]').forEach(function(r){ var sm=r.parentNode.querySelector('small'); if(sm) sm.textContent=r.checked?'Runs practice and check-in':'Coach'; }); return; } if(!i.matches||!i.matches('[data-coachpick]')) return; var row=document.querySelector('[data-leadfor="'+i.value+'"]'); if(row){ row.hidden=!i.checked; if(!i.checked){ var r=row.querySelector('input'); if(r&&r.checked){ r.checked=false; var none=document.querySelector('#pqCoaches input[name=lead][value=""]'); if(none) none.checked=true; } } }});</script>
 {% endif %}
 <script>(function(){var m=document.querySelector('[data-pqdrive]'); if(!m||!navigator.geolocation||!navigator.permissions) return; var sub=m.querySelector('.rg-txt small'); if(!sub) return;
@@ -8326,11 +8324,8 @@ T["practice"] = """{% set p = x.p %}
 
 {% endif %}
 {% if me().is_admin or is_staff() %}{{ practice_extra_dialogs(p, 'page') }}
-<dialog class="botsheet modal pqsheet" id=plan{{ p.id }}><div class=sheet tabindex=-1 autofocus><div class=grab aria-hidden=true></div><h2>Practice plan</h2><p class=ty-muted>Only coaches and admins see this.</p>
-<form method=post action="/practices/{{ p.id }}">{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page>
-<textarea class=planfield name=coaching_plan rows=4 aria-label="Practice plan" placeholder="Warm-up 400 · legs 10 min · 6-on-5 drills · scrimmage">{{ p.coaching_plan or '' }}</textarea>
-<input type=hidden name=to_coaches value=0>{{ rg_toggle('to_coaches', 'Copy to the coaches chat', 'Coaches on this practice get it', false, plain=True) }}
-<button class="rg-btn primary full" name=action value=plan>Save</button></form></div></dialog>
+{% set plan_body %}{{ rg_text_area('coaching_plan', 'Practice plan', p.coaching_plan or '', 'Only coaches and admins see this.', 'Warm-up 400 · legs 10 min · 6-on-5 drills · scrimmage') }}<input type=hidden name=to_coaches value=0>{{ rg_toggle('to_coaches', 'Copy to the coaches chat', 'Coaches on this practice get it', false, plain=True) }}{% endset %}
+{{ rg_sheet('plan' ~ p.id, 'Practice plan', plan_body, rg_sheet_footer('Save plan', 'plan'), practice_title(p), '/practices/' ~ p.id, pq_hidden) }}
 {% for c in x.coaches %}{% if me().is_admin or c.id == me().id %}<dialog class=modal id="cfocus{{ p.id }}-{{ c.id }}"><div class=sheet><h2 style="margin:0 0 12px">{{ display_first(c) }} {{ c.last }}</h2>
 <form method=post action="/practices/{{ p.id }}">{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page><input type=hidden name=coach_id value="{{ c.id }}">
 <label class=switchrow>Head coach<span class=switch><input type=checkbox name=head_coach value=1 {% if c.is_lead %}checked{% endif %}><span></span></span></label>

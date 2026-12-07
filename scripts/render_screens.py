@@ -62,7 +62,7 @@ def render(paths, admin=False, going=False):
     return names
 
 
-async def shoot(names, selector, wait, full=False):
+async def shoot(names, selector, wait, full=False, open_id=""):
     from playwright.async_api import async_playwright
     handler = lambda *a, **k: http.server.SimpleHTTPRequestHandler(*a, directory=str(OUT), **k)
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
@@ -73,6 +73,9 @@ async def shoot(names, selector, wait, full=False):
         for n in names:
             await pg.goto("http://127.0.0.1:%d/%s.html" % (srv.server_port, n))
             await pg.wait_for_timeout(wait)  # the launch splash
+            if open_id:  # --open: show a sheet (dialog id) before the screenshot
+                await pg.evaluate("id => { const d = document.getElementById(id); if (d) d.showModal(); }", open_id)
+                await pg.wait_for_timeout(600)
             await pg.screenshot(path=str(OUT / (n + ".png")), full_page=full)
             rows = await pg.evaluate("""sel => [...document.querySelectorAll(sel)].map(el => { const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
                 return [el.className, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height), cs.fontSize, cs.fontWeight, cs.letterSpacing, cs.color, el.textContent.trim().slice(0, 30)]; })""", selector)
@@ -90,5 +93,6 @@ if __name__ == "__main__":
     ap.add_argument("--full", action="store_true", help="full-page screenshot")
     ap.add_argument("--admin", action="store_true", help="sign in as a club admin")
     ap.add_argument("--going", action="store_true", help="answer Going to the first practice")
+    ap.add_argument("--open", default="", help="dialog id to open before the screenshot")
     a = ap.parse_args()
-    asyncio.run(shoot(render(a.paths, a.admin, a.going), a.selector, a.wait, a.full))
+    asyncio.run(shoot(render(a.paths, a.admin, a.going), a.selector, a.wait, a.full, a.open))
