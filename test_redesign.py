@@ -785,10 +785,10 @@ def test_ended_practice_says_you_went_only_when_checked_in():
     pid = sql("SELECT id FROM practices WHERE title='Ended practice'")[0][0]
     sql("INSERT OR REPLACE INTO rsvps(practice_id, member_id, going) VALUES(?,?,1)", (pid, RAE))
     page = member.get("/practices/%d" % pid).get_data(as_text=True)
-    assert "Event passed" in page and "You went" not in page and "You're going" not in page
+    assert "This practice is over" in page and "You went" not in page and "You're going" not in page  # Figma A1 · past
     sql("INSERT INTO checkins(member_id, practice_date, location) VALUES(?,?,?)", (RAE, day, "Ended Pool"))
     page = member.get("/practices/%d" % pid).get_data(as_text=True)
-    assert "You went" in page and "Event passed" not in page
+    assert "You went · thanks for coming" in page and "This practice is over" not in page
 
 
 def test_home_card_answers_going_and_pass_from_the_card():

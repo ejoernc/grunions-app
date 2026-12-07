@@ -8225,8 +8225,9 @@ T["practice"] = """{% set p = x.p %}
 {% set ended = practice_ended(p) %}{% set went = ended and me_checked_in(p.id) %}{% set kind = (p.activity_type or 'practice') %}
 {% set inits = [] %}{% for r in x.going[:3] %}{% set _ = inits.append(initials(r)) %}{% endfor %}
 {# Event page (Figma A1 · Member · Going): header card · your answer · notes · getting there · tabs #}
-{{ rg_event_card('', (p.sport or 'Water Polo') ~ ' · ' ~ kind|capitalize, practice_title(p), practice_tile(p).wd|capitalize ~ ' ' ~ clk[0], clk[1] if clk|length > 1 else '', '', p.location or '', inits, x.going|length, went, 'graphite' if p.cancelled else event_tone(kind, false, row_color(p)), 'Cancelled' if p.cancelled else ('Event passed' if ended and not went else ''), went) }}
-{% if p.cancelled and p.cancel_reason %}<p class=rg-note>{{ p.cancel_reason }}</p>{% endif %}
+{{ rg_event_card('', (p.sport or 'Water Polo') ~ ' · ' ~ kind|capitalize, practice_title(p), practice_tile(p).wd|capitalize ~ ' ' ~ clk[0], clk[1] if clk|length > 1 else '', '', p.location or '', inits, x.going|length, false, event_tone(kind, false, row_color(p))) }}
+{# Status Callout (Figma A1 · cancelled / past): the card keeps its tone; the Callout says what happened. #}
+{% if p.cancelled %}{{ rg_notice('Cancelled' ~ ((' · ' ~ p.cancel_reason) if p.cancel_reason else ''), 'Going and Pass are off; the chat stays open.', 'neutral', 'calendar', false) }}{% elif went %}{{ rg_notice('You went · thanks for coming', ('Practice #' ~ season_count(p) ~ ' this season. ' if season_count(p) else '') ~ 'Notes and the chat stay here.', 'lime', 'calendar', false) }}{% elif ended %}{{ rg_notice('This practice is over', 'Notes and the chat stay here.', 'neutral', 'calendar', false) }}{% endif %}
 {% set wx = practice_weather(p) %}{% if wx %}<div class=pracewx>{{ rg_callout_card(wx.title, wx.body, tone='graphite', extra=wx.status) }}</div>{% endif %}
 {% if not p.cancelled and not ended and not g.public_view %}<section class=pqanswer><p class=pqeyebrow>Your answer</p>
 <form method=post action="/practices/{{ p.id }}" class=pqrsvp>{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page>{{ rsvp_base('p' ~ p.id) }}
@@ -8238,7 +8239,7 @@ T["practice"] = """{% set p = x.p %}
 {% if p.location and not p.cancelled %}<div data-pqdrive="{{ p.id }}">{{ rg_row('Getting there', 'Tap to plan when to leave', '/practices/' ~ p.id ~ '/leave-by', rg_icon('pin')) }}</div>{% endif %}
 {% if false %}{#fxpanel#}{% endif %}
 {% for card in social_cards %}{{ r2_social_card(card, 'open') }}{% endfor %}
-{% if not g.public_view %}{% set tabs = [('going', 'Going'), ('coaches', 'Coaches')] + ([('rides', 'Rides'), ('chat', 'Chat')] if not p.cancelled else []) %}
+{% if not g.public_view %}{% set tabs = [('going', 'Going'), ('coaches', 'Coaches'), ('rides', 'Rides'), ('chat', 'Chat')] %}
 {% set items = [] %}{% for k, l in tabs %}{% set _ = items.append((k, l, '/practices/' ~ p.id ~ '?tab=' ~ k ~ '#pqTabs')) %}{% endfor %}
 <div class=pqtabs id=pqTabs>{{ rg_seg(items, pq_tab) }}
 {% if pq_tab == 'going' %}{% if host and not p.cancelled %}<div class=pqcheckin>{{ rg_button('Check in · ' ~ x.checked|length ~ ' of ' ~ x.going|length ~ ' here', 'primary', check_href, icon_name='check') }}</div>{% endif %}<h2 class=pqh>{{ x.going|length }} going</h2>

@@ -5646,6 +5646,14 @@ def practice_span(p):
     eh, em = hm(p["end"], "20:30")
     return dt.datetime.combine(day, dt.time(sh, sm)), dt.datetime.combine(day, dt.time(eh, em))
 PAST_EVENT_MSG = "This event has already ended, so it can't be canceled or deleted."
+@app.template_global()
+def season_count(p):
+    """How many practices the signed-in member has checked in to this calendar year, up to this one."""
+    m = me()
+    if not m or not p: return 0
+    day = str(p["date"])[:10]
+    return db().execute("SELECT COUNT(DISTINCT practice_date) FROM checkins WHERE member_id=? AND practice_date>=? AND practice_date<=?",
+                        (m["id"], day[:4] + "-01-01", day)).fetchone()[0]
 def me_checked_in(pid):
     """Did the signed-in member check in at this practice (same day)?"""
     m = me()
