@@ -176,22 +176,48 @@ def date_tile(weekday, day, tone="sun"):
 _CHECK = '<svg width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4.5 10.5L8.25 14.25L15.5 6.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 
 
+def attendance(people=(), going_n=0, tone="sun", label="going"):
+    """Attendance (library 28:250): up to 3 faces (24, coin ring in the card's tone), then the number + label."""
+    faces = "".join('<i>%s</i>' % _e(p) for p in list(people)[:3])
+    return Markup('<span class="rg-attend tone-%s">%s<span class=rg-attn><b>%s</b> %s</span></span>' % (
+        _tone(tone, "sun"), ('<span class=rg-faces3 aria-hidden=true>%s</span>' % faces) if faces else "", _e(going_n), _e(label)))
+
+
+def rsvp_bar(pid, mine, csrf_html, base_html="", back="home"):
+    """RSVP bar · Scheduled (library 28:610, D-019): Going · Pass from the card. Pass stays highlighted and
+    tapping it again clears it. Going replaces the bar with “You're going” (undo on the event page)."""
+    if mine == 1:
+        return Markup('<span class=rg-rsvpdone>%s<span>You’re going</span></span>' % icon("check", "sm"))
+    passed = mine == 0
+    return Markup('<form method=post action="/practices/%d" class=rg-rsvp>%s%s<input type=hidden name=pid value="%d"><input type=hidden name=back value="%s">'
+                  '<button class=rg-rsvpopt name=action value=going>%s<span>Going</span></button>'
+                  '<button class="rg-rsvpopt%s" name=action value="%s" aria-label="Pass, not going" aria-pressed="%s">%s<span>Pass</span></button></form>' % (
+                      int(pid), csrf_html, base_html, int(pid), _e(back), icon("check", "sm"),
+                      " on" if passed else "", "clear" if passed else "notgoing", "true" if passed else "false", icon("close", "sm")))
+
+
 def event_card(href, sport, title, clock, meridiem="", duration="", venue="", people=(), going_n=0, going=False,
-               tone="sun", chip_label="", went=False):
-    """2.0 / Event card (02 D, 350:696). Sport + status, title, 104px time, going stack, venue, round action."""
+               tone="sun", chip_label="", went=False, rsvp=""):
+    """Event card · Scheduled, Banner=Tone (library 28:623). Sport chip + ↗, Title, Display/S time, venue,
+    attendance, then the RSVP bar (rsvp markup) or the answer: You're going / You went / chip_label
+    (e.g. Event passed). href makes the whole card open the event; no href = on the event page (no ↗).
+    duration is kept for callers; the card does not show it."""
+    t = _tone(tone, "sun")
+    title_html = ('<a class=rg-eclink href="%s">%s</a>' % (_e(href), _e(title))) if href else _e(title)
+    act = ('<span class=rg-ecact aria-hidden=true>%s</span>' % icon("arrow_up_right", "sm")) if href else ""
     if going:
-        status = '<span class=rg-ecstatus>%s<span>%s</span></span>' % (_CHECK, "You went" if went else "You're going")
+        answer = '<span class=rg-rsvpdone>%s<span>%s</span></span>' % (icon("check", "sm"), "You went" if went else "You’re going")
     elif chip_label:
-        status = '<span class=rg-ecstatus><span>%s</span></span>' % _e(chip_label)
+        answer = '<span class=rg-rsvpdone><span>%s</span></span>' % _e(chip_label)
     else:
-        status = ""
-    stack = "".join('<i>%s</i>' % _e(p) for p in list(people)[:3])
-    who = ('<span class=rg-ecwho>%s<em>%s %s</em></span>' % (stack, ("+%d" % (going_n - len(list(people)[:3]))) if going_n > 3 else going_n, "went" if went else "going")) if going_n else ""
-    inner = ('<span class=rg-ectop><span class=rg-ek>%s</span>%s</span><b class=rg-ectitle>%s</b>'
-             '<span class=rg-ectime><b>%s</b><span><i>%s</i><i>%s</i></span></span>'
-             '<span class=rg-ecfoot><span class=rg-ecleft>%s<small>%s</small></span><span class=rg-ecgo aria-hidden=true>›</span></span>') % (
-        _e(sport), status, _e(title), _e(clock), _e(meridiem), _e(duration), who, _e(venue))
-    return _tag(href, "rg-ecard tone-%s%s" % (_tone(tone, "sun"), " going" if going else ""), inner)
+        answer = str(rsvp or "")
+    who = str(attendance(people, going_n, t, "went" if went else "going")) if going_n else ""
+    resp = ('<span class=rg-ecresp>%s%s</span>' % (who, answer)) if (who or answer) else ""
+    inner = ('<span class=rg-ectop><span class=rg-ecsport>%s</span>%s</span>'
+             '<span class=rg-ecinfo><b class=rg-ectitle>%s</b><span class=rg-ecwhen><b>%s</b>%s</span>%s</span>%s') % (
+        _e(sport), act, title_html, _e(clock), ('<span>%s</span>' % _e(meridiem)) if meridiem else "",
+        ('<small class=rg-ecvenue>%s</small>' % _e(venue)) if venue else "", resp)
+    return Markup('<div class="rg-ecard tone-%s%s">%s</div>' % (t, " going" if going else "", inner))
 
 
 def row(title, sub="", href="", lead="", lead_tone="", trail="", chip_label="", chip_status="neutral",
@@ -287,13 +313,6 @@ def social_card(card, csrf_html, back="home", clock_label="", expanded=False):
                      faces, _e(card.get("going_line") or ("%d going" % len(card.get("people") or []))), form,
                      ('<button class=rg-joined name=action value=social_leave><svg width=16 height=16 viewBox="0 0 20 20" fill=none aria-hidden=true><path d="M4.5 10.5L8.25 14.25L15.5 6.5" stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round/></svg><span>Joined</span></button>'
                       if card.get("joined") else '<button class=rg-outline name=action value=social_join>I\'m coming</button>'), q))
-
-
-def event_cancelled(href, kicker, title, reason=""):
-    """Event card · Cancelled (04.01): carbon card, Cancelled chip, struck title, the reason."""
-    return Markup('<a class="rg-ecard rg-cancelled tone-carbon" href="%s"><span class=rg-ectop><span class=rg-ek>%s</span>%s</span>'
-                  '<b class=rg-ectitle>%s</b>%s</a>' % (_e(href), _e(kicker), chip("Cancelled", "notcleared"), _e(title),
-                                                       ('<small class=rg-reason>%s</small>' % _e(reason)) if reason else ""))
 
 
 def practice_actions(href, label="Practice Chat", count=0, more_href=""):
@@ -829,8 +848,8 @@ def drive_card(minutes, note="", leave="", kicker="ESTIMATED DRIVE TO PRACTICE",
 
 def jinja_globals():
     return dict(rg_icon=icon, rg_chip=chip, rg_head=head, rg_section=section, rg_seg=seg, rg_seg_choice=seg_choice, rg_map_unavailable=map_unavailable, rg_month=month_divider, rg_callout_card=callout_card, rg_usawp_card=usawp_card, rg_ride_row=ride_row, rg_ride_pick=ride_pick, rg_week_grid=week_grid, rg_filters=filters, rg_day=day, rg_label=label,
-                rg_event=event_line, rg_event_line=event_line, rg_event_row=event_row, rg_date_tile=date_tile, rg_event_card=event_card, rg_row=row, rg_callout=callout, rg_metric=metric,
-                rg_info=info, rg_empty=empty, rg_manage_tile=manage_tile, rg_social_card=social_card, rg_practice_actions=practice_actions, rg_search=search_field, rg_stat=stat_card, rg_chart_switch=chart_switch, rg_top_bar=top_bar, rg_qr_card=qr_card, rg_sheet_head=sheet_head, rg_page_title=page_title, rg_button=button, rg_settings_row=settings_row, rg_hub=hub_tile, rg_stack_tile=stack_tile, rg_counts=count_chips, rg_event_cancelled=event_cancelled, rg_checklist=checklist, rg_checkin_hero=checkin_hero, rg_checkin_row=checkin_row, rg_plus=plus_button, rg_event_hero=event_hero, rg_back=back_button, rg_toggle=toggle, rg_choice=choice, rg_section_count=section_count, rg_status_toggle=status_toggle, rg_choice_chips=choice_chips, rg_code=code_block, rg_steps=steps, rg_block_row=block_row, rg_auth_head=auth_head, rg_brand=brand_mark, rg_notice=notice, rg_divider=divider, rg_dob=dob_field, rg_membership_sex=membership_sex, rg_info_block=info_block, rg_person=person_row, rg_group_card=group_card, rg_detail_group=detail_group, rg_doc_card=doc_card, rg_notif=notif_preview, rg_person_status=person_status, rg_status_list=status_list, rg_pass=pass_card, rg_kv=kv_rows, rg_progress=progress_card, rg_drive=drive_card, rg_color_dots=color_dots, rg_poll=poll_card, rg_poll_bar=poll_bar, event_tone=event_tone, row_color=row_color, EVENT_COLORS=EVENT_COLORS)
+                rg_event=event_line, rg_event_line=event_line, rg_event_row=event_row, rg_date_tile=date_tile, rg_attendance=attendance, rg_rsvp_bar=rsvp_bar, rg_event_card=event_card, rg_row=row, rg_callout=callout, rg_metric=metric,
+                rg_info=info, rg_empty=empty, rg_manage_tile=manage_tile, rg_social_card=social_card, rg_practice_actions=practice_actions, rg_search=search_field, rg_stat=stat_card, rg_chart_switch=chart_switch, rg_top_bar=top_bar, rg_qr_card=qr_card, rg_sheet_head=sheet_head, rg_page_title=page_title, rg_button=button, rg_settings_row=settings_row, rg_hub=hub_tile, rg_stack_tile=stack_tile, rg_counts=count_chips, rg_checklist=checklist, rg_checkin_hero=checkin_hero, rg_checkin_row=checkin_row, rg_plus=plus_button, rg_event_hero=event_hero, rg_back=back_button, rg_toggle=toggle, rg_choice=choice, rg_section_count=section_count, rg_status_toggle=status_toggle, rg_choice_chips=choice_chips, rg_code=code_block, rg_steps=steps, rg_block_row=block_row, rg_auth_head=auth_head, rg_brand=brand_mark, rg_notice=notice, rg_divider=divider, rg_dob=dob_field, rg_membership_sex=membership_sex, rg_info_block=info_block, rg_person=person_row, rg_group_card=group_card, rg_detail_group=detail_group, rg_doc_card=doc_card, rg_notif=notif_preview, rg_person_status=person_status, rg_status_list=status_list, rg_pass=pass_card, rg_kv=kv_rows, rg_progress=progress_card, rg_drive=drive_card, rg_color_dots=color_dots, rg_poll=poll_card, rg_poll_bar=poll_bar, event_tone=event_tone, row_color=row_color, EVENT_COLORS=EVENT_COLORS)
 
 
 def poll_card(s, compact=False, vote=True):

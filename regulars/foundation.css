@@ -490,21 +490,35 @@
 .rg-sec{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:24px 0 12px}
 .rg-sec h2{margin:0;font:700 28px/1 var(--font-display);letter-spacing:-.03em;color:var(--paper)}
 .rg-secact{color:var(--accent-text);font:700 14px/1 var(--font-sans);text-decoration:none}
-.rg-ecard{display:grid;gap:16px;box-sizing:border-box;width:100%;margin:0 0 12px;padding:24px;border-radius:40px;background:var(--tone);color:var(--fixed-ink);text-decoration:none}
-.rg-ectop{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:28px}
-.rg-ek{font:700 11px/1.2 var(--font-sans);letter-spacing:.08em;text-transform:uppercase}
-.rg-ecstatus{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:999px;background:var(--fixed-ink);color:var(--lime);font:700 12px/1 var(--font-sans)}
-.rg-ectitle{font:700 30px/1 var(--font-display);letter-spacing:-.03em}
-.rg-ectime{display:flex;align-items:flex-end;gap:10px}
-.rg-ectime>b{font:700 104px/.8 var(--font-display);letter-spacing:-.07em}
-.rg-ectime>span{display:grid;gap:2px;padding-bottom:6px}.rg-ectime i{font:700 18px/1 var(--font-display);font-style:normal}.rg-ectime i+i{font:700 12px/1 var(--font-sans);letter-spacing:.04em}
-.rg-ecfoot{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
-.rg-ecleft{display:grid;gap:10px;min-width:0}.rg-ecleft small{font:600 13px/1.2 var(--font-sans)}
-.rg-ecwho{display:flex;align-items:center}
-.rg-ecwho i{display:grid;place-items:center;width:32px;height:32px;margin-right:-10px;border-radius:999px;background:var(--fixed-ink);color:var(--fixed-paper);font:700 11px/1 var(--font-display);font-style:normal;box-shadow:0 0 0 2px var(--tone)}
-.rg-ecwho em{padding-left:18px;font:700 14px/1 var(--font-sans);font-style:normal}
-.rg-ecgo{flex:none;display:grid;place-items:center;width:60px;height:60px;border-radius:999px;background:var(--fixed-ink);color:var(--lime);font:700 26px/1 var(--font-sans)}
-.rg-ecard.tone-graphite,.rg-ecard.tone-carbon{color:var(--paper)}
+/* Event card · Scheduled, Banner=Tone (library 28:623), Attendance (28:250), RSVP bar (28:610) */
+.rg-ecard{position:relative;display:flex;flex-direction:column;gap:var(--gap-item);box-sizing:border-box;width:100%;min-width:0;margin:0 0 12px;padding:var(--inset-default);overflow:hidden;border-radius:var(--radius-lg);background:var(--tone);color:var(--text-on-color)}
+.rg-ectop{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.rg-ecsport{min-width:0;padding:6px 12px;overflow:hidden;border-radius:var(--radius-full);background:var(--state-hover-on-color);font:var(--style-caps);letter-spacing:var(--style-caps-tracking);text-transform:var(--style-caps-case);white-space:nowrap;text-overflow:ellipsis}
+.rg-ecact{display:grid;flex:none;place-items:center;width:32px;height:32px;border-radius:var(--radius-full);background:var(--fixed-ink);color:var(--tone)}
+.rg-ecact .rg-ic{width:var(--size-icon-sm);height:var(--size-icon-sm);margin:0}
+.rg-ecinfo{display:flex;flex-direction:column;gap:4px;min-width:0}
+.rg-ectitle{overflow:hidden;font:var(--style-title);letter-spacing:var(--style-title-tracking);white-space:nowrap;text-overflow:ellipsis}
+.rg-eclink{color:inherit;text-decoration:none}
+.rg-eclink::after{content:"";position:absolute;inset:0;border-radius:inherit}
+.rg-eclink:focus-visible{outline:none}.rg-eclink:focus-visible::after{outline:2px solid var(--fixed-ink);outline-offset:-4px}
+.rg-ecwhen{display:flex;align-items:baseline;gap:var(--gap-hairline);white-space:nowrap}
+.rg-ecwhen b{font:var(--style-display-s);letter-spacing:var(--style-display-s-tracking)}
+.rg-ecwhen span{font:var(--style-body-strong);letter-spacing:var(--style-body-strong-tracking)}
+.rg-ecvenue{overflow:hidden;font:var(--style-small);letter-spacing:var(--style-small-tracking);white-space:nowrap;text-overflow:ellipsis}
+.rg-ecresp{display:flex;flex-direction:column;gap:12px}
+.rg-attend{display:flex;align-items:center;gap:8px}
+.rg-faces3{display:flex;isolation:isolate}
+.rg-faces3 i{position:relative;display:grid;place-items:center;box-sizing:border-box;width:24px;height:24px;margin-right:-2px;border:2px solid var(--tone);border-radius:var(--radius-full);background:var(--surface-raised);color:var(--text-primary);font:var(--style-caption-strong);font-style:normal}
+.rg-faces3 i:nth-child(1){z-index:3}.rg-faces3 i:nth-child(2){z-index:2}.rg-faces3 i:last-child{margin-right:0}
+.rg-attn{font:var(--style-small);white-space:nowrap}.rg-attn b{font:var(--style-small-strong)}
+.rg-rsvp{position:relative;z-index:1;display:flex;gap:8px;margin:0}
+.rg-rsvpopt{display:flex;flex:1 1 0;align-items:center;justify-content:center;gap:6px;min-width:0;height:40px;min-height:40px;box-sizing:border-box;padding:10px 14px;border:0;border-radius:var(--radius-full);background:var(--state-hover-on-color);color:var(--fixed-ink);font:var(--style-small-strong);cursor:pointer}
+.rg-rsvpopt .rg-ic{width:var(--size-icon-sm);height:var(--size-icon-sm);margin:0}
+.rg-rsvpopt.on{background:var(--fixed-ink);color:var(--tone)}
+.rg-rsvpopt:focus-visible{outline:2px solid var(--fixed-ink);outline-offset:2px}
+.rg-rsvpdone{display:flex;align-items:center;gap:8px;min-height:40px;font:var(--style-body-strong)}
+.rg-rsvpdone .rg-ic{display:grid;place-items:center;box-sizing:border-box;width:24px;height:24px;margin:0;padding:5px;border-radius:var(--radius-full);background:var(--fixed-ink);color:var(--tone)}
+.rg-ecard.tone-graphite,.rg-ecard.tone-carbon{color:var(--text-primary)}
 /* Event row (library 30:58) and Date tile (30:561) */
 .rg-erow{display:flex;align-items:center;gap:12px;box-sizing:border-box;width:100%;margin:0 0 12px;padding:16px;border-radius:var(--radius-lg);background:var(--tone);color:var(--text-on-color);text-decoration:none}
 .rg-erinfo{display:flex;flex:1 1 0;flex-direction:column;gap:4px;min-width:0;overflow:hidden}
@@ -571,7 +585,6 @@
 .rg-soacts{display:flex;gap:8px}.rg-soacts .rg-joined,.rg-soacts .rg-outline{flex:1 1 0}
 .rg-joined{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:44px;border:0;border-radius:999px;background:var(--fixed-ink);color:var(--fixed-paper);font:700 14px/1 var(--font-sans);cursor:pointer}
 .rg-cancelled{min-height:0;align-content:start}
-.rg-cancelled .rg-ectitle{text-decoration:line-through;color:var(--smoke)}
 .rg-reason{font:600 13px/1.4 var(--font-sans);color:var(--paper)}
 .rg-pactions{display:flex;gap:3px}
 .rg-pamain{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;height:56px;padding:0 20px;border-radius:999px;background:var(--graphite);color:var(--paper);font:700 16px/1 var(--font-sans);text-decoration:none}
@@ -754,11 +767,6 @@ nav.nav3 .nav3-tabs a.on,nav.nav3 .nav3-tabs a.on .nav3-glyph{color:var(--fixed-
 /* No map: the map controls have nothing to drive. */
 body.schedhome:has(.rg-mapmiss) .mapcontrols{display:none}
 /* Event card scales with its column (day rail + 320px phones): the 104px clock steps down instead of overflowing. */
-.rg-ecard{container-type:inline-size;min-width:0;padding:clamp(var(--space-4), 7cqi, var(--space-6))}
-@supports (container-type:inline-size){.rg-ectime>b{font-size:clamp(56px, 40cqi, 104px)}}
-.rg-ectitle{overflow-wrap:anywhere}
-.rg-ectop{flex-wrap:wrap}
-.daycards{min-width:0}
 
 /* 2.0 / Callout card */
 .rg-calloutcard{display:grid;gap:var(--space-3);padding:var(--space-5);border-radius:var(--radius-row);background:var(--tone);color:var(--fixed-ink);margin:0 0 var(--space-3)}
@@ -1451,7 +1459,6 @@ body.practicepage:not(.editor):has(.pq) .homemap.banner,body.practicepage:not(.e
 body.practicepage:not(.editor):has(.pq) .evhero img{width:100%;height:100%;object-fit:cover}
 body.practicepage:not(.editor):has(.pq) .homemap.banner::after,body.practicepage:not(.editor):has(.pq) .evhero::after{content:"";position:absolute;inset:auto 0 0 0;height:200px;background:linear-gradient(transparent,var(--ink));z-index:450;pointer-events:none}
 body.practicepage:not(.editor):has(.pq) .pq{position:relative;z-index:1}
-.pq .rg-ecard .rg-ecgo{display:none}
 
 /* ===== Practice page · Figma 63 frames 1–3 (2527:21744), exact values ===== */
 body.practicepage:not(.editor):has(.pq) main{padding-left:16px;padding-right:16px}
@@ -1507,7 +1514,6 @@ body.practicepage:not(.editor):has(.pq) main{padding-left:16px;padding-right:16p
 .rg-drvdisc{display:grid;place-items:center;width:60px;height:60px;border-radius:999px;background:var(--fixed-ink);color:var(--fixed-paper)}
 .rg-drvdisc .rg-ic{width:24px;height:24px}
 /* 2.0 / Event card status (350:498) and Social card (2072:3782) exact */
-.rg-ecstatus{height:auto;padding:6px 12px}
 .rg-sotitle{line-height:.95;letter-spacing:-2px}
 .rg-soacts .rg-outline,.rg-soacts .rg-joined{height:auto;padding:12px 18px}
 .pq .rg-ic,.rg-drive .rg-ic{margin:0}
@@ -1661,7 +1667,6 @@ header.homehead .headmain .rg-plus,.chathead .rg-plus{align-self:flex-start;marg
 /* Can't make it: a full button, same 56px as Going / Interested (ghost: graphite outline) */
 .rg-cant{align-self:stretch;width:100%;height:56px;min-height:56px;padding:0 24px;border:1.5px solid var(--graphite);border-radius:999px;background:transparent;color:var(--paper);font:700 16px/normal var(--font-sans)}
 .rg-emimg{display:block;width:100%;height:auto;border-radius:16px;margin:0 0 8px}
-.fullschedrow .dayrail{visibility:hidden}.fullschedrow .daycards{flex:1;min-width:0}.fullschedrow .fullsched{width:100%;box-sizing:border-box}
 /* Schedule home plus: appears with the "Upcoming" title (drawer pulled up), fades with it, tappable once shown */
 body.schedhome .weekhi .weekplus{opacity:var(--titlefade);pointer-events:none}
 body.schedhome .weekhi .weekplus.on,body.schedhome .weekhi .weekplus.on .rg-plus{pointer-events:auto}

@@ -36,6 +36,9 @@ def render(paths):
             con.execute("UPDATE practices SET social_when='after', social_kind='Dinner,Drinks', social_place='The Harp', social_time='20:45' WHERE id=?", (pid,))
         for mid in people[:n]:
             con.execute("INSERT INTO rsvps(practice_id,member_id,going) VALUES(?,?,1)", (pid, mid))
+    # Cleo is a cleared member who finished setup, so Schedule home opens at Half (Figma 81:127265).
+    con.execute("UPDATE members SET setup_dismissed=1, usawp_number='1234567', usawp_status='verified', usawp_valid_until=? WHERE email='cleo@example.com'",
+                ((t + dt.timedelta(days=300)).isoformat(),))
     con.commit(); con.close()
     OUT.mkdir(exist_ok=True)
     (OUT / "static").unlink(missing_ok=True); (OUT / "static").symlink_to(ROOT / "static")

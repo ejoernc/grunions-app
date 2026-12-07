@@ -722,7 +722,7 @@ def test_home_week_falls_forward_to_the_next_week_with_sessions():
     pid = _practice("Far Week", days=23)
     page = member.get("/home").get_data(as_text=True)
     assert "Far Week" in page or "Ride Pool Far Week" in page
-    assert "Nothing coming up." not in page and "fullschedrow" in page
+    assert "Nothing coming up." not in page and "<div class=schedday>" in page
 
 
 def test_home_with_nothing_scheduled_offers_add_to_admins_and_suggest_to_members():
@@ -745,7 +745,7 @@ def test_home_week_moves_on_when_this_week_is_over_but_waits_for_the_after_socia
     nxt = (A.today_pt() + _dt.timedelta(days=8)).isoformat()
     sql("INSERT INTO practices(date,start,end,location,sport,title) VALUES(?,?,?,?,?,?)", (nxt, "19:00", "20:30", "Next Pool", "Water Polo", "Next practice"))
     page = member.get("/home").get_data(as_text=True)
-    assert "Next practice" in page and "Done practice" not in page.split("weekbody")[1].split("fullsched")[0]
+    assert "Next practice" in page and "Done practice" not in page.split("id=weekBody")[1].split("</dialog>")[0]
     # an after-practice social still going keeps this week up
     sql("UPDATE practices SET social_kind='Dinner', social_place='Harp', social_when='after', social_time=? WHERE title='Done practice'", ((now - _dt.timedelta(hours=1)).strftime("%H:%M"),))
     page = member.get("/home").get_data(as_text=True)
@@ -789,3 +789,20 @@ def test_ended_practice_says_you_went_only_when_checked_in():
     sql("INSERT INTO checkins(member_id, practice_date, location) VALUES(?,?,?)", (RAE, day, "Ended Pool"))
     page = member.get("/practices/%d" % pid).get_data(as_text=True)
     assert "You went" in page and "Event passed" not in page
+
+
+def test_home_card_answers_going_and_pass_from_the_card():
+    """Event card RSVP bar (library 28:610, D-019): Going · Pass on the next session; Going replaces it."""
+    sql("UPDATE practices SET date='2000-01-03' WHERE date>=?", (A.today_pt().isoformat(),))
+    sql("UPDATE members SET usawp_status='verified', usawp_number='1002010', usawp_valid_until='2099-01-01'")
+    pid = _practice("Card RSVP", days=1)
+    sql("DELETE FROM rsvps WHERE practice_id=?", (pid,))
+    page = member.get("/home").get_data(as_text=True)
+    assert 'action="/practices/%d" class=rg-rsvp>' % pid in page and 'aria-label="Pass, not going"' in page
+    r = member.post("/practices/%d" % pid, data=dict(csrf=csrf(member, "/home"), pid=pid, back="home", action="notgoing"))
+    assert r.status_code == 302
+    page = member.get("/home").get_data(as_text=True)
+    assert 'class="rg-rsvpopt on" name=action value="clear"' in page  # Pass stays highlighted; tapping it clears
+    member.post("/practices/%d" % pid, data=dict(csrf=csrf(member, "/home"), pid=pid, back="home", action="going"))
+    page = member.get("/home").get_data(as_text=True)
+    assert "You’re going" in page and 'action="/practices/%d" class=rg-rsvp>' % pid not in page

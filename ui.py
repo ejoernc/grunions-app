@@ -195,7 +195,7 @@ body.homefull .schedfeed{position:relative;z-index:2;pointer-events:auto}
 body.schedhome{overflow:hidden;height:100dvh;--drawer-h:52dvh}
 body.schedhome header.homehead{height:0;min-height:0;padding:0;overflow:hidden;background:transparent}
 body.schedhome main{overflow:hidden;height:100dvh;max-height:100dvh;padding-bottom:0}
-body.schedhome .weekhi{--titlefade:0;position:fixed;z-index:4;top:16px;left:calc(var(--rail-w, 0px) + 16px);right:72px;pointer-events:none;color:var(--paper)}
+body.schedhome .weekhi{--titlefade:0;position:fixed;z-index:4;top:calc(12px + env(safe-area-inset-top));left:calc(var(--rail-w, 0px) + 16px);right:72px;pointer-events:none;color:var(--paper)}
 /* 04.01: as the sheet rises, Hi → Upcoming crossfade in place at the same size, the map fades to the page color,
    and the cards slide up behind a solid header. --mapfade is the same 0→1 progress, set on body. */
 body.schedhome .weekhi::before{content:"";position:fixed;z-index:-1;left:0;right:0;top:0;height:calc(80px + env(safe-area-inset-top));background:var(--ink);opacity:var(--mapdone, 0);pointer-events:none}
@@ -203,16 +203,16 @@ body.schedhome .homemap,body.schedhome .mapcontrols{opacity:calc(1 - var(--mapfa
 body.schedhome .weekdrawer{background:var(--ink);border-radius:calc(32px * (1 - var(--sheetp, 0))) calc(32px * (1 - var(--sheetp, 0))) 0 0}
 body.schedhome .weekbody{padding-top:calc(var(--sheetp, 0) * 64px)}
 body.schedhome .sheetgrab{opacity:calc(1 - var(--sheetp, 0))}
-body.schedhome .weekeye{display:block;min-height:12px;font:600 12px/1 var(--r2-font-sans);letter-spacing:.04em;color:var(--paper);opacity:calc(1 - var(--titlefade))}
+body.schedhome .weekeye{display:block;min-height:16px;font:var(--style-caps);letter-spacing:var(--style-caps-tracking);text-transform:var(--style-caps-case);color:var(--text-secondary);opacity:calc(1 - var(--titlefade))}
 body.schedhome .weekhi .titlecross{display:grid;align-items:end}
-body.schedhome .weekhi .titlecross>h1{grid-area:1/1;margin:4px 0 0}
-body.schedhome .weekhi h1{font:700 40px/1.05 var(--r2-font-display);letter-spacing:-.04em;white-space:nowrap}
+body.schedhome .weekhi .titlecross>h1{grid-area:1/1;margin:2px 0 0}
+body.schedhome .weekhi h1{font:var(--style-display-m);letter-spacing:var(--style-display-m-tracking);white-space:nowrap}
 body.schedhome .weekhi .hititle{opacity:calc(1 - var(--titlefade))}
 body.schedhome .weekhi h1.schedtitle{opacity:var(--titlefade);transform:none}
-body.schedhome .weekhi .maplegend{position:static;display:flex;gap:10px;margin-top:10px;width:auto;opacity:calc(1 - var(--titlefade));max-height:24px;overflow:hidden}
+body.schedhome .weekhi .maplegend{position:static;display:flex;gap:10px;margin-top:16px;width:auto;opacity:calc(1 - var(--titlefade));max-height:28px;overflow:hidden}
 .weekdrawer{position:fixed;z-index:3;left:0;right:0;bottom:0;height:var(--drawer-h);pointer-events:auto;display:flex;flex-direction:column;gap:8px;margin:0;padding:8px 16px 0;overflow:hidden;color:var(--paper);background:var(--ink);border-radius:32px 32px 0 0}
 .weekdrawer.peek .weekthis>*:not(.r2-drive){display:none}
-.weekthis{display:flex;flex-direction:column;gap:12px;min-height:0}
+.weekthis{display:flex;flex-direction:column;gap:16px;min-height:0}
 .weekdrawer.full{border-radius:0}
 
 
@@ -222,16 +222,16 @@ body.schedhome:has(.weekdrawer.full) .homemap{opacity:0}
  body.schedhome .weekdrawer:not(.full) .weekbody{overflow:hidden}
 }
 body.schedhome.sheetdrag{user-select:none}
-.weekbody{flex:1;min-height:0;overflow-y:auto;overflow-anchor:none;display:flex;flex-direction:column;gap:12px;padding-bottom:0;-webkit-overflow-scrolling:touch}
+.weekbody{flex:1;min-height:0;overflow-y:auto;overflow-anchor:none;display:flex;flex-direction:column;gap:16px;padding-bottom:0;-webkit-overflow-scrolling:touch}
 /* A real spacer, not padding: scroll containers that are flex columns drop bottom padding, which left
-   View full schedule under the nav. */
+   the last card under the nav. */
 .weekbody>*{flex-shrink:0}  /* children must not squash: .weekthis was shrinking, so the list never got taller than the sheet */
 .weekbody::after{content:"";flex:none;height:calc(var(--nav-clear) + 16px + env(safe-area-inset-bottom))}
-.weekhead{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
-.weekhead h2{margin:0;font:700 28px/1 var(--r2-font-display);letter-spacing:-.03em}
+.weekhead{display:flex;align-items:baseline;justify-content:space-between;gap:var(--gap-item)}
+.weekhead h2{flex:1 1 0;min-width:0;margin:0;overflow:hidden;font:var(--style-heading-s);letter-spacing:var(--style-heading-s-tracking);white-space:nowrap;text-overflow:ellipsis}
 .weekhead h2 span{color:var(--smoke);font:700 16px/1 var(--r2-font-sans)}
-.weekhead a{color:var(--lime);font:700 15px/1 var(--r2-font-sans);text-decoration:none}
-.weekbody{display:flex;flex-direction:column;gap:12px}
+.weekhead a{flex:none;color:var(--text-accent);font:var(--style-small-strong);text-decoration:none}
+.weekbody{display:flex;flex-direction:column;gap:16px}
 .clearbanner{border-radius:24px;background:var(--team-tangerine);color:var(--ink);padding:16px 18px}
 .clearbanner b{display:block;font:700 11px/1 var(--r2-font-sans);letter-spacing:.06em}
 .clearbanner strong{display:block;margin-top:6px;font:700 22px/1.15 var(--r2-font-display)}
@@ -245,7 +245,6 @@ body.schedhome.sheetdrag{user-select:none}
 .weekempty b{display:block;margin-top:8px;font:700 22px/1.15 var(--r2-font-display)}
 .weekempty p{margin:6px 0 12px;color:var(--smoke);font:600 13px/1.3 var(--r2-font-sans)}
 .weekempty a{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:999px;background:var(--lime);color:var(--ink);font:700 14px/1 var(--r2-font-sans);text-decoration:none}
-.fullsched{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:999px;border:1px solid var(--smoke);color:var(--paper);text-decoration:none;font:700 15px/1 var(--r2-font-sans)}
 .fullhint{margin:0;text-align:center;color:var(--smoke);font:600 12px/1 var(--r2-font-sans)}
 .socialcond{display:flex;align-items:center;gap:12px;min-height:60px;padding:10px 12px;border-radius:20px;background:var(--team-bubblegum);color:var(--ink)}
 .socialcond b{display:block;font:700 11px/1.2 var(--r2-font-sans);letter-spacing:.03em}
@@ -282,18 +281,19 @@ body.schedhome:has(.weekdrawer.full) .mapcontrols,body.schedhome.mapcovered .map
  body.schedhome .mapcontrols{right:480px;top:24px;bottom:auto}
 }
 body.schedhome .schedsheet.up{margin-top:12px}
-body.schedhome .sheetgrab{display:block;flex:none;width:100%;height:22px;margin:0;padding:0;border:0;border-radius:0;background:transparent;position:relative}
-body.schedhome .sheetgrab::after{content:"";position:absolute;left:50%;top:8px;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:var(--smoke)}
+body.schedhome .sheetgrab{display:block;flex:none;width:100%;height:20px;margin:0;padding:0;border:0;border-radius:0;background:transparent;position:relative}
+body.schedhome .sheetgrab::after{content:"";position:absolute;left:50%;top:8px;width:36px;height:4px;margin-left:-18px;border-radius:var(--radius-full);background:var(--border-control)}
 body.schedhome .sheetexpanded{display:none}
 body.schedhome .schedsheet.up .sheetcollapsed{display:none}
 body.schedhome .schedsheet.up .sheetexpanded{display:flex;flex-direction:column;gap:12px}
 .sheettopline{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .sheettopline h2{margin:0;font:700 28px/1 var(--r2-font-display);letter-spacing:-.03em}
 .sheettopline a,.sheettopline button{border:0;background:transparent;color:var(--lime);font:700 14px/1 var(--r2-font-sans);text-decoration:none}
-.maplegend{position:fixed;z-index:2;top:16px;left:16px;right:16px;display:flex;gap:10px;align-items:center;color:var(--paper);font:600 12px/1 var(--r2-font-sans);pointer-events:none}
-.maplegend i{display:inline-block;width:14px;height:3px;margin-right:4px;border-radius:2px;vertical-align:middle}
+.maplegend{position:fixed;z-index:2;top:16px;left:16px;right:16px;display:flex;gap:10px;align-items:center;color:var(--text-primary);font:var(--style-caption-strong);pointer-events:none}
+.maplegend>span{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.maplegend i{display:block;flex:none;width:8px;height:8px;border-radius:var(--radius-full)}
 .maplegend .legclear{background:var(--lime)}.maplegend .legslow{background:var(--team-sun)}.maplegend .legjam{background:var(--team-tangerine)}
-.maplegend b,.mappinchip{margin-left:auto;padding:6px 10px;border-radius:999px;background:var(--carbon);font:600 12px/1 var(--r2-font-sans)}
+.maplegend b,.mappinchip{padding:6px 10px;border-radius:var(--radius-full);background:var(--surface-default);font:var(--style-caption-strong);white-space:nowrap}
 .mappinchip{position:fixed;z-index:2;top:16px;right:16px;margin:0;color:var(--paper);pointer-events:none}
 body.schedhome .mappinchip{opacity:calc(1 - var(--mapfade, 0))}
 .mapmiss{position:relative;z-index:3;margin:24px 16px 0;color:var(--paper);pointer-events:auto}
@@ -343,12 +343,6 @@ a.homecard em{font:700 28px/1 var(--r2-font-display);font-style:normal}
 .anncard{border-radius:32px;background:var(--team-lavender);color:var(--ink);padding:20px 22px 22px}
 .anncard b{display:block;font:700 10px/1.2 var(--r2-font-sans);letter-spacing:.08em}
 .anncard p{margin:10px 0 0;font:700 15px/.95 var(--r2-font-display);letter-spacing:-.03em}
-.daygroup{display:flex;gap:12px;align-items:flex-start}
-.daygroup .dayrail{width:52px;padding-top:0}
-.daygroup .dayrail span{font:700 10px/1 var(--r2-font-sans);letter-spacing:.08em;color:var(--smoke)}
-.daygroup .dayrail b{margin-top:2px;font:700 40px/.95 var(--r2-font-display);letter-spacing:-.05em;color:var(--paper)}
-.daycards{flex:1;min-width:0;display:flex;flex-direction:column}
-.daycards>*+*{margin-top:-10px}
 .evcard2,.evrow2,.evcancel{display:block;box-sizing:border-box;text-decoration:none;position:relative;cursor:pointer}
 .evcard2{border-radius:40px;background:var(--team-sun);color:var(--ink);padding:24px;min-height:296px;display:flex;flex-direction:column;box-sizing:border-box}
 .evrow2{display:flex;justify-content:space-between;gap:8px;border-radius:32px;background:var(--team-sun);color:var(--ink);padding:16px 72px 16px 20px;min-height:126px;box-sizing:border-box;position:relative}
@@ -2341,6 +2335,15 @@ dialog.memberedit .help a{color:var(--t1)}
     if (!button || !button.form || !RSVP[button.value]) return;
     // 2.0 social cards swap between condensed (Join) and expanded (Joined) — let the server re-render the card.
     if (button.closest(".rg-social")) return;
+    // Card RSVP bars (Going · Pass) post normally so the server re-renders the card; Going still passes the dues gate.
+    if (button.closest(".rg-rsvp")) {
+      var gp = field(button.form, "pid");
+      if (button.value === "going" && gp && window.GRUNIONS_MEMBERSHIP && window.grunionsDuesGate && !button.dataset.memok) {
+        event.preventDefault(); event.stopPropagation();
+        window.grunionsDuesGate(gp, function () { button.dataset.memok = "1"; button.click(); });
+      }
+      return;
+    }
     if (button.dataset.sweeping === "playing") {
       event.preventDefault();
       event.stopPropagation();
@@ -2479,15 +2482,17 @@ dialog.memberedit .help a{color:var(--t1)}
 {% macro cred_side(iso) %}{% if iso %}<span class=cred><span class="dot {{ date_dot(iso) }}" aria-hidden=true></span>{{ fmt_long(iso) }}</span>{% else %}<span class='ty-muted ty-sm'>Not on file</span>{% endif %}{% endmacro %}
 {% macro date_field(label, name, value) %}<label class="datefield{% if not value %} empty{% endif %}">{{ label }}<input type=date name={{ name }} value="{{ value or '' }}" placeholder="Not on file"><span class=dateph>Not on file</span></label>{% endmacro %}
 {# Event cards and rows: thin wrappers so existing call sites render the one component in components.py. #}
-{% macro r2_event_card(href, sport, title, clock, meridiem, duration, venue, people, extra, you=false, tone='', went=false, pid=none) -%}
+{% macro r2_event_card(href, sport, title, clock, meridiem, duration, venue, people, extra, you=false, tone='', went=false, pid=none, mine=none) -%}
 {%- set inits = [] -%}{%- for person in people[:3] %}{% set _ = inits.append(initials(person)) %}{% endfor -%}
-{#- After it ends: 'You went' (with the check) only if you were checked in; otherwise 'Event passed'. -#}
+{#- After it ends: 'You went' (with the check) only if you were checked in; otherwise 'Event passed'.
+    Before: Going · Pass from the card (RSVP bar, D-019); Going shows "You're going". -#}
 {%- set _in = went and (me_checked_in(pid) if pid else you) -%}
 {%- if went and not _in -%}{{ rg_event_card(href, sport, title, clock, meridiem, duration, venue, inits, people|length, false, tone or 'sun', 'Event passed', true) }}
+{%- elif not went and not you and pid -%}{{ rg_event_card(href, sport, title, clock, meridiem, duration, venue, inits, people|length, false, tone or 'sun', '', false, rg_rsvp_bar(pid, mine, csrf_field(), rsvp_base('p' ~ pid), 'home')) }}
 {%- else -%}{{ rg_event_card(href, sport, title, clock, meridiem, duration, venue, inits, people|length, you or _in, tone or 'sun', '' if (you or _in) else extra, went) }}{%- endif -%}
 {%- endmacro %}
 {% macro r2_event_row(href, variant, kicker, title, meta, count, kind='', went=false) -%}
-{%- if variant == 'cancelled' -%}{{ rg_event_cancelled(href, kicker, title, meta) }}
+{%- if variant == 'cancelled' -%}{{ rg_event_row(href, kicker, title, meta, none, '', 'graphite') }}
 {%- elif variant == 'stack' -%}{{ rg_event_row(href, kind or 'WATER POLO', title, meta, count, 'WENT' if went else 'GOING', event_tone(kind)) }}
 {%- else -%}{{ rg_event_line(href, kicker ~ ' · ' ~ title, meta ~ ((' · ' ~ count ~ ' going') if count else ''), 'graphite' if variant == 'off' else event_tone(kind)) }}{%- endif -%}
 {%- endmacro %}
@@ -2750,6 +2755,8 @@ _NAV3_GLYPHS = {
     "chevron_left": ("M12.5 4.5L7 10L12.5 15.5",),
     "chevron_right": ("M7.5 4.5L13 10L7.5 15.5",),
     "plus": ("M10 4V16M4 10H16",),
+    "minus": ("M4 10H16",),  # library Icon/Minus
+    "arrow_up_right": ("M6 14L14 6M14 6H7.5M14 6V12.5",),  # library Icon/Arrow Up Right: open / go deeper
     "poll": ("M4 6H11", "M4 10H16", "M4 14H8"),
     "check": ("M4.5 10.5L8.25 14.25L15.5 6.5",),
     "edit": ("M4 16L4.5 13L13.5 4L16 6.5L7 15.5L4 16Z", "M12 5.5L14.5 8"),
@@ -5361,7 +5368,7 @@ T["home"] = """{% if (tab=='home' or sched_home) and pins %}
 {% endmacro %}
 {% if sched_home %}
 {% set _setup = setup_card() %}{% set _start = preview_drawer or ('full' if (not_cleared or (_setup and _setup.show) or (tab == 'home' and not (me().usawp_number or '')|trim)) else 'half') %}
-<div class=weekhi><span class=weekeye>{% if not_cleared %}NOT CLEARED{% endif %}</span>{% if can_host_practice() %}<span class=weekplus>{{ rg_plus('/events/new', 'New event') }}</span>{% endif %}<div class=titlecross><h1 class=hititle>Hi, {{ display_first(me()) }}.</h1><h1 class=schedtitle aria-hidden=true>{% if _start == 'full' %}Hi, {{ display_first(me()) }}.{% else %}Upcoming{% endif %}</h1></div>{{ r2_legend('') }}</div>
+<div class=weekhi><span class=weekeye>{% if not_cleared %}NOT CLEARED{% else %}{{ nav_context().team }}{% endif %}</span>{% if can_host_practice() %}<span class=weekplus>{{ rg_plus('/events/new', 'New event') }}</span>{% endif %}<div class=titlecross><h1 class=hititle>Hi, {{ display_first(me()) }}.</h1><h1 class=schedtitle aria-hidden=true>{% if _start == 'full' %}Hi, {{ display_first(me()) }}.{% else %}Upcoming{% endif %}</h1></div>{% if pins %}{{ r2_legend('') }}{% endif %}</div>
 {% if pin_label %}<b class=mappinchip>{{ pin_label }}</b>{% endif %}
 <div class=mapcontrols><button type=button data-zoom=1 aria-label="Zoom in">+</button><button type=button data-zoom=-1 aria-label="Zoom out">−</button></div>
 {% if not pins %}{{ r2_map_unavailable() }}{% endif %}
@@ -5370,7 +5377,7 @@ T["home"] = """{% if (tab=='home' or sched_home) and pins %}
 <button type=button class=sheetgrab id=sheetGrab aria-label="Drag the week"></button>
 {% if not_cleared %}<div class=clearbanner><b>NOT CLEARED YET</b><strong>Add your USAWP number to go to practice.</strong><p>Takes 2 minutes. Coaches can see you once it’s verified.</p><a href=/profile#membership>Add USAWP number</a></div>{% endif %}
 <div class=weekbody id=weekBody>
-<div class=weekhead><h2>{{ week_label or 'This week' }}</h2><a href="/practices?view=list">See all ›</a></div>
+<div class=weekhead><h2>{{ week_label or 'This week' }}</h2><a href="/practices?view=list">See all</a></div>
 <div class=weekthis>
 {% if tab == 'home' %}<div class=homealerts>{{ push_card() }}{% for n in notices %}<div class="note notice">{{n.body}}</div>{% endfor %}</div>
 {% if not (me().usawp_number or '')|trim %}{{ rg_usawp_card(csrf_field(), not trial_window(me()), TRIAL_JOIN_URL) }}{% endif %}{% endif %}
@@ -5378,14 +5385,14 @@ T["home"] = """{% if (tab=='home' or sched_home) and pins %}
 {% if show_rides %}<div class=ridebtns><button type=button id=needRide>{{ ride_label }}</button><button type=button id=offerRide>Offer a ride</button></div>{% endif %}
 {% if ann %}<div class=anncard><b>ANNOUNCEMENT · {{ display_first(ann)|upper }}</b><p>{{ ann.body }}</p></div>{% endif %}
 {% if not week_sessions %}{% if can_host_practice() %}{{ rg_empty('Nothing coming up.', 'Nothing is on the schedule yet. Add a practice, scrimmage or game and it shows up here for everyone.', 'Add to the schedule', '/events/new?lane=schedule') }}{% else %}{{ rg_empty('Nothing coming up.', 'Coaches post practices here. Want a game or meetup? Suggest one for the Lineup.', 'Suggest an event', '/events/new?lane=lineup') }}{% endif %}{% endif %}
-{% set wk = namespace(day='', open=false) %}{% for s in week_sessions %}{% set tile = practice_tile(s.p) %}{% set key = tile.wd ~ tile.dn %}
-{% if key != wk.day %}{% if wk.open %}</div></div>{% endif %}{% set wk.day = key %}{% set wk.open = true %}<div class=daygroup><div class=dayrail><span>{{ tile.wd }}</span><b>{{ tile.dn }}</b></div><div class=daycards>{% endif %}
+{% set wk = namespace(day='', open=false, card=true) %}{% for s in week_sessions %}{% set tile = practice_tile(s.p) %}{% set key = tile.wd ~ tile.dn %}
+{% if key != wk.day %}{% if wk.open %}</div></div>{% endif %}{% set wk.day = key %}{% set wk.open = true %}<div class=schedday>{{ rg_date_tile(tile.wd, tile.dn, event_tone(s.kind or 'practice', s.cancelled, row_color(s.p))) }}<div class=schedsessions>{% endif %}
 {% for card in s.before %}{{ r2_social_card(card, 'home' if card.joined else 'condensed') }}{% endfor %}
-{% if s.cancelled %}{{ r2_event_row('/practices/' ~ s.p.id, 'cancelled', (s.p.sport or 'Water Polo')|upper, practice_title(s.p), s.p.cancel_reason or 'Cancelled', s.going|length) }}
-{% else %}{% set clk = fmt_clock(s.p.start).split(' ') %}{{ r2_event_card('/practices/' ~ s.p.id, (s.p.sport or 'Water Polo')|upper, practice_title(s.p), clk[0], clk[1] if clk|length > 1 else '', practice_duration(s.p.start, s.p.end), short_place(s.p.location), s.going, '' if s.mine == 1 and not home_out else day_chip(s.p.date), s.mine == 1 and not home_out, event_tone(s.kind or 'practice', false, row_color(s.p)), practice_ended(s.p), s.p.id) }}{% endif %}
+{% if s.cancelled %}{{ r2_event_row('/practices/' ~ s.p.id, 'cancelled', 'Cancelled · ' ~ (s.p.sport or 'Water Polo'), practice_title(s.p), fmt_clock(s.p.start) ~ ' · ' ~ short_place(s.p.location), 0) }}
+{% elif not wk.card %}{{ rg_event_row('/practices/' ~ s.p.id, s.p.sport or 'Water Polo', practice_title(s.p), fmt_clock(s.p.start) ~ ' · ' ~ short_place(s.p.location), s.going|length, 'Going', event_tone(s.kind or 'practice', false, row_color(s.p))) }}
+{% else %}{% set wk.card = false %}{% set clk = fmt_clock(s.p.start).split(' ') %}{{ r2_event_card('/practices/' ~ s.p.id, (s.p.sport or 'Water Polo')|upper, practice_title(s.p), clk[0], clk[1] if clk|length > 1 else '', practice_duration(s.p.start, s.p.end), short_place(s.p.location), s.going, '' if s.mine == 1 and not home_out else day_chip(s.p.date), s.mine == 1 and not home_out, event_tone(s.kind or 'practice', false, row_color(s.p)), practice_ended(s.p), s.p.id, s.mine) }}{% endif %}
 {% for card in s.after %}{{ r2_social_card(card, 'home' if card.joined else 'condensed') }}{% endfor %}
 {% endfor %}{% if wk.open %}</div></div>{% endif %}
-{% if week_sessions %}<div class="daygroup fullschedrow"><div class=dayrail aria-hidden=true></div><div class=daycards><a class=fullsched href="/practices?view=list">View full schedule ›</a></div></div>{% else %}<a class=fullsched href="/practices?view=list">View full schedule ›</a>{% endif %}
 
 </div>
 </div>
