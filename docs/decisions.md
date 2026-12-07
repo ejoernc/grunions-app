@@ -61,6 +61,20 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 - **Blocks:** nothing.
 - **Raised:** 2026-12-07 by Claude
 
+### Q-008 · Lineup type filters (Competitions · Camps · Trips · Community)
+- **Context:** Figma A4 · Lineup · upcoming has one chip row (Upcoming · Past · All). The code also filters by type, and those links are in use (old `?group=` links still open them).
+- **Options:** A) Keep a second chip row under When (built, wraps to two lines on a phone). B) Drop type filters; the list is short enough. C) Move type into a Filter chip that opens a sheet (one row, same capability).
+- **Recommendation:** C: one row as in Figma, no lost capability. Built as A until decided.
+- **Blocks:** nothing.
+- **Raised:** 2026-12-07 by Claude
+
+### Q-009 · + on Lineup for members
+- **Context:** Figma A4 (member) shows no + in the top bar. The code gives members a + that opens Suggest an event; coaches and admins get Create.
+- **Options:** A) Keep + for members (suggest). B) Hide it for members; suggest from an empty state or the ⋯ menu.
+- **Recommendation:** A: suggesting is a real member action and the Top bar spec allows a + "only for roles allowed". Built as A.
+- **Blocks:** nothing.
+- **Raised:** 2026-12-07 by Claude
+
 ## Decided
 
 Decisions already recorded elsewhere still stand. Don't contradict them:

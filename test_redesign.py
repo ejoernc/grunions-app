@@ -823,3 +823,28 @@ def test_schedule_home_weather_request_sends_from_the_card():
     assert sql("SELECT status FROM club_requests WHERE id=?", (rid,))[0][0] == "resolved"
     assert sql("SELECT COUNT(*) FROM messages WHERE channel='team' AND body LIKE 'Weather heads-up for%'")[0][0] >= 1
     assert 'action="/weather/%d/act"' % rid not in boss.get("/practices").get_data(as_text=True)
+
+
+def test_lineup_list_matches_figma_a4_and_the_card_answers_interested_then_going():
+    day = (A.today_pt() + dt.timedelta(days=20)).isoformat()
+    later = (A.today_pt() + dt.timedelta(days=25)).isoformat()
+    con = sqlite3.connect(A.DB)
+    eid = con.execute("""INSERT INTO lineup_events(kind,title,date,end_date,city,venue,start_time,event_type,sport,team_intent,featured,status,official)
+        VALUES('tournament','Pinned Cup A4',?,?,'Long Beach','Belmont','08:00','Tournament','Water Polo','considering',1,'published',1)""", (day, day)).lastrowid
+    con.execute("""INSERT INTO lineup_events(kind,title,date,end_date,city,start_time,event_type,status,official)
+        VALUES('social','Row Social A4',?,?,'Park','19:00','Social','published',1)""", (later, later))
+    con.commit(); con.close()
+    page = member.get("/lineup").get_data(as_text=True)
+    main = page.split("<main>", 1)[1]
+    assert 'aria-label="When"' in main and "aria-current=true>" in main.split('aria-label="When"', 1)[1].split("</nav>", 1)[0]
+    assert main.count("rg-metric tone-surface") == 3 and ">Signed up<" in main and ">To decide<" in main
+    pinned = main.split("<h2>Pinned</h2>", 1)[1].split("<h2>Coming up</h2>", 1)[0]
+    assert "Pinned Cup A4" in pinned and 'action="/lineup" class=rg-rsvp' in pinned and ">Interested<" in pinned and ">Going<" in pinned
+    assert "Row Social A4" in main.split("<h2>Coming up</h2>", 1)[1] and "tone-mango" in main.split("<h2>Coming up</h2>", 1)[1]
+    form = re.search(r'name=rsvp_base value="(\d+)"', pinned).group(1)
+    r = member.post("/lineup", data=dict(csrf=csrf(member, "/lineup"), event_id=eid, action="interested", back="/lineup?when=upcoming", rsvp_base=form))
+    assert r.status_code == 302 and sql("SELECT state FROM lineup_rsvps WHERE event_id=? AND member_id=?", (eid, RAE)) == [("interested",)]
+    again = member.get("/lineup").get_data(as_text=True).split("<h2>Pinned</h2>", 1)[1].split("<h2>Coming up</h2>", 1)[0]
+    assert 'value="clear" aria-pressed="true"' in again and "1</b> interested" in again
+    past = member.get("/lineup?when=past").get_data(as_text=True).split("<main>", 1)[1]
+    assert "Pinned Cup A4" not in past and "Row Social A4" not in past

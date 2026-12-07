@@ -47,6 +47,17 @@ def render(paths, admin=False, going=False):
     cleo = con.execute("SELECT id FROM members WHERE email='cleo@example.com'").fetchone()[0]
     con.execute("INSERT INTO messages(member_id, body, announcement, channel) VALUES(?,?,1,'team')", (people[0], "Pool is 25 yards Thursday. Bring fins for the swim set."))
     con.execute("INSERT INTO notices(member_id, body) VALUES(?,?)", (cleo, "Saturday swim is cancelled: pool closed for maintenance."))
+    # Lineup (Figma A4 81:1606): pinned interest-check tournament, then a social, a tournament and a volunteer day.
+    for days, title, etype, sport, start, venue, city, intent, featured, going_n, int_n in [
+            (12, "Long Beach Masters Water Polo Classic", "Tournament", "Water Polo", "08:00", "Belmont Plaza", "Long Beach", "considering", 1, 3, 9),
+            (16, "Pizza night after practice", "Social", "", "20:45", "The Harp", "Huntington Beach", "", 0, 11, 0),
+            (40, "Southwest Zone Championships", "Tournament", "Water Polo", "09:00", "Woollett Aquatics", "Irvine", "", 0, 8, 0),
+            (44, "Beach cleanup", "Volunteer", "", "09:00", "Bolsa Chica", "Huntington Beach", "", 0, 6, 0)]:
+        day_ = (t + dt.timedelta(days=days)).isoformat()
+        eid = con.execute("""INSERT INTO lineup_events(kind,title,date,end_date,city,venue,start_time,event_type,sport,team_intent,featured,status,official)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,'published',1)""", (etype.lower(), title, day_, day_, city, venue, start, etype, sport, intent, featured)).lastrowid
+        for i, mid in enumerate(people[:going_n + int_n]):
+            con.execute("INSERT INTO lineup_rsvps(event_id,member_id,going,state) VALUES(?,?,?,?)", (eid, mid, int(i < going_n), "going" if i < going_n else "interested"))
     if admin:  # --admin: Cleo is a club admin (coach and admin tools)
         con.execute("UPDATE members SET is_admin=1 WHERE id=?", (cleo,))
     if going:  # --going: Cleo said Going to the first practice

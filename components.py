@@ -80,7 +80,7 @@ def head(title, who="", sub=""):
 
 
 def section(title, action_label="", action_href=""):
-    """2.0 / Section header."""
+    """Section header (library 30:742): Heading/S title (one line) + optional action."""
     act = ('<a class=rg-secact href="%s">%s</a>' % (_e(action_href), _e(action_label))) if action_label else ""
     return Markup('<div class=rg-sec><h2>%s</h2>%s</div>' % (_e(title), act))
 
@@ -130,10 +130,12 @@ def month_divider(label, suffix=""):
     return Markup('<div class=rg-month role=separator aria-label="%s"><span aria-hidden=true>%s</span></div>' % (_e(full), _e(shown)))
 
 
-def filters(items, current):
-    """Type filters. items = [(key, label, href)]; selected is lime."""
-    return Markup('<nav class=rg-filters data-seg aria-label=Filter>%s</nav>' % "".join(
-        '<a href="%s"%s>%s</a>' % (_e(h), ' class=on aria-current=true' if k == current else "", _e(l)) for k, l, h in items))
+def filters(items, current, label="Filter"):
+    """Chip row (library Chip 14:265): items = [(key, label, href)]. 32 high (44 hit area), surface/raised;
+    selected = brand fill + check, so selection never relies on color alone."""
+    return Markup('<nav class=rg-filters data-seg aria-label="%s">%s</nav>' % (_e(label), "".join(
+        '<a href="%s"%s>%s%s</a>' % (_e(h), ' class=on aria-current=true' if k == current else "", icon("check", "sm") if k == current else "", _e(l))
+        for k, l, h in items)))
 
 
 def day(label):
@@ -176,11 +178,30 @@ def date_tile(weekday, day, tone="sun"):
 _CHECK = '<svg width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4.5 10.5L8.25 14.25L15.5 6.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 
 
-def attendance(people=(), going_n=0, tone="sun", label="going"):
-    """Attendance (library 28:250): up to 3 faces (24, coin ring in the card's tone), then the number + label."""
-    faces = "".join('<i>%s</i>' % _e(p) for p in list(people)[:3])
-    return Markup('<span class="rg-attend tone-%s">%s<span class=rg-attn><b>%s</b> %s</span></span>' % (
-        _tone(tone, "sun"), ('<span class=rg-faces3 aria-hidden=true>%s</span>' % faces) if faces else "", _e(going_n), _e(label)))
+def attendance(people=(), going_n=0, tone="sun", label="going", interested=(), interested_n=0):
+    """Attendance (library 28:250): up to 3 faces (24, coin ring in the card's tone), then the number + label.
+    Lineup events at the interest stage add an Interested group: dashed faces (Avatar XS Ring=Interested)."""
+    def group(faces, n, lbl, cls):
+        f = "".join('<i>%s</i>' % _e(p) for p in list(faces)[:3])
+        return '<span class=rg-attgroup>%s<span class=rg-attn><b>%s</b> %s</span></span>' % (
+            ('<span class="rg-faces3%s" aria-hidden=true>%s</span>' % (cls, f)) if f else "", _e(n), _e(lbl))
+    out = group(people, going_n, label, "") if (going_n or not interested_n) else ""
+    if interested_n:
+        out += group(interested, interested_n, "interested", " dashed")
+    return Markup('<span class="rg-attend tone-%s">%s</span>' % (_tone(tone, "sun"), out))
+
+
+def rsvp_bar_lineup(eid, mine, csrf_html, base_html="", back="/lineup"):
+    """RSVP bar · Lineup (library 28:610): Interested (hand, dashed until chosen) · Going. Interested stays
+    highlighted and tapping it again clears it; Going replaces the bar with "You're going"."""
+    if mine in ("going", "waitlist"):
+        return Markup('<span class=rg-rsvpdone>%s<span>%s</span></span>' % (icon("check", "sm"), "You’re going" if mine == "going" else "You’re on the waitlist"))
+    picked = mine == "interested"
+    return Markup('<form method=post action="/lineup" class=rg-rsvp>%s%s<input type=hidden name=event_id value="%d"><input type=hidden name=back value="%s">'
+                  '<button class="rg-rsvpopt dashed%s" name=action value="%s" aria-pressed="%s">%s<span>Interested</span></button>'
+                  '<button class=rg-rsvpopt name=action value=going>%s<span>Going</span></button></form>' % (
+                      csrf_html, base_html, int(eid), _e(back), " on" if picked else "", "clear" if picked else "interested",
+                      "true" if picked else "false", icon("hand", "sm"), icon("check", "sm")))
 
 
 def rsvp_bar(pid, mine, csrf_html, base_html="", back="home"):
@@ -197,7 +218,7 @@ def rsvp_bar(pid, mine, csrf_html, base_html="", back="home"):
 
 
 def event_card(href, sport, title, clock, meridiem="", duration="", venue="", people=(), going_n=0, going=False,
-               tone="sun", chip_label="", went=False, rsvp=""):
+               tone="sun", chip_label="", went=False, rsvp="", interested=(), interested_n=0):
     """Event card · Scheduled, Banner=Tone (library 28:623). Sport chip + ↗, Title, Display/S time, venue,
     attendance, then the RSVP bar (rsvp markup) or the answer: You're going / You went / chip_label
     (e.g. Event passed). href makes the whole card open the event; no href = on the event page (no ↗).
@@ -211,7 +232,7 @@ def event_card(href, sport, title, clock, meridiem="", duration="", venue="", pe
         answer = '<span class=rg-rsvpdone><span>%s</span></span>' % _e(chip_label)
     else:
         answer = str(rsvp or "")
-    who = str(attendance(people, going_n, t, "went" if went else "going")) if going_n else ""
+    who = str(attendance(people, going_n, t, "went" if went else "going", interested, interested_n)) if (going_n or interested_n) else ""
     resp = ('<span class=rg-ecresp>%s%s</span>' % (who, answer)) if (who or answer) else ""
     inner = ('<span class=rg-ectop><span class=rg-ecsport>%s</span>%s</span>'
              '<span class=rg-ecinfo><b class=rg-ectitle>%s</b><span class=rg-ecwhen><b>%s</b>%s</span>%s</span>%s') % (
@@ -527,7 +548,10 @@ def week_grid(blocks, label="Your week"):
 
 
 def metric(value, label, tone="carbon", href="", on=False):
-    """2.0 / Metric. With href it's a filter tile (Figma 62 S1 2×2): the picked one gets a ring."""
+    """2.0 / Metric. With href it's a filter tile (Figma 62 S1 2×2): the picked one gets a ring.
+    tone="surface" is the library Metric (13:388): surface tile, caps label over the reading."""
+    if tone == "surface":
+        return Markup('<div class="rg-metric tone-surface"><b>%s</b><span>%s</span></div>' % (_e(value), _e(label)))
     inner = '<b>%s</b><span>%s</span>' % (_e(value), _e(label))
     if href:
         return Markup('<a class="rg-metric tone-%s%s" href="%s"%s>%s</a>' % (_tone(tone, "carbon"), " on" if on else "", _e(href), ' aria-current=true' if on else "", inner))
@@ -915,7 +939,7 @@ def drive_card(minutes, note="", leave="", kicker="ESTIMATED DRIVE TO PRACTICE",
 
 def jinja_globals():
     return dict(rg_icon=icon, rg_chip=chip, rg_head=head, rg_section=section, rg_seg=seg, rg_seg_choice=seg_choice, rg_map_unavailable=map_unavailable, rg_month=month_divider, rg_callout_card=callout_card, rg_usawp_card=usawp_card, rg_ride_row=ride_row, rg_ride_pick=ride_pick, rg_week_grid=week_grid, rg_filters=filters, rg_day=day, rg_label=label,
-                rg_event=event_line, rg_event_line=event_line, rg_event_row=event_row, rg_date_tile=date_tile, rg_attendance=attendance, rg_sport_dot=sport_dot, rg_announcement=announcement, rg_sheet=sheet, rg_sheet_footer=sheet_footer, rg_text_area=text_area, rg_avatar=avatar, rg_rsvp_bar=rsvp_bar, rg_event_card=event_card, rg_row=row, rg_callout=callout, rg_metric=metric,
+                rg_event=event_line, rg_event_line=event_line, rg_event_row=event_row, rg_date_tile=date_tile, rg_attendance=attendance, rg_sport_dot=sport_dot, rg_announcement=announcement, rg_sheet=sheet, rg_sheet_footer=sheet_footer, rg_text_area=text_area, rg_avatar=avatar, rg_rsvp_bar=rsvp_bar, rg_rsvp_bar_lineup=rsvp_bar_lineup, rg_event_card=event_card, rg_row=row, rg_callout=callout, rg_metric=metric,
                 rg_info=info, rg_empty=empty, rg_manage_tile=manage_tile, rg_social_card=social_card, rg_practice_actions=practice_actions, rg_search=search_field, rg_stat=stat_card, rg_chart_switch=chart_switch, rg_top_bar=top_bar, rg_qr_card=qr_card, rg_sheet_head=sheet_head, rg_page_title=page_title, rg_button=button, rg_settings_row=settings_row, rg_hub=hub_tile, rg_stack_tile=stack_tile, rg_counts=count_chips, rg_checklist=checklist, rg_checkin_hero=checkin_hero, rg_checkin_row=checkin_row, rg_plus=plus_button, rg_event_hero=event_hero, rg_back=back_button, rg_toggle=toggle, rg_choice=choice, rg_section_count=section_count, rg_status_toggle=status_toggle, rg_choice_chips=choice_chips, rg_code=code_block, rg_steps=steps, rg_block_row=block_row, rg_auth_head=auth_head, rg_brand=brand_mark, rg_notice=notice, rg_divider=divider, rg_dob=dob_field, rg_membership_sex=membership_sex, rg_info_block=info_block, rg_person=person_row, rg_group_card=group_card, rg_detail_group=detail_group, rg_doc_card=doc_card, rg_notif=notif_preview, rg_person_status=person_status, rg_status_list=status_list, rg_pass=pass_card, rg_kv=kv_rows, rg_progress=progress_card, rg_drive=drive_card, rg_color_dots=color_dots, rg_poll=poll_card, rg_poll_bar=poll_bar, event_tone=event_tone, row_color=row_color, EVENT_COLORS=EVENT_COLORS)
 
 

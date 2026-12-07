@@ -7651,6 +7651,12 @@ def lineup_when_label(row):
     start, end = str(row["date"])[:10], str(row["end_date"] or row["date"])[:10]
     if end > start: return lineup_range(start, end)
     return fmt_d(start)
+def lineup_card_date(row):
+    """Card and row date (Figma A4): Sat, Dec 20 for one exact day; ranges and month-only keep the When label."""
+    exact = not ("date_precision" in row.keys() and row["date_precision"] not in (None, "", "exact"))
+    if exact and str(row["end_date"] or row["date"])[:10] == str(row["date"])[:10]:
+        return fmt_card_date(row["date"])
+    return lineup_when_label(row)
 def lineup_status_text(row):
     """Dotted status on the event page. Chips do not repeat it."""
     status = row["status"] or "published"
@@ -7772,7 +7778,8 @@ def lineup_pack(d, rows):
             "where": lineup_where(r["city"] or "", r["venue"] or ""), "map_href": lineup_map_href(r["city"] or "", r["venue"] or ""),
             "dir_href": lineup_dir_href(r["city"] or "", r["venue"] or ""),
             "when": lineup_when_label(r), "span_label": lineup_span_label(r["date"], r["end_date"] or r["date"]),
-            "date": r["date"], "end_date": r["end_date"] or r["date"],
+            "card_date": lineup_card_date(r),
+            "date": r["date"], "end_date": r["end_date"] or r["date"], "start": ((r["start_time"] if "start_time" in r.keys() else "") or r["start"] or ""),
             "precision": r["date_precision"] if "date_precision" in r.keys() and r["date_precision"] else "exact",
             "part": (r["date_part"] or "") if "date_part" in r.keys() else "",
             "sort_date": effective_sort_date(r),
@@ -9032,17 +9039,21 @@ def lineup():
     def feed_key(e): return (e.get("sort_date") or effective_sort_date(e), e["id"])
     upcoming = sorted((e for e in public if still_on(e)), key=feed_key)
     past = sorted((e for e in public if not still_on(e)), key=feed_key, reverse=True)
-    if group:
-        featured = [e for e in upcoming if e["featured"]]
-        rest = [e for e in upcoming if not e["featured"]]
-    else:
-        featured, rest = [], upcoming
+    # Pinned events lead the list (Figma A4 · Lineup · upcoming), with or without a type filter.
+    featured = [e for e in upcoming if e["featured"]]
+    rest = [e for e in upcoming if not e["featured"]]
     shown_now = featured + rest
     registered = sum(1 for e in shown_now if e.get("mine") == "going")
     to_decide = sum(1 for e in shown_now if e.get("mine") not in ("going", "notgoing"))
-    return page(T["lineup"], tab="lineup", featured=featured, upcoming=lineup_groups(rest), past=lineup_groups(past), past_n=len(past),
+    when = request.args.get("when") if request.args.get("when") in ("upcoming", "past", "all") else "upcoming"
+    hours = 0
+    try:  # Lineup metric "Hours": volunteer shift hours done (the same total as Volunteer › Hours)
+        hours = flows2.service_hours(d, me()["id"], today_pt())["hours"]
+    except Exception:
+        hours = 0
+    return page(T["lineup"], tab="lineup", featured=featured, upcoming=lineup_groups(rest), past=lineup_groups(past), past_n=len(past), when=when,
         cat=cat, group=group, filter_groups=[(slug, label) for slug, label, _types in lineupfeed.FILTER_GROUPS], empty_public=not upcoming and not past,
-        lineup_registered=registered, lineup_decide=to_decide, lineup_hours=0)
+        lineup_registered=registered, lineup_decide=to_decide, lineup_hours=hours)
 @app.route("/lineup/new", methods=["GET", "POST"])
 @login_required
 def lineup_new():
