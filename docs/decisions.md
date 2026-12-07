@@ -164,6 +164,9 @@ Admin lite doesn't touch pricing or settle charges (Eli, Dec 6). Pricing setup (
 ### D-026 · Insurance "No number yet" is the club's free trial (Dec 6, 2026)
 The "No number yet" choice at the first Going's insurance step is the club's **Free trial plan**, not a separate free week. It shows only when a Free trial plan covering that sport is on and set to "Offer it at the insurance step". A Free trial's length can be days, sessions, or **Insurance**: it then matches the sport's governing-body trial, which is set on the sport (USA Water Polo trial: 2 weeks, editable). Copy says "2-week free trial", never "free week". Today's `offer_code = usawp_trial` and `length_days = 14` carry over as Insurance length. (Eli, Dec 6)
 
+### D-033 · Library tokens in the code (Dec 6, 2026)
+Eli approved adding the library's remaining colors to `regulars/foundation.css` (light neutrals, steel, void, water, deep and lift text shades, olive). `docs/tokens.json` is the export; `scripts/build_tokens.py` writes a generated block at the end of foundation.css with the library's names (surface/raised → `--surface-raised`), dark in `:root`, light in `[data-theme="light"]`, type and layout stepping up at 600 / 840 / 1200. Alpha washes are `color-mix()` of existing colors, no new values. Old names stay and keep working; new code uses the library names. Exception: `--nav-clear` keeps the code's calculation (~90px) until the nav rebuild measures it (library says 120).
+
 ### D-032 · Schedule home title, map unavailable, month dividers (Dec 6, 2026)
 Eli: "Where is hi name? Title", "Color is off?" (on the ghost "No map."), and "Is there a way to add the months divider line with the month and year like DEC 2026".
 - "Hi, Cleo." is the page title at the top of the Schedule home (Top bar Large, membership eyebrow), over the map; the map legend sits under it; the week drawer starts at "This week" (Week drawer › Show greeting off).
