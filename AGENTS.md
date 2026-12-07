@@ -10,6 +10,7 @@ You build from Eli's guidance, not your own design taste. Sources, in order: Eli
 - Which Figma file: `.cursor/skills/regulars-figma-files/SKILL.md`. Library `UawfbpdpVhsGuLY9yUlVsg` = components only; Regulars · App `0SoNyF1LIJdCmYOVA58T2N` = screens and flows. Regulars 2.0 is reference only.
 - Designing in Figma: `.cursor/skills/regulars-figma/SKILL.md`.
 - Event answers (Going · Interested · Pass): `.cursor/skills/regulars-signups/SKILL.md`. Memberships, club fees and charges: `.cursor/skills/regulars-pricing/SKILL.md`. Never use In / Maybe / Out wording.
+- Role rows in Regulars · App: `.cursor/skills/regulars-role-rows/SKILL.md`. A copied screen is wrong until that role's differences are applied and checked on a screenshot.
 - Guardrails: hooks in `.cursor/hooks.json` block raw colors, protected and deploy files, and data-destroying commands; `scripts/check_design.py` runs on every pull request. Don't try to work around them. See `docs/guardrails.md`.
 - Work on a branch and open a pull request. Never push to `main`.
 

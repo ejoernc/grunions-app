@@ -77,3 +77,5 @@ The v3 library lives in its own file: Primitives → Color (Dark/Light) → Layo
 ## Audit before handing to Eli
 
 Run a `use_figma` read-only check on the frames you made or changed and report: multicolored icons or icons that don't match their label, fills/strokes/text not bound to a variable, text not using a 01 style, detached or non-library instances, and frames missing a size or theme. Fix what's yours; list the rest.
+
+- Plugin API: set `figma.skipInvisibleInstanceChildren = false` before reading or overriding layers inside instances. Otherwise layers hidden in the main component (role slots like Finish setup or Empty) are missing from `instance.children`, and node ids go stale mid-script (Dec 6, 2026).
