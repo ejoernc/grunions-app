@@ -26,14 +26,17 @@ A screen on a role row is done only when **everything on it is true for that rol
 - Override with `setProperties` on nested instances, and with `characters` on text layers. Re-query a node after you change a sibling's visibility.
 - Review: clone the changed screens into one temporary frame, screenshot it, then delete it.
 
+## Clearance colors (D-028)
+Each sport line has its own status: Cleared = lime, Attention = amber (expiring, trial, waiting for a check), Not cleared = orange-red (Going blocked), None = gray with no label (never asked for that sport). Red only when Going is actually blocked. Never write "haven't signed up".
+
 ## What each role sees (defaults; decisions and the code win)
 
 | Role | Identity line | Sports / clearance | Banners & extras | Nav | Can't see |
 |---|---|---|---|---|---|
-| Pending | Member · Grunions | None yet | Finish setup checklist (first 2 weeks) | Member | Staff tabs, coach tools |
-| Uncleared | Member · Grunions | "Not cleared for any sports yet"; every sport line says Not cleared; 0 practices | Compliance lists what's missing (insurance number, waiver); first Going asks for insurance | Member | Cleared sports list |
-| Trial | Member · Grunions | Trial sport "Free trial · ends <date>"; other sports Not cleared | Trial reminder; after it ends, first Going asks for insurance | Member | Cleared until dates |
-| Expired | Member · Grunions | "Expired · <date>" per sport with Renew | Compliance shows expired item + Renew | Member | Valid-until dates |
+| Pending | Member · Grunions | Every sport None (gray, no label) | Finish setup checklist (first 2 weeks) | Member | Staff tabs, coach tools |
+| Uncleared | Member · Grunions | Sport they tried to say Going to = Not cleared (red); every other sport None (gray); 0 practices | Compliance lists what's missing (insurance number, waiver); first Going asks for insurance | Member | Cleared sports list |
+| Trial | Member · Grunions | Trial sport Attention "Trial · expires in N days"; other sports None (gray) | Trial reminder; after it ends, first Going asks for insurance | Member | Cleared until dates |
+| Expired | Member · Grunions | Expired sport Not cleared (red, Going blocked) with Renew; other sports keep their own status | Compliance shows expired item + Renew | Member | Valid-until dates |
 | Cleared member | Member · Grunions | Cleared · <date> | What you owe only for end-of-period billing | Member | Staff tools |
 | Practice coach | Practice coach · Grunions | Cleared | Calendar marks practices they coach; practice plan and notes on those | Member | Check-in, coaches chat, + New event, Manage |
 | Coach | Coach · Grunions | Cleared | Calendar marks practices they coach; coaches chat | Staff + Manage | Pricing, People admin |

@@ -2,6 +2,7 @@
 
 Every correction from Eli, newest first: `date · what went wrong · the rule · where it lives now`. Agents read the top of this file at session start (hook) and add a line in the same turn as any correction (`regulars-definition-of-done` › Learning loop).
 
+- 2026-12-06 · Credential showed "Not cleared" in lime on lines 2–3 (only line 1 followed the status) and red for sports never asked about · Status is per sport line (library Clearance line); sports never asked about are gray with no label; red only when Going is blocked · D-028, `regulars-role-rows`
 - 2026-12-06 · Role rows were filled with copies of Cleared member that changed only the nav bar (Uncleared showed Cleared sports; the member Profile said Coach) · A copy is right only once the role's differences are applied and read on a screenshot · `regulars-role-rows`, `role_rows_reminder.py`, stop gate
 - 2026-12-06 · Role rows that matched another role had only a Note, so they read as missing pages · Every role row shows its screens: turn the source screen into a local component and place linked instances (nav swapped per role); a Note explains, never replaces · `regulars-definition-of-done` (app audit fails an empty row), `regulars-figma-files`
 - 2026-12-06 · Agents understood the rules but didn't apply them: changes landed in one place, checks were skipped, "done" was claimed without proof · Find every place with the system map, spread every change, prove it, end with a Spread to block · `regulars-system-map`, `regulars-change-propagation`, `regulars-definition-of-done`, Claude Code hooks

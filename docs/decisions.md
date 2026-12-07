@@ -164,6 +164,14 @@ Admin lite doesn't touch pricing or settle charges (Eli, Dec 6). Pricing setup (
 ### D-026 · Insurance "No number yet" is the club's free trial (Dec 6, 2026)
 The "No number yet" choice at the first Going's insurance step is the club's **Free trial plan**, not a separate free week. It shows only when a Free trial plan covering that sport is on and set to "Offer it at the insurance step". A Free trial's length can be days, sessions, or **Insurance**: it then matches the sport's governing-body trial, which is set on the sport (USA Water Polo trial: 2 weeks, editable). Copy says "2-week free trial", never "free week". Today's `offer_code = usawp_trial` and `length_days = 14` carry over as Insurance length. (Eli, Dec 6)
 
+### D-028 · Clearance is per sport, with a neutral state (Dec 6, 2026)
+Eli: "Especially if they haven't signed up for another sports practice. Maybe it's gray or has another indicator for haven't signed up.. but don't say that."
+- Every sport line on a credential has its own status (library `Clearance line`, Status = Cleared · Attention · Not cleared · None). Never one status for the whole card.
+- **Cleared** (lime): insurance verified and current.
+- **Attention** (amber): still allowed but needs action soon: expires within 30 days, club trial running ("Trial · expires in N days"), or a number waiting for an admin check.
+- **Not cleared** (orange-red): Going is blocked for that sport: expired, or missing after they tried to say Going.
+- **None** (gray coin and text, no label): clearance hasn't been asked for that sport yet (they haven't said Going to it). No words; the gray is the indicator.
+
 ### D-027 · Pricing per scheduled event (Dec 6, 2026)
 Creating a practice, scrimmage or game has a **Pricing** choice (Eli, Dec 6):
 - **Club plans** (default): the club's memberships, packs, trials and drop-ins apply by sport and activity.
