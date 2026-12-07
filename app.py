@@ -7341,11 +7341,13 @@ def combined_view(entry):
     elif preview_home == "empty" and nextp and nextp["lat"] is not None:
         pins = [{"lat": nextp["lat"], "lng": nextp["lng"], "kind": "pool", "label": ""}]
         route = []
-    not_cleared = False
+    not_cleared, clear_expired = False, ""
     try:
-        not_cleared = bool(sched_home and not clearance(m).ok)
+        cl = clearance(m) if sched_home else None
+        not_cleared = bool(cl and not cl.ok)
+        clear_expired = next((r for r in (cl.reasons if cl else []) if r.endswith("expired")), "")
     except Exception:
-        not_cleared = False
+        not_cleared, clear_expired = False, ""
     if preview_home == "uncleared":
         not_cleared = True
     pin_label = ""
@@ -7361,7 +7363,7 @@ def combined_view(entry):
         sched_home=sched_home, sched_list=sched_list, sched_when=sched_when or "upcoming", sched_rows=sched_rows,
         home_rows=home_rows, week_n=week_n, kind_n=kind_n, social_cards=[],
         week_sessions=week_sessions, week_label=week_label, show_rides=show_rides, ride_label=ride_label,
-        ride_pid=(going_today["p"]["id"] if going_today else (nextp["id"] if (show_rides and nextp) else None)), ride_area=_last_ride_area(d, m), ride_seats=flows2.ride_defaults(m)["seats"], drive_detail=drive_detail, not_cleared=not_cleared,
+        ride_pid=(going_today["p"]["id"] if going_today else (nextp["id"] if (show_rides and nextp) else None)), ride_area=_last_ride_area(d, m), ride_seats=flows2.ride_defaults(m)["seats"], drive_detail=drive_detail, not_cleared=not_cleared, clear_expired=clear_expired,
         show_drive=show_drive, drive_placeholder=drive_placeholder, drive_num=drive_num, drive_note=drive_note, drive_kicker=drive_kicker,
         home_out=home_out, preview_on=preview_on, preview_drawer=preview_drawer, pin_label=pin_label, week_strip=week_strip,
         m=m, hist=hist, nmonth=sum(1 for h in hist if h['practice_date'].startswith(month)), ann=ann, ann_author=ann_author, wx_req=weather_home_request(d, m) if sched_home else None, next_sessions=next_sessions, notices=notices,

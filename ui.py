@@ -232,11 +232,6 @@ body.schedhome.sheetdrag{user-select:none}
 .weekhead h2 span{color:var(--smoke);font:700 16px/1 var(--r2-font-sans)}
 .weekhead a{flex:none;color:var(--text-accent);font:var(--style-small-strong);text-decoration:none}
 .weekbody{display:flex;flex-direction:column;gap:16px}
-.clearbanner{border-radius:24px;background:var(--team-tangerine);color:var(--ink);padding:16px 18px}
-.clearbanner b{display:block;font:700 11px/1 var(--r2-font-sans);letter-spacing:.06em}
-.clearbanner strong{display:block;margin-top:6px;font:700 22px/1.15 var(--r2-font-display)}
-.clearbanner p{margin:6px 0 10px;font:600 13px/1.3 var(--r2-font-sans)}
-.clearbanner a{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:999px;background:var(--ink);color:var(--paper);font:700 14px/1 var(--r2-font-sans);text-decoration:none}
 .ridebtns{display:flex;gap:8px}
 .ridebtns .rg-btn{flex:1 1 0;min-width:0}
 
@@ -1967,7 +1962,7 @@ dialog.memberedit .help a{color:var(--t1)}
     var t = textOf(btn);
     if (t === "Join" || t === "Joined") return "social";
     if (t === "Going" || t === "Waitlist" || t === "Join waitlist") return "going";
-    if (t === "Not going") return "not";
+    if (t === "Pass" || t === "Not going") return "not";
     if (t === "Interested") return "interested";
     return t;
   }
@@ -1999,7 +1994,7 @@ dialog.memberedit .help a{color:var(--t1)}
       else btn.removeAttribute("data-sweep");
       writeLabel(btn, goingLabel, false);
     }
-    else if (choice === "not") { btn.value = "notgoing"; btn.removeAttribute("data-sweep"); writeLabel(btn, "Not going", false); }
+    else if (choice === "not") { btn.value = "notgoing"; btn.removeAttribute("data-sweep"); writeLabel(btn, "Pass", false); }
     else if (choice === "interested") { btn.value = "interested"; btn.removeAttribute("data-sweep"); writeLabel(btn, "Interested", false); }
     else if (choice === "social") { btn.value = "social_join"; btn.setAttribute("data-sweep", ""); writeLabel(btn, "Join", false); }
     else { btn.removeAttribute("data-sweep"); writeLabel(btn, plainLabel(choice, btn), false); }
@@ -2102,7 +2097,7 @@ dialog.memberedit .help a{color:var(--t1)}
         var t = textOf(b);
         if (t === "Join" || t === "Joined") return "social";
         if (t === "Going" || t === "Waitlist" || t === "Join waitlist") return "going";
-        if (t === "Not going") return "not";
+        if (t === "Pass" || t === "Not going") return "not";
         if (t === "Interested") return "interested";
         return t;
       }).join("|");
@@ -2521,7 +2516,7 @@ dialog.memberedit .help a{color:var(--t1)}
 {%- endmacro %}
 {% macro rsvp_btn(label, selected, on_value) -%}
 {%- set sweep = (not selected) and on_value == 'going' and label == 'Going' -%}
-<button class="btn {{ 'btn-primary' if selected else 'btn-secondary' }}"{% if sweep %} data-sweep{% endif %} name=action value="{{ 'clear' if selected else on_value }}">{% if selected %}<svg class=rsvpcheck width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"/></svg>{% endif %}{{ label }}</button>
+<button class="btn {{ 'btn-primary' if selected else 'btn-secondary' }}"{% if sweep %} data-sweep{% endif %}{% if label == 'Pass' %} aria-label="Pass, not going"{% endif %} name=action value="{{ 'clear' if selected else on_value }}">{% if selected %}<svg class=rsvpcheck width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"/></svg>{% endif %}{{ label }}</button>
 {%- endmacro %}
 {# Regulars 2.0 components live in components.py (Jinja globals rg_*). Don't add one-off card or row markup here. #}
 {% macro rsvp_base(key) -%}{% set _rb = (session.get('rsvp_seq') or {}).get(key, 0) %}<input type=hidden name=rsvp_base value="{{ _rb.s if _rb is mapping else _rb }}">{%- endmacro %}
@@ -5374,14 +5369,14 @@ T["home"] = """{% if (tab=='home' or sched_home) and pins %}
 {% endmacro %}
 {% if sched_home %}
 {% set _setup = setup_card() %}{% set _start = preview_drawer or ('full' if (not_cleared or (_setup and _setup.show) or (tab == 'home' and not (me().usawp_number or '')|trim)) else 'half') %}
-<div class=weekhi><span class=weekeye>{% if not_cleared %}NOT CLEARED{% else %}{{ nav_context().team }}{% endif %}</span>{% if can_host_practice() %}<span class=weekplus>{{ rg_plus('/events/new', 'New event') }}</span>{% endif %}<div class=titlecross><h1 class=hititle>Hi, {{ display_first(me()) }}.</h1><h1 class=schedtitle aria-hidden=true>{% if _start == 'full' %}Hi, {{ display_first(me()) }}.{% else %}Upcoming{% endif %}</h1></div>{% if pins %}{{ r2_legend('') }}{% endif %}</div>
+<div class=weekhi><span class=weekeye>{{ nav_context().team }}</span>{% if can_host_practice() %}<span class=weekplus>{{ rg_plus('/events/new', 'New event') }}</span>{% endif %}<div class=titlecross><h1 class=hititle>Hi, {{ display_first(me()) }}.</h1><h1 class=schedtitle aria-hidden=true>{% if _start == 'full' %}Hi, {{ display_first(me()) }}.{% else %}Upcoming{% endif %}</h1></div>{% if pins %}{{ r2_legend('') }}{% endif %}</div>
 {% if pin_label %}<b class=mappinchip>{{ pin_label }}</b>{% endif %}
 <div class=mapcontrols><button type=button data-zoom=1 aria-label="Zoom in">+</button><button type=button data-zoom=-1 aria-label="Zoom out">−</button></div>
 {% if not pins %}{{ r2_map_unavailable() }}{% endif %}
 {% if drive_on and nextp and nextp.lat is not none %}<div class="drivechip homedrivechip" data-drive="{{ {'kind':'practice','id':nextp.id}|tojson|forceescape }}" data-drive-until="{{ drive_until }}" data-drive-user="{{ m.id }}" data-drive-age="{{ drive_age }}" data-drive-dest="{{ nextp.lat }},{{ nextp.lng }}" data-drive-going="{{ drive_going }}"><button type=button class=drivechipbtn data-drive-ask{% if drive_saved %} hidden{% endif %}>Show my drive time</button><a class=drivechiptext data-drive-line{% if drive_saved %} data-saved=1 data-directions="{{ nextp.lat }},{{ nextp.lng }}" href="https://www.google.com/maps/dir/?api=1&destination={{ (nextp.lat|string ~ ',' ~ nextp.lng|string)|urlencode }}" target=_blank rel=noopener aria-label="Driving directions to practice, {{ drive_saved }}"{% else %} hidden{% endif %}>{% if drive_saved %}{{ drive_saved.split(' · ', 1)[0] }}{% if ' · ' in drive_saved %}<span class=driveage> · {{ drive_saved.split(' · ', 1)[1] }}</span>{% endif %}{% endif %}</a></div>{% endif %}
 <div class="weekdrawer {{ 'peek' if _start == 'peek' else ('full' if _start == 'full' else 'half') }}" id=schedSheet data-start="{{ _start }}">
 <button type=button class=sheetgrab id=sheetGrab aria-label="Drag the week"></button>
-{% if not_cleared %}<div class=clearbanner><b>NOT CLEARED YET</b><strong>Add your USAWP number to go to practice.</strong><p>Takes 2 minutes. Coaches can see you once it’s verified.</p><a href=/profile#membership>Add USAWP number</a></div>{% endif %}
+{% if not_cleared %}{% if clear_expired %}{{ rg_notice(clear_expired ~ '.', 'Renew it to say Going.', 'lime', 'info', false, '/profile#membership') }}{% else %}{{ rg_notice('Add your USAWP number to go to practice.', 'Takes 2 minutes. Coaches can see you once it’s verified.', 'lime', 'info', false, '/profile#membership') }}{% endif %}{% endif %}
 <div class=weekbody id=weekBody>
 {% if tab == 'home' %}<div class=homealerts>{{ push_card() }}{% for n in notices %}{{ rg_notice(n.body, '', 'neutral', 'bell', false) }}{% endfor %}</div>
 {% if not (me().usawp_number or '')|trim %}{{ rg_usawp_card(csrf_field(), not trial_window(me()), TRIAL_JOIN_URL) }}{% endif %}{% endif %}
@@ -5776,7 +5771,7 @@ document.getElementById('trialDialog').addEventListener('click',function(e){if(e
 <div class=nxrow>{{ glyph_people() }}<span>{{ nextev.count_line }} · {{ nextev.host_line }}</span></div></div></div></a></div>
 <form method=post action=/lineup class=pills>{{ csrf_field() }}<input type=hidden name=event_id value={{ nextev.id }}><input type=hidden name=back value=/home>{{ rsvp_base('e' ~ nextev.id) }}
 {{ rsvp_btn('Going', nextev.mine == 'going', 'going') }}
-{{ rsvp_btn('Not going', nextev.mine == 'notgoing', 'notgoing') }}</form>
+{{ rsvp_btn('Pass', nextev.mine == 'notgoing', 'notgoing') }}</form>
 </div>{% elif nextp %}{% set sh = social_home(nextp) %}<div class=nexstack>{% if drive_on %}<div class="drivechip" data-drive="{{ {'kind':'practice','id':nextp.id}|tojson|forceescape }}" data-drive-until="{{ drive_until }}" data-drive-user="{{ m.id }}" data-drive-age="{{ drive_age }}" data-drive-dest="{{ nextp.lat }},{{ nextp.lng }}" data-drive-going="{{ drive_going }}"><button type=button class=drivechipbtn data-drive-ask{% if drive_saved %} hidden{% endif %}>Show my drive time</button><a class=drivechiptext data-drive-line{% if drive_saved %} data-saved=1 data-directions="{{ nextp.lat }},{{ nextp.lng }}" href="https://www.google.com/maps/dir/?api=1&destination={{ (nextp.lat|string ~ ',' ~ nextp.lng|string)|urlencode }}" target=_blank rel=noopener aria-label="Driving directions to practice, {{ drive_saved }}"{% else %} hidden{% endif %}>{% if drive_saved %}{{ drive_saved.split(' · ', 1)[0] }}{% if ' · ' in drive_saved %}<span class=driveage> · {{ drive_saved.split(' · ', 1)[1] }}</span>{% endif %}{% endif %}</a></div>{% endif %}<div class="card tap nextcard{% if nextp.cancelled %} cancelled{% endif %}" onclick="if(event.target.closest('button,a,form,input,select,textarea,label,.drivechip,.nxmap'))return;location.href='/practices/{{nextp.id}}'">
 {% if social_after and sh %}<div class="nxnote afterline">After practice: {{ sh.place }}{% if social_mins %} · {{ social_mins }} min drive{% endif %}</div>{% endif %}
 {% if nextp.image %}<a class=cardlink href="/practices/{{nextp.id}}"><div class=pimg><img src="/practice-image/{{ nextp.id }}?v={{ nextp.image }}" alt=""><span class="chip-info nxbadge">{% if nextp.date == today %}TODAY{% else %}{{ fmt_d(nextp.date) }}{% endif %}</span></div></a>{% endif %}
@@ -5790,7 +5785,7 @@ document.getElementById('trialDialog').addEventListener('click',function(e){if(e
 {% if nextp.coach_note %}<div class=nxnote>{{ nextp.coach_note }} · {{ nextp.coach_note_by }} · {{ fmt_stamp(nextp.coach_note_at) }}</div>{% endif %}</a></div>
 <form method=post action=/practices class=pills>{{csrf_field()}}<input type=hidden name=pid value={{nextp.id}}>{{ rsvp_base('p' ~ nextp.id) }}
 {{ rsvp_btn('Going', nextp_mine==1, 'going') }}
-{{ rsvp_btn('Not going', nextp_mine==0, 'notgoing') }}</form>
+{{ rsvp_btn('Pass', nextp_mine==0, 'notgoing') }}</form>
 {% if sh %}<div class=nxdiv></div><div class=nxsocial><a class=cardlink href="/practices/{{nextp.id}}" style="display:flex;align-items:center;gap:12px">{{ social_icon() }}
 <div class=grow><div class=nxtitle>{{ sh.title }}</div><div class="ty-body sm">{{ sh.place }}</div></div></a>
 <form method=post action=/practices>{{csrf_field()}}<input type=hidden name=pid value={{nextp.id}}>{{ rsvp_base('ps' ~ nextp.id) }}
@@ -5812,7 +5807,7 @@ document.getElementById('trialDialog').addEventListener('click',function(e){if(e
 {% if p.coach_note %}<div class=nxnote>{{ p.coach_note }} · {{ p.coach_note_by }} · {{ fmt_stamp(p.coach_note_at) }}</div>{% endif %}</a>
 {% if not p.cancelled %}<form method=post action=/practices class=pills>{{csrf_field()}}<input type=hidden name=pid value={{p.id}}>{{ rsvp_base('p' ~ p.id) }}
 {{ rsvp_btn('Going', x.mine == 1, 'going') }}
-{{ rsvp_btn('Not going', x.mine == 0, 'notgoing') }}</form>
+{{ rsvp_btn('Pass', x.mine == 0, 'notgoing') }}</form>
 {% endif %}</div></div>{% endfor %}
 </div>
 {% endif %}
@@ -8078,7 +8073,7 @@ T["practices"] = """<p class="ty-body sm" style="margin-top:0">Tue · Marina HS 
 {% if p.coach_note %}<div class=nxnote>{{ p.coach_note }} · {{ p.coach_note_by }} · {{ fmt_stamp(p.coach_note_at) }}</div>{% endif %}</a>
 {% if not p.cancelled %}<form method=post action=/practices class=pills>{{csrf_field()}}<input type=hidden name=pid value={{p.id}}>{{ rsvp_base('p' ~ p.id) }}
 {{ rsvp_btn('Going', x.mine == 1, 'going') }}
-{{ rsvp_btn('Not going', x.mine == 0, 'notgoing') }}</form>
+{{ rsvp_btn('Pass', x.mine == 0, 'notgoing') }}</form>
 {% endif %}</div>{% endfor %}
 """ + _PRACTICE_JS
 
@@ -8231,7 +8226,7 @@ T["practice"] = """{% set p = x.p %}
 {% set wx = practice_weather(p) %}{% if wx %}<div class=pracewx>{{ rg_callout_card(wx.title, wx.body, tone='graphite', extra=wx.status) }}</div>{% endif %}
 {% if not p.cancelled %}<form method=post action="/practices/{{ p.id }}" class="pills p5rsvp">{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page>{{ rsvp_base('p' ~ p.id) }}
 {{ rsvp_btn('Going', x.mine == 1, 'going') }}
-{{ rsvp_btn('Not going', x.mine == 0, 'notgoing') }}</form>{% endif %}
+{{ rsvp_btn('Pass', x.mine == 0, 'notgoing') }}</form>{% endif %}
 <div class="rg-tiles3{% if p.cancelled %} is-cancelled{% endif %}">{{ rg_metric('%02d'|format(x.going|length), 'Going', 'graphite' if p.cancelled else 'lime') }}{{ rg_metric('%02d'|format(x.coaches|length), 'Coaches', 'graphite' if p.cancelled else 'carbon') }}{{ rg_metric('%02d'|format(x.checked|length), 'Checked in', 'graphite' if p.cancelled else 'carbon') }}</div>
 {% if not p.cancelled %}{{ r2_practice_actions('/chat?c=practice:' ~ p.id ~ ('&peek=1' if x.mine != 1 else ''), 'Practice chat', practice_chat_unread(p.id)) }}{% endif %}
 {% set check_href = '/admin?date=' ~ p.date ~ '&ev=p-' ~ p.id ~ '&from=practice' %}
@@ -9068,7 +9063,7 @@ nav.tabs.ds-sample{position:static;left:auto;right:auto;bottom:auto;margin:0 aut
 <p class="ty-muted ty-sm sm">Marina High School</p>
 <div class=pills>
 {{ rsvp_btn('Going', true, 'going') }}
-{{ rsvp_btn('Not going', false, 'notgoing') }}
+{{ rsvp_btn('Pass', false, 'notgoing') }}
 </div>
 </div>
 <p class="ty-muted ty-sm sm">Disabled</p>

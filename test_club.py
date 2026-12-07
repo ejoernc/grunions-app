@@ -315,7 +315,7 @@ def test_schedule_is_not_the_old_home_and_profile_sheets_open():
         empty = member.get("/practices?home=empty").get_data(as_text=True)
         assert "Nothing coming up." in empty and "YOUR DRIVE" not in empty and ("Add to the schedule" in empty or "Suggest an event" in empty)
         banner = member.get("/practices?home=uncleared").get_data(as_text=True)
-        assert "NOT CLEARED" in banner and "Add USAWP number" in banner
+        assert '<div class="rg-notice brand" role=status>' in banner and "Add your USAWP number to go to practice." in banner and 'href="/profile#membership"' in banner
         later = member.get("/practices?home=later").get_data(as_text=True)
         assert "Need a ride?" in later and "YOUR DRIVE" not in later
         # Nov 13: the Schedule-home ride sheets post to the real rides endpoint (no mock pickup area).
@@ -952,7 +952,7 @@ def test_not_going_sticks_and_an_opened_practice_chat_stays_mine():
         assert A.db().execute("SELECT 1 FROM chat_follows WHERE practice_id=?", (first,)).fetchone() is None
     member.post("/practices/%d" % first, data={"csrf": csrf(member, "/practices/%d" % first), "pid": first, "action": "notgoing", "back": "page"})
     page = member.get("/practices/%d" % first).get_data(as_text=True)
-    not_going = page.split(">Not going</button>", 1)[0].rsplit("<button", 1)[-1]
+    not_going = page.split(">Pass</button>", 1)[0].rsplit("<button", 1)[-1]
     assert 'class="btn btn-primary"' in not_going and 'value="clear"' in not_going
     assert 'value="going"' in page.split(">Going</button>", 1)[0].rsplit("<button", 1)[-1]
     with A.app.app_context():

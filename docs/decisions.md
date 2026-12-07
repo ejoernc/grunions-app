@@ -44,13 +44,6 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 - **Raised:** 2026-12-06 by Claude
 
 <!-- Template:
-### Q-006 · Schedule list: empty Past and All
-- **Context:** Figma A3 has an empty state only for Upcoming ("Nothing coming up."). The code needs one for Past and All too.
-- **Options:** A) "Nothing yet." + "Practices and events show up here once they’re over." (Past) / "Practices and events show up here." (All). B) Hide the empty state and show only the segmented control.
-- **Recommendation:** A, because it is the same Empty state component and says what is missing. Built as A for now.
-- **Blocks:** nothing; the wording can change in place.
-- **Raised:** 2026-12-07 by Claude
-
 ### Q-001 · Short question
 - **Context:** feature / screen, and what's unclear
 - **Options:** A) … B) … C) …
@@ -170,6 +163,12 @@ Admin lite doesn't touch pricing or settle charges (Eli, Dec 6). Pricing setup (
 
 ### D-026 · Insurance "No number yet" is the club's free trial (Dec 6, 2026)
 The "No number yet" choice at the first Going's insurance step is the club's **Free trial plan**, not a separate free week. It shows only when a Free trial plan covering that sport is on and set to "Offer it at the insurance step". A Free trial's length can be days, sessions, or **Insurance**: it then matches the sport's governing-body trial, which is set on the sport (USA Water Polo trial: 2 weeks, editable). Copy says "2-week free trial", never "free week". Today's `offer_code = usawp_trial` and `length_days = 14` carry over as Insurance length. (Eli, Dec 6)
+
+### D-035 · Event page answer says Pass (Dec 7, 2026)
+Eli: "It should say pass". The event page's answer buttons are **Going · Pass**, the same as the Event card's RSVP bar (D-019). Pass saves the same answer Not going did (`rsvps.going = 0`); screen readers hear "Pass, not going". Lineup keeps Interested · Going.
+
+### D-034 · Schedule list empty Past and All (Dec 7, 2026)
+Eli: "Keep the empty message". Past and All use the Empty state too: "Nothing yet." + "Practices and events show up here once they’re over." (Past) / "Practices and events show up here." (All). Upcoming keeps Figma's "Nothing coming up."
 
 ### D-033 · Library tokens in the code (Dec 6, 2026)
 Eli approved adding the library's remaining colors to `regulars/foundation.css` (light neutrals, steel, void, water, deep and lift text shades, olive). `docs/tokens.json` is the export; `scripts/build_tokens.py` writes a generated block at the end of foundation.css with the library's names (surface/raised → `--surface-raised`), dark in `:root`, light in `[data-theme="light"]`, type and layout stepping up at 600 / 840 / 1200. Alpha washes are `color-mix()` of existing colors, no new values. Old names stay and keep working; new code uses the library names. Exception: `--nav-clear` keeps the code's calculation (~90px) until the nav rebuild measures it (library says 120).

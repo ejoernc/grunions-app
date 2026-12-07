@@ -1190,7 +1190,7 @@ button.rg-secact{border:0;background:transparent;padding:0;cursor:pointer;color:
 .rg-divider{display:flex;align-items:center;gap:12px;margin:16px 0;color:var(--smoke);font:600 12px/1 var(--font-sans)}
 .rg-divider::before,.rg-divider::after{content:"";flex:1;height:1px;background:var(--graphite)}
 /* Callout (library 13:2): Neutral on surface/raised, Brand = solid lime */
-.rg-notice{display:flex;align-items:flex-start;gap:var(--gap-item);box-sizing:border-box;margin:0 0 16px;padding:var(--inset-default);border-radius:var(--radius-lg);background:var(--surface-raised);color:var(--text-primary)}
+.rg-notice{display:flex;align-items:flex-start;gap:var(--gap-item);box-sizing:border-box;letter-spacing:0;margin:0 0 16px;padding:var(--inset-default);border-radius:var(--radius-lg);background:var(--surface-raised);color:var(--text-primary)}
 .rg-notice>.rg-ic{width:var(--size-icon-md);height:var(--size-icon-md);margin:2px 0 0;color:var(--icon-primary)}
 .rg-notice .rg-txt{display:flex;flex:1 1 0;flex-direction:column;gap:var(--gap-hairline);min-width:0}
 .rg-notice b{font:var(--style-body-strong);white-space:normal;overflow:visible}
