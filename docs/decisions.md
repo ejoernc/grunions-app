@@ -44,6 +44,13 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 - **Raised:** 2026-12-06 by Claude
 
 <!-- Template:
+### Q-006 · Schedule list: empty Past and All
+- **Context:** Figma A3 has an empty state only for Upcoming ("Nothing coming up."). The code needs one for Past and All too.
+- **Options:** A) "Nothing yet." + "Practices and events show up here once they’re over." (Past) / "Practices and events show up here." (All). B) Hide the empty state and show only the segmented control.
+- **Recommendation:** A, because it is the same Empty state component and says what is missing. Built as A for now.
+- **Blocks:** nothing; the wording can change in place.
+- **Raised:** 2026-12-07 by Claude
+
 ### Q-001 · Short question
 - **Context:** feature / screen, and what's unclear
 - **Options:** A) … B) … C) …

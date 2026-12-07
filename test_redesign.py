@@ -62,7 +62,7 @@ def test_schedule_list_shows_socials_with_their_practice():
            VALUES(?,?,?,?,?,?,?,?,?,?)""", (day, "19:00", "20:30", "Test Pool", "Water Polo", "List practice", "Coffee", "Test Cafe", "21:00", "after"))
     page = member.get("/practices?view=list").get_data(as_text=True)
     i = page.index("List practice"); j = page.index("Test Cafe")
-    assert j > i and "AFTER PRACTICE" in page and "rg-someta" in page
+    assert j > i and "AFTER PRACTICE" in page and 'class="rg-social cond"' in page
     assert "Test Cafe" not in member.get("/practices?view=list&when=past").get_data(as_text=True)
 
 

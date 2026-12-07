@@ -299,11 +299,15 @@ def test_schedule_is_not_the_old_home_and_profile_sheets_open():
     with A.app.app_context():
         d = A.db()
         ago = (A.today_pt() - __import__("datetime").timedelta(days=4)).isoformat()
-        d.execute("INSERT INTO practices(date, start, end, location, sport, title) VALUES(?,?,?,?,?,?)",
-                  (ago, "19:00", "20:30", "Went Pool", "Water Polo", "Went practice"))
+        pid = d.execute("INSERT INTO practices(date, start, end, location, sport, title) VALUES(?,?,?,?,?,?)",
+                        (ago, "19:00", "20:30", "Went Pool", "Water Polo", "Went practice")).lastrowid
         d.commit()
     past = member.get("/practices?view=list&when=past").get_data(as_text=True)
-    assert ">WENT<" in past and "Went practice" in past
+    assert "Went practice" in past and "<span class=rg-ercount>" not in past  # Event row: the count hides when nobody answered
+    with A.app.app_context():
+        d = A.db(); d.execute("INSERT INTO rsvps(practice_id, member_id, going) SELECT ?, id, 1 FROM members LIMIT 1", (pid,)); d.commit()
+    past = member.get("/practices?view=list&when=past").get_data(as_text=True)
+    assert "<b>1</b><small>Went</small>" in past  # Went on past rows (Caps style uppercases it)
     os.environ["IS_PULL_REQUEST"] = "true"
     try:
         empty = member.get("/practices?home=empty").get_data(as_text=True)

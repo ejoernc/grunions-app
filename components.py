@@ -97,7 +97,7 @@ def section_count(title, count=None, action_label="", action_href="", action_att
 
 
 def seg(items, current):
-    """2.0 / Segmented control. items = [(key, label, href)]; selected is paper."""
+    """Segmented control (library 30:1081). items = [(key, label, href)]. 40 high, segments share the width, selected is lime."""
     return Markup('<nav class=rg-seg data-seg aria-label=View>%s</nav>' % "".join(
         '<a href="%s"%s>%s</a>' % (_e(h), ' class=on aria-current=page' if k == current else "", _e(l)) for k, l, h in items))
 
@@ -156,13 +156,21 @@ def event_line(href, title, sub="", tone="sun", badge="", cta=""):
 
 
 def event_row(href, sport, title, meta="", count=None, count_label="GOING", tone="sun", chip_label=""):
-    """2.0 / Event row (02 D, 350:741). Sport caps, two-line display title, meta, big count + chevron."""
-    cnt = ('<span class=rg-ercount><i aria-hidden=true>›</i><b>%s</b><small>%s</small></span>' % (_e(count), _e(count_label))) if count is not None \
-        else '<span class=rg-ercount><i aria-hidden=true>›</i></span>'
+    """Event row (library 30:58). One session in a day group or list: sport caps, one-line Heading/S title, meta,
+    the count (Going upcoming / Went past) and a chevron. The count hides when nobody has answered.
+    Cancelled is tone graphite with secondary text."""
+    n = str(count).strip() if count is not None else ""
+    cnt = ('<span class=rg-ercount><b>%s</b><small>%s</small></span>' % (_e(n), _e(count_label))) if n not in ("", "0") else ""
     top = '<span class=rg-ek>%s</span>%s' % (_e(sport), str(chip(chip_label, "neutral")) if chip_label else "")
-    inner = '<span class=rg-txt>%s<b class=rg-ertitle>%s</b>%s</span>%s' % (
-        '<span class=rg-ertop>%s</span>' % top, _e(title), ('<small>%s</small>' % _e(meta)) if meta else "", cnt)
+    inner = '<span class=rg-erinfo><span class=rg-ertop>%s</span><b class=rg-ertitle>%s</b>%s</span>%s%s' % (
+        top, _e(title), ('<small>%s</small>' % _e(meta)) if meta else "", cnt, icon("chevron_right") if href else "")
     return _tag(href, "rg-erow tone-%s" % _tone(tone, "sun"), inner)
+
+
+def date_tile(weekday, day, tone="sun"):
+    """Date tile (library 30:561). 48 square, radius md, the event type's tone with ink text (graphite when
+    cancelled). Weekday caps over the day numeral; never wraps."""
+    return Markup('<span class="rg-datetile tone-%s"><b>%s</b><span>%s</span></span>' % (_tone(tone, "sun"), _e(weekday), _e(day)))
 
 
 _CHECK = '<svg width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4.5 10.5L8.25 14.25L15.5 6.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
@@ -244,7 +252,7 @@ def _social_title(title):
 
 
 def social_card(card, csrf_html, back="home", clock_label="", expanded=False):
-    """2.0 / Social card (02 H, 2072:3771). Condensed until you join (slim row: icon · when · place · going · Join);
+    """Social card (library 30:261). Tone mango (event_tone("social")). Condensed until you join (one row: icon · when · place · going · Join);
     joining expands it (who's there, Joined, Directions). Condensed cards attach right above/below their practice."""
     when = "BEFORE PRACTICE" if card.get("when") == "before" else "AFTER PRACTICE"
     title = _social_title(card.get("title"))
@@ -255,11 +263,10 @@ def social_card(card, csrf_html, back="home", clock_label="", expanded=False):
     if not card.get("joined") and not expanded:
         n = len(card.get("people") or [])
         kicker = when + ((" · " + clock_label.upper()) if clock_label else "")
-        # Condensed (Nov 13 redesign): the kicker gets the full width, the title wraps instead of truncating,
-        # and "N going" + Join share their own row, so nothing collides at 320px.
+        # Condensed (library 30:261): one row — icon · when / title / N going · Join. Kicker and title truncate.
         return Markup('<div class="rg-social cond" data-social="%d-%d" data-when="%s"><span class=rg-socicon aria-hidden=true>%s</span>'
-                      '<span class=rg-txt><span class=rg-sk>%s</span><b>%s</b>'
-                      '<span class=rg-someta><small>%d going</small>%s<button class=rg-outline name=action value=social_join>Join</button></form></span></span></div>'
+                      '<span class=rg-txt><span class=rg-sk>%s</span><b>%s</b><small>%d going</small></span>'
+                      '%s<button class=rg-outline name=action value=social_join>Join</button></form></div>'
                       % (pid, int(card.get("slot") or 1), _e(card.get("when")), _social_icon(title), _e(kicker), _e(title + (" · " + place if place else "")), n, form))
     live = card.get("live")
     kicker = when + (" · HAPPENING NOW" if live else ((" · " + clock_label.upper()) if clock_label else ""))
@@ -468,11 +475,12 @@ def info(kicker, body, href="", attrs=""):
     return Markup('<div class=rg-info><span>%s</span><b>%s</b></div>' % (_e(kicker), _e(body)))
 
 
-def empty(title, body="", cta="", href="", big="00"):
-    """2.0 / Empty state."""
-    btn = ('<a class="btn btn-primary" href="%s">%s</a>' % (_e(href), _e(cta))) if cta else ""
-    return Markup('<div class=rg-empty><b class=rg-big>%s</b><h2>%s</h2>%s%s</div>' % (
-        _e(big), _e(title), ('<p>%s</p>' % _e(body)) if body else "", btn))
+def empty(title, body="", cta="", href="", icon_name="calendar"):
+    """Empty state (library 30:1106). Icon bubble, Heading/S title, Small body, centered; the next step is a
+    Button/Compact below. Says what is missing and what to do next. Never blames the user."""
+    btn = ('<a class="rg-btn primary compact" href="%s"><span>%s</span></a>' % (_e(href), _e(cta))) if cta else ""
+    return Markup('<div class=rg-empty><span class=rg-emptyicon>%s</span><h2>%s</h2>%s%s</div>' % (
+        icon(icon_name, "lg"), _e(title), ('<p>%s</p>' % _e(body)) if body else "", btn))
 
 
 def checklist(title, steps, done_label=""):
@@ -821,7 +829,7 @@ def drive_card(minutes, note="", leave="", kicker="ESTIMATED DRIVE TO PRACTICE",
 
 def jinja_globals():
     return dict(rg_icon=icon, rg_chip=chip, rg_head=head, rg_section=section, rg_seg=seg, rg_seg_choice=seg_choice, rg_map_unavailable=map_unavailable, rg_month=month_divider, rg_callout_card=callout_card, rg_usawp_card=usawp_card, rg_ride_row=ride_row, rg_ride_pick=ride_pick, rg_week_grid=week_grid, rg_filters=filters, rg_day=day, rg_label=label,
-                rg_event=event_line, rg_event_line=event_line, rg_event_row=event_row, rg_event_card=event_card, rg_row=row, rg_callout=callout, rg_metric=metric,
+                rg_event=event_line, rg_event_line=event_line, rg_event_row=event_row, rg_date_tile=date_tile, rg_event_card=event_card, rg_row=row, rg_callout=callout, rg_metric=metric,
                 rg_info=info, rg_empty=empty, rg_manage_tile=manage_tile, rg_social_card=social_card, rg_practice_actions=practice_actions, rg_search=search_field, rg_stat=stat_card, rg_chart_switch=chart_switch, rg_top_bar=top_bar, rg_qr_card=qr_card, rg_sheet_head=sheet_head, rg_page_title=page_title, rg_button=button, rg_settings_row=settings_row, rg_hub=hub_tile, rg_stack_tile=stack_tile, rg_counts=count_chips, rg_event_cancelled=event_cancelled, rg_checklist=checklist, rg_checkin_hero=checkin_hero, rg_checkin_row=checkin_row, rg_plus=plus_button, rg_event_hero=event_hero, rg_back=back_button, rg_toggle=toggle, rg_choice=choice, rg_section_count=section_count, rg_status_toggle=status_toggle, rg_choice_chips=choice_chips, rg_code=code_block, rg_steps=steps, rg_block_row=block_row, rg_auth_head=auth_head, rg_brand=brand_mark, rg_notice=notice, rg_divider=divider, rg_dob=dob_field, rg_membership_sex=membership_sex, rg_info_block=info_block, rg_person=person_row, rg_group_card=group_card, rg_detail_group=detail_group, rg_doc_card=doc_card, rg_notif=notif_preview, rg_person_status=person_status, rg_status_list=status_list, rg_pass=pass_card, rg_kv=kv_rows, rg_progress=progress_card, rg_drive=drive_card, rg_color_dots=color_dots, rg_poll=poll_card, rg_poll_bar=poll_bar, event_tone=event_tone, row_color=row_color, EVENT_COLORS=EVENT_COLORS)
 
 

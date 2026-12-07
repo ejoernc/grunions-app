@@ -6949,7 +6949,13 @@ def schedule_rows(d, when):
     else:
         ps = list(d.execute("SELECT * FROM practices WHERE " + upcoming_where() + " ORDER BY date, start LIMIT 24", upcoming_bounds()).fetchall())
         ps.sort(key=lambda p: (effective_sort_date(p), p["start"] or "", p["id"]))
-    return [practice_bundle(d, p) for p in ps]
+    rows = []
+    for p in ps:
+        row = practice_bundle(d, p)
+        k = ((p["activity_type"] if "activity_type" in p.keys() else "") or "practice").lower()
+        row["kind"] = k if k in ("practice", "scrimmage", "game") else "practice"
+        rows.append(row)
+    return rows
 app.jinja_env.globals.update(weekday_name=weekday_name, practice_duration=practice_duration)
 def practice_bundle(d, p):
     """RSVP lists, check-ins, and assigned coaches for one practice page or card."""

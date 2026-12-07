@@ -23,8 +23,19 @@ def render(paths):
     tok = re.search(r'(?:name=csrf value=|const CSRF=)"([^"]+)"', c.get("/join").get_data(as_text=True)).group(1)
     c.post("/join", data=dict(birth_date="1990-03-04", csrf=tok, first="Cleo", last="Kim", email="cleo@example.com", phone="1"))
     con = sqlite3.connect(A.DB); t = A.today_pt(); nxt = (t.replace(day=1) + dt.timedelta(days=32)).replace(day=1)
-    for d, title in [(t + dt.timedelta(days=1), "Tuesday practice"), (t + dt.timedelta(days=3), "Open scrimmage"), (nxt + dt.timedelta(days=1), "Next month practice")]:
-        con.execute("INSERT INTO practices(date,start,end,location,sport,title) VALUES(?,?,?,?,?,?)", (d.isoformat(), "19:00", "20:30", "Westminster HS", "Water Polo", title))
+    # Mirrors the Figma A3 list: practice (12 going), scrimmage (18 going), cancelled, next month (nobody yet).
+    people = [con.execute("INSERT INTO members(first,last,email) VALUES(?,?,?)", ("P%d" % i, "Test", "p%d@example.com" % i)).lastrowid for i in range(18)]
+    for d, title, kind, place, cancelled, n in [
+            (t + dt.timedelta(days=1), "Tuesday practice", "practice", "Westminster HS", 0, 12),
+            (t + dt.timedelta(days=3), "Open scrimmage", "scrimmage", "Marina HS", 0, 18),
+            (t + dt.timedelta(days=5), "Saturday swim", "practice", "Marina HS", 1, 0),
+            (nxt + dt.timedelta(days=1), "Tuesday practice", "practice", "Westminster HS", 0, 0)]:
+        pid = con.execute("INSERT INTO practices(date,start,end,location,sport,title,activity_type,cancelled) VALUES(?,?,?,?,?,?,?,?)",
+                          (d.isoformat(), "19:00", "20:30", place, "Water Polo", title, kind, cancelled)).lastrowid
+        if title == "Tuesday practice" and n:
+            con.execute("UPDATE practices SET social_when='after', social_kind='Dinner,Drinks', social_place='The Harp', social_time='20:45' WHERE id=?", (pid,))
+        for mid in people[:n]:
+            con.execute("INSERT INTO rsvps(practice_id,member_id,going) VALUES(?,?,1)", (pid, mid))
     con.commit(); con.close()
     OUT.mkdir(exist_ok=True)
     (OUT / "static").unlink(missing_ok=True); (OUT / "static").symlink_to(ROOT / "static")
