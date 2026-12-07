@@ -168,7 +168,7 @@ The "No number yet" choice at the first Going's insurance step is the club's **F
 Eli: "Where is hi name? Title", "Color is off?" (on the ghost "No map."), and "Is there a way to add the months divider line with the month and year like DEC 2026".
 - "Hi, Cleo." is the page title at the top of the Schedule home (Top bar Large, membership eyebrow), over the map; the map legend sits under it; the week drawer starts at "This week" (Week drawer › Show greeting off).
 - Map unavailable: no ghost display text (it failed contrast). Pin icon bubble, readable line, sub line, See the schedule.
-- Month divider (library): caps "DEC 2026" + hairline. Every date-ordered list starts each month with one, the first group included; past lists count backward.
+- Month divider (library): caps "DEC 2026" + hairline. Every date-ordered list starts each month with one, the first group included; past lists count backward. Eli (Lineup): "We should have dividers with years": lists are sorted by date and the year is always in the divider, so a list that crosses into next year reads DEC 2026 → APR 2027 → JUN 2027. Pinned stays above the dated list.
 
 ### D-029 · People filters (Dec 6, 2026)
 Eli: "Can we rethink the filters too? Cause I want to be able to filter if they have a membership or not too and the potential membership types." Then: "adjust the filters based on role."
