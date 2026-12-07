@@ -58,6 +58,12 @@ def render(paths, admin=False, going=False):
             VALUES(?,?,?,?,?,?,?,?,?,?,?,'published',1)""", (etype.lower(), title, day_, day_, city, venue, start, etype, sport, intent, featured)).lastrowid
         for i, mid in enumerate(people[:going_n + int_n]):
             con.execute("INSERT INTO lineup_rsvps(event_id,member_id,going,state) VALUES(?,?,?,?)", (eid, mid, int(i < going_n), "going" if i < going_n else "interested"))
+    # Official event page (Figma 81:1610): registration + volunteer shifts on the Championships.
+    con.execute("""UPDATE lineup_events SET end_time='17:00', cost='$40', capacity=24, reg_deadline=?, link='https://example.com/register'
+        WHERE title='Southwest Zone Championships'""", ((t + dt.timedelta(days=27)).isoformat(),))
+    champ = con.execute("SELECT id FROM lineup_events WHERE title='Southwest Zone Championships'").fetchone()[0]
+    for st, en, ttl, cap in [("08:00", "11:00", "Timing table", 4), ("11:00", "14:00", "Hospitality", 3)]:
+        con.execute("INSERT INTO lineup_shifts(event_id,start,end,title,capacity) VALUES(?,?,?,?,?)", (champ, st, en, ttl, cap))
     if admin:  # --admin: Cleo is a club admin (coach and admin tools)
         con.execute("UPDATE members SET is_admin=1 WHERE id=?", (cleo,))
     if going:  # --going: Cleo said Going to the first practice

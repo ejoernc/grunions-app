@@ -1106,9 +1106,6 @@ button.memrowbtn .rg-txt{flex:1;min-width:0}
 .rg-choice.add .rg-txt b{color:var(--lime)}
 .rg-orlabel{margin:8px 0 6px;color:var(--smoke);font:700 11px/1 var(--font-sans);letter-spacing:.08em}
 /* Info block (M5.4) */
-.rg-infoblock{display:grid;gap:4px;padding:16px 20px;border-radius:24px;background:var(--carbon);margin:0 0 8px}
-.rg-infoblock b{font:700 16px/1.25 var(--font-sans);color:var(--paper)}
-.rg-infoblock small{font:600 13px/1.3 var(--font-sans);color:var(--smoke)}
 /* Sport page (M5.1) */
 .rg-sport{display:grid;gap:8px;padding-bottom:calc(var(--nav-clear, 96px) + 24px)}
 .rg-sport .rg-toggle{margin:0}
@@ -2272,3 +2269,28 @@ body.lineuppage header.homehead .displayhead h1::after{content:none}
 .rg-filters .rg-chipf button::after,.rg-filters .rg-chipf a::after{content:"";position:absolute;inset:-12px -6px}
 .rg-chipf .rg-ic{width:var(--size-icon-sm);height:var(--size-icon-sm);margin:0}
 .rg-shbody .rg-choices{display:flex;flex-direction:column;gap:8px}
+/* Info block (library 50:1551) */
+.rg-infoblock{display:flex;align-items:flex-start;gap:var(--gap-item);color:var(--text-primary);text-decoration:none}
+.rg-infoblock>.rg-ic{flex:none;width:var(--size-icon-md);height:var(--size-icon-md);color:var(--icon-primary)}
+.rg-ibtxt{display:flex;flex:1 1 0;flex-direction:column;gap:var(--gap-hairline);min-width:0}
+.rg-ibtxt span{overflow:hidden;color:var(--text-secondary);font:var(--style-caps);letter-spacing:var(--style-caps-tracking);text-transform:var(--style-caps-case);white-space:nowrap;text-overflow:ellipsis}
+.rg-ibtxt b{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;font:var(--style-body-strong)}
+.rg-metric.tone-surface b small{margin-left:var(--gap-hairline);color:var(--text-secondary);font:var(--style-body);line-height:1;letter-spacing:0}
+.rg-attbtn{display:flex;align-self:flex-start;justify-content:flex-start;width:auto;height:auto;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;box-shadow:none}
+/* Lineup event page (Figma A4 81:1609–1612): content gap 24, sections gap 12, info blocks gap 12 */
+body.practicepage main:has(.lnevent){padding:0 16px calc(var(--nav-clear) + 32px + env(safe-area-inset-bottom))}
+.lnevent{display:flex;flex-direction:column;gap:24px;padding-top:4px}
+.lnevent>*,.lnevent .rg-sec,.lnevent .rg-ecard,.lnevent .rg-notice{margin:0}
+.lnsec,.lnanswer{display:flex;flex-direction:column;gap:12px;margin:0}
+.lnanswer{gap:24px}
+.lnevent .rg-choices,.lninfo,.lnlist{display:flex;flex-direction:column;gap:12px}
+.lnevent .rg-choices{gap:12px}.lnevent .rg-choice{margin:0}
+.lnlist{gap:8px}
+.lnevent .rg-btn.rg-wide{width:100%}
+.lndesc .clamp{color:var(--text-primary);font:var(--style-body);white-space:pre-line}
+.lnnote{margin:0;color:var(--text-secondary);font:var(--style-small)}
+.rg-shtitles small{overflow:hidden;color:var(--text-secondary);font:var(--style-small);white-space:nowrap;text-overflow:ellipsis}
+.lnwho{display:flex;flex-direction:column}
+.lnwho .rg-person{padding:var(--inset-compact) var(--inset-default);border-radius:var(--radius-lg);background:var(--surface-raised)}
+.rg-shell:has(.lnwhoseg input[value=i]:checked) .lnwho.wg,.rg-shell:has(.lnwhoseg input[value=g]:checked) .lnwho.wi{display:none}
+.lnwhoseg{margin:0}

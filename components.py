@@ -201,17 +201,22 @@ def attendance(people=(), going_n=0, tone="sun", label="going", interested=(), i
     return Markup('<span class="rg-attend tone-%s">%s</span>' % (_tone(tone, "sun"), out))
 
 
-def rsvp_bar_lineup(eid, mine, csrf_html, base_html="", back="/lineup"):
+def rsvp_bar_lineup(eid, mine, csrf_html, base_html="", back="/lineup", page=False, full=False):
     """RSVP bar · Lineup (library 28:610): Interested (hand, dashed until chosen) · Going. Interested stays
-    highlighted and tapping it again clears it; Going replaces the bar with "You're going"."""
-    if mine in ("going", "waitlist"):
+    highlighted and tapping it again clears it; Going replaces the bar with "You're going". On the event page
+    (page=True) Going stays a pill too, highlighted, so tapping it again deselects it. Going reads "Waitlist"
+    when the event is full (or you're on it)."""
+    if mine in ("going", "waitlist") and not page:
         return Markup('<span class=rg-rsvpdone>%s<span>%s</span></span>' % (icon("check", "sm"), "You’re going" if mine == "going" else "You’re on the waitlist"))
     picked = mine == "interested"
-    return Markup('<form method=post action="/lineup" class=rg-rsvp>%s%s<input type=hidden name=event_id value="%d"><input type=hidden name=back value="%s">'
+    gon = mine in ("going", "waitlist")
+    glabel = "Waitlist" if (mine == "waitlist" or (full and not gon)) else "Going"
+    return Markup('<form method=post action="%s" class=rg-rsvp>%s%s<input type=hidden name=event_id value="%d"><input type=hidden name=back value="%s">'
                   '<button class="rg-rsvpopt dashed%s" name=action value="%s" aria-pressed="%s">%s<span>Interested</span></button>'
-                  '<button class=rg-rsvpopt name=action value=going>%s<span>Going</span></button></form>' % (
-                      csrf_html, base_html, int(eid), _e(back), " on" if picked else "", "clear" if picked else "interested",
-                      "true" if picked else "false", icon("hand", "sm"), icon("check", "sm")))
+                  '<button class="rg-rsvpopt%s" name=action value="%s" aria-pressed="%s">%s<span>%s</span></button></form>' % (
+                      ("/lineup/%d" % int(eid)) if page else "/lineup", csrf_html, base_html, int(eid), _e(back), " on" if picked else "", "clear" if picked else "interested",
+                      "true" if picked else "false", icon("hand", "sm"), " on" if gon else "", "clear" if gon else "going",
+                      "true" if gon else "false", icon("check", "sm"), glabel))
 
 
 def rsvp_bar(pid, mine, csrf_html, base_html="", back="home"):
@@ -228,7 +233,7 @@ def rsvp_bar(pid, mine, csrf_html, base_html="", back="home"):
 
 
 def event_card(href, sport, title, clock, meridiem="", duration="", venue="", people=(), going_n=0, going=False,
-               tone="sun", chip_label="", went=False, rsvp="", interested=(), interested_n=0):
+               tone="sun", chip_label="", went=False, rsvp="", interested=(), interested_n=0, who_dialog=""):
     """Event card · Scheduled, Banner=Tone (library 28:623). Sport chip + ↗, Title, Display/S time, venue,
     attendance, then the RSVP bar (rsvp markup) or the answer: You're going / You went / chip_label
     (e.g. Event passed). href makes the whole card open the event; no href = on the event page (no ↗).
@@ -243,6 +248,8 @@ def event_card(href, sport, title, clock, meridiem="", duration="", venue="", pe
     else:
         answer = str(rsvp or "")
     who = str(attendance(people, going_n, t, "went" if went else "going", interested, interested_n)) if (going_n or interested_n) else ""
+    if who and who_dialog:  # Attendance tap → Who's going sheet (library Attendance)
+        who = '<button type=button class=rg-attbtn data-open-dialog="%s" aria-label="Who’s going">%s</button>' % (_e(who_dialog), who)
     resp = ('<span class=rg-ecresp>%s%s</span>' % (who, answer)) if (who or answer) else ""
     inner = ('<span class=rg-ectop><span class=rg-ecsport>%s</span>%s</span>'
              '<span class=rg-ecinfo><b class=rg-ectitle>%s</b><span class=rg-ecwhen><b>%s</b>%s</span>%s</span>%s') % (
@@ -356,13 +363,13 @@ def avatar(initials, size="xs", photo=""):
 _CLOSE_SHEET = "var d=this.closest('dialog'); if(window.grunionsCloseSheet) grunionsCloseSheet(d); else d.close()"
 
 
-def sheet(dialog_id, title, body, footer="", eyebrow="", form_action="", hidden="", method="post"):
+def sheet(dialog_id, title, body, footer="", eyebrow="", form_action="", hidden="", method="post", sub=""):
     """Sheet (library 13:284): the shell for sheets — _Handle · _Header (caps eyebrow, Heading/M title that wraps,
     Close) · Body · _Footer. Compact = bottom sheet (top radius xl). body/footer/hidden are safe HTML.
     With form_action the whole shell is one form, so the footer's Primary submits it."""
-    head = ('<div class=rg-shhandle aria-hidden=true></div><div class=rg-shhead><div class=rg-shtitles>%s<h2>%s</h2></div>'
+    head = ('<div class=rg-shhandle aria-hidden=true></div><div class=rg-shhead><div class=rg-shtitles>%s<h2>%s</h2>%s</div>'
             '<button type=button class=rg-shclose aria-label="Close" onclick="%s">%s</button></div>') % (
-        ('<p>%s</p>' % _e(eyebrow)) if eyebrow else "", _e(title), _CLOSE_SHEET, icon("close"))
+        ('<p>%s</p>' % _e(eyebrow)) if eyebrow else "", _e(title), ('<small>%s</small>' % _e(sub)) if sub else "", _CLOSE_SHEET, icon("close"))
     inner = '%s<div class=rg-shbody>%s</div>%s' % (head, body, ('<div class=rg-shfoot>%s</div>' % footer) if footer else "")
     # Focus goes to a field that asks for it (Body / Field); otherwise to the sheet itself, never to Close.
     focus = "" if "autofocus" in str(body) else " tabindex=-1 autofocus"
@@ -557,11 +564,11 @@ def week_grid(blocks, label="Your week"):
                   % (_e(label), cols, hours, marks))
 
 
-def metric(value, label, tone="carbon", href="", on=False):
+def metric(value, label, tone="carbon", href="", on=False, unit=""):
     """2.0 / Metric. With href it's a filter tile (Figma 62 S1 2×2): the picked one gets a ring.
     tone="surface" is the library Metric (13:388): surface tile, caps label over the reading."""
-    if tone == "surface":
-        return Markup('<div class="rg-metric tone-surface"><b>%s</b><span>%s</span></div>' % (_e(value), _e(label)))
+    if tone == "surface":  # unit: small reading on the baseline ("/ 24")
+        return Markup('<div class="rg-metric tone-surface"><b>%s%s</b><span>%s</span></div>' % (_e(value), ('<small>%s</small>' % _e(unit)) if unit else "", _e(label)))
     inner = '<b>%s</b><span>%s</span>' % (_e(value), _e(label))
     if href:
         return Markup('<a class="rg-metric tone-%s%s" href="%s"%s>%s</a>' % (_tone(tone, "carbon"), " on" if on else "", _e(href), ' aria-current=true' if on else "", inner))
@@ -731,9 +738,13 @@ def choice(name, value, title, sub="", checked=False, type="radio", attrs=""):
         _e(title), ('<small>%s</small>' % _e(sub)) if sub else ""))
 
 
-def info_block(kicker, title, sub=""):
-    """2.0 / Info block (Figma M5.4): caps kicker, bold line, caption, on carbon."""
-    return Markup('<div class=rg-infoblock><span class=ty-caps>%s</span><b>%s</b>%s</div>' % (_e(kicker), _e(title), ('<small>%s</small>' % _e(sub)) if sub else ""))
+def info_block(label, value, icon_name="pin", href=""):
+    """Info block (library 50:1551): 20 icon · caps label (one line) over a Body/Strong value (2 lines, then …).
+    href makes the whole block a link (e.g. Where → directions)."""
+    inner = '%s<span class=rg-ibtxt><span>%s</span><b>%s</b></span>' % (icon(icon_name), _e(label), _e(value))
+    if href:
+        return Markup('<a class=rg-infoblock href="%s" target=_blank rel="noopener noreferrer">%s</a>' % (_e(href), inner))
+    return Markup('<div class=rg-infoblock>%s</div>' % inner)
 
 
 def status_toggle(name, live, title, sub="", live_label="Live", off_label="Off", attrs=""):

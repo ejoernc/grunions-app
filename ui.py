@@ -7156,28 +7156,54 @@ T["lineup"] = """{# Figma A4 · Lineup · upcoming (81:1606): When chips · type
 {% if when != 'past' and upcoming %}{{ rg_section('Coming up') }}{{ lineup_list(upcoming) }}{% elif when == 'upcoming' and not featured and not empty_public %}{{ rg_empty('Nothing coming up.', 'Past events are under Past.') }}{% endif %}
 {% if when != 'upcoming' and past %}{{ rg_section('Past') }}{{ lineup_list(past, true) }}{% elif when == 'past' and not empty_public %}{{ rg_empty('Nothing yet.', 'Events show up here once they’re over.') }}{% endif %}
 </div>"""
-T["lineup_event"] = """{{ event_hero('lineHero', e.pins, ('/lineup-image/' ~ e.id ~ '?v=' ~ e.banner) if e.banner else '', e.where or e.title) }}
-{{ rg_event_hero(e.type_name or e.event_type or 'Event', e.title, [e.when, e.venue, e.city]|select|join(' · '), 'graphite' if e.status == 'canceled' else event_tone(e.event_type, false, e.color), e.status_text if e.status != 'published' else (e.tag or '')) }}
+T["lineup_event"] = """{# Figma A4 · Event · interest check (81:1609) / official (81:1610) / Who's going (81:1611) / can't make it (81:1612) #}
+{% set tone = 'graphite' if e.status == 'canceled' else event_tone(e.event_type, false, e.color) %}
+{% set considering = e.intent == 'considering' %}{% set icopen = ic and ic.status == 'open' %}{% set live = e.status == 'published' %}
+{% set clk = fmt_clock(e.start).split(' ') if e.start and e.precision == 'exact' and e.date == e.end_date else [] %}
+{% set ini = [] %}{% for r in e.people[:3] %}{% set _ = ini.append(initials(r)) %}{% endfor %}{% set ini2 = [] %}{% for r in e.interested[:3] %}{% set _ = ini2.append(initials(r)) %}{% endfor %}
+{% set kick = e.sports[0] if e.sports else (e.type_name or e.event_type or 'Event') %}
+<div class=lnevent>
 {% if e.status == 'draft' and ic_host %}<div class=createfoot><p class="ty-muted ty-sm">Preview. Only organizers can see this. Save posts it to the Lineup and emails everyone.</p>
 <form method=post action="/lineup/{{ e.id }}" class="evnav two">{{ csrf_field() }}<a class="rg-btn secondary" href="{{ draft_back or ('/lineup/' ~ e.id ~ '/edit') }}">Edit</a><button class="rg-btn primary" name=action value=publish>Save</button></form></div>{% endif %}
-{% if ic and ic.status == 'open' %}{# Figma 62 · I2 Interest check, member view #}
-{% set icn = ic_res.counts %}
-<section class=rg-ic>
-{% if ic.need %}{{ rg_progress(icn['in'] ~ ' in · ' ~ ic.need ~ ' needed', icn['in'], ic.need, ("It's on the table" if icn['in'] >= ic.need else (ic.need - icn['in']) ~ ' more and it' ~ "'" ~ 's happening')) }}{% else %}{{ rg_progress(icn['in'] ~ ' in so far', icn['in'], [icn['in'], 1]|max, '') }}{% endif %}
-<p class=rg-icmeta>{{ [('about ' ~ ic.cost) if ic.cost else '', ('answer by ' ~ fmt_d(ic.answer_by)) if ic.answer_by else '']|select|join(' · ') }}</p>
-<form method=post action="/lineup/{{ e.id }}/interest" class=rg-icform>{{ csrf_field() }}<input type=hidden name=action value=answer>
-{% if ic.options %}<h3 class=rg-day>WHICH WORK FOR YOU?</h3>
-<div class=rg-chipset role=group>{% for o in ic.options %}<label><input type=checkbox name=pick value="{{ o }}"{% if o in ic_mine.picks %} checked{% endif %}><span>{{ o }} · {{ ic_res.per[o]['in'] }}</span></label>{% endfor %}</div>{% endif %}
-<h3 class=rg-day>ARE YOU IN?</h3>
-<div class=rg-btnrow><button class="rg-btn {{ 'primary' if ic_mine.answer == 'in' else 'secondary' }}" name=answer value=in>I'm in</button><button class="rg-btn {{ 'primary' if ic_mine.answer == 'maybe' else 'secondary' }}" name=answer value=maybe>Maybe</button></div>
-<button class="rg-btn {{ 'primary' if ic_mine.answer == 'no' else 'ghost' }} rg-wide" name=answer value=no>Not this time</button>
-</form>
-<p class=rg-note>You won't be signed up or charged. If it happens, you'll be asked to confirm.</p>
-{% if ic_host %}<a class=rg-calink href="/lineup/{{ e.id }}/interest">See answers →</a>{% endif %}
-</section>
-{% elif ic_host and ic_considering and not ic and show_interest_check %}
-{{ rg_callout('Check interest first', 'Ask who’s in before dates and cost are set', 'Ask →', '', 'grape', "document.getElementById('icSetup').showModal()") }}
-{% elif ic and ic_host %}<a class=rg-calink href="/lineup/{{ e.id }}/interest">Interest answers →</a>{% endif %}
+{{ rg_event_card('', kick, e.title, clk[0] if clk else (e.when if e.precision != 'exact' else (e.card_date if e.date == e.end_date else e.span_label)), clk[1] if clk|length > 1 else '', '',
+   [e.venue or e.city, 'dates to decide' if e.precision != 'exact' else '']|select|join(' · '), ini, e.going_n, false, tone,
+   ('' if live else e.status_label), false, rg_rsvp_bar_lineup(e.id, e.mine, csrf_field(), rsvp_base('e' ~ e.id), '/lineup/' ~ e.id, true, e.full) if live and not considering else '',
+   ini2, e.interested_n if considering else 0, 'whoSheet' if who else '') }}
+{% if e.status == 'canceled' and cancel_reason %}{{ rg_notice('Cancelled', cancel_reason, 'neutral', 'info', false) }}{% endif %}
+{% if live and considering %}{% set ans = 'going' if e.mine in ('going', 'waitlist') else ('pass' if e.mine == 'notgoing' else ('interested' if e.mine == 'interested' else '')) %}
+{% set by = fmt_d(ic.answer_by) if icopen and ic.answer_by else '' %}
+{% if ans == 'pass' %}{{ rg_notice('You passed', 'Changed your mind? Tap Interested or Going any time' ~ (' before ' ~ by.split(' ', 1)[1] if by else '') ~ '.', 'neutral', 'calendar', false) }}{% endif %}
+<form method=post action="/lineup/{{ e.id }}{{ '/interest' if icopen else '' }}" class=lnanswer>{{ csrf_field() }}{% if icopen %}<input type=hidden name=action value=answer>{% else %}<input type=hidden name=event_id value="{{ e.id }}">{{ rsvp_base('e' ~ e.id) }}{% endif %}
+<section class=lnsec>{{ rg_section('Your answer') }}<div class=rg-choices role=radiogroup aria-label="Your answer">
+{% set nm = 'choice' if icopen else 'action' %}{{ rg_choice(nm, 'interested', 'Interested', '', ans == 'interested', 'radio', 'onchange=this.form.requestSubmit()') }}{{ rg_choice(nm, 'going', 'Waitlist' if e.full and ans != 'going' else 'Going', '', ans == 'going', 'radio', 'onchange=this.form.requestSubmit()') }}{{ rg_choice(nm, 'pass' if icopen else 'notgoing', 'Pass', '', ans == 'pass', 'radio', 'onchange=this.form.requestSubmit() aria-label="Pass, not going"') }}
+</div></section>
+{% if icopen and ic.options %}<section class=lnsec>{{ rg_section('Which work for you?') }}<div class=rg-choices role=group aria-label="Which work for you?">{% for o in ic.options %}{{ rg_choice('pick', o, o, '', o in ic_mine.picks, 'checkbox', 'onchange=lnPick(this)') }}{% endfor %}</div></section>{% endif %}
+<noscript><button class="rg-btn primary">Save</button></noscript></form>
+<script>function lnPick(x){var f=x.form;if(!f.querySelector('[name=choice]:checked')){var i=f.querySelector('[name=choice][value=interested]');if(i)i.checked=true;}f.requestSubmit();}</script>
+{% if ans != 'pass' %}{{ rg_notice('You won’t be signed up or charged', 'Interested and Going are kept until it’s official. Then you’ll be asked to confirm, and pay if it costs anything.', 'neutral', 'calendar', false) }}{% endif %}
+{% elif not considering %}
+<div class=lninfo>{{ rg_info_block('When', (e.card_date ~ ' · ' ~ fmt_clock(e.start) ~ ((' – ' ~ fmt_clock(e.end)) if e.end else '')) if clk else e.when, 'calendar') }}
+{% if e.venue or e.city %}{{ rg_info_block('Where', [e.venue, e.city]|select|join(', '), 'pin', e.dir_href) }}{% endif %}
+{% if e.host_line %}{{ rg_info_block('Host', e.host_line, 'info') }}{% endif %}</div>
+{% if e.cost or e.capacity or e.deadline_short or e.link %}<section class=lnsec>{{ rg_section('Registration') }}
+{% if e.cost or e.capacity or e.deadline_short %}<div class=rg-metrics>{% if e.cost %}{{ rg_metric(e.cost, 'Cost', 'surface') }}{% endif %}{% if e.capacity %}{{ rg_metric(e.going_n, 'Spots', 'surface', unit='/ ' ~ e.capacity) }}{% endif %}{% if e.deadline_short %}{{ rg_metric(e.deadline_short, 'Deadline', 'surface') }}{% endif %}</div>{% endif %}
+{% if e.link %}<a class="rg-btn primary rg-wide" href="{{ e.link }}" target=_blank rel="noopener noreferrer">Register</a>{% endif %}</section>{% endif %}
+{% endif %}
+{% if live and (shifts or e.volunteer_link or e.can_edit) %}<section class=lnsec>{{ rg_section('Volunteers', 'Sign up' if (shifts or e.volunteer_link) else 'Add shifts', ('/lineup/' ~ e.id ~ '/shifts') if (shifts or not e.volunteer_link) else e.volunteer_link) }}
+{% if shifts %}<div class=lnlist>{% for x in shifts %}{{ rg_row(x.title, [clock_range(x.start, x.end), ('You’re signed up' if x.mine else (x.taken ~ ' of ' ~ x.capacity ~ ' filled'))]|select|join(' · '), '/lineup/' ~ e.id ~ '/shifts/' ~ x.id) }}{% endfor %}</div>{% endif %}</section>{% endif %}
+{% if e.description or e.details or e.sports_line or e.levels_raw %}<section class=lnsec>{{ rg_section('Details') }}
+{% if e.description %}<div class=lndesc><div class=clamp id=evdesc>{{ e.description }}</div><button type=button class=textlink id=evmore hidden>More</button></div>{% endif %}
+{% if e.sports_line %}<p class=lnnote>{{ e.sports_line }}</p>{% endif %}{% if e.details %}<p class=lnnote>{{ e.details }}</p>{% endif %}
+{% if e.levels_raw %}<details class=card><summary>Skill levels</summary><div class=body>{% for row in level_catalog(e.sport if e.sport is defined else 'Water Polo', e.levels_raw) %}{% if row[0] in e.levels_raw.split(',') %}<p><b>{{ row[1] }}</b> {{ row[2] }}</p>{% endif %}{% endfor %}</div></details>{% endif %}</section>{% endif %}
+{% if e.review_note and e.status in ('changes_requested', 'declined') %}{{ rg_notice('Review note', e.review_note, 'neutral', 'info', false) }}{% endif %}
+{% if icopen and ic_host %}<a class=rg-calink href="/lineup/{{ e.id }}/interest">See answers →</a>{% elif ic_host and ic_considering and not ic and show_interest_check %}{{ rg_notice('Check interest first', 'Ask who’s in before dates and cost are set.', 'neutral', 'hand', false, "javascript:document.getElementById('icSetup').showModal()") }}{% elif ic and ic_host %}<a class=rg-calink href="/lineup/{{ e.id }}/interest">Interest answers →</a>{% endif %}
+{% if e.can_review and considering %}<form method=post action="/lineup/{{ e.id }}">{{ csrf_field() }}<button class="rg-btn primary rg-wide" name=action value=official>Make official</button></form>{% endif %}
+</div>
+{% if who %}{% set gi = who|selectattr('state', 'equalto', 'interested')|list %}{% set gg = who|rejectattr('state', 'equalto', 'interested')|list %}
+{% set wbody %}{% if gi and gg %}<div class="rg-seg rg-segform lnwhoseg" role=radiogroup aria-label="Show"><label><input type=radio name=whov value=i checked><span>Interested · {{ gi|length }}</span></label><label><input type=radio name=whov value=g><span>Going · {{ gg|length }}</span></label></div>{% endif %}
+{% if gi %}<div class="lnwho wi">{% for p in gi %}{{ rg_person(p.name, 'Interested ' ~ p.ago, p.initials, href='/profile/' ~ p.id, photo=p.photo) }}{% endfor %}</div>{% endif %}
+{% if gg %}<div class="lnwho wg">{% for p in gg %}{{ rg_person(p.name, ('On the waitlist ' if p.state == 'waitlist' else 'Going ') ~ p.ago, p.initials, href='/profile/' ~ p.id, photo=p.photo) }}{% endfor %}</div>{% endif %}{% endset %}
+{{ rg_sheet('whoSheet', 'Who’s going', wbody, sub=[e.title, (e.card_date.split(',')[0] ~ ' ' ~ fmt_clock(e.start)) if clk else e.when]|select|join(' · ')) }}{% endif %}
 {% if ic_host and (ic_considering or ic) %}
 <dialog id=icSetup class="botsheet modal"><form method=post action="/lineup/{{ e.id }}/interest" class=sheet>{{ csrf_field() }}<div class=grab aria-hidden=true></div><input type=hidden name=action value=setup>
 <h2>The question.</h2><p class=ty-muted>{{ e.title }} · nobody is signed up or charged.</p>
@@ -7189,39 +7215,8 @@ T["lineup_event"] = """{{ event_hero('lineHero', e.pins, ('/lineup-image/' ~ e.i
 <label class=rg-field><span>ANSWER BY</span><input type=date name=answer_by value="{{ ic.answer_by if ic else '' }}"></label>
 <button class="rg-btn primary">{{ 'Save' if ic else 'Ask the team' }}</button>
 <p class=rg-note>Add one option at a time; save, then add the next from here.</p></form></dialog>
-{% if ic %}<button type=button class="rg-btn ghost rg-wide" data-open-dialog=icSetup>Edit the question</button>{% endif %}
+{% if ic %}<button type=button class="rg-btn secondary rg-wide" data-open-dialog=icSetup>Edit the question</button>{% endif %}
 {% endif %}
-{% if e.status == 'published' and not (ic and ic.status == 'open') %}<form method=post action="/lineup/{{ e.id }}" class="rg-rsvp2 rsvprow">{{ csrf_field() }}<input type=hidden name=event_id value={{ e.id }}>{{ rsvp_base('e' ~ e.id) }}
-{% set going_label = 'Join waitlist' if e.full and e.mine != 'going' and e.mine != 'waitlist' else ('Waitlist' if e.mine == 'waitlist' else 'Going') %}
-<div class=rg-rsvp2main>{{ rsvp_btn(going_label, e.mine == 'going' or e.mine == 'waitlist', 'going') }}
-{{ rsvp_btn('Interested', e.mine == 'interested', 'interested') }}</div>
-{% if e.mine == 'notgoing' %}<button class=rg-cant name=action value=clear>You said you can't make it · Undo</button>{% else %}<button class=rg-cant name=action value=notgoing>Can't make it</button>{% endif %}</form>{% endif %}
-{% set _dl = days_left(e.date) if e.precision == 'exact' else none %}
-{% set _cx = e.status == 'canceled' %}<div class="rg-tiles3 rg-evtiles{% if _cx %} is-cancelled{% endif %}">{{ rg_metric('%02d'|format(e.going_n), 'Going', 'graphite' if _cx else 'lime') }}{{ rg_metric('%02d'|format(e.interested_n), 'Interested', 'graphite' if _cx else 'carbon') }}{% if e.capacity %}{{ rg_metric('%02d'|format([e.capacity - e.going_n, 0]|max), 'Spots left', 'graphite' if _cx else 'carbon') }}{% elif _dl is not none and _dl >= 0 %}{{ rg_metric('%02d'|format(_dl), 'Day to go' if _dl == 1 else 'Days to go', 'graphite' if _cx else 'carbon') }}{% else %}{{ rg_metric('%02d'|format(e.wait_n), 'Waitlist', 'graphite' if _cx else 'carbon') }}{% endif %}</div>
-{% if _cx and cancel_reason %}<div class=lxreason>{{ rg_callout_card('Reason', cancel_reason, tone='graphite') }}</div>{% endif %}
-{% if not show_shifts %}{% elif e.shift_mine %}{{ rg_callout("You're volunteering", e.shift_mine.title, 'Your shift →', '/lineup/' ~ e.id ~ '/shifts/' ~ e.shift_mine.id, 'bubblegum') }}
-{% elif e.shifts_n %}{{ rg_callout('Volunteer shifts', (e.shifts_open ~ ' spot' ~ ('' if e.shifts_open == 1 else 's') ~ ' open') if e.shifts_open else 'All shifts are full', 'Pick a shift →', '/lineup/' ~ e.id ~ '/shifts', 'bubblegum') }}
-{% elif e.can_edit %}<a class=rg-calink href="/lineup/{{ e.id }}/shifts">Add volunteer shifts</a>{% endif %}
-<div class=rg-day>Details</div>
-<div class="list rg-evdetails">
-{% if e.description %}<div class="li evdescrow"><div class=clamp id=evdesc>{{ e.description }}</div><button type=button class=textlink id=evmore hidden>More</button></div>{% endif %}
-{% if e.host_org %}<div class="li prow"><span class=k>Host organization</span><span class=v>{{ e.host_org }}</span></div>{% endif %}
-{% if e.cohosts %}<div class="li prow"><span class=k>Co-host organizations</span><span class=v>{{ e.cohosts|join(', ') }}</span></div>{% endif %}
-{% if e.volunteer_link %}<div class="li prow"><span class=k>Volunteers</span><span class=v><a class=reglink href="{{ e.volunteer_link }}" target=_blank rel="noopener noreferrer">Sign up to volunteer</a></span></div>{% endif %}
-{% if e.link %}<div class="li prow"><span class=k>Registration</span><span class=v><a class=reglink href="{{ e.link }}" target=_blank rel="noopener noreferrer">Registration</a></span></div>{% endif %}
-{% if e.event_type %}<div class="li prow"><span class=k>Type</span><span class=v>{{ e.type_name or e.event_type }}</span></div>{% endif %}
-{% if e.sports_line %}<div class="li prow"><span class=k>Session</span><span class=v>{{ e.sports_line }}</span></div>{% endif %}
-{% if e.details %}<div class=li>{{ e.details }}</div>{% endif %}
-{% if e.cost %}<div class="li prow"><span class=k>Cost</span><span class=v>About {{ e.cost }}</span></div>{% endif %}
-{% if e.capacity %}<div class="li prow"><span class=k>Spots</span><span class=v>{{ e.going_n }} of {{ e.capacity }}{% if e.wait_n %} · {{ e.wait_n }} waitlisted{% endif %}</span></div>{% endif %}
-{% if e.reg_deadline %}<div class="li prow"><span class=k>Register by</span><span class=v>{{ e.reg_deadline }}</span></div>{% endif %}
-</div>
-{% if e.levels_raw %}<details class=card><summary>Skill levels</summary><div class=body>{% for row in level_catalog(e.sport if e.sport is defined else 'Water Polo', e.levels_raw) %}{% if row[0] in e.levels_raw.split(',') %}<p><b>{{ row[1] }}</b> {{ row[2] }}</p>{% endif %}{% endfor %}</div></details>{% endif %}
-{% if e.review_note and e.status in ('changes_requested', 'declined') %}<div class=note>{{ e.review_note }}</div>{% endif %}
-{{ whos_going(e.interested, "interested") }}
-{{ whos_going(e.people) }}
-{% if e.can_review and e.intent == 'considering' %}<form method=post action="/lineup/{{ e.id }}" style="margin-top:10px">{{ csrf_field() }}<button class="rg-btn primary full" name=action value=official>Make official</button></form>{% endif %}
-{% if e.venue or e.city %}{{ event_location('lineLoc', e.pins, e.venue or e.city, e.city if e.venue else '', e.dir_href) }}{% endif %}
 {% if e.can_edit %}{% set can_mail = e.status == 'published' and ic_host %}{% set log = lineup_email_log(e.id) if can_mail else [] %}
 <dialog id=evMore class="botsheet modal pqsheet"><div class=sheet tabindex=-1 autofocus><div class=grab aria-hidden=true></div>
 <h2>{{ e.title }}</h2><p class=ty-muted>{{ [e.when, e.venue or e.city]|select|join(' · ') }}</p>
@@ -7248,7 +7243,7 @@ T["lineup_event"] = """{{ event_hero('lineHero', e.pins, ('/lineup-image/' ~ e.i
 <script>if(location.hash==='#cancel'){window.addEventListener('load',function(){var d=document.getElementById('cancelSheet'); if(d&&d.showModal) d.showModal();});}</script>{% endif %}
 <script>(function(){var q=new URLSearchParams(location.search).get('rsvp');if(q!=='going'&&q!=='interested')return;
  history.replaceState(null,'',location.pathname);
- var b=document.querySelector('form.rsvprow button[name=action][value="'+q+'"]');if(b)b.click();})();</script>
+ var b=document.querySelector('.lnevent .rg-rsvp button[name=action][value="'+q+'"],.lnanswer input[value="'+q+'"]');if(b)b.click();})();</script>
 <script>(function(){var el=document.getElementById('evdesc'),btn=document.getElementById('evmore');if(!el||!btn)return;if(el.scrollHeight>el.clientHeight+2)btn.hidden=false;btn.onclick=function(){var open=el.classList.toggle('open');btn.textContent=open?'Less':'More';};})();</script>"""
 T["approvals"] = """{% call admin_page('Events') %}<a class="rg-btn ghost pageact" href="/events/new">Create event</a>{% endcall %}
 {% if queue %}<h2>Needs review ({{ queue|length }})</h2>

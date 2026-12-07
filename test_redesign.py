@@ -615,7 +615,7 @@ def test_interest_check_ask_answer_results_and_official():
     boss.post("/lineup/%d/interest" % eid, data=dict(csrf=tok, action="setup", ask="month", option_new="Jun 2027", cost="$1,200", need="2", answer_by="2099-01-15"))
     boss.post("/lineup/%d/interest" % eid, data={"csrf": tok, "action": "setup", "ask": "month", "option": ["Jun 2027"], "option_new": "Jul 2027", "cost": "$1,200", "need": "2"})
     mp = member.get("/lineup/%d" % eid).get_data(as_text=True)
-    assert "ARE YOU IN?" in mp and "Jul 2027" in mp and "0 in · 2 needed" in mp and "See answers" not in mp
+    assert "<h2>Your answer</h2>" in mp and 'name="pick" value="Jul 2027"' in mp and "See answers" not in mp
     member.post("/lineup/%d/interest" % eid, data={"csrf": csrf(member, "/lineup/%d" % eid), "action": "answer", "answer": "in", "pick": ["Jun 2027"]})
     assert sql("SELECT state FROM lineup_rsvps WHERE event_id=? AND member_id=?", (eid, RAE)) == [("interested",)]
     assert member.get("/lineup/%d/interest" % eid).status_code == 302
@@ -850,3 +850,41 @@ def test_lineup_list_matches_figma_a4_and_the_card_answers_interested_then_going
     assert 'aria-label="Remove filter Community"' in typed and 'name="group" value="community" checked' in typed and 'data-open-dialog="lnTypes"' in typed
     past = member.get("/lineup?when=past").get_data(as_text=True).split("<main>", 1)[1]
     assert "Pinned Cup A4" not in past and "Row Social A4" not in past
+
+
+def test_lineup_event_page_answer_rows_dates_pass_official_and_whos_going():
+    import interest, json as _json
+    day = (A.today_pt() + dt.timedelta(days=30)).isoformat()
+    con = sqlite3.connect(A.DB)
+    ic_id = con.execute("""INSERT INTO lineup_events(kind,title,date,end_date,city,start_time,event_type,sport,team_intent,status,official)
+        VALUES('tournament','Spring Check A4',?,?,'San Diego','09:00','Tournament','Water Polo','considering','published',1)""", (day, day)).lastrowid
+    off = con.execute("""INSERT INTO lineup_events(kind,title,date,end_date,city,venue,start_time,end_time,event_type,sport,status,official,cost,capacity,reg_deadline,link)
+        VALUES('tournament','Official Cup A4',?,?,'San Diego','Mission Bay','09:00','17:00','Tournament','Water Polo','published',1,'$40',24,?,'https://example.com/reg')""",
+        (day, day, (A.today_pt() + dt.timedelta(days=10)).isoformat())).lastrowid
+    con.execute("INSERT INTO lineup_shifts(event_id,start,end,title,capacity) VALUES(?,?,?,?,?)", (off, "08:00", "11:00", "Timing table", 4))
+    con.commit(); con.close()
+    with A.app.app_context():
+        d = A.db(); interest.ensure(d)
+        d.execute("INSERT INTO interest_checks(event_id, ask, options, status) VALUES(?,?,?,'open')", (ic_id, "date", _json.dumps(["Apr 12–13", "Apr 26–27"])))
+        d.commit()
+    page = member.get("/lineup/%d" % ic_id).get_data(as_text=True)
+    assert "<h2>Your answer</h2>" in page and "<h2>Which work for you?</h2>" in page and "You won’t be signed up or charged" in page
+    assert 'name="choice" value="going"' in page and 'name="pick" value="Apr 12–13"' in page
+    r = member.post("/lineup/%d/interest" % ic_id, data=dict(csrf=csrf(member, "/lineup/%d" % ic_id), action="answer", choice="interested", pick="Apr 12–13"))
+    assert r.status_code == 302 and sql("SELECT state FROM lineup_rsvps WHERE event_id=? AND member_id=?", (ic_id, RAE)) == [("interested",)]
+    page = member.get("/lineup/%d" % ic_id).get_data(as_text=True)
+    assert 'name="choice" value="interested" checked' in page and 'name="pick" value="Apr 12–13" checked' in page
+    member.post("/lineup/%d/interest" % ic_id, data=dict(csrf=csrf(member, "/lineup/%d" % ic_id), action="answer", choice="pass"))
+    page = member.get("/lineup/%d" % ic_id).get_data(as_text=True)
+    assert "You passed" in page and "You won’t be signed up or charged" not in page and 'value="pass" checked' in page
+    assert sql("SELECT state FROM lineup_rsvps WHERE event_id=? AND member_id=?", (ic_id, RAE)) == [("notgoing",)]
+    page = member.get("/lineup/%d" % off).get_data(as_text=True)
+    main = page.split("<main>", 1)[1]
+    assert "<h2>Your answer</h2>" not in main and 'action="/lineup/%d" class=rg-rsvp' % off in main
+    assert ">When<" in main and "9:00 AM – 5:00 PM" in main and ">Where<" in main and "Mission Bay, San Diego" in main
+    assert "<h2>Registration</h2>" in main and ">$40<" in main and "/ 24" in main and 'href="https://example.com/reg"' in main
+    assert "<h2>Volunteers</h2>" in main and "Timing table" in main and "8–11 AM · 0 of 4 filled" in main
+    tok = re.search(r'name=rsvp_base value="(\d+)"', main).group(1)
+    member.post("/lineup/%d" % off, data=dict(csrf=csrf(member, "/lineup/%d" % off), event_id=off, action="going", rsvp_base=tok))
+    main = member.get("/lineup/%d" % off).get_data(as_text=True).split("<main>", 1)[1]
+    assert 'value="clear" aria-pressed="true"' in main and "data-open-dialog=\"whoSheet\"" in main and "Going today" in main

@@ -3949,6 +3949,33 @@ def short_ago(stamp):
         return "%dh" % (mins // 60)
     local = moment.astimezone(PT)
     return "%s %d" % (local.strftime("%b"), local.day)
+def clock_range(a, b=""):
+    """8–11 AM · 11 AM–2 PM · 9:00 AM – 5:00 PM style compact ranges (Figma A4 volunteer rows)."""
+    def part(t):
+        try: h, m = map(int, str(t).split(":")[:2])
+        except ValueError: return "", ""
+        return ("%d" % ((h - 1) % 12 + 1)) + ("" if m == 0 else ":%02d" % m), ("PM" if h >= 12 else "AM")
+    x, xm = part(a)
+    if not x: return ""
+    if not b: return "%s %s" % (x, xm)
+    y, ym = part(b)
+    if not y: return "%s %s" % (x, xm)
+    return ("%s–%s %s" % (x, y, ym)) if xm == ym else ("%s %s–%s %s" % (x, xm, y, ym))
+app.jinja_env.globals.update(clock_range=clock_range)
+def days_ago(stamp):
+    """Who's going rows: today · yesterday · 4 days ago · Nov 3 (Pacific days)."""
+    try:
+        moment = dt.datetime.fromisoformat(str(stamp).replace("Z", "+00:00").replace(" ", "T"))
+    except ValueError:
+        return ""
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=dt.timezone.utc)
+    local = moment.astimezone(PT).date()
+    n = (today_pt() - local).days
+    if n <= 0: return "today"
+    if n == 1: return "yesterday"
+    if n < 7: return "%d days ago" % n
+    return "on %s %d" % (local.strftime("%b"), local.day)
 app.jinja_env.globals.update(short_ago=short_ago)
 def _opened_ago(stamp):
     try:
@@ -9129,6 +9156,17 @@ def lineup_detail(eid):
     import interest
     ic = interest.get(d, eid) if (row["team_intent"] or "") == "considering" or interest.get(d, eid) else None
     ic_res = interest.results(d, eid) if ic else None
+    # Who's going sheet (Figma A4 81:1611): everyone Interested / Going / Waitlist with when they answered.
+    who = []
+    if not g.get("public_view"):
+        for r in d.execute("""SELECT r.state, r.at, m.id, m.first, m.last, m.preferred_first, COALESCE(m.photo,'') AS photo
+                FROM lineup_rsvps r JOIN members m ON m.id=r.member_id WHERE r.event_id=? AND r.state IN ('going','interested','waitlist')
+                ORDER BY r.at DESC""", (eid,)).fetchall():
+            who.append({"state": r["state"], "name": ((r["preferred_first"] or r["first"] or "") + " " + (r["last"] or "")).strip(),
+                        "initials": initials(r), "photo": r["photo"], "ago": days_ago(r["at"]) if r["at"] else "", "id": r["id"]})
+    packed["end"] = (row["end_time"] if "end_time" in row.keys() else "") or ""
+    try: packed["deadline_short"] = (lambda x: x.strftime("%b ") + str(x.day))(dt.date.fromisoformat((row["reg_deadline"] or "")[:10])) if row["reg_deadline"] else ""
+    except ValueError: packed["deadline_short"] = row["reg_deadline"] or ""
     draft_back = {}
     if (row["status"] or "") == "draft" and _ic_host(d, row) and ("draft_form" in row.keys() and row["draft_form"]):
         draft_back = {"nav_back_href": "/events/new?lane=lineup&draft=%d" % eid, "nav_back_title": "New event", "draft_back": "/events/new?lane=lineup&draft=%d" % eid}
@@ -9136,7 +9174,7 @@ def lineup_detail(eid):
                 ic=ic, ic_res=ic_res, ic_mine=interest.mine(d, eid, me()["id"]) if ic else None, ic_host=bool(packed.get("can_edit") or packed.get("can_review")),
                 ic_considering=(row["team_intent"] or "") == "considering",
                 can_cancel=can_host_practice() and (row["status"] or "") == "published" and not lineup_ended(row),
-                cancel_reason=(row["cancel_reason"] if "cancel_reason" in row.keys() else "") or "")
+                cancel_reason=(row["cancel_reason"] if "cancel_reason" in row.keys() else "") or "", shifts=sh, who=who)
 @app.route("/lineup/<int:eid>/email", methods=["POST"])
 @login_required
 def lineup_email(eid):
@@ -9177,14 +9215,20 @@ def lineup_interest(eid):
                 d.commit(); flash("Question saved · members can answer now", "toast")
                 return redirect("/lineup/%d" % eid)
             if a == "answer":
-                val = request.form.get("answer") or ""
+                # Your answer (Figma A4 81:1609): Interested · Going · Pass, plus the dates that work.
+                # Stored as the interest answer (Going = in, Interested = maybe, Pass = no) and the Lineup answer.
+                choice = request.form.get("choice") or ""
+                val = {"going": "in", "interested": "maybe", "pass": "no"}.get(choice)
+                if not choice and (request.form.get("answer") or "") in interest.ANSWERS:  # older clients
+                    val = request.form.get("answer"); choice = {"in": "interested", "maybe": "interested", "no": "pass"}[val]
+                if not val:
+                    flash("Pick Interested, Going or Pass."); return redirect("/lineup/%d" % eid)
                 interest.answer(d, eid, me()["id"], val, request.form.getlist("pick"))
                 if (row["status"] or "") == "published":
-                    prev = d.execute("SELECT state FROM lineup_rsvps WHERE event_id=? AND member_id=?", (eid, me()["id"])).fetchone()
-                    if val == "in": set_lineup_rsvp(d, row, "interested")
-                    elif val == "no": set_lineup_rsvp(d, row, "notgoing")
-                    elif prev and prev["state"] in ("interested", "notgoing"): set_lineup_rsvp(d, row, "clear")
-                d.commit(); flash({"in": "You're in · no one is charged", "maybe": "Saved as maybe", "no": "Got it · not this time"}[val], "toast")
+                    try: set_lineup_rsvp(d, row, {"going": "going", "interested": "interested", "pass": "notgoing"}[choice])
+                    except ValueError as e:
+                        flash(str(e)); return redirect("/lineup/%d" % eid)
+                d.commit(); flash({"going": "Going · no one is charged yet", "interested": "Saved · Interested", "pass": "Saved · Pass"}[choice], "toast")
                 return redirect("/lineup/%d" % eid)
             if not host: abort(403)
             if a == "nudge":
