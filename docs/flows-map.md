@@ -11,15 +11,15 @@ Source of truth: routes in `app.py`, templates in `ui.py`, `clubemail.py`, `publ
 | People list, filters, person | `/members`, `/admin/member/<id>` | Admin, Board, Owner | default, filtered, filter sheet | Yes (D-029) |
 | Approvals queue | `/admin/approvals` | Admin, Board, Owner | list, empty | No |
 | Email home (templates, drafts, scheduled, sent) | `/manage/email`, `T["email_home"]` | Admin, Board, Owner, Admin lite | empty, drafts, sent | Yes (list) |
-| Email builder (To, Subject, blocks, Preview, Send…) | `/manage/email/<id>`, `T["email_builder"]` | same | draft | Partly |
-| Template sheet | `templateSheet` | same | — | Library recipe (needs publish) |
-| Add block sheet (Header, Text, Practice, Image, Button, Footer) | `addBlock` | same | — | Library recipe (needs publish) |
-| Block editors: Header (kicker, big text, headline, color), Text, Practice (pick a practice), Image (alt, link), Button (label, link); Move up/down, Remove | block sheets | same | — | Library recipes (needs publish) |
-| Preview (Send test to me, Schedule, Send) | `/manage/email/<id>/preview` | same | — | No |
-| Send confirm | `sendSheet` | same | — | Library recipe (needs publish) |
-| Schedule (when, Pacific) | `scheduleSheet` | same | — | Library recipe (needs publish) |
-| Report (Duplicate, Didn't open, Bounced) | `/manage/email/<id>/report` | same | sent, sheets | Partly (report) |
-| Unsubscribe page | `T["email_unsub"]` | anyone with the link | done | No |
+| Email builder (To, Subject, blocks, Preview, Send…) | `/manage/email/<id>`, `T["email_builder"]` | same | draft | Yes (To first, no header Save, draft note, Delete draft) |
+| Template sheet | `templateSheet` | same | — | Yes |
+| Add block sheet (Header, Text, Practice, Image, Button, Footer) | `addBlock` | same | — | Yes |
+| Block editors: Header (kicker, big text, headline, color), Text, Practice (pick a practice), Image (alt, link), Button (label, link); Move up/down, Remove | block sheets | same | — | Yes |
+| Preview (Send test to me, Schedule, Send) | `/manage/email/<id>/preview` | same | — | Yes |
+| Send confirm | `sendSheet` | same | — | Yes |
+| Schedule (when, Pacific) | `scheduleSheet` | same | — | Yes |
+| Report (Duplicate, Didn't open, Bounced) | `/manage/email/<id>/report` | same | sent, sheets | Yes |
+| Unsubscribe page | `T["email_unsub"]` | anyone with the link | done | Yes (A10 Guest) |
 | Website widget (message, weekly, accent, embed code, platform steps, share link) | `/manage/widget` | Admin, Board, Owner, Admin lite | — | Partly (1 screen) |
 | Public widget preview | `/widget` | visitors | schedule, empty | No |
 | Public team page (D-030 “Use Regulars for our website”) | new | visitors | — | No |
