@@ -2305,3 +2305,22 @@ body.practicepage main:has(.lnevent){padding:0 16px calc(var(--nav-clear) + 32px
 .rg-ecard.img .rg-rsvpopt.dashed:not(.on){box-shadow:none;border-color:var(--border-control)}
 .rg-ecard.img .rg-rsvpopt.on{background:var(--action-primary);box-shadow:none;color:var(--text-on-color)}
 .rg-ecard.img .rg-rsvpopt.pass.on{background:var(--text-primary);color:var(--surface-bg)}
+/* Menu · Sheet (library 108:1141) and Menu item (108:1050) */
+dialog.rg-shell.rg-menu .sheet{gap:2px;padding:0 var(--gap-related) calc(32px + env(safe-area-inset-bottom))}
+.rg-mitem{display:flex;align-items:center;gap:var(--gap-item);box-sizing:border-box;width:100%;height:auto;min-height:44px;margin:0;padding:10px var(--inset-compact);border:0;border-radius:var(--radius-sm);background:none;box-shadow:none;color:var(--text-primary);font:var(--style-body);text-align:left;text-decoration:none;cursor:pointer}
+.rg-mitem:hover,.rg-mitem:active{background:var(--state-hover)}
+.rg-mitem .rg-ic{flex:none;width:var(--size-icon-md);height:var(--size-icon-md);margin:0;color:inherit}
+.rg-mlabel{flex:1 1 0;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.rg-mitem.destructive{color:var(--status-not-cleared-text)}
+.rg-mdivider{display:block;height:1px;background:var(--border-subtle)}
+/* Input · Lines=Single (library 42:204) */
+.rg-input input{display:block;box-sizing:border-box;width:100%;height:48px;margin:0;padding:0 var(--inset-default);border:0;border-radius:var(--radius-md);background:var(--surface-raised);box-shadow:inset 0 0 0 1px var(--border-control);color:var(--text-primary);font:var(--style-body)}
+.rg-input input:focus{outline:none;box-shadow:inset 0 0 0 2px var(--border-focus,var(--action-primary))}
+.rg-input input::placeholder{color:var(--text-secondary)}
+/* Confirm dialog (Sheet · Dialog, library 109:2198): 360 centered, radius xl, border, overlay shadow, pt 8 */
+dialog.rg-shell.rg-confirm{width:min(360px,calc(100% - 32px));max-width:none;margin:auto;padding:0;border:0;background:transparent;overflow:visible}
+dialog.rg-shell.rg-confirm .sheet{display:flex;flex-direction:column;box-sizing:border-box;width:100%;margin:0;padding:8px 0 0;border-radius:var(--radius-xl);background:var(--surface-default);box-shadow:inset 0 0 0 1px var(--border-subtle),var(--shadow-overlay)}
+dialog.rg-shell.rg-confirm .sheet>*{margin:0}
+dialog.rg-shell.rg-confirm .rg-shbody p{margin:0;color:var(--text-secondary);font:var(--style-body)}
+dialog.rg-shell.rg-confirm .rg-shfoot{padding-bottom:16px}
+dialog.rg-shell.rg-confirm .sheet:focus{outline:none}

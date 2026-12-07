@@ -464,7 +464,7 @@ def test_practice_page_sheets_edit_when_coaches_notes_and_link_check_in():
     pid = _practice("Sheet Practice", 3)
     sql("INSERT OR IGNORE INTO coaching_list(member_id) VALUES(?)", (RAE,))
     page = boss.get("/practices/%d" % pid).get_data(as_text=True)
-    for bit in ("Start check-in", "id=pqMore", 'id="pqCoaches"', "Notes", "Check-in", "Practice plan", "Details", "/admin?date="):
+    for bit in ("Start check-in", 'id="pqMore"', 'id="pqCoaches"', "Notes", "Check-in", "Practice plan", "Details", "/admin?date="):
         assert bit in page, bit
     tok = csrf(boss, "/practices/%d" % pid)
     day = (A.today_pt() + dt.timedelta(days=4)).isoformat()
@@ -477,7 +477,7 @@ def test_practice_page_sheets_edit_when_coaches_notes_and_link_check_in():
     page = boss.get("/practices/%d" % pid).get_data(as_text=True)
     assert "Head coach" in page and "Bring caps" in page
     mpage = member.get("/practices/%d" % pid).get_data(as_text=True)
-    assert "id=pqMore" not in mpage and "Start check-in" not in mpage and "Practice plan" not in mpage and "Bring caps" in mpage
+    assert 'id="pqMore"' not in mpage and "Start check-in" not in mpage and "Practice plan" not in mpage and "Bring caps" in mpage
 
 
 def test_practice_page_level_and_division_sheets_save():
@@ -608,7 +608,7 @@ def test_interest_check_ask_answer_results_and_official():
     eid = sql("SELECT id FROM lineup_events WHERE title='IGLA Test'")[0][0]
     page = boss.get("/lineup/%d" % eid).get_data(as_text=True)
     if A.SHOW_INTEREST_CHECK:
-        assert "Check interest first" in page and "id=icSetup" in page
+        assert "Check interest first" in page and 'id="icSetup"' in page
     else:  # hidden for now
         assert "Check interest first" not in page
     tok = csrf(boss, "/lineup/%d" % eid)
@@ -632,7 +632,7 @@ def test_practice_page_coach_can_set_coaches_for_series_and_ask_admin():
     sql("UPDATE members SET role='coach' WHERE id=?", (RAE,))
     sql("INSERT OR IGNORE INTO coaching_list(member_id) VALUES(?)", (RAE,))
     page = member.get("/practices/%d" % pid).get_data(as_text=True)
-    assert "id=pqMore" in page and "Ask an admin to change it" in page and "All details" not in page
+    assert 'id="pqMore"' in page and "Ask an admin to change it" in page and "All details" not in page
     tok = csrf(member, "/practices/%d" % pid)
     member.post("/practices/%d" % pid, data=dict(csrf=tok, pid=pid, back="page", action="coaches", coach=str(RAE), lead=str(RAE)))
     assert sql("SELECT member_id, is_lead FROM practice_coaches WHERE practice_id=?", (pid,)) == [(RAE, 1)]
@@ -911,3 +911,17 @@ def test_lineup_pass_on_official_card_and_banner_image_card():
     main = member.get("/lineup/%d" % eid).get_data(as_text=True).split("<main>", 1)[1]
     assert 'class="rg-rsvpopt pass on" name=action value="clear" aria-pressed="true"' in main
     assert member.get("/lineup-image/%d" % eid).status_code == 200
+
+
+def test_event_menu_is_a_library_menu_and_cancel_email_are_confirm_dialogs():
+    day = (A.today_pt() + dt.timedelta(days=40)).isoformat()
+    con = sqlite3.connect(A.DB)
+    eid = con.execute("""INSERT INTO lineup_events(kind,title,date,end_date,city,start_time,event_type,status,official)
+        VALUES('social','Menu Night D04x',?,?,'Park','19:00','Social','published',1)""", (day, day)).lastrowid
+    con.commit(); con.close()
+    page = boss.get("/lineup/%d" % eid).get_data(as_text=True)
+    menu = page.split('id="evMore"', 1)[1].split("</dialog>", 1)[0]
+    assert "rg-menu" in page.split('id="evMore"', 1)[0][-80:] and menu.count("class=\"rg-mitem") >= 3
+    assert "rg-mdivider" in menu and 'class="rg-mitem destructive"' in menu and "Cancel event" in menu
+    assert 'class="modal rg-shell rg-confirm" id="cancelSheet"' in page and "Cancel this event?" in page and "&lt;p&gt;" not in page
+    assert 'class="modal rg-shell rg-confirm" id="emailConfirm"' in page and "Email everyone?" in page and "confirm(" not in page.split('id="emailSheet"', 1)[1].split("</dialog>", 1)[0]

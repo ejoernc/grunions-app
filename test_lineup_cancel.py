@@ -34,8 +34,8 @@ def test_cancel_with_reason_emails_the_club():
         d.execute("UPDATE members SET lineup_email=0 WHERE email='lc.quiet@example.com'")
         d.commit()
     page = admin.get("/lineup/%d" % eid).get_data(as_text=True)
-    assert "Cancel event" in page and "id=cancelSheet" in page
-    assert "id=cancelSheet" not in member.get("/lineup/%d" % eid).get_data(as_text=True)
+    assert "Cancel event" in page and 'id="cancelSheet"' in page
+    assert 'id="cancelSheet"' not in member.get("/lineup/%d" % eid).get_data(as_text=True)
     # A member can't cancel.
     assert member.post("/lineup/%d" % eid, data={"csrf": csrf(member, "/lineup/%d" % eid), "action": "cancel_event", "reason": "x", "email": "1"}).status_code == 403
     # No reason, no cancel.
@@ -61,7 +61,7 @@ def test_cancel_with_reason_emails_the_club():
     assert all("Cancelled: Spring Clinic" in s[1] and "The pool closed for repairs." in s[2] and "Event cancelled." in s[3] for s in sent)
     page = member.get("/lineup/%d" % eid).get_data(as_text=True)
     assert "The pool closed for repairs." in page
-    assert "id=cancelSheet" not in admin.get("/lineup/%d" % eid).get_data(as_text=True)   # already cancelled
+    assert 'id="cancelSheet"' not in admin.get("/lineup/%d" % eid).get_data(as_text=True)   # already cancelled
 
 
 def test_cancel_without_email():

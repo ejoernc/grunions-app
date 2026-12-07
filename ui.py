@@ -3263,7 +3263,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
 if(!window.grunionsDialogs){window.grunionsDialogs=1;
 if(location.hash==='#cancel'){window.addEventListener('load',function(){var b=document.querySelector('[data-open-dialog^="cancel"]'); if(b) b.click();});}
 document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-open-dialog]');
- if(t){var d=document.getElementById(t.getAttribute('data-open-dialog')); if(d&&d.showModal){e.preventDefault(); if(window.grunionsOpenSheet&&d.classList.contains('botsheet')) grunionsOpenSheet(d); else d.showModal();} return;}
+ if(t){var d=document.getElementById(t.getAttribute('data-open-dialog')); if(d&&d.showModal){e.preventDefault(); var pd=t.closest('dialog'); if(pd&&pd!==d&&pd.open) pd.close(); if(window.grunionsOpenSheet&&d.classList.contains('botsheet')) grunionsOpenSheet(d); else d.showModal();} return;}
  var sh=e.target.closest&&e.target.closest('[data-share-text]');
  if(sh){e.preventDefault(); var txt=sh.getAttribute('data-share-text'), note=sh.parentNode.querySelector('[data-share-note]');
   // Share trip (04.19): the member's own share sheet or clipboard. The club never sends the text.
@@ -7125,7 +7125,7 @@ _PRACTICE_JS = """<script>
  document.querySelectorAll('[data-copy]').forEach(function(b){
   if(b.dataset.bound) return; b.dataset.bound='1';
   b.onclick=function(e){e.stopPropagation(); e.preventDefault(); var url=b.getAttribute('data-copy');
-   var done=function(){var prev=b.textContent; b.textContent='Copied'; setTimeout(function(){b.textContent=prev;},1200);};
+   var t=b.querySelector('.rg-mlabel')||b; var done=function(){var prev=t.textContent; t.textContent='Copied'; setTimeout(function(){t.textContent=prev;},1200);};
    if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, done); else done();};
  });
  document.querySelectorAll('dialog.modal').forEach(function(d){d.addEventListener('click', function(e){if(e.target===d) d.close();});});
@@ -7205,41 +7205,26 @@ T["lineup_event"] = """{# Figma A4 · Event · interest check (81:1609) / offici
 {% if gg %}<div class="lnwho wg">{% for p in gg %}{{ rg_person(p.name, ('On the waitlist ' if p.state == 'waitlist' else 'Going ') ~ p.ago, p.initials, href='/profile/' ~ p.id, photo=p.photo, coins=p.coins or ()) }}{% endfor %}</div>{% endif %}{% endset %}
 {{ rg_sheet('whoSheet', 'Who’s going', wbody, sub=[e.title, (e.card_date.split(',')[0] ~ ' ' ~ fmt_clock(e.start)) if clk else e.when]|select|join(' · ')) }}{% endif %}
 {% if ic_host and (ic_considering or ic) %}
-<dialog id=icSetup class="botsheet modal"><form method=post action="/lineup/{{ e.id }}/interest" class=sheet>{{ csrf_field() }}<div class=grab aria-hidden=true></div><input type=hidden name=action value=setup>
-<h2>The question.</h2><p class=ty-muted>{{ e.title }} · nobody is signed up or charged.</p>
-<h3 class=rg-day>ASK ABOUT</h3>{{ rg_choice_chips('ask', [('month', 'Month'), ('date', 'Dates'), ('none', 'Just yes or no')], (ic.ask if ic else 'month')) }}
-<h3 class=rg-day>OPTIONS (MEMBERS CAN PICK MORE THAN ONE)</h3>
-<div class=rg-chipset role=group>{% for o in (ic.options if ic else []) %}<label><input type=checkbox name=option value="{{ o }}" checked><span>{{ o }}</span></label>{% endfor %}</div>
-<label class=rg-field><span>+ ADD AN OPTION</span><input name=option_new maxlength=40 placeholder="Jun 2027"></label>
-<div class=rg-fieldpair><label class=rg-field><span>ROUGH COST</span><input name=cost maxlength=40 value="{{ ic.cost if ic else '' }}" placeholder="$1,200–1,500"></label><label class=rg-field><span>NEED AT LEAST</span><input name=need inputmode=numeric value="{{ ic.need if ic and ic.need else '' }}" placeholder="12"></label></div>
-<label class=rg-field><span>ANSWER BY</span><input type=date name=answer_by value="{{ ic.answer_by if ic else '' }}"></label>
-<button class="rg-btn primary">{{ 'Save' if ic else 'Ask the team' }}</button>
-<p class=rg-note>Add one option at a time; save, then add the next from here.</p></form></dialog>
+{% set icbody %}{{ rg_choice_chips('ask', [('month', 'Month'), ('date', 'Dates'), ('none', 'Just yes or no')], (ic.ask if ic else 'month')) }}
+{% if ic and ic.options %}{% set icopts = [] %}{% for o in ic.options %}{% set _ = icopts.append((o, o)) %}{% endfor %}<div class=rg-input><span>Options people can pick</span>{{ rg_choice_chips('option', icopts, ic.options, true) }}</div>{% endif %}
+{{ rg_text_field('option_new', 'Add an option', '', 'Jun 2027', 'text', 'Add one at a time; save, then add the next.', 'maxlength=40') }}
+<div class=rg-fieldpair>{{ rg_text_field('cost', 'Rough cost', ic.cost if ic else '', '$1,200–1,500', 'text', '', 'maxlength=40') }}{{ rg_text_field('need', 'Need at least', ic.need if ic and ic.need else '', '12', 'text', '', 'inputmode=numeric') }}</div>
+{{ rg_text_field('answer_by', 'Answer by', ic.answer_by if ic else '', '', 'date') }}{% endset %}
+{{ rg_sheet('icSetup', 'Edit the question' if ic else 'Check interest', icbody, rg_sheet_footer('Save' if ic else 'Ask the team', 'setup'), '', '/lineup/' ~ e.id ~ '/interest', csrf_field(), sub=e.title ~ ' · nobody is signed up or charged') }}
 {% if ic %}<button type=button class="rg-btn secondary rg-wide" data-open-dialog=icSetup>Edit the question</button>{% endif %}
 {% endif %}
 {% if e.can_edit %}{% set can_mail = e.status == 'published' and ic_host %}{% set log = lineup_email_log(e.id) if can_mail else [] %}
-<dialog id=evMore class="botsheet modal pqsheet"><div class=sheet tabindex=-1 autofocus><div class=grab aria-hidden=true></div>
-<h2>{{ e.title }}</h2><p class=ty-muted>{{ [e.when, e.venue or e.city]|select|join(' · ') }}</p>
-<div class=rg-stack8>
-{{ rg_settings_row('Edit event', 'All details', '/lineup/' ~ e.id ~ '/edit') }}
-{% if can_mail %}{{ rg_settings_row('Email this event', ('Sent ' ~ log[0].when.split(',')[0].split(' ', 1)[1]) if log else 'Not sent yet', '#', 'data-open-dialog=emailSheet') }}{% endif %}
-<button type=button class=rg-srow data-copy="{{ app_base() }}/lineup/{{ e.id }}"><span class=rg-srlabel>Copy link</span><span class=rg-srvalue>Share</span>{{ rg_icon('chevron_right', 'sm') }}</button>
-{% if can_cancel %}{{ rg_settings_row('Cancel event', 'Tell the club why', '#', 'data-open-dialog=cancelSheet') }}{% endif %}
-</div></div></dialog>
-{% if can_mail %}<dialog class="botsheet modal" id=emailSheet><form method=post action="/lineup/{{ e.id }}/email" class=sheet>{{ csrf_field() }}<div class=grab aria-hidden=true></div><h2>Email this event.</h2>
-<p class="ty-muted ty-sm">The event email with the banner. Your note shows at the top.</p>
-<label>Note (optional)<textarea class=planfield name=note rows=4 maxlength=1000 placeholder="Carpools leave from the pool at 7."></textarea></label>
-<div class=evnav><button class="rg-btn primary" name=action value=all onclick="return confirm('Email this event to everyone in the club now?')">Email everyone</button><button class="rg-btn secondary" name=action value=test>Send me a test</button></div>
-<div class=rg-day>Sent</div>
-<div class="list rg-evdetails">{% for r in log %}<div class="li prow"><span class=k>{{ r.when }}{% if r.who %} · {{ r.who }}{% endif %}{% if r.note %}<br><small class=ty-muted>{{ r.note }}</small>{% endif %}</span><span class=v>{{ r.what }} · {{ r.n }} sent</span></div>{% else %}<div class=li><span class=ty-muted>Not emailed yet.</span></div>{% endfor %}</div>
-</form></dialog>{% endif %}{% endif %}
-{% if can_cancel %}<dialog class="botsheet modal" id=cancelSheet><form method=post action="/lineup/{{ e.id }}" class=sheet>{{ csrf_field() }}<div class=grab aria-hidden=true></div><input type=hidden name=action value=cancel_event>
-<h2>Cancel this event.</h2>
-<p class="ty-muted ty-sm">It stays on the Lineup marked Cancelled. People who said Going or Interested get a notification with your reason.</p>
-<label>Reason<textarea class=planfield name=reason rows=4 maxlength=1000 required placeholder="The pool closed for repairs. We'll post a new date soon."></textarea></label>
-{{ rg_toggle('email', 'Email the club', 'Everyone who gets Lineup emails', true) }}
-<div class=evnav><button class="rg-btn primary">Cancel event</button><button type=button class="rg-btn secondary" onclick="this.closest('dialog').close()">Keep it</button></div>
-</form></dialog>
+{% set mi = [rg_menu_item('Copy link', 'arrow_up_right', '', 'data-copy="' ~ app_base() ~ '/lineup/' ~ e.id ~ '"'), rg_menu_item('Edit event', 'edit', '/lineup/' ~ e.id ~ '/edit')] %}
+{% if can_mail %}{% set _ = mi.append(rg_menu_item('Email this event', 'chat', '', 'data-open-dialog=emailSheet')) %}{% endif %}
+{{ rg_menu('evMore', mi, rg_menu_item('Cancel event', 'close', '', 'data-open-dialog=cancelSheet', true) if can_cancel else '') }}
+{% if can_mail %}{% set mbody %}{{ rg_text_area('note', 'Note (optional)', '', 'Shows at the top of the email, above the event and its banner.', 'Carpools leave from the pool at 7.', 1000, false) }}
+<section class=lnsec>{{ rg_section('Sent') }}{% if log %}<div class=lnlist>{% for r in log %}{{ rg_row(r.what ~ ' · ' ~ r.n ~ ' sent', [r.when, r.who, r.note]|select|join(' · ')) }}{% endfor %}</div>{% else %}<p class=lnnote>Not emailed yet.</p>{% endif %}</section>{% endset %}
+{% set mfoot %}<div class=rg-shacts><button class="rg-btn secondary" name=action value=test>Send me a test</button><button type=button class="rg-btn primary" data-open-dialog=emailConfirm onclick="document.getElementById('emailNote').value=this.form.note.value">Email everyone</button></div>{% endset %}
+{{ rg_sheet('emailSheet', 'Email this event', mbody, mfoot, '', '/lineup/' ~ e.id ~ '/email', csrf_field(), sub=e.title) }}
+{% set cbody %}<p>“{{ e.title }}” goes to everyone who gets Lineup emails now. You can’t unsend it.</p>{% endset %}{% set chid %}{{ csrf_field() }}<input type=hidden name=note id=emailNote>{% endset %}
+{{ rg_confirm('emailConfirm', 'Email everyone?', cbody, 'Send', '/lineup/' ~ e.id ~ '/email', chid, 'Cancel', 'action', 'all', 'primary') }}{% endif %}{% endif %}
+{% if can_cancel %}{% set kbody %}<p>It stays on the Lineup marked Cancelled. People who said Going or Interested get a notification with your reason.</p>{{ rg_text_field('reason', 'Reason', '', 'The pool closed for repairs', 'text', '', 'required maxlength=1000 autofocus') }}{{ rg_toggle('email', 'Email the club', 'Everyone who gets Lineup emails', true) }}{% endset %}{% set khid %}{{ csrf_field() }}<input type=hidden name=action value=cancel_event>{% endset %}
+{{ rg_confirm('cancelSheet', 'Cancel this event?', kbody, 'Cancel event', '/lineup/' ~ e.id, khid, 'Keep it', 'go', '1') }}
 <script>if(location.hash==='#cancel'){window.addEventListener('load',function(){var d=document.getElementById('cancelSheet'); if(d&&d.showModal) d.showModal();});}</script>{% endif %}
 <script>(function(){var q=new URLSearchParams(location.search).get('rsvp');if(q!=='going'&&q!=='interested')return;
  history.replaceState(null,'',location.pathname);
@@ -8280,19 +8265,12 @@ T["practice"] = """{% set p = x.p %}
 <p class=pqfoot>Date, time, venue, social, notes and details change in ⋯ › Edit practice.</p>{% endif %}
 </div>
 {% if host %}
-<dialog id=pqMore class="botsheet modal pqsheet"><div class=sheet tabindex=-1 autofocus><div class=grab aria-hidden=true></div>
-<h2>{{ practice_title(p) }}</h2><p class=ty-muted>{{ fmt_card_date(p.date) }} · {{ fmt_clock(p.start) }}</p>
-<div class=rg-stack8>
-{% if admin %}{{ rg_settings_row('Edit practice', 'All details', '/practices/' ~ p.id ~ '?edit=1') }}{% else %}{{ rg_settings_row('Ask an admin to change it', 'Date · time · place', '#', 'data-open-dialog=pqAsk') }}{% endif %}
-{{ rg_settings_row('Start check-in', x.going|length ~ ' going', check_href) }}
-{% if admin %}{{ rg_settings_row('Duplicate', 'New date', '/events/new?lane=schedule&copy=' ~ p.id) }}{% endif %}
-<button type=button class=rg-srow data-copy="{{ app_base() }}/practices/{{ p.id }}"><span class=rg-srlabel>Copy link</span><span class=rg-srvalue>Share</span>{{ rg_icon('chevron_right', 'sm') }}</button>
-</div>
-{% if admin and not practice_ended(p) %}<h3 class=rg-day>CAN'T HAPPEN?</h3>
-{% if not p.cancelled %}<button type=button class="rg-btn secondary rg-wide" data-open-dialog="cancel{{ p.id }}">Cancel this practice</button>{% else %}<form method=post action="/practices/{{ p.id }}">{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page><button class="rg-btn secondary rg-wide" name=action value=restore>Undo cancel</button></form>{% endif %}
-<button type=button class="rg-btn danger rg-wide" data-open-dialog="delete{{ p.id }}">Delete practice</button>
-<p class=rg-note>Cancel keeps it on the schedule as "Cancelled" and tells everyone going. Delete removes it completely.</p>{% endif %}
-</div></dialog>
+{% set mi = [rg_menu_item('Edit practice', 'edit', '/practices/' ~ p.id ~ '?edit=1') if admin else rg_menu_item('Ask an admin to change it', 'chat', '', 'data-open-dialog=pqAsk'),
+  rg_menu_item('Start check-in', 'check', check_href), rg_menu_item('Copy link', 'arrow_up_right', '', 'data-copy="' ~ app_base() ~ '/practices/' ~ p.id ~ '"')] %}
+{% if admin %}{% set _ = mi.insert(2, rg_menu_item('Duplicate', 'plus', '/events/new?lane=schedule&copy=' ~ p.id)) %}{% endif %}
+{% set dz %}{% if admin and not practice_ended(p) %}{% if not p.cancelled %}{{ rg_menu_item('Cancel practice', 'close', '', 'data-open-dialog="cancel' ~ p.id ~ '"', true) }}{% else %}<form method=post action="/practices/{{ p.id }}">{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page><button class=rg-mitem name=action value=restore>{{ rg_icon('arrow_right') }}<span class=rg-mlabel>Undo cancel</span></button></form>{% endif %}
+{{ rg_menu_item('Delete practice', 'close', '', 'data-open-dialog="delete' ~ p.id ~ '"', true) }}{% endif %}{% endset %}
+{{ rg_menu('pqMore', mi, dz|trim) }}
 {% set pq_hidden %}{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page>{% endset %}
 {% if not admin %}{% set ask_body %}{{ rg_text_area('message', 'What should change?', '', practice_title(p) ~ ' · ' ~ fmt_card_date(p.date) ~ ' is attached.', 'Move it to 7:30 — lanes open late', 2000) }}{% endset %}
 {{ rg_sheet('pqAsk', 'Ask an admin', ask_body, rg_sheet_footer('Send to the admins', 'ask_admin'), practice_title(p), '/practices/' ~ p.id, pq_hidden) }}{% endif %}
