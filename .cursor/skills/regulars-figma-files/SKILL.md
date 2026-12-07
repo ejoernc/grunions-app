@@ -42,4 +42,4 @@ Phone (390, dark) on every page: A1 Event page, A2 Member flow (join steps on Pe
 Not done yet: tablet (1112), foldable cover (476), desktop (1280) and light mode for the new screens; full-screen focus editors for long forms; QR image; Manage charts; library parts for "Check in as…" and the Create menu; an email kit in the library (emails are composed from app components for now).
 
 ## Needs publish
-- Dec 6, 2026: `Clearance line` (new, 06 · Regulars) and `Credential` Expanded variants now use it; Role default is Member · Grunions. App A6 role rows get per-sport states after publish.
+- ~~Dec 6, 2026: `Clearance line` (new, 06 · Regulars) and `Credential` Expanded variants now use it; Role default is Member · Grunions. App A6 role rows get per-sport states after publish.~~ Published Dec 6; A6 updated.

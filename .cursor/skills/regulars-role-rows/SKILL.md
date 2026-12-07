@@ -24,6 +24,7 @@ A screen on a role row is done only when **everything on it is true for that rol
 ## Plugin notes
 - Start every role-row script with `figma.skipInvisibleInstanceChildren = false`, or hidden slots won't show up in instances.
 - Override with `setProperties` on nested instances, and with `characters` on text layers. Re-query a node after you change a sibling's visibility.
+- After Eli publishes the library, an instance whose variant was overridden keeps the old version. Import the latest version by key (`importComponentByKeyAsync`), `swapComponent` to it, then re-apply that row's overrides.
 - Review: clone the changed screens into one temporary frame, screenshot it, then delete it.
 
 ## Clearance colors (D-028)
