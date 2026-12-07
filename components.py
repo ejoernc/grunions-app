@@ -297,22 +297,26 @@ def social_card(card, csrf_html, back="home", clock_label="", expanded=False):
     live = card.get("live")
     kicker = when + (" · HAPPENING NOW" if live else ((" · " + clock_label.upper()) if clock_label else ""))
     till = ('<span class=rg-live><i></i>Till %s</span>' % _e(clock_label)) if (live and clock_label) else ""
-    faces = "".join('<i>%s</i>' % _e(p.get("initials")) for p in (card.get("people") or [])[:3])
-    extra = len(card.get("people") or []) - 3
-    if extra > 0:
-        faces += '<i class=more>+%d</i>' % extra
+    people = card.get("people") or []
     addr = card.get("address") or ""
     q = __import__("urllib.parse").parse.quote(addr or place)
+    join = ('<button class=rg-tonebtn name=action value=social_leave>%s<span>Joined</span></button>' % icon("check")
+            if card.get("joined") else '<button class=rg-tonebtn name=action value=social_join><span>I\'m coming</span></button>')
+    # Joined (library 30:263): when · Heading/M title · where · attendance · Joined + Directions (Button/Compact, on tone).
     return Markup('<div class="rg-social open" data-social="%d-%d" data-when="%s"><div class=rg-sotop><span class=rg-sk>%s</span>%s</div>'
-                  '<b class=rg-sotitle>%s.</b><div class=rg-sowhere><b>%s</b><small>%s %s</small></div>'
-                  '<div class=rg-sowho><span class=rg-faces>%s</span><span>%s</span></div>'
+                  '<b class=rg-sotitle>%s</b><div class=rg-sowhere><b>%s</b><small>%s %s</small></div>%s'
                   '<div class=rg-soacts>%s%s</form>'
-                  '<a class=rg-outline href="https://www.google.com/maps/search/?api=1&amp;query=%s" target=_blank rel=noopener>↗ Directions</a></div></div>'
+                  '<a class=rg-tonebtn href="https://www.google.com/maps/search/?api=1&amp;query=%s" target=_blank rel=noopener>%s<span>Directions</span></a></div></div>'
                   % (pid, int(card.get("slot") or 1), _e(card.get("when")), _e(kicker), till, _e(title), _e(place + (" · " + addr if addr else "")),
                      "Then" if card.get("when") == "before" else "After", _e(card.get("practice") or "practice"),
-                     faces, _e(card.get("going_line") or ("%d going" % len(card.get("people") or []))), form,
-                     ('<button class=rg-joined name=action value=social_leave><svg width=16 height=16 viewBox="0 0 20 20" fill=none aria-hidden=true><path d="M4.5 10.5L8.25 14.25L15.5 6.5" stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round/></svg><span>Joined</span></button>'
-                      if card.get("joined") else '<button class=rg-outline name=action value=social_join>I\'m coming</button>'), q))
+                     str(attendance([x.get("initials") for x in people], len(people), "mango")) if people else "",
+                     form, join, q, icon("arrow_up_right")))
+
+
+def announcement(author, message, ago="", initials=""):
+    """Announcement (library 31:216): a coach or admin post on the schedule. Avatar XS · author · time, then the message."""
+    return Markup('<div class=rg-ann><div class=rg-anntop><span class=rg-avxs aria-hidden=true>%s</span><b>%s</b>%s</div><p>%s</p></div>' % (
+        _e(initials), _e(author), ('<small>%s</small>' % _e(ago)) if ago else "", _e(message)))
 
 
 def practice_actions(href, label="Practice Chat", count=0, more_href=""):
@@ -705,11 +709,15 @@ def auth_head(title, sub="", big=False):
         brand_mark(), " xl" if big else "", t, ('<p class=rg-authsub>%s</p>' % _e(sub)) if sub else ""))
 
 
-def notice(title, body="", tone="lime", icon_name="check", dismiss=True):
-    """2.0 / Notice (Figma 10.03 Link sent): colored banner, round ink icon, title + body, ✕ to dismiss. body may hold safe HTML."""
-    return Markup('<div class="rg-notice tone-%s" role=status><span class=rg-noticeic>%s</span><span class=rg-txt><b>%s</b>%s</span>%s</div>' % (
-        _tone(tone, "lime"), _CHECK if icon_name == "check" else icon(icon_name, "sm"), _e(title), ('<small>%s</small>' % body) if body else "",
-        '<button type=button class=rg-noticex aria-label="Dismiss" onclick="this.parentNode.remove()">%s</button>' % icon("close", "sm") if dismiss else ""))
+def notice(title, body="", tone="lime", icon_name="check", dismiss=True, href=""):
+    """Callout (library 13:2): inline prompt or notice. Tone lime = Brand (solid lime block, the one prompt that
+    matters most on a screen); any other tone = Neutral (surface/raised). Icon 20, Body/Strong title, Small body,
+    optional ↗ (href) or ✕ (dismiss). body may hold safe HTML."""
+    brand = (tone or "lime") in ("lime", "brand")
+    act = ('<a class=rg-noticego href="%s" aria-label="Open">%s</a>' % (_e(href), icon("arrow_up_right", "sm"))) if href else (
+        '<button type=button class=rg-noticex aria-label="Dismiss" onclick="this.parentNode.remove()">%s</button>' % icon("close", "sm") if dismiss else "")
+    return Markup('<div class="rg-notice%s" role=status>%s<span class=rg-txt>%s%s</span>%s</div>' % (
+        " brand" if brand else "", icon(icon_name), ('<b>%s</b>' % _e(title)) if title else "", ('<small>%s</small>' % body) if body else "", act))
 
 
 def divider(label="or"):
@@ -848,7 +856,7 @@ def drive_card(minutes, note="", leave="", kicker="ESTIMATED DRIVE TO PRACTICE",
 
 def jinja_globals():
     return dict(rg_icon=icon, rg_chip=chip, rg_head=head, rg_section=section, rg_seg=seg, rg_seg_choice=seg_choice, rg_map_unavailable=map_unavailable, rg_month=month_divider, rg_callout_card=callout_card, rg_usawp_card=usawp_card, rg_ride_row=ride_row, rg_ride_pick=ride_pick, rg_week_grid=week_grid, rg_filters=filters, rg_day=day, rg_label=label,
-                rg_event=event_line, rg_event_line=event_line, rg_event_row=event_row, rg_date_tile=date_tile, rg_attendance=attendance, rg_rsvp_bar=rsvp_bar, rg_event_card=event_card, rg_row=row, rg_callout=callout, rg_metric=metric,
+                rg_event=event_line, rg_event_line=event_line, rg_event_row=event_row, rg_date_tile=date_tile, rg_attendance=attendance, rg_announcement=announcement, rg_rsvp_bar=rsvp_bar, rg_event_card=event_card, rg_row=row, rg_callout=callout, rg_metric=metric,
                 rg_info=info, rg_empty=empty, rg_manage_tile=manage_tile, rg_social_card=social_card, rg_practice_actions=practice_actions, rg_search=search_field, rg_stat=stat_card, rg_chart_switch=chart_switch, rg_top_bar=top_bar, rg_qr_card=qr_card, rg_sheet_head=sheet_head, rg_page_title=page_title, rg_button=button, rg_settings_row=settings_row, rg_hub=hub_tile, rg_stack_tile=stack_tile, rg_counts=count_chips, rg_checklist=checklist, rg_checkin_hero=checkin_hero, rg_checkin_row=checkin_row, rg_plus=plus_button, rg_event_hero=event_hero, rg_back=back_button, rg_toggle=toggle, rg_choice=choice, rg_section_count=section_count, rg_status_toggle=status_toggle, rg_choice_chips=choice_chips, rg_code=code_block, rg_steps=steps, rg_block_row=block_row, rg_auth_head=auth_head, rg_brand=brand_mark, rg_notice=notice, rg_divider=divider, rg_dob=dob_field, rg_membership_sex=membership_sex, rg_info_block=info_block, rg_person=person_row, rg_group_card=group_card, rg_detail_group=detail_group, rg_doc_card=doc_card, rg_notif=notif_preview, rg_person_status=person_status, rg_status_list=status_list, rg_pass=pass_card, rg_kv=kv_rows, rg_progress=progress_card, rg_drive=drive_card, rg_color_dots=color_dots, rg_poll=poll_card, rg_poll_bar=poll_bar, event_tone=event_tone, row_color=row_color, EVENT_COLORS=EVENT_COLORS)
 
 

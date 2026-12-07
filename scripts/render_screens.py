@@ -29,6 +29,7 @@ def render(paths):
             (t + dt.timedelta(days=1), "Tuesday practice", "practice", "Westminster HS", 0, 12),
             (t + dt.timedelta(days=3), "Open scrimmage", "scrimmage", "Marina HS", 0, 18),
             (t + dt.timedelta(days=5), "Saturday swim", "practice", "Marina HS", 1, 0),
+            (t + dt.timedelta(days=8), "Tuesday practice", "practice", "Westminster HS", 0, 4),
             (nxt + dt.timedelta(days=1), "Tuesday practice", "practice", "Westminster HS", 0, 0)]:
         pid = con.execute("INSERT INTO practices(date,start,end,location,sport,title,activity_type,cancelled) VALUES(?,?,?,?,?,?,?,?)",
                           (d.isoformat(), "19:00", "20:30", place, "Water Polo", title, kind, cancelled)).lastrowid
@@ -39,6 +40,10 @@ def render(paths):
     # Cleo is a cleared member who finished setup, so Schedule home opens at Half (Figma 81:127265).
     con.execute("UPDATE members SET setup_dismissed=1, usawp_number='1234567', usawp_status='verified', usawp_valid_until=? WHERE email='cleo@example.com'",
                 ((t + dt.timedelta(days=300)).isoformat(),))
+    # An announcement and a notice, for the Callout and Announcement components (Figma 81:127272 / 81:127273).
+    cleo = con.execute("SELECT id FROM members WHERE email='cleo@example.com'").fetchone()[0]
+    con.execute("INSERT INTO messages(member_id, body, announcement, channel) VALUES(?,?,1,'team')", (people[0], "Pool is 25 yards Thursday. Bring fins for the swim set."))
+    con.execute("INSERT INTO notices(member_id, body) VALUES(?,?)", (cleo, "Saturday swim is cancelled: pool closed for maintenance."))
     con.commit(); con.close()
     OUT.mkdir(exist_ok=True)
     (OUT / "static").unlink(missing_ok=True); (OUT / "static").symlink_to(ROOT / "static")

@@ -806,3 +806,20 @@ def test_home_card_answers_going_and_pass_from_the_card():
     member.post("/practices/%d" % pid, data=dict(csrf=csrf(member, "/home"), pid=pid, back="home", action="going"))
     page = member.get("/home").get_data(as_text=True)
     assert "You’re going" in page and 'action="/practices/%d" class=rg-rsvp>' % pid not in page
+
+
+def test_schedule_home_weather_request_sends_from_the_card():
+    """Figma A3 · weather request: coaches/admins pick an option on Schedule home and Send."""
+    sql("UPDATE members SET is_admin=1 WHERE email='boss@example.com'")
+    pid = _practice("Storm practice", days=1)
+    sql("""INSERT INTO club_requests(member_id, audience, topic, subject, practice_id, status, created_at, updated_at)
+           VALUES(?, 'coaches', 'weather', 'Weather: Thunderstorms · Storm practice', ?, 'open', datetime('now'), datetime('now'))""", (RAE, pid))
+    rid = sql("SELECT id FROM club_requests WHERE practice_id=? AND topic='weather'", (pid,))[0][0]
+    page = boss.get("/practices").get_data(as_text=True)
+    assert 'action="/weather/%d/act" class=wxhome>' % rid in page and "Thunderstorms near" in page and "Cancel practice" in page
+    assert 'class=wxhome>' not in member.get("/practices").get_data(as_text=True)  # members never see it
+    r = boss.post("/weather/%d/act" % rid, data=dict(csrf=csrf(boss, "/practices"), choice="post"))
+    assert r.status_code == 302 and r.headers["Location"].endswith("/practices")
+    assert sql("SELECT status FROM club_requests WHERE id=?", (rid,))[0][0] == "resolved"
+    assert sql("SELECT COUNT(*) FROM messages WHERE channel='team' AND body LIKE 'Weather heads-up for%'")[0][0] >= 1
+    assert 'action="/weather/%d/act"' % rid not in boss.get("/practices").get_data(as_text=True)

@@ -3927,6 +3927,24 @@ def _request_visible(row, m):
 def _staff_view(row, m):
     """Staff tools are for someone else looking at a request they can answer."""
     return bool(row and m and row["member_id"] != m["id"] and _request_visible(row, m))
+def short_ago(stamp):
+    """Compact age for cards: just now · 5m · 2h · Dec 3 (Pacific)."""
+    try:
+        moment = dt.datetime.fromisoformat(str(stamp).replace("Z", "+00:00").replace(" ", "T"))
+    except ValueError:
+        return ""
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=dt.timezone.utc)
+    mins = int((dt.datetime.now(dt.timezone.utc) - moment).total_seconds() // 60)
+    if mins < 1:
+        return "just now"
+    if mins < 60:
+        return "%dm" % mins
+    if mins < 60 * 24:
+        return "%dh" % (mins // 60)
+    local = moment.astimezone(PT)
+    return "%s %d" % (local.strftime("%b"), local.day)
+app.jinja_env.globals.update(short_ago=short_ago)
 def _opened_ago(stamp):
     try:
         moment = dt.datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
@@ -7100,7 +7118,15 @@ def combined_view(entry):
         d.execute("UPDATE notices SET seen=1 WHERE id IN (%s)" % marks, [n["id"] for n in shown])
         d.commit()
     notices = shown
-    ann = d.execute("SELECT m.*, p.first, p.preferred_first FROM messages m JOIN members p ON p.id=m.member_id WHERE announcement=1 AND channel='team' AND COALESCE(m.deleted,0)=0 ORDER BY m.id DESC LIMIT 1").fetchone()
+    ann = d.execute("SELECT m.*, p.first, p.last, p.preferred_first FROM messages m JOIN members p ON p.id=m.member_id WHERE announcement=1 AND channel='team' AND COALESCE(m.deleted,0)=0 ORDER BY m.id DESC LIMIT 1").fetchone()
+    ann_author = ""
+    if ann:  # Announcement (library 31:216): "Ana Kim · Head coach"
+        try:
+            role = d.execute("""SELECT r.name FROM leadership_members lm JOIN leadership_roles r ON r.id=lm.role_id
+                WHERE lm.member_id=? ORDER BY (r.program_id IS NOT NULL), r.sort LIMIT 1""", (ann["member_id"],)).fetchone()
+        except sqlite3.OperationalError:
+            role = None
+        ann_author = ("%s %s" % (display_first(ann), ann["last"] or "")).strip() + ((" · " + role["name"]) if role else "")
     vr_pending = d.execute("SELECT 1 FROM verify_requests WHERE member_id=? AND status='pending'", (m["id"],)).fetchone() is not None
     pins = map_pins(nextp)
     data = upcoming_schedule(d)
@@ -7188,6 +7214,16 @@ def combined_view(entry):
                                       "cancelled": bool(row["p"]["cancelled"]),
                                       "before": [c for c in cards if c["when"] == "before"],
                                       "after": [c for c in cards if c["when"] != "before"]})
+    next_sessions = []
+    if sched_home and week_sessions and week_label == "This week":
+        # Full drawer (Figma 81:127266): next week's sessions as rows under "Next week".
+        n0 = dt.date.fromisoformat(week_end) + dt.timedelta(days=1)
+        for p in d.execute("SELECT * FROM practices WHERE date>=? AND date<=? AND COALESCE(skipped,0)=0 ORDER BY date, start",
+                           (n0.isoformat(), (n0 + dt.timedelta(days=6)).isoformat())):
+            row = practice_bundle(d, p)
+            k = (p["activity_type"] or "practice") if "activity_type" in p.keys() else "practice"
+            next_sessions.append({"p": row["p"], "going": row["going"], "kind": k if k in ("practice", "scrimmage", "game") else "practice",
+                                  "cancelled": bool(p["cancelled"])})
     week_n = sum(1 for s in week_sessions if not s["cancelled"])
     kind_n = {"all": week_n, "practice": 0, "scrimmage": 0, "game": 0}
     going_today = next((s for s in week_sessions if str(s["p"]["date"])[:10] == today.isoformat() and s["mine"] == 1 and not s["cancelled"]), None)
@@ -7328,7 +7364,7 @@ def combined_view(entry):
         ride_pid=(going_today["p"]["id"] if going_today else (nextp["id"] if (show_rides and nextp) else None)), ride_area=_last_ride_area(d, m), ride_seats=flows2.ride_defaults(m)["seats"], drive_detail=drive_detail, not_cleared=not_cleared,
         show_drive=show_drive, drive_placeholder=drive_placeholder, drive_num=drive_num, drive_note=drive_note, drive_kicker=drive_kicker,
         home_out=home_out, preview_on=preview_on, preview_drawer=preview_drawer, pin_label=pin_label, week_strip=week_strip,
-        m=m, hist=hist, nmonth=sum(1 for h in hist if h['practice_date'].startswith(month)), ann=ann, notices=notices,
+        m=m, hist=hist, nmonth=sum(1 for h in hist if h['practice_date'].startswith(month)), ann=ann, ann_author=ann_author, wx_req=weather_home_request(d, m) if sched_home else None, next_sessions=next_sessions, notices=notices,
         nextp=nextp, next_kind=next_kind, nextev=nextev, nextp_n=nextp_n, nextp_mine=nextp_mine, next_coaches=next_coaches, next_joined=next_joined,
         vr_pending=vr_pending, today=today_pt().isoformat(), pins=pins, route=route, drive_on=drive_on, drive_until=drive_until, drive_saved=drive_saved, drive_card_live=drive_card_live, drive_fc=drive_fc, drive_card_tone=drive_card_tone, drive_age=drive_age, drive_chip=drive_chip, drive_going=drive_going,
         social_after=social_after, social_mins=social_mins, data=data, coach_choices=coach_candidates(d) if m["is_admin"] else [])
@@ -13219,13 +13255,8 @@ def _weather_request(rid):
     d = db(); row = _load_request(d, rid)
     if not row or row["topic"] != "weather" or not _staff_view(row, me()): abort(403)
     return d, row
-@app.route("/weather/<int:rid>/email", methods=["POST"])
-@login_required
-def weather_email(rid):
-    d, row = _weather_request(rid)
-    p, _e, _p = _weather_texts(d, row)
-    text = (request.form.get("message") or "").strip()[:2000]
-    if not p or not text: return redirect("/chat?c=req:%d" % rid)
+def _weather_send_email(d, row, p, text):
+    """Email everyone in the practice's sport and close the request. Returns how many were emailed."""
     label, place = _practice_label(p)
     people = weather_sport_people(d, p)
     url = app_base().rstrip("/") + "/practices/%d" % p["id"]
@@ -13237,7 +13268,25 @@ def weather_email(rid):
     if jobs and smtp_ready():
         threading.Thread(target=lambda: [_send_quiet(*j) for j in jobs], daemon=True).start()
     _weather_done(d, row, "%s emailed everyone in %s (%d): %s" % (display_first(me()), _weather_sport_name(p), len(jobs), text))
-    flash("Email sent to %d" % len(jobs), "toast")
+    return len(jobs)
+def _weather_send_post(d, row, text, ch):
+    """Post the heads-up in a team channel and close the request. Returns the channel title."""
+    chans = dict(weather_post_channels(d))
+    if ch not in chans: abort(400)
+    d.execute("INSERT INTO messages(member_id, body, channel) VALUES(?,?,?)", (me()["id"], text, ch))
+    d.commit()
+    try: notify_chat(d, ch, me(), text, False)
+    except Exception as exc: app.logger.warning("weather post notify failed: %s", exc)
+    _weather_done(d, row, "%s posted in #%s: %s" % (display_first(me()), chans[ch], text))
+    return chans[ch]
+@app.route("/weather/<int:rid>/email", methods=["POST"])
+@login_required
+def weather_email(rid):
+    d, row = _weather_request(rid)
+    p, _e, _p = _weather_texts(d, row)
+    text = (request.form.get("message") or "").strip()[:2000]
+    if not p or not text: return redirect("/chat?c=req:%d" % rid)
+    flash("Email sent to %d" % _weather_send_email(d, row, p, text), "toast")
     return redirect("/chat?c=req:%d" % rid)
 @app.route("/weather/<int:rid>/post", methods=["POST"])
 @login_required
@@ -13245,16 +13294,41 @@ def weather_post(rid):
     d, row = _weather_request(rid)
     text = (request.form.get("message") or "").strip()[:2000]
     if not text: return redirect("/chat?c=req:%d" % rid)
-    chans = dict(weather_post_channels(d))
-    ch = request.form.get("channel") or "team"
-    if ch not in chans: abort(400)
-    d.execute("INSERT INTO messages(member_id, body, channel) VALUES(?,?,?)", (me()["id"], text, ch))
-    d.commit()
-    try: notify_chat(d, ch, me(), text, False)
-    except Exception as exc: app.logger.warning("weather post notify failed: %s", exc)
-    _weather_done(d, row, "%s posted in #%s: %s" % (display_first(me()), chans[ch], text))
-    flash("Posted in #%s" % chans[ch], "toast")
+    flash("Posted in #%s" % _weather_send_post(d, row, text, request.form.get("channel") or "team"), "toast")
     return redirect("/chat?c=req:%d" % rid)
+@app.route("/weather/<int:rid>/act", methods=["POST"])
+@login_required
+def weather_act(rid):
+    """Schedule home's weather request (Figma A3 · weather request): pick one and Send, with the default wording.
+    Editing the wording stays in the request thread in Chat."""
+    d, row = _weather_request(rid)
+    if row["status"] != "open": return redirect("/practices")
+    p, email, post = _weather_texts(d, row)
+    if not p: return redirect("/chat?c=req:%d" % rid)
+    choice = request.form.get("choice") or ""
+    if choice == "cancel" and me()["is_admin"]:
+        return redirect("/practices/%d#cancel" % p["id"])
+    if choice == "email":
+        flash("Email sent to %d" % _weather_send_email(d, row, p, email), "toast")
+    elif choice == "post":
+        flash("Posted in #%s" % _weather_send_post(d, row, post, "team"), "toast")
+    return redirect("/practices")
+def weather_home_request(d, m):
+    """The open weather request a coach or admin can act on, for Schedule home (newest upcoming practice first)."""
+    if not m or not can_host_practice(): return None
+    try:
+        rows = d.execute("SELECT * FROM club_requests WHERE topic='weather' AND status='open' ORDER BY id DESC LIMIT 10").fetchall()
+    except sqlite3.OperationalError:
+        return None
+    for row in rows:
+        if not _staff_view(row, m): continue
+        p, _email, _post = _weather_texts(d, row)
+        if not p or p["cancelled"] or practice_ended(p): continue
+        hazard = (row["subject"] or "").replace("Weather: ", "").split(" · ")[0] or "Weather"
+        return {"id": row["id"], "title": "%s near %s at %s" % (hazard, short_place(p["location"]) or "the pool", fmt_clock(p["start"])),
+                "body": "National Weather Service alert for %s. What do you want to do?" % practice_title(p),
+                "sport": _weather_sport_name(p), "cancel": bool(m["is_admin"])}
+    return None
 @app.template_global()
 def practice_weather(p):
     """What the practice page shows everyone when Regulars flagged weather for it and it is still on."""

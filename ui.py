@@ -142,11 +142,11 @@ a.mapgo{width:100%}
 .nexstack>.drivechip{position:absolute;left:50%;bottom:calc(100% + 16px);transform:translateX(-50%);z-index:3;display:flex;justify-content:center;margin:0;max-width:100%;width:max-content;pointer-events:auto}
 body.homefull .nexstack{pointer-events:none}
 body.homefull .nexstack>.card{pointer-events:auto}
-.drivechipbtn,.drivechiptext{margin:0;max-width:100%;border-radius:999px;background:var(--color-surface);color:var(--color-text);border:1px solid var(--color-border);box-shadow:0 6px 20px rgba(11, 11, 12,.35)}
-button.drivechipbtn{height:36px;min-height:36px;padding:0 14px;font-size:13px;font-weight:650}
-.drivechiptext{padding:8px 12px;font-size:13px;font-weight:650;line-height:1.3;white-space:normal;text-align:center}
-a.drivechiptext{display:block;text-decoration:none;cursor:pointer;color:var(--color-text)}
-.drivechiptext .driveage{font-weight:400;color:var(--color-text)}
+.drivechipbtn,.drivechiptext{margin:0;max-width:100%;border:1px solid var(--border-subtle);border-radius:var(--radius-full);background:var(--surface-default);color:var(--text-primary)}  /* Drive chip (library 30:1096) */
+button.drivechipbtn{height:36px;min-height:36px;padding:0 12px;font:var(--style-small-strong)}
+.drivechiptext{padding:8px 12px;font:var(--style-small-strong);white-space:normal;text-align:center}
+a.drivechiptext{display:block;text-decoration:none;cursor:pointer;color:var(--text-primary)}
+.drivechiptext .driveage{font:var(--style-small);color:var(--text-secondary)}
 .mpin .pinpill{position:relative;z-index:1}
 .afterline{color:var(--color-lime);font-weight:650}
 .li.evdescrow{flex-direction:column;align-items:stretch;gap:2px}
@@ -238,8 +238,8 @@ body.schedhome.sheetdrag{user-select:none}
 .clearbanner p{margin:6px 0 10px;font:600 13px/1.3 var(--r2-font-sans)}
 .clearbanner a{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:999px;background:var(--ink);color:var(--paper);font:700 14px/1 var(--r2-font-sans);text-decoration:none}
 .ridebtns{display:flex;gap:8px}
-.ridebtns button{flex:1;min-height:48px;border:0;border-radius:999px;background:var(--graphite);color:var(--paper);font:700 15px/1 var(--r2-font-sans)}
-.ridebtns button:first-child{background:var(--lime);color:var(--ink)}
+.ridebtns .rg-btn{flex:1 1 0;min-width:0}
+
 .weekempty{border-radius:24px;background:var(--graphite);padding:16px 18px}
 .weekempty span{font:700 11px/1 var(--r2-font-sans);letter-spacing:.06em;color:var(--smoke)}
 .weekempty b{display:block;margin-top:8px;font:700 22px/1.15 var(--r2-font-display)}
@@ -312,14 +312,15 @@ body.schedhome .mappinchip{opacity:calc(1 - var(--mapfade, 0))}
 .socialgo,.socialdir{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;border-radius:999px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);font:700 15px/1 var(--r2-font-sans);text-decoration:none}
 .socialgo.on{background:var(--ink);color:var(--paper)}
 .drivemain{position:relative}
-.drivego{margin-left:auto;width:44px;height:44px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;background:var(--ink);color:var(--lime);font:700 18px/1 var(--r2-font-sans);flex:none}
-.drivecard{border-radius:28px;background:var(--lime);color:var(--fixed-ink);padding:16px 18px}
-.drivetop{display:flex;justify-content:space-between;align-items:center;font:700 11px/1 var(--r2-font-sans);letter-spacing:.06em}
-.drivetop b{padding:6px 10px;border-radius:999px;background:var(--fixed-ink);color:var(--lime);letter-spacing:0}
-.drivemain{display:flex;align-items:flex-end;gap:10px;margin-top:8px}
-.drivemain strong{font:700 64px/.85 var(--r2-font-display);letter-spacing:-.05em}
-.drivemain small{display:flex;flex-direction:column;gap:2px;padding-bottom:10px;font:600 13px/1.2 var(--r2-font-sans)}
-.drivemain small i{font:700 12px/1 var(--r2-font-sans);font-style:normal;letter-spacing:.06em}
+
+.drivecard{display:flex;flex-direction:column;gap:8px;padding:16px 18px;border-radius:var(--radius-lg);background:var(--tone-lime-fill);color:var(--text-on-color)}  /* Drive card (library 34:41) */
+.drivetop{display:flex;align-items:center;justify-content:space-between;font:var(--style-caps);letter-spacing:var(--style-caps-tracking);text-transform:var(--style-caps-case)}
+.drivetop b{padding:6px 10px;border-radius:var(--radius-full);background:var(--fixed-ink);color:var(--tone-lime-fill);font:var(--style-caption-strong);letter-spacing:0;text-transform:none}
+.drivemain{display:flex;align-items:flex-end;gap:10px;margin:0}
+.drivemain strong{font:var(--style-display-l);letter-spacing:var(--style-display-l-tracking);white-space:nowrap}
+.drivemain small{display:flex;flex:1 1 0;flex-direction:column;gap:2px;min-width:0;padding-bottom:8px;font:var(--style-caption-strong)}
+.drivemain>.rg-ic{margin:0;align-self:center}
+.drivemain small i{font:var(--style-caps);font-style:normal;letter-spacing:var(--style-caps-tracking);text-transform:var(--style-caps-case)}
 .mpin.mate{width:32px;height:32px;border-radius:999px;background:var(--team-sky);color:var(--ink);display:flex;align-items:center;justify-content:center;font:700 11px/1 var(--r2-font-sans)}
 a.homecard{display:flex;align-items:center;gap:12px;padding:16px 18px;border-radius:28px;background:var(--team-sun);color:var(--ink);text-decoration:none}
 a.homecard.scrimmage,a.homecard.game{background:var(--carbon);color:var(--paper)}
@@ -340,9 +341,9 @@ a.homecard em{font:700 28px/1 var(--r2-font-display);font-style:normal}
 .segpill{display:flex;gap:4px;height:52px;padding:4px;border-radius:999px;background:var(--graphite);box-sizing:border-box}
 .segpill a{flex:1;display:flex;align-items:center;justify-content:center;border-radius:999px;color:var(--paper);text-decoration:none;font:700 15px/1 var(--r2-font-sans)}
 .segpill a.on{background:var(--paper);color:var(--ink)}
-.anncard{border-radius:32px;background:var(--team-lavender);color:var(--ink);padding:20px 22px 22px}
-.anncard b{display:block;font:700 10px/1.2 var(--r2-font-sans);letter-spacing:.08em}
-.anncard p{margin:10px 0 0;font:700 15px/.95 var(--r2-font-display);letter-spacing:-.03em}
+
+
+
 .evcard2,.evrow2,.evcancel{display:block;box-sizing:border-box;text-decoration:none;position:relative;cursor:pointer}
 .evcard2{border-radius:40px;background:var(--team-sun);color:var(--ink);padding:24px;min-height:296px;display:flex;flex-direction:column;box-sizing:border-box}
 .evrow2{display:flex;justify-content:space-between;gap:8px;border-radius:32px;background:var(--team-sun);color:var(--ink);padding:16px 72px 16px 20px;min-height:126px;box-sizing:border-box;position:relative}
@@ -693,7 +694,10 @@ button.dropempty{position:absolute;inset:0;width:100%;height:100%;min-height:0;p
 .croprange{margin:0 0 12px}
 .prefedit{margin:0}
 .prefedit input{margin-top:6px}
-.homealerts{position:relative;z-index:1}
+.homealerts{position:relative;z-index:1;display:flex;flex-direction:column;gap:16px}
+.homealerts:empty{display:none}
+.wxhome{display:flex;flex-direction:column;gap:16px;margin:0}.wxhome .rg-notice{margin:0}.wxhomeopts{display:flex;flex-direction:column;gap:8px}.wxhomeopts .rg-choice{margin:0}.wxhome>.rg-btn{width:100%}
+.homealerts .rg-notice{margin:0}
 .homedock{position:fixed;z-index:2;left:0;right:0;bottom:calc(var(--nav-clear) + env(safe-area-inset-bottom));max-width:640px;margin:0 auto;padding:0 12px 10px;display:flex;flex-direction:column;gap:8px;max-height:min(68vh,calc(100dvh - 150px));overflow:auto;pointer-events:none}
 .homedock .card{pointer-events:auto;background:var(--color-surface);margin:0}
 .menu a{display:flex;align-items:center;width:100%;height:40px;padding:0 12px;box-sizing:border-box;color:var(--t1);font-weight:500;font-size:15px;text-decoration:none;border-radius:8px}
@@ -735,14 +739,14 @@ body.homefull .homedock .nextcard:not(.cancelled){background:var(--r2-sun);color
 body.homefull .homedock .nextcard:not(.cancelled) .nxtitle,body.homefull .homedock .nextcard:not(.cancelled) .nxrow,body.homefull .homedock .nextcard:not(.cancelled) .cardtitle,body.homefull .homedock .nextcard:not(.cancelled) .datetile{color:var(--r2-fixed-ink)}
 body.homefull .homealerts .card:not(#pushCard){background:var(--r2-lavender);color:var(--r2-fixed-ink);border-radius:32px;padding:20px 22px}
 body.homefull .homealerts .card:not(#pushCard) .t3,body.homefull .homealerts .card:not(#pushCard) p{color:var(--r2-fixed-ink)}
-.drivechipbtn,.drivechiptext,a.drivechiptext{background:var(--r2-lime);color:var(--r2-fixed-ink);border-color:transparent}
-.drivechiptext .driveage,a.drivechiptext .driveage{color:var(--r2-fixed-ink)}
-.drivechip[data-tone=slow] .drivechiptext,.drivechip[data-tone=slow] a.drivechiptext{background:var(--team-sun)}
-.drivechip[data-tone=jam] .drivechiptext,.drivechip[data-tone=jam] a.drivechiptext{background:var(--team-tangerine)}
-.drivecard[data-tone=slow]{background:var(--team-sun)}
-.drivecard[data-tone=jam]{background:var(--team-tangerine)}
-.drivecard[data-tone=slow] .drivetop b,.drivecard[data-tone=slow] .drivego{color:var(--team-sun)}
-.drivecard[data-tone=jam] .drivetop b,.drivecard[data-tone=jam] .drivego{color:var(--team-tangerine)}
+
+
+
+
+
+
+.drivecard[data-tone=slow] .drivetop b{color:var(--tone-sun-fill)}
+.drivecard[data-tone=jam] .drivetop b{color:var(--tone-tangerine-fill)}
 main:has(.lineupfilt) .seclabel{color:var(--r2-smoke);font:700 28px/.95 var(--r2-font-display);letter-spacing:-.03em;text-transform:none}
 .linekind{display:inline-flex;margin:0 0 8px;padding:5px 10px;border-radius:999px;background:var(--r2-fixed-ink);color:var(--r2-fixed-paper);font:700 11px/1 var(--r2-font-sans)}
 .tripcard .nxtitle.cardtitle{font:700 34px/.95 var(--r2-font-display);letter-spacing:-.03em}
@@ -2498,7 +2502,7 @@ dialog.memberedit .help a{color:var(--t1)}
 {%- endmacro %}
 {% macro r2_social_card(card, variant='home') -%}{{ rg_social_card(card, csrf_field(), 'page' if variant in ('row', 'open') else 'home', fmt_clock(card.clock) if card.clock else '', variant == 'open') }}{%- endmacro %}
 {% macro r2_drive_card(minutes, detail, leave, placeholder=false, kicker='YOUR DRIVE', href='', tone='', fc=none) -%}
-<{{ 'a' if href else 'div' }} class="r2-drive drivecard" data-r2="drive-card"{% if tone %} data-tone="{{ tone }}"{% endif %}{% if fc %} data-fc="{{ fc|tojson|forceescape }}"{% endif %}{% if href %} href="{{ href }}" aria-label="Plan when to leave"{% endif %} {% if placeholder %}data-placeholder=1{% endif %}><div class=drivetop><span>{{ kicker }}</span>{% if leave %}<b>{{ leave }}</b>{% endif %}</div><div class=drivemain><strong>{{ minutes }}</strong><small><i>MIN</i>{{ detail }}</small><span class=drivego aria-hidden=true>›</span></div></{{ 'a' if href else 'div' }}>
+<{{ 'a' if href else 'div' }} class="r2-drive drivecard" data-r2="drive-card"{% if tone %} data-tone="{{ tone }}"{% endif %}{% if fc %} data-fc="{{ fc|tojson|forceescape }}"{% endif %}{% if href %} href="{{ href }}" aria-label="Plan when to leave"{% endif %} {% if placeholder %}data-placeholder=1{% endif %}><div class=drivetop><span>{{ kicker }}</span>{% if leave %}<b>{{ leave }}</b>{% endif %}</div><div class=drivemain><strong>{{ minutes }}</strong><small><i>MIN</i>{{ detail }}</small>{{ rg_icon('chevron_right') }}</div></{{ 'a' if href else 'div' }}>
 {%- endmacro %}
 {% macro r2_metric(value, label, tone='ink') -%}{{ rg_metric(value, label, {'ink':'carbon','lime':'lime'}.get(tone, tone)) }}{%- endmacro %}
 {% macro r2_info(kicker, body) -%}{{ rg_info(kicker, body) }}{%- endmacro %}
@@ -2756,6 +2760,8 @@ _NAV3_GLYPHS = {
     "chevron_right": ("M7.5 4.5L13 10L7.5 15.5",),
     "plus": ("M10 4V16M4 10H16",),
     "minus": ("M4 10H16",),  # library Icon/Minus
+    "info": ("M10 9V13.5M10 6.5V6.6M10 2.5C14.1423 2.5 17.5 5.8577 17.5 10C17.5 14.1423 14.1423 17.5 10 17.5C5.8577 17.5 2.5 14.1423 2.5 10C2.5 5.8577 5.8577 2.5 10 2.5Z",),  # library Icon/Info
+    "bell": ("M6 13.5V9C6 6.79 7.79 5 10 5C12.21 5 14 6.79 14 9V13.5L15.5 15H4.5L6 13.5Z", "M10 5V3M8.5 15.5C8.5 16.33 9.17 17 10 17C10.83 17 11.5 16.33 11.5 15.5"),  # library Icon/Bell
     "arrow_up_right": ("M6 14L14 6M14 6H7.5M14 6V12.5",),  # library Icon/Arrow Up Right: open / go deeper
     "poll": ("M4 6H11", "M4 10H16", "M4 14H8"),
     "check": ("M4.5 10.5L8.25 14.25L15.5 6.5",),
@@ -5347,11 +5353,11 @@ T["home"] = """{% if (tab=='home' or sched_home) and pins %}
 </script>
 {% endif %}
 {% if tab != 'practices' and not sched_home %}<div class=homealerts>{{ push_card() }}
-{% for n in notices %}<div class="note notice">{{n.body}}</div>{% endfor %}
-{% if ann %}<div class=card><div class="ty-muted ty-sm xs">ANNOUNCEMENT · {{display_first(ann)|upper}}</div><p style="margin:6px 0 0">{{ann.body}}</p></div>{% endif %}</div>{% endif %}
+{% for n in notices %}{{ rg_notice(n.body, '', 'neutral', 'bell', false) }}{% endfor %}
+{% if ann %}{{ rg_announcement(ann_author, ann.body, short_ago(ann.at), initials(ann)) }}{% endif %}</div>{% endif %}
 {% macro schedule_feed(when, rows, note) %}
 {{ rg_seg([('upcoming','Upcoming','/practices?view=list&when=upcoming'),('past','Past','/practices?view=list&when=past'),('all','All','/practices?view=list&when=all')], when) }}
-{% if note %}<div class=anncard><b>ANNOUNCEMENT · {{ display_first(note)|upper }}</b><p>{{ note.body }}</p></div>{% endif %}
+{% if note %}{{ rg_announcement(ann_author, note.body, short_ago(note.at), initials(note)) }}{% endif %}
 {% set ns = namespace(day='', open=false, month='') %}
 {% for x in rows %}{% set p = x.p %}{% set tile = practice_tile(p) %}{% set key = tile.wd ~ tile.dn %}
 {% set tone = event_tone(x.kind or 'practice', p.cancelled, row_color(p)) %}{% set ended = practice_ended(p) or when == 'past' %}
@@ -5377,13 +5383,14 @@ T["home"] = """{% if (tab=='home' or sched_home) and pins %}
 <button type=button class=sheetgrab id=sheetGrab aria-label="Drag the week"></button>
 {% if not_cleared %}<div class=clearbanner><b>NOT CLEARED YET</b><strong>Add your USAWP number to go to practice.</strong><p>Takes 2 minutes. Coaches can see you once it’s verified.</p><a href=/profile#membership>Add USAWP number</a></div>{% endif %}
 <div class=weekbody id=weekBody>
+{% if tab == 'home' %}<div class=homealerts>{{ push_card() }}{% for n in notices %}{{ rg_notice(n.body, '', 'neutral', 'bell', false) }}{% endfor %}</div>
+{% if not (me().usawp_number or '')|trim %}{{ rg_usawp_card(csrf_field(), not trial_window(me()), TRIAL_JOIN_URL) }}{% endif %}{% endif %}
+{% if ann %}{{ rg_announcement(ann_author, ann.body, short_ago(ann.at), initials(ann)) }}{% endif %}
+{% if wx_req %}<form method=post action="/weather/{{ wx_req.id }}/act" class=wxhome>{{ csrf_field() }}{{ rg_notice(wx_req.title, wx_req.body, 'neutral', 'calendar', false) }}<div class=wxhomeopts>{{ rg_choice('choice', 'post', 'Post a heads-up in the team chat', '', true) }}{{ rg_choice('choice', 'email', 'Email everyone in ' ~ wx_req.sport) }}{% if wx_req.cancel %}{{ rg_choice('choice', 'cancel', 'Cancel practice', 'Going and Pass get a push') }}{% endif %}</div>{{ rg_button('Send', 'primary') }}</form>{% endif %}
 <div class=weekhead><h2>{{ week_label or 'This week' }}</h2><a href="/practices?view=list">See all</a></div>
 <div class=weekthis>
-{% if tab == 'home' %}<div class=homealerts>{{ push_card() }}{% for n in notices %}<div class="note notice">{{n.body}}</div>{% endfor %}</div>
-{% if not (me().usawp_number or '')|trim %}{{ rg_usawp_card(csrf_field(), not trial_window(me()), TRIAL_JOIN_URL) }}{% endif %}{% endif %}
 {% if show_drive %}{{ r2_drive_card(drive_num or '–', drive_note or drive_detail, (('Leave by ' ~ drive_fc.leave_by) if drive_fc else ('' if drive_card_live else drive_chip)), drive_placeholder, drive_kicker or 'ESTIMATED DRIVE TO PRACTICE', ('/practices/' ~ nextp.id ~ '/leave-by?from=' ~ ('home' if request.path == '/home' else 'week')) if nextp else '', drive_card_tone, drive_fc)}}{% endif %}
-{% if show_rides %}<div class=ridebtns><button type=button id=needRide>{{ ride_label }}</button><button type=button id=offerRide>Offer a ride</button></div>{% endif %}
-{% if ann %}<div class=anncard><b>ANNOUNCEMENT · {{ display_first(ann)|upper }}</b><p>{{ ann.body }}</p></div>{% endif %}
+{% if show_rides %}<div class=ridebtns><button type=button class="rg-btn primary" id=needRide>{{ ride_label }}</button><button type=button class="rg-btn secondary" id=offerRide>Offer a ride</button></div>{% endif %}
 {% if not week_sessions %}{% if can_host_practice() %}{{ rg_empty('Nothing coming up.', 'Nothing is on the schedule yet. Add a practice, scrimmage or game and it shows up here for everyone.', 'Add to the schedule', '/events/new?lane=schedule') }}{% else %}{{ rg_empty('Nothing coming up.', 'Coaches post practices here. Want a game or meetup? Suggest one for the Lineup.', 'Suggest an event', '/events/new?lane=lineup') }}{% endif %}{% endif %}
 {% set wk = namespace(day='', open=false, card=true) %}{% for s in week_sessions %}{% set tile = practice_tile(s.p) %}{% set key = tile.wd ~ tile.dn %}
 {% if key != wk.day %}{% if wk.open %}</div></div>{% endif %}{% set wk.day = key %}{% set wk.open = true %}<div class=schedday>{{ rg_date_tile(tile.wd, tile.dn, event_tone(s.kind or 'practice', s.cancelled, row_color(s.p))) }}<div class=schedsessions>{% endif %}
@@ -5393,8 +5400,12 @@ T["home"] = """{% if (tab=='home' or sched_home) and pins %}
 {% else %}{% set wk.card = false %}{% set clk = fmt_clock(s.p.start).split(' ') %}{{ r2_event_card('/practices/' ~ s.p.id, (s.p.sport or 'Water Polo')|upper, practice_title(s.p), clk[0], clk[1] if clk|length > 1 else '', practice_duration(s.p.start, s.p.end), short_place(s.p.location), s.going, '' if s.mine == 1 and not home_out else day_chip(s.p.date), s.mine == 1 and not home_out, event_tone(s.kind or 'practice', false, row_color(s.p)), practice_ended(s.p), s.p.id, s.mine) }}{% endif %}
 {% for card in s.after %}{{ r2_social_card(card, 'home' if card.joined else 'condensed') }}{% endfor %}
 {% endfor %}{% if wk.open %}</div></div>{% endif %}
-
 </div>
+{% if next_sessions %}<div class=weekhead><h2>Next week</h2></div>
+<div class=weekthis>{% set nw = namespace(day='', open=false) %}{% for s in next_sessions %}{% set tile = practice_tile(s.p) %}{% set key = tile.wd ~ tile.dn %}{% set tone = event_tone(s.kind, s.cancelled, row_color(s.p)) %}
+{% if key != nw.day %}{% if nw.open %}</div></div>{% endif %}{% set nw.day = key %}{% set nw.open = true %}<div class=schedday>{{ rg_date_tile(tile.wd, tile.dn, tone) }}<div class=schedsessions>{% endif %}
+{% if s.cancelled %}{{ rg_event_row('/practices/' ~ s.p.id, 'Cancelled · ' ~ (s.p.sport or 'Water Polo'), practice_title(s.p), fmt_clock(s.p.start) ~ ' · ' ~ short_place(s.p.location), none, '', 'graphite') }}{% else %}{{ rg_event_row('/practices/' ~ s.p.id, s.p.sport or 'Water Polo', practice_title(s.p), fmt_clock(s.p.start) ~ ' · ' ~ short_place(s.p.location), s.going|length, 'Going', tone) }}{% endif %}
+{% endfor %}{% if nw.open %}</div></div>{% endif %}</div>{% endif %}
 </div>
 </div>
 {% if ride_pid %}<dialog id=rideAsk class="botsheet modal"><form method=post action="/practices/{{ ride_pid }}/rides" class=sheet>{{ csrf_field() }}<input type=hidden name=next value=home>
