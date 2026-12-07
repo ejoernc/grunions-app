@@ -88,8 +88,8 @@ Today's default plan is picked by name ("monthly" and not "coach", `app.py`, `de
 - **Approval:** Admin: plan › Who can get it › Approved members → build the questions (`Recipe / Application question`) → Who approves. Member: plan choice shows "Apply" → `Recipe / Apply · …` → Send request; the plan shows "Pending" until decided. Coach or admin: from the person or the check-in row → `Recipe / Review application` → Approve, or Change plan (`Recipe / Change plan`).
 - **Board:** People → person → Charges (`Recipe / Member charges`): Mark paid or Waive. Both stay in the history.
 
-## Open questions (also in docs/decisions.md › Open)
+## Decided (Dec 7, 2026, see `docs/decisions.md`)
 
-- Q-003 Pricing screens in Manage
-- Q-004 Prorating
-- Q-005 Two plans at once
+- D-041 Pricing screens in Manage: Club › Pricing is a list of List rows; Charges is People filtered to "Owes", each row opens that person's Charges. No new screen type.
+- D-044 Prorating: a membership or club fee that starts mid-period is charged in full.
+- D-045 Two plans at once: the one that costs the person least pays for the session; if both are free, the membership goes first.

@@ -104,7 +104,7 @@ def test_ride_board_shows_offers_and_asks_and_driver_picks_from_it():
     r = rider.post("/practices/%d/rides" % pid, data=dict(csrf=csrf(rider, "/practices/%d/rides" % pid), action="ask", area="Seal Beach", next="board"))
     assert r.headers["Location"].endswith("/practices/%d/rides" % pid)
     board = driver.get("/practices/%d/rides" % pid).get_data(as_text=True)
-    assert "Rides." in board and "From Belmont Shore" in board and "Seal Beach" in board and "Pick up" in board
+    assert "Rides</h1>" in board and "From Belmont Shore" in board and "Seal Beach" in board and "Pick up" in board
     assert "Street" not in board
     req = sql("SELECT id FROM ride_requests WHERE practice_id=? AND status='open'", (pid,))[0][0]
     driver.post("/practices/%d/rides" % pid, data=dict(csrf=csrf(driver, "/practices/%d/rides" % pid), action="pick", req_id=req, next="board"))
@@ -496,7 +496,7 @@ def test_practice_page_level_and_division_sheets_save():
 
 def test_leaders_board_roles_assign_replace_and_requests_switch():
     page = boss.get("/manage/club/leaders").get_data(as_text=True)
-    assert "Staff." in page and "/manage/club/leaders/board" in page
+    assert "<h1 class=rg-pt>Staff</h1>" in page and "/manage/club/leaders/board" in page
     tok = csrf(boss, "/manage/club/leaders/board")
     boss.post("/manage/club/leaders/board", data=dict(csrf=tok, action="add_role", name="Treasurer"))
     rid = sql("SELECT MAX(id) FROM leadership_roles WHERE program_id IS NULL AND name LIKE 'Treasurer%'")[0][0]  # numbered if one exists
@@ -524,7 +524,7 @@ def test_leaders_board_roles_assign_replace_and_requests_switch():
 
 def test_documents_publish_gate_going_and_new_version_resigns():
     page = boss.get("/manage/club/documents").get_data(as_text=True)
-    assert "Documents." in page and "Code of conduct" in page
+    assert "<h1 class=rg-pt>Documents</h1>" in page and "Code of conduct" in page
     r = boss.post("/manage/club/documents", data=dict(csrf=csrf(boss, "/manage/club/documents"), kind="conduct"))
     key = r.headers["Location"].split("/manage/club/documents/")[1].split("?")[0]
     tok = csrf(boss, "/manage/club/documents/" + key)
@@ -562,12 +562,12 @@ def test_reminders_choices_save_and_going_only_filter():
     s = clubadmin.reminder_settings(con); con.close()
     assert s["when"] == "morning" and s["who"] == "going" and not s["enabled"]
     page = boss.get("/manage/club/reminders").get_data(as_text=True)
-    assert "Reminders." in page and "Morning of" in page and "data-off" in page
+    assert "<h1 class=rg-pt>Reminders</h1>" in page and "Morning of" in page and "data-off" in page
 
 
 def test_participants_tiles_filters_and_status_drawer():
     page = boss.get("/members").get_data(as_text=True)
-    assert "Participants." in page and "Needs both" in page and "data-status=" in page and "Make admin" not in page
+    assert "<h1 class=rg-pt>Participants</h1>" in page and "Needs both" in page and "data-status=" in page and "Make admin" not in page
     page = boss.get("/members?filt=uncleared").get_data(as_text=True)
     assert "Not cleared" in page
     drawer = boss.get("/members/%d/status" % RAE).get_data(as_text=True)
@@ -580,7 +580,7 @@ def test_participants_tiles_filters_and_status_drawer():
 
 def test_passes_create_sheet_sections_and_archive_keep_rsvps():
     page = boss.get("/manage/club/plans").get_data(as_text=True)
-    assert "Passes." in page and "Create and preview" in page and "How members pay" not in page
+    assert "<h1 class=rg-pt>Passes</h1>" in page and "Create and preview" in page and "How members pay" not in page
     tok = csrf(boss, "/manage/club/plans")
     r = boss.post("/manage/club/plans", data=dict(csrf=tok, kind="pass", name="Ten Pack", price="120"))
     pid = int(r.headers["Location"].rsplit("/", 1)[1])
@@ -620,7 +620,7 @@ def test_interest_check_ask_answer_results_and_official():
     assert sql("SELECT state FROM lineup_rsvps WHERE event_id=? AND member_id=?", (eid, RAE)) == [("interested",)]
     assert member.get("/lineup/%d/interest" % eid).status_code == 302
     res = boss.get("/lineup/%d/interest" % eid).get_data(as_text=True)
-    assert "Interest." in res and "Rae Design" in res and "Make it official — Jun 2027" in res and "1 in · 0 maybe" in res
+    assert "<h1 class=rg-pt>Interest</h1>" in res and "Rae Design" in res and "Make it official — Jun 2027" in res and "1 in · 0 maybe" in res
     boss.post("/lineup/%d/interest" % eid, data=dict(csrf=tok, action="official", option="Jun 2027"))
     assert sql("SELECT team_intent FROM lineup_events WHERE id=?", (eid,))[0][0] == "official"
     assert sql("SELECT status FROM interest_checks WHERE event_id=?", (eid,))[0][0] == "decided"
@@ -888,6 +888,9 @@ def test_lineup_event_page_answer_rows_dates_pass_official_and_whos_going():
     member.post("/lineup/%d" % off, data=dict(csrf=csrf(member, "/lineup/%d" % off), event_id=off, action="going", rsvp_base=tok))
     main = member.get("/lineup/%d" % off).get_data(as_text=True).split("<main>", 1)[1]
     assert 'value="clear" aria-pressed="true"' in main and "data-open-dialog=\"whoSheet\"" in main and "Going today" in main
+    assert "rg-coins" not in main.split('id="whoSheet"', 1)[1]  # members don't see clearance (D-043)
+    staff = boss.get("/lineup/%d" % off).get_data(as_text=True).split('id="whoSheet"', 1)[1]
+    assert "rg-coins" in staff and ">WP<" in staff
 
 
 def test_lineup_pass_on_official_card_and_banner_image_card():

@@ -103,7 +103,7 @@ def test_nav_3_lands_on_schedule_and_lists_only_grunions():
         A.SHOW_DISCOVER = A.SHOW_FIND_TEAM = True
     assert ">Member<" in menu and "Surf City" not in menu and "Harbor Seals" not in menu
     discover = member.get("/discover").get_data(as_text=True)
-    assert "Discover." in discover and "Grunions is your team" in discover and "Surf City" not in discover
+    assert "Discover</h1>" in discover and "Grunions is your team" in discover and "Surf City" not in discover
     assert 'data-place="everything"' in discover and ">Map<" in discover and ">Chat<" in discover and ">Inbox<" not in discover.split('class="nav3', 1)[1].split("</nav>", 1)[0]
     me = member.get("/calendar").get_data(as_text=True)
     me_tabs = me.split('class="nav3', 1)[1].split("</nav>", 1)[0]
@@ -289,7 +289,7 @@ def test_schedule_is_not_the_old_home_and_profile_sheets_open():
     head = home.split("<main>", 1)[0]
     assert ">Schedule</h1>" in head and "Hi, Nia" not in head and "Enter your USAWP membership number" not in home and "Allow notifications" not in home and "This week" in home and 'href="/practices?view=list">See all</a>' in home and "id=schedSheet" in home
     # Nov 13: while setup is open the drawer starts pinned and the small title keeps the greeting; otherwise it reads Upcoming.
-    assert ">Hi, Nia.</h1>" in home and "class=hititle" in home and "class=schedtitle" in home and 'data-start="full"' in home and "id=schedFull" not in home and 'class="schedfeed weeklist"' not in home and home.index("mapcontrols") < home.index("id=schedSheet")
+    assert ">Hi, Nia</h1>" in home and "class=hititle" in home and "class=schedtitle" in home and 'data-start="full"' in home and "id=schedFull" not in home and 'class="schedfeed weeklist"' not in home and home.index("mapcontrols") < home.index("id=schedSheet")
     assert "body.schedopen header.homehead:has(.displayhead){background:var(--color-bg)" in home and "body.schedhome .weekhi::before{" in home and "--mapfade" in home  # 04.01: Hi → Upcoming in place, map fades to ink
     assert "data-r2=\"lineup-card\"" not in home and ".lcard .lctitle{margin:0;font:700 34px/.95" in home and "main:has(.lineupfilt){padding-bottom:calc(var(--nav-clear) + 80px" in home
     schedule = member.get("/practices?view=list").get_data(as_text=True)
@@ -330,7 +330,7 @@ def test_schedule_is_not_the_old_home_and_profile_sheets_open():
     own = member.get("/profile").get_data(as_text=True)
     assert "Edit profile" in own and "Type DELETE to confirm" in own and "id=deleteGo" in own and "Legal name" in own
     staff = admin.get("/profile/%d" % sam).get_data(as_text=True)
-    assert "Merge duplicate." in staff and "Remove Sam from Grunions?" in staff and "Edit Sam's details" in staff and "Keep which details?" in staff and "Send request" in staff
+    assert "Merge duplicate</h2>" in staff and "Remove Sam from Grunions?" in staff and "Edit Sam's details" in staff and "Keep which details?" in staff and "Send request" in staff
 
 
 def test_profile_views_hide_contact_and_privacy_hides_the_roster():
@@ -683,7 +683,7 @@ def test_payment_tag_is_separate_from_clearance_and_does_not_touch_rsvps():
         plan = d.execute("SELECT id FROM payment_plans WHERE kind='monthly'").fetchone()["id"]
         before = d.execute("SELECT COUNT(*) FROM rsvps").fetchone()[0]
     page = admin.get("/manage/area/people").get_data(as_text=True)
-    assert "<h1 class=rg-pt>People.</h1>" in page and "<b>Participants</b>" in page and "<b>Members</b>" in page and "<b>Compliance</b>" in page and "<b>Membership</b>" not in page
+    assert "<h1 class=rg-pt>People</h1>" in page and "<b>Participants</b>" in page and "<b>Members</b>" in page and "<b>Compliance</b>" in page and "<b>Membership</b>" not in page
     roster = admin.get("/members").get_data(as_text=True)
     assert "Unpaid" in roster and ">Paying</a>" not in roster and ">Not paying</a>" not in roster and 'data-seg' in roster
     passes = admin.get("/manage/club/plans").get_data(as_text=True)
@@ -748,8 +748,8 @@ def test_payment_tag_is_separate_from_clearance_and_does_not_touch_rsvps():
     paying = admin.get("/members?view=membership").get_data(as_text=True)
     participants = admin.get("/members").get_data(as_text=True)
     paying_list = re.sub(r'<nav class="nav3.*?</nav>|<dialog id="crestMenu".*?</dialog>', "", paying, flags=re.S)
-    assert "<h1 class=rg-pt>Members.</h1>" in paying and "Bea" in paying and "Nia" not in paying_list and ">Paying</a>" not in paying
-    assert "<h1 class=rg-pt>Participants.</h1>" in participants and "Bea" in participants and "Nia" in participants and ">Paying</a>" not in participants
+    assert "<h1 class=rg-pt>Members</h1>" in paying and "Bea" in paying and "Nia" not in paying_list and ">Paying</a>" not in paying
+    assert "<h1 class=rg-pt>Participants</h1>" in participants and "Bea" in participants and "Nia" in participants and ">Paying</a>" not in participants
     old = admin.get("/members?pay=paying")
     assert old.status_code == 200 and "Bea" in old.get_data(as_text=True) and "Nia" in old.get_data(as_text=True)
 
@@ -1156,7 +1156,7 @@ def test_coach_wrap_up_counts_and_private_note():
     with A.app.app_context():
         A.db().execute("UPDATE members SET is_admin=1 WHERE email='wren.wrap@example.com'"); A.db().commit()
     page = boss.get("/practices/%d/wrap" % pid).get_data(as_text=True)
-    assert "Wrap up." in page and "No-show" in page
+    assert "Wrap up</h1>" in page and "No-show" in page
     boss.post("/practices/%d/wrap" % pid, data=dict(csrf=csrf(boss, "/practices/%d/wrap" % pid), action="close", admin_note="Lane 3 light out", recap="Good set tonight"))
     with A.app.app_context():
         d = A.db(); w = d.execute("SELECT * FROM practice_wraps WHERE practice_id=?", (pid,)).fetchone()

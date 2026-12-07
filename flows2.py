@@ -543,7 +543,7 @@ PRACTICE_PANEL = """
 """
 
 RIDE_BOARD = """<div class="rg-page rg-rides">
-<h1 class=ty-display-l>Rides.</h1>
+<h1 class=ty-display-l>Rides</h1>
 <div class=rg-metrics>{{ rg_metric('%02d'|format(board.seats_open), 'Seats open', 'lime') }}{{ rg_metric('%02d'|format(board.need), 'Need a ride', 'sun') }}{{ rg_metric('%02d'|format(board.cars), 'Cars', 'carbon') }}</div>
 {% if rd.mine and rd.mine.status == 'matched' %}{{ rg_callout(((rd.mine.dpref or rd.mine.dfirst) ~ ' is driving you'), 'Pickup area · ' ~ rd.mine.area, 'Practice →', '/practices/' ~ p.id, 'aqua') }}
 <div class=rg-sharetrip><button type=button class="rg-btn secondary" data-share-text="{{ 'Riding with %s to %s, %s at %s. Pickup area: %s. Shared from Regulars.'|format(rd.mine.dpref or rd.mine.dfirst, practice_title(p), when, p.location or 'the pool', rd.mine.area) }}">Share trip</button><small class=ty-muted data-share-note hidden></small></div>
@@ -680,7 +680,7 @@ AVAIL_WEEK = """<div class="rg-screen rg-avail">
 </div>"""
 
 AVAIL_FIT = """<div class="rg-page rg-rides rg-avail rg-avail-fit">
-<h1 class=ty-display-l>How your teams fit.</h1>
+<h1 class=ty-display-l>How your teams fit</h1>
 <div class=rg-fithero><b class=ty-display-ml>{{ fit.fit }}/{{ fit.total }}</b><span><b>Sessions fit</b><small>this week{% if org %} · {{ org }}{% endif %}</small></span></div>
 {{ rg_week_grid(blocks, "Your windows and this week's sessions") }}
 <div class=rg-chartlegend><span><i class=free></i>You're free</span><span><i class=session></i>Session</span><span><i class=conflict></i>Conflict</span></div>
@@ -700,7 +700,7 @@ AVAIL_FIT = """<div class="rg-page rg-rides rg-avail rg-avail-fit">
 </div>"""
 
 AVAIL_AWAY = """<div class="rg-page rg-rides rg-avail">
-<h1 class=ty-display-l>Away dates.</h1>
+<h1 class=ty-display-l>Away dates</h1>
 <p class=ty-muted>Sessions on these days count as conflicts, and Auto-RSVP skips them.</p>
 {% for a in aways %}<form method=post class=rg-awayrow>{{ csrf_field() }}<input type=hidden name=id value="{{ a.id }}"><span><b>{{ fmt_d(a.start_date) }}{% if a.end_date != a.start_date %} – {{ fmt_d(a.end_date) }}{% endif %}</b>{% if a.note %}<small>{{ a.note }}</small>{% endif %}</span><button class="rg-btn secondary" name=action value=delete>Remove</button></form>
 {% else %}<p class=ty-muted>No away dates.</p>{% endfor %}
@@ -743,7 +743,7 @@ SHIFT_DONE = """<div class="rg-page rg-rides rg-shifts">
 
 RIDE_SETTINGS = """<div class="rg-page rg-rides">
 <p class=ty-caps>Me · Rides</p>
-<h1 class=ty-display-l>Ride settings.</h1>
+<h1 class=ty-display-l>Ride settings</h1>
 <form method=post class=fxsheet>{{ csrf_field() }}
 <label class="rg-toggle"><span><b>Offer rides</b><small>When you tap Going, teammates going to the same session can ask you</small></span><input type=checkbox name=ride_offer value=1 {% if rs.offer %}checked{% endif %}><i aria-hidden=true></i></label>
 <label class=rg-field><span>I DRIVE FROM (AREA)</span><input name=ride_area maxlength=60 value="{{ rs.area }}" placeholder="Neighborhood or city, e.g. Fountain Valley"></label>
@@ -801,7 +801,7 @@ WAIVER_ADMIN = """{{ admin_page('Club waiver', 'Members accept it once, in the s
 
 WRAP = """<div class=rg-page>
 <a class=rg-tbdisc href="/practices/{{ p.id }}" aria-label="Close">{{ rg_icon('close') }}</a>
-<h1>Wrap up.</h1>
+<h1>Wrap up</h1>
 <p class='ty-muted ty-sm'>{{ when }} · {{ p.location or '' }}{% if wr and wr.closed_at %} · closed {{ wr.closed_at[:16].replace('T', ' ') }}{% endif %}</p>
 <div class=rg-metrics>{{ rg_metric('%02d'|format(c.attended), 'Attended', 'lime') }}{{ rg_metric('%02d'|format(c.no_show), 'No-show') }}{{ rg_metric('%02d'|format(c.walk_in), 'Walk-in') }}</div>
 <form method=post class=fxsheet>{{ csrf_field() }}

@@ -108,11 +108,11 @@ def test_tools_pages_render_real_data():
     con = sqlite3.connect(A.DB); con.execute("UPDATE members SET is_admin=1 WHERE email='tooladmin@example.com'")
     con.execute("INSERT OR REPLACE INTO route_budget(day, calls) VALUES(?, 7)", (A.today_pt().isoformat(),)); con.commit(); con.close()
     usage = c.get("/manage/tools/usage").get_data(as_text=True)
-    assert "Usage." in usage and "MAPBOX CALLS TODAY" in usage and ">7<" in usage and "Leave-by times" in usage
+    assert "<h1 class=rg-pt>Usage</h1>" in usage and "MAPBOX CALLS TODAY" in usage and ">7<" in usage and "Leave-by times" in usage
     qr = c.get("/manage/tools/qr").get_data(as_text=True)
-    assert "QR codes." in qr and "Join the club" in qr and "/qr.svg?for=join" in qr and "Public schedule" not in qr
+    assert "<h1 class=rg-pt>QR codes</h1>" in qr and "Join the club" in qr and "/qr.svg?for=join" in qr and "Public schedule" not in qr
     tr = c.get("/manage/tools/transfer").get_data(as_text=True)
-    assert "Data transfer." in tr and "/export/payments.csv" in tr and "/export/all.zip" in tr and "data-sheet-name=import" in tr
+    assert "<h1 class=rg-pt>Data transfer</h1>" in tr and "/export/payments.csv" in tr and "/export/all.zip" in tr and "data-sheet-name=import" in tr
     z = c.get("/export/all.zip")
     import io, zipfile
     names = zipfile.ZipFile(io.BytesIO(z.data)).namelist()

@@ -721,7 +721,7 @@ header.homehead .displayhead{display:flex;flex-direction:column;align-items:flex
 header.homehead .displayeye{margin:0;color:var(--text-secondary);font:var(--style-caps);letter-spacing:var(--style-caps-tracking);text-transform:var(--style-caps-case)}
 header.homehead .displayeye .usawpchip{height:auto;margin:0;padding:0;border:0;background:transparent;color:var(--r2-smoke);font:700 11px/1.2 var(--r2-font-sans);letter-spacing:.08em;text-transform:uppercase}
 header.homehead .displayhead h1{height:auto;margin:0;color:var(--text-primary);font:var(--style-display-m);letter-spacing:var(--style-display-m-tracking)}
-header.homehead .displayhead h1::after{content:"."}
+
 body.homefull header.homehead:has(.displayhead){background:linear-gradient(180deg,color-mix(in srgb,var(--r2-ink) 92%,transparent),transparent)}
 body.schedopen header.homehead:has(.displayhead){background:var(--color-bg);padding:calc(12px + env(safe-area-inset-top)) 16px 8px}
 body.schedopen .schedfeed{padding-top:8px}
@@ -802,10 +802,10 @@ div.card.tap.tripcard.lcard.ltall:not(:has(.ldate)){min-height:0}
 .lcard .pastpill{background:var(--graphite);color:var(--paper);border-radius:999px;padding:4px 8px;font:700 11px/1 var(--r2-font-sans)}
 .lcard .cardlink{color:inherit;text-decoration:none;display:flex;flex-direction:column;gap:12px}
 div.card.tap.tripcard.lcard[data-kind] .lctitle,div.card.tap.tripcard.lcard[data-kind] .lttitle,div.card.tap.tripcard.lcard[data-kind] .lcmeta,div.card.tap.tripcard.lcard[data-kind] .ltmeta,div.card.tap.tripcard.lcard[data-kind] .lover,div.card.tap.tripcard.lcard[data-kind] .lcstatus,div.card.tap.tripcard.lcard[data-kind] .ldate,div.card.tap.tripcard.lcard[data-kind] .ldate b{color:inherit}
-body.profilepage .profilehero{align-items:flex-start;padding:4px 0 8px}body.profilepage .profilename::after{content:"."}body.profilepage .seclabel{font:700 28px/.95 var(--r2-font-display);letter-spacing:-.03em;color:var(--paper)}body.profilepage .numcard{margin-bottom:28px}body.profilepage main{padding-bottom:calc(var(--nav-clear) + 48px + env(safe-area-inset-bottom))}
+body.profilepage .profilehero{align-items:flex-start;padding:4px 0 8px}body.profilepage .seclabel{font:700 28px/.95 var(--r2-font-display);letter-spacing:-.03em;color:var(--paper)}body.profilepage .numcard{margin-bottom:28px}body.profilepage main{padding-bottom:calc(var(--nav-clear) + 48px + env(safe-area-inset-bottom))}
 body.profilepage .avatar.hero{background:var(--r2-sun);color:var(--r2-fixed-ink);border:0;font:700 40px/.95 var(--r2-font-display);letter-spacing:-.04em}
 body.profilepage .profilename{margin:14px 0 8px;text-align:left;font:700 clamp(48px,14vw,64px)/.86 var(--r2-font-display);letter-spacing:-.05em}
-body.profilepage .profilename::after{content:"."}
+
 body.profilepage .profilerow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;margin:0 0 16px}
 body.profilepage .profilesub{margin:0;text-align:left;color:var(--r2-smoke);font:600 13px/1.3 var(--r2-font-sans)}
 .rolechip{display:inline-flex;align-items:center;height:27px;padding:0 12px;border-radius:999px;background:var(--r2-graphite);color:var(--r2-paper);font:700 12px/1 var(--r2-font-sans)}
@@ -2646,7 +2646,7 @@ dialog.memberedit .help a{color:var(--t1)}
  go.onclick=add; inp.addEventListener('keydown', function(e){ if(e.key==='Enter'){ e.preventDefault(); add(); } });
 })();</script>{% endmacro %}
 {% macro lineup_card(e, back='/lineup', mode='compact', past=false) %}
-{%- set title = e.title if e.title.endswith('.') else e.title ~ '.' -%}
+{%- set title = e.title -%}
 {%- set place = e.city or e.venue -%}
 {%- set fill = lineup_fill(e, mode, past) -%}
 {%- set ink = 'var(--paper)' if past else 'var(--ink)' -%}
@@ -2696,9 +2696,9 @@ dialog.memberedit .help a{color:var(--t1)}
 <div class=left><button type=button class="profileback viewonly" id=profileBack aria-label="Back"><svg width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M224,128a8,8,0,0,1-8,8H59.31l58.35,58.34a8,8,0,0,1-11.32,11.32l-72-72a8,8,0,0,1,0-11.32l72-72a8,8,0,0,1,11.32,11.32L59.31,120H216A8,8,0,0,1,224,128Z"/></svg></button>{% if me().is_admin %}<button type=button class="profileact editonly" id=profileCancel>Cancel</button>{% endif %}</div>
 <h1>{{ display_first(m) }} {{ m.last }}</h1>
 <div class=right>{% if me().is_admin %}<button type=button class="profileact viewonly" id=profileEdit>Edit</button><button type=submit class="profileact savebtn editonly" id=profileSave form=memberForm name=action value=edit>Save</button>{% endif %}</div>
-</header>{% elif me() and tab == 'lineup_edit' %}<header class=profilebar><div class=left><a class=profileact href=/lineup>Cancel</a></div><h1>Event</h1><div class=right><button type=submit class="profileact savebtn" form=eventForm name=action value=save>{{ save_label or 'Save' }}</button></div></header>{% elif me() and tab == 'lineup_event' %}<header class=profilebar><div class=left>{% if from_admin %}<a class=profileback href="/admin?date={{ admin_date }}" aria-label="Back">{% else %}<a class=profileback href=/lineup aria-label="Back">{% endif %}<svg width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M224,128a8,8,0,0,1-8,8H59.31l58.35,58.34a8,8,0,0,1-11.32,11.32l-72-72a8,8,0,0,1,0-11.32l72-72a8,8,0,0,1,11.32,11.32L59.31,120H216A8,8,0,0,1,224,128Z"/></svg></a></div><h1>Event</h1><div class=right>{% if e.can_edit %}<button type=button class=rg-tbdisc data-open-dialog=evMore aria-label="Event menu">{{ rg_icon('more') }}</button>{% endif %}</div></header>{% elif me() and tab == 'series_edit' %}<header class=profilebar><div class=left><a class=profileact href=/practices>Cancel</a></div><h1>Series</h1><div class=right><button type=submit class="profileact savebtn" form=seriesForm>Save</button></div></header>{% elif me() and tab == 'practice' %}<header class=profilebar><div class=left>{% if editing or plan_editing %}<a class="rg-tbdisc" href="/practices/{{ x.p.id }}" aria-label="Close">{{ rg_icon('close') }}</a>{% else %}<a class=profileback href="{% if from_admin %}/admin?date={{ x.p.date }}{% else %}/practices{% endif %}" aria-label="Back"><svg width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M224,128a8,8,0,0,1-8,8H59.31l58.35,58.34a8,8,0,0,1-11.32,11.32l-72-72a8,8,0,0,1,0-11.32l72-72a8,8,0,0,1,11.32,11.32L59.31,120H216A8,8,0,0,1,224,128Z"/></svg></a>{% endif %}</div><h1>{% if editing or plan_editing %}Edit practice{% else %}Practice{% endif %}</h1><div class=right>{% if editing %}{% elif plan_editing %}<button type=submit class="profileact savebtn" form=practiceForm name=action value=plan>Save</button>{% elif me().is_admin or is_staff() %}<a class=profileact href="/practices/{{ x.p.id }}?edit=1{% if from_admin %}&amp;from=admin{% endif %}">Edit</a>{% endif %}</div></header>{% elif me() and tab == 'event_new' %}<header class=profilebar><div class=left><a class=profileact href="{{ plan_back }}">Cancel</a></div><h1>{{ plan_title or 'Create event' }}</h1><div class=right>{% if plan_save %}<button type=submit class="profileact savebtn" form=planForm name=action value=preview>{{ plan_save }}</button>{% endif %}</div></header>{% elif me() and tab == 'chat' %}{% elif me() %}{% call app_header(tab == 'home' or tab == 'practices', ('schedule' if tab == 'practices' else 'home') if (tab == 'home' or tab == 'practices') else '', (('/events/new?lane=lineup' if tab == 'lineup' else '/events/new') if can_host_practice() and (tab == 'lineup' or (tab == 'practices' and not sched_home)) else ('/lineup/new' if tab == 'lineup' else '')), 'Create' if can_host_practice() else 'Suggest an event') %}{% if tab == 'practices' %}{% if sched_list %}<div class=displayhead><p class=displayeye>My week</p><h1>Schedule</h1></div>{% else %}<div class=displayhead><h1>Schedule</h1></div>{% endif %}{% elif tab == 'home' %}<div class=displayhead><div class=displayeye>{{ hi_membership() }}</div><h1>Hi, {{ display_first(me()) }}</h1></div>{% elif tab == 'discover' %}<h1>Discover.</h1>{% elif tab == 'calendar' %}<div class=displayhead><p class=displayeye>{{ display_first(me()) }} {{ me().last }}</p><h1>Calendar</h1></div>{% elif tab == 'manage' %}<div class=displayhead><h1>Manage</h1></div>{% elif tab == 'admin' %}{% elif tab == 'lineup' %}<div class=displayhead><p class=displayeye>{{ nav_context().team }}</p><h1>Lineup</h1></div>{% elif tab == 'notifications' %}<h1>Notifications</h1>{% elif tab in ('appearance', 'rides', 'availability', 'flow') %}{% else %}<h1>{{ display_first(me()) }}</h1>{% endif %}{% endcall %}{% else %}<header><a class=brand href=/ aria-label=Regulars><img src="/static/icons/icon-192.png?v=120" alt=""></a></header>{% endif %}<main>
+</header>{% elif me() and tab == 'lineup_edit' %}<header class=profilebar><div class=left><a class=profileact href=/lineup>Cancel</a></div><h1>Event</h1><div class=right><button type=submit class="profileact savebtn" form=eventForm name=action value=save>{{ save_label or 'Save' }}</button></div></header>{% elif me() and tab == 'lineup_event' %}<header class=profilebar><div class=left>{% if from_admin %}<a class=profileback href="/admin?date={{ admin_date }}" aria-label="Back">{% else %}<a class=profileback href=/lineup aria-label="Back">{% endif %}<svg width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M224,128a8,8,0,0,1-8,8H59.31l58.35,58.34a8,8,0,0,1-11.32,11.32l-72-72a8,8,0,0,1,0-11.32l72-72a8,8,0,0,1,11.32,11.32L59.31,120H216A8,8,0,0,1,224,128Z"/></svg></a></div><h1>Event</h1><div class=right>{% if e.can_edit %}<button type=button class=rg-tbdisc data-open-dialog=evMore aria-label="Event menu">{{ rg_icon('more') }}</button>{% endif %}</div></header>{% elif me() and tab == 'series_edit' %}<header class=profilebar><div class=left><a class=profileact href=/practices>Cancel</a></div><h1>Series</h1><div class=right><button type=submit class="profileact savebtn" form=seriesForm>Save</button></div></header>{% elif me() and tab == 'practice' %}<header class=profilebar><div class=left>{% if editing or plan_editing %}<a class="rg-tbdisc" href="/practices/{{ x.p.id }}" aria-label="Close">{{ rg_icon('close') }}</a>{% else %}<a class=profileback href="{% if from_admin %}/admin?date={{ x.p.date }}{% else %}/practices{% endif %}" aria-label="Back"><svg width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M224,128a8,8,0,0,1-8,8H59.31l58.35,58.34a8,8,0,0,1-11.32,11.32l-72-72a8,8,0,0,1,0-11.32l72-72a8,8,0,0,1,11.32,11.32L59.31,120H216A8,8,0,0,1,224,128Z"/></svg></a>{% endif %}</div><h1>{% if editing or plan_editing %}Edit practice{% else %}Practice{% endif %}</h1><div class=right>{% if editing %}{% elif plan_editing %}<button type=submit class="profileact savebtn" form=practiceForm name=action value=plan>Save</button>{% elif me().is_admin or is_staff() %}<a class=profileact href="/practices/{{ x.p.id }}?edit=1{% if from_admin %}&amp;from=admin{% endif %}">Edit</a>{% endif %}</div></header>{% elif me() and tab == 'event_new' %}<header class=profilebar><div class=left><a class=profileact href="{{ plan_back }}">Cancel</a></div><h1>{{ plan_title or 'Create event' }}</h1><div class=right>{% if plan_save %}<button type=submit class="profileact savebtn" form=planForm name=action value=preview>{{ plan_save }}</button>{% endif %}</div></header>{% elif me() and tab == 'chat' %}{% elif me() %}{% call app_header(tab == 'home' or tab == 'practices', ('schedule' if tab == 'practices' else 'home') if (tab == 'home' or tab == 'practices') else '', (('/events/new?lane=lineup' if tab == 'lineup' else '/events/new') if can_host_practice() and (tab == 'lineup' or (tab == 'practices' and not sched_home)) else ('/lineup/new' if tab == 'lineup' else '')), 'Create' if can_host_practice() else 'Suggest an event') %}{% if tab == 'practices' %}{% if sched_list %}<div class=displayhead><p class=displayeye>My week</p><h1>Schedule</h1></div>{% else %}<div class=displayhead><h1>Schedule</h1></div>{% endif %}{% elif tab == 'home' %}<div class=displayhead><div class=displayeye>{{ hi_membership() }}</div><h1>Hi, {{ display_first(me()) }}</h1></div>{% elif tab == 'discover' %}<h1>Discover</h1>{% elif tab == 'calendar' %}<div class=displayhead><p class=displayeye>{{ display_first(me()) }} {{ me().last }}</p><h1>Calendar</h1></div>{% elif tab == 'manage' %}<div class=displayhead><h1>Manage</h1></div>{% elif tab == 'admin' %}{% elif tab == 'lineup' %}<div class=displayhead><p class=displayeye>{{ nav_context().team }}</p><h1>Lineup</h1></div>{% elif tab == 'notifications' %}<h1>Notifications</h1>{% elif tab in ('appearance', 'rides', 'availability', 'flow') %}{% else %}<h1>{{ display_first(me()) }}</h1>{% endif %}{% endcall %}{% else %}<header><a class=brand href=/ aria-label=Regulars><img src="/static/icons/icon-192.png?v=120" alt=""></a></header>{% endif %}<main>
 {% if me() and can_host_practice() %}<dialog id=createSheet class="botsheet profmenu modal" data-sheet-name=create><div class=sheet><div class=grab aria-hidden=true></div>
-<h2 class=newtitle>Create.</h2><p class=ty-muted>What are you planning?</p>
+<h2 class=newtitle>Create</h2><p class=ty-muted>What are you planning?</p>
 {{ rg_label('Team schedule') }}
 <div class=newcard>
 <a class=newrow href="/events/new?lane=schedule&amp;type=practice"><span class=grow><b>Practice</b><small>Shows on Schedule · members tap Going</small></span><span class=chatgo>›</span></a>
@@ -5371,7 +5371,7 @@ T["home"] = """{% if (tab=='home' or sched_home) and pins %}
 {% endmacro %}
 {% if sched_home %}
 {% set _setup = setup_card() %}{% set _start = preview_drawer or ('full' if (not_cleared or (_setup and _setup.show) or (tab == 'home' and not (me().usawp_number or '')|trim)) else 'half') %}
-<div class=weekhi><span class=weekeye>{{ nav_context().team }}</span>{% if can_host_practice() %}<span class=weekplus>{{ rg_plus('/events/new', 'New event') }}</span>{% endif %}<div class=titlecross><h1 class=hititle>Hi, {{ display_first(me()) }}.</h1><h1 class=schedtitle aria-hidden=true>{% if _start == 'full' %}Hi, {{ display_first(me()) }}.{% else %}Upcoming{% endif %}</h1></div>{% if pins %}{{ r2_legend('') }}{% endif %}</div>
+<div class=weekhi><span class=weekeye>{{ nav_context().team }}</span>{% if can_host_practice() %}<span class=weekplus>{{ rg_plus('/events/new', 'New event') }}</span>{% endif %}<div class=titlecross><h1 class=hititle>Hi, {{ display_first(me()) }}</h1><h1 class=schedtitle aria-hidden=true>{% if _start == 'full' %}Hi, {{ display_first(me()) }}.{% else %}Upcoming{% endif %}</h1></div>{% if pins %}{{ r2_legend('') }}{% endif %}</div>
 {% if pin_label %}<b class=mappinchip>{{ pin_label }}</b>{% endif %}
 <div class=mapcontrols><button type=button data-zoom=1 aria-label="Zoom in">+</button><button type=button data-zoom=-1 aria-label="Zoom out">−</button></div>
 {% if not pins %}{{ r2_map_unavailable() }}{% endif %}
@@ -6224,7 +6224,7 @@ T["privacy"] = """<form method=post action=/privacy class=privacyform>{{ csrf_fi
 <form id=forgetLoc method=post action=/privacy/location/forget>{{ csrf_field() }}</form>"""
 
 T["settings"] = """<div class="rg-screen rg-settings">
-<h1 class=ty-display-l>Settings.</h1>
+<h1 class=ty-display-l>Settings</h1>
 {{ rg_label('Teams & roles') }}
 <div class=rg-srows>{% for org, role in my_roles %}{{ rg_settings_row(org, role) }}{% endfor %}</div>
 {{ rg_label('Account') }}
@@ -6337,7 +6337,7 @@ T["person"] = """<div class=profilehero>
 <form method=post action="/profile/{{ m.id }}/merge" id=mergeForm>{{ csrf_field() }}
 <input type=hidden name=other id=mergeOther>
 <input type=hidden name=step id=mergeStep value=merge>
-<h2 class=newtitle id=mergeTitle>Merge duplicate.</h2>
+<h2 class=newtitle id=mergeTitle>Merge duplicate</h2>
 <div id=mergeFind>
 <p class='ty-muted ty-sm'>Which account is also {{ display_first(m) }} {{ m.last }}? We look for the same email, phone or name in Grunions.</p>
 <p class=rg-day>Likely matches</p>
@@ -6362,7 +6362,7 @@ T["person"] = """<div class=profilehero>
 <button class="rg-btn primary full" id=mergeAskGo>Send request</button>
 </div>
 <div id=mergeDone hidden>
-<h2 class=newtitle>Merged.</h2>
+<h2 class=newtitle>Merged</h2>
 <p id=mergeDoneCopy></p>
 </div>
 </form></div></dialog>
@@ -7201,8 +7201,8 @@ T["lineup_event"] = """{# Figma A4 · Event · interest check (81:1609) / offici
 </div>
 {% if who %}{% set gi = who|selectattr('state', 'equalto', 'interested')|list %}{% set gg = who|rejectattr('state', 'equalto', 'interested')|list %}
 {% set wbody %}{% if gi and gg %}<div class="rg-seg rg-segform lnwhoseg" role=radiogroup aria-label="Show"><label><input type=radio name=whov value=i checked><span>Interested · {{ gi|length }}</span></label><label><input type=radio name=whov value=g><span>Going · {{ gg|length }}</span></label></div>{% endif %}
-{% if gi %}<div class="lnwho wi">{% for p in gi %}{{ rg_person(p.name, 'Interested ' ~ p.ago, p.initials, href='/profile/' ~ p.id, photo=p.photo) }}{% endfor %}</div>{% endif %}
-{% if gg %}<div class="lnwho wg">{% for p in gg %}{{ rg_person(p.name, ('On the waitlist ' if p.state == 'waitlist' else 'Going ') ~ p.ago, p.initials, href='/profile/' ~ p.id, photo=p.photo) }}{% endfor %}</div>{% endif %}{% endset %}
+{% if gi %}<div class="lnwho wi">{% for p in gi %}{{ rg_person(p.name, 'Interested ' ~ p.ago, p.initials, href='/profile/' ~ p.id, photo=p.photo, coins=p.coins or ()) }}{% endfor %}</div>{% endif %}
+{% if gg %}<div class="lnwho wg">{% for p in gg %}{{ rg_person(p.name, ('On the waitlist ' if p.state == 'waitlist' else 'Going ') ~ p.ago, p.initials, href='/profile/' ~ p.id, photo=p.photo, coins=p.coins or ()) }}{% endfor %}</div>{% endif %}{% endset %}
 {{ rg_sheet('whoSheet', 'Who’s going', wbody, sub=[e.title, (e.card_date.split(',')[0] ~ ' ' ~ fmt_clock(e.start)) if clk else e.when]|select|join(' · ')) }}{% endif %}
 {% if ic_host and (ic_considering or ic) %}
 <dialog id=icSetup class="botsheet modal"><form method=post action="/lineup/{{ e.id }}/interest" class=sheet>{{ csrf_field() }}<div class=grab aria-hidden=true></div><input type=hidden name=action value=setup>
@@ -7470,7 +7470,7 @@ T["manage_request"] = ADMIN_NAV + """{{ admin_page(e.title) }}
 </form>{% elif e.status == 'published' %}<p style="margin-top:16px"><a class="rg-btn secondary" href="/lineup/{{ e.id }}">View on Lineup</a></p>{% endif %}"""
 _CHEV = '<svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"/></svg>'
 T["event_new"] = """<form id=planForm method=post action=/events/new enctype=multipart/form-data data-editorform data-practicedays='{{ practice_days|tojson }}'>{{ csrf_field() }}
-<h1 class=newevent id=newEventTitle>New event.</h1>
+<h1 class=newevent id=newEventTitle>New event</h1>
 {# Figma 62 · V1–V3: three steps on one form. Nothing posts until the last step. #}
 <div class=evsteps aria-live=polite><span class=rg-day id=evStepLab>STEP 1 OF 3 · WHAT</span><span class=evbars><i class=on></i><i></i><i></i></span></div>
 <input type=hidden name=lane id=laneVal value="{{ 'lineup' if not staff else lane }}">
@@ -7699,7 +7699,7 @@ T["event_new"] = """<form id=planForm method=post action=/events/new enctype=mul
   if(lineSets) lineSets.hidden=home;
   var signup=document.getElementById('signupBlock'); if(signup) signup.hidden=!staff || home;
   if(hint) hint.textContent=home?'Appears on Home by default':'Nothing posts until you save the preview';
-  var big=document.getElementById('newEventTitle'); if(big) big.textContent='New event.';
+  var big=document.getElementById('newEventTitle'); if(big) big.textContent='New event';
   document.querySelectorAll('button.lanecard').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-lane')===name); });
   paintTitle(); syncLine();
  }
@@ -8008,7 +8008,7 @@ T["lineup_edit"] = """<form id=eventForm method=post action="{{ action }}" encty
  datesMode();
 })();</script>"""
 T["series_edit"] = """<form id=seriesForm method=post action="{{ action }}">{{ csrf_field() }}
-<h1 class=newevent>Add day.</h1>
+<h1 class=newevent>Add day</h1>
 <p class='ty-muted ty-sm'>One weekday and its times. Saving does not add a session.</p>
 {{ sports_editor(series) }}
 <div class="ty-muted ty-sm xs">Day</div>
@@ -8175,7 +8175,7 @@ T["practice"] = """{% set p = x.p %}
 {% set sw = (p.social_when or 'after')|lower %}{% set picked = (p.social_kind or '').split(',') %}
 <dialog class="modal pqscreen" id=sheetSocialAll><div class=pqscreenin>
 {{ rg_top_bar('compact', 'Edit practice', back_button=True) }}
-<h2 class=pqdisplay>Social.</h2>
+<h2 class=pqdisplay>Social</h2>
 <h3 class=rg-day>WHEN</h3>
 <div class=actseg role=radiogroup aria-label="When">{% for v, l in (('before','Before practice'),('after','After practice')) %}<label><input type=radio name=social_when value="{{ v }}" {% if sw == v %}checked{% endif %}><span>{{ l }}</span></label>{% endfor %}</div>
 <h3 class=rg-day>WHAT</h3>

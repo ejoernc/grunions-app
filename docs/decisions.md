@@ -22,28 +22,6 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ## Open — needs Eli
 
-### Q-003 · Pricing screens in Manage
-- **Context:** Flexible pricing (`docs/features/pricing-and-payments.md`). The sheets are designed (Figma library 07 and 09), but Club › Pricing (the plan list) and a club-wide Charges list have no screens, because the app file isn't rebuilt yet.
-- **Options:** A) The plan list uses List rows (name · price · scope), and Charges is the People list filtered to "Owes", with each row opening Charges. B) Charges gets its own Manage area with totals.
-- **Recommendation:** A, because it adds no new screen type and reuses People.
-- **Blocks:** the Club › Pricing and Charges screens.
-- **Raised:** 2026-12-06 by Claude
-
-### Q-004 · Prorating
-- **Context:** A membership or club fee that starts mid-period.
-- **Options:** A) Charge the full price. B) Prorate by days.
-- **Recommendation:** A. It's simpler and matches Club Assistant.
-- **Blocks:** the charge amount for a membership's first period.
-- **Raised:** 2026-12-06 by Claude
-
-### Q-005 · Two plans at once
-- **Context:** Someone has a membership and a session pack. Which one pays for a session?
-- **Options:** A) The one that costs them least. B) The membership always goes first.
-- **Recommendation:** A, the same rule as coaches passes today; if both are free, the membership goes first.
-- **Blocks:** charge calculation when plans overlap.
-- **Raised:** 2026-12-06 by Claude
-
-<!-- Template:
 ### Q-001 · Short question
 - **Context:** feature / screen, and what's unclear
 - **Options:** A) … B) … C) …
@@ -53,20 +31,6 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 -->
 
 ---
-
-### Q-007 · Who sees teammates' clearance on the event page
-- **Context:** Figma A1 · Member · Going shows every going person's sport dot and line ("Not cleared · waiver missing", "Drop-in · not paid") to members. The code has only ever shown clearance to coaches and admins.
-- **Options:** A) Coaches and admins only (today's code). B) Everyone going, as in Figma.
-- **Recommendation:** A, because clearance and payment are personal; members still see names and roles. Built as A.
-- **Blocks:** nothing.
-- **Raised:** 2026-12-07 by Claude
-
-### Q-009 · + on Lineup for members
-- **Context:** Figma A4 (member) shows no + in the top bar. The code gives members a + that opens Suggest an event; coaches and admins get Create.
-- **Options:** A) Keep + for members (suggest). B) Hide it for members; suggest from an empty state or the ⋯ menu.
-- **Recommendation:** A: suggesting is a real member action and the Top bar spec allows a + "only for roles allowed". Built as A.
-- **Blocks:** nothing.
-- **Raised:** 2026-12-07 by Claude
 
 ## Decided
 
@@ -180,6 +144,27 @@ The "No number yet" choice at the first Going's insurance step is the club's **F
 
 ### D-037 · Pass on every Lineup event (Dec 7, 2026)
 Eli: "allow for pass on an official event still". The Lineup RSVP bar is Interested · Going · Pass on cards and on the event page, at the interest stage and once official. Pass writes lineup_rsvps.state = notgoing; tapping it again clears it. Library RSVP bar (68:450) got Pass in every Lineup variant plus Answer=Pass variants; pills Fill with a min width of their label (Interested 122 · Going 92 · Pass 82).
+
+### D-039 · + on Lineup for members (Dec 7, 2026)
+Eli kept it (was Q-009). Members get the + in the Lineup top bar to suggest an event; coaches and admins get Create.
+
+### D-040 · Lineup event page leaves out the progress line, tiles and map (Dec 7, 2026)
+Eli: leave them out. Members don't see the interest check's "N in · N needed" line (organizers still see it on the answers page). No Going / Interested / Days-to-go tiles and no map on the event page; Where opens directions.
+
+### D-041 · Pricing in Manage: no new screen type (Dec 7, 2026)
+Eli picked A (was Q-003). Club › Pricing is a list of List rows (name · price · scope). Charges is the People list filtered to "Owes"; each row opens that person's Charges.
+
+### D-042 · No full stop on titles (Dec 7, 2026)
+Eli: drop it. Page titles, top bar titles, sheet and display headings never end in a full stop ("Lineup", "Hi, Cleo", "Settings"). Removed from `components.page_title / head / event_hero / auth_head`, the `h1::after` rules and every hard-coded display title.
+
+### D-043 · Clearance coins: coaches and admins only (Dec 7, 2026)
+Eli picked coaches and admins (was Q-007): "coaches should be able to see if they are paying members". Sport coins (cleared · attention · not cleared, which includes paying) show on Going rows and in Who's going for coaches and admins; members see names only.
+
+### D-044 · Prorating: charge the full price (Dec 7, 2026)
+Eli picked A (was Q-004). A membership or club fee that starts mid-period is charged in full.
+
+### D-045 · Two plans at once: the cheaper one pays (Dec 7, 2026)
+Eli picked A (was Q-005). When someone has a membership and a session pack, the session is paid by the one that costs them least; if both are free, the membership goes first.
 
 ### D-038 · Photo banner Event card (Dec 7, 2026)
 Eli asked to design the photo banner card. Library Event card Banner=Image (63:206 / 73:506): the uploaded banner covers the card over its tone, sport chip and ↗ on glass pills, Info + Response on a glass panel inset 8 (radius md). On glass every word is text/primary: Attendance uses Surface=Default with its count labels set to text/primary. RSVP on glass: unselected glass, Interested/Going selected lime, Pass selected text/primary. Built as `components.event_card(image=...)`; Lineup events with a banner use it on the list and the event page.

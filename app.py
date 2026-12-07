@@ -3207,7 +3207,7 @@ def _joined_people(d, mid):
         ORDER BY first, last""", (mid,)).fetchall()
 def _chat_title(mode):
     # Nov 13: everyone gets the +. Members: message someone on their teams, ask the coaches, ask the board.
-    return ('<div class=chathead><h1 class=chatdisplay>Chat.</h1>'
+    return ('<div class=chathead><h1 class=chatdisplay>Chat</h1>'
             '<button type=button class="chatplus rg-plus" data-scope="%s" aria-label="New chat"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>') % mode
 def _person_tone(n):
     return ("sun", "sky", "bubble", "grape", "mango", "aqua")[n % 6]
@@ -4636,7 +4636,7 @@ def requests_list_html(d, m):
     staff = bool(m["is_admin"] or (m["role"] or "") == "coach" or is_board(m))
     blurb = "Questions sent to the coaches or the board. Open ones stay on top until someone marks them resolved — then they move to history." if staff else "Questions you sent. Open ones stay on top until someone marks them resolved."
     open_html = "".join(one(row, featured=(i == 0 and not q)) for i, row in enumerate(open_rows)) or empty
-    return ('<div class=chathead><h1 class=chatdisplay>Requests.</h1>%s</div>'
+    return ('<div class=chathead><h1 class=chatdisplay>Requests</h1>%s</div>'
             '<p class="ty-muted ty-sm">%s</p>'
             '<p class="rg-day">Open · %d</p><div class="chatlist histlist">%s</div>'
             '<p class="rg-day">Resolved</p><div class="chatlist histlist">%s</div>'
@@ -5025,7 +5025,7 @@ def chat_channels():
     current = d.execute("SELECT title, slug, rules FROM chat_channels WHERE slug=? AND kind='official'", (edit,)).fetchone() if edit else None
     rows = d.execute("SELECT title, slug FROM chat_channels WHERE kind='official' ORDER BY title").fetchall()
     listed = "".join("<li>%s</li>" % escape(r["title"]) for r in rows) or "<li>#everyone is always here.</li>"
-    return page("""<p class="rg-day">Team</p><h1>Channels.</h1>
+    return page("""<p class="rg-day">Team</p><h1>Channels</h1>
 <p class="ty-muted ty-sm">Official channels stay in the team. Members cannot create them.</p>
 <ul>%s</ul>
 <form method=post>%s%s<label>Name<input name=title required value="%s" placeholder="water-polo"></label>
@@ -9164,6 +9164,14 @@ def lineup_detail(eid):
                 ORDER BY r.at DESC""", (eid,)).fetchall():
             who.append({"state": r["state"], "name": ((r["preferred_first"] or r["first"] or "") + " " + (r["last"] or "")).strip(),
                         "initials": initials(r), "photo": r["photo"], "ago": days_ago(r["at"]) if r["at"] else "", "id": r["id"]})
+    # Clearance coins in Who's going (Q-007 → D-043): coaches and admins only, so they can see who is cleared and paying.
+    if who and (is_staff() or is_club_admin()):
+        code = sport_short(packed["sports"][0] if packed.get("sports") else "Water Polo")
+        for w in who:
+            m = d.execute("SELECT * FROM members WHERE id=?", (w["id"],)).fetchone()
+            cl = clearance(d, m)
+            soon = any(c.get("days_left") is not None and c["days_left"] <= 30 for c in cl.get("checks") or [])
+            w["coins"] = [(code, "not cleared" if not cl["ok"] else ("attention" if soon else "cleared"))]
     packed["end"] = (row["end_time"] if "end_time" in row.keys() else "") or ""
     try: packed["deadline_short"] = (lambda x: x.strftime("%b ") + str(x.day))(dt.date.fromisoformat((row["reg_deadline"] or "")[:10])) if row["reg_deadline"] else ""
     except ValueError: packed["deadline_short"] = row["reg_deadline"] or ""

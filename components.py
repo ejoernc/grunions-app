@@ -72,9 +72,8 @@ def chip(label, status="neutral"):
 
 
 def head(title, who="", sub=""):
-    """Page header (Nav / Phone / Me · *): who + display title with a period."""
+    """Page header (Nav / Phone / Me · *): who + display title (no full stop, D-042)."""
     t = str(title or "")
-    t = t if t.endswith(".") else t + "."
     w = ('<div class=rg-who><b>%s</b>%s</div>' % (_e(who), ('<small>%s</small>' % _e(sub)) if sub else "")) if who else ""
     return Markup('<header class=rg-head>%s<h1 class=rg-title>%s</h1></header>' % (w, _e(t)))
 
@@ -643,9 +642,8 @@ def back_button(href, label="Back"):
 
 
 def event_hero(kind, title, line="", tone="lavender", status=""):
-    """2.0 / Lineup event hero (07.18, 07.07): tone card, ink type chip, display title with a period, when · where."""
+    """2.0 / Lineup event hero (07.18, 07.07): tone card, ink type chip, display title, when · where."""
     t = str(title or "").strip()
-    t = t if t.endswith((".", "!", "?")) else t + "."
     return Markup('<div class="rg-evhero tone-%s"><div class=rg-evtop><span class=rg-evkind>%s</span>%s</div><h1 class=rg-evtitle>%s</h1>%s</div>' % (
         _tone(tone, "lavender"), _e(kind or "Event"), ('<span class=rg-evstatus>%s</span>' % _e(status)) if status else "", _e(t),
         ('<p class=rg-evline>%s</p>' % _e(line)) if line else ""))
@@ -702,10 +700,8 @@ def settings_row(label, value="", href="", attrs="", live=""):
 
 
 def page_title(title, sub="", actions=""):
-    """The large heading under a compact Top bar (Figma 60: the large heading names the current page)."""
-    t = _e(title)
-    if t and not t.endswith((".", "?", "!")):
-        t = t + "."
+    """The large heading under a compact Top bar (Figma 60: the large heading names the current page). No full stop."""
+    t = _e(title)  # no full stop on titles (D-042)
     return Markup('<div class=rg-pagetitle><h1 class=rg-pt>%s</h1>%s%s</div>' % (
         t, ('<p class=rg-ptsub>%s</p>' % _e(sub)) if sub else "", ('<div class=rg-ptacts>%s</div>' % actions) if actions else ""))
 
@@ -793,9 +789,7 @@ def brand_mark(label="regulars"):
 def auth_head(title, sub="", big=False):
     """Pre-auth header (Figma 10.02 / 10.07): icon mark + wordmark, then the display title.
     big = the Log in treatment ("Log / in." over two lines)."""
-    t = _e(title)
-    if t and not t.endswith((".", "?", "!")):
-        t = t + "."
+    t = _e(title)  # no full stop on titles (D-042)
     if big and " " in t:
         first, rest = t.split(" ", 1)
         t = Markup("%s<br>%s" % (first, rest))
