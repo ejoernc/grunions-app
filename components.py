@@ -178,6 +178,12 @@ def event_row(href, sport, title, meta="", count=None, count_label="GOING", tone
     return _tag(href, "rg-erow tone-%s" % _tone(tone, "sun"), inner)
 
 
+def group(label, inner, list_class="chatlist"):
+    """A labelled group (Figma A5 Chat list): caps label (text/secondary) then its rows, gap 8. inner is safe HTML."""
+    body = ('<div class=%s>%s</div>' % (list_class, inner)) if list_class else str(inner)
+    return Markup('<section class=chatsec><p class=rg-day>%s</p>%s</section>' % (_e(label), body))
+
+
 def event_tile(href, coin, title, clock, meridiem="", place="", people=(), going_n=0, tone="sun"):
     """Event tile · Wide (library Event tile): coin · name · ↗ / time (Display/M) / where ↔ who's going. No RSVP
     where the tile isn't for answering (the practice-chat card in Chat). The whole tile is the link."""

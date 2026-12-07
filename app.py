@@ -3616,9 +3616,9 @@ def team_chat_html(d, m):
         clock = fmt_clock(nxt["start"]).split(" ") if nxt["start"] else [_chip_date(nxt["date"])]
         try: tile_title = practice_title(nxt)
         except (KeyError, IndexError): tile_title = (nxt["title"] or "Practice").strip()
-        practice = ('<section class=chatsec><p class=rg-day>Practice chat · next practice you’re going to</p>%s</section>' % str(
+        practice = str(components.group("Practice chat · next practice you’re going to", str(
             components.event_tile("/chat?c=%s" % ch, sport_short(sport), tile_title + ((" · %d new" % n) if n else ""), clock[0],
-                                  clock[1] if len(clock) > 1 else "", where or sport, faces, going, components.event_tone("Practice"))))
+                                  clock[1] if len(clock) > 1 else "", where or sport, faces, going, components.event_tone("Practice"))), ""))
     else:
         following = d.execute("""SELECT p.id, p.date, p.title FROM practices p
             JOIN chat_follows f ON f.practice_id=p.id AND f.member_id=?
@@ -3662,8 +3662,8 @@ def team_chat_html(d, m):
     left_html = ('<p class="rg-day">Left</p><div class=chatlist>%s</div>' % "".join(
         html + _rejoin_form(ch) for html in left for ch in [_row_channel(html)])) if left else ""
     return (_chat_title("team") + '<div class=chatlistpage><div class=chatlist>%s</div>%s'
-            '<section class=chatsec><p class="rg-day">Grunions · team</p><div class=chatlist>%s</div></section>%s%s</div>%s') % (
-                personal, practice, "".join(channels), _inbox_role_sections(d, m), left_html, chat_sheets(d, m, "team"))
+            '%s%s%s</div>%s') % (
+                personal, practice, components.group("Grunions · team", Markup("".join(channels))), _inbox_role_sections(d, m), left_html, chat_sheets(d, m, "team"))
 def join_practice_chat(d, pid, mid):
     """Going, or opening that practice's Chat, keeps the session on My practices."""
     if not pid or not mid:
@@ -4084,7 +4084,7 @@ def _open_scoped(d, m, audience, sport=""):
 def _section(label, rows):
     if not rows:
         return ""
-    return '<section class=chatsec><p class="rg-day">%s</p><div class=chatlist>%s</div></section>' % (escape(label), "".join(rows))
+    return str(components.group(label, Markup("".join(rows))))
 def _inbox_role_sections(d, m):
     """Coaches and Admin hold the staff inboxes. Ask the club is only for people who can still file one."""
     parts = []
