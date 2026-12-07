@@ -43,3 +43,4 @@ Not done yet: tablet (1112), foldable cover (476), desktop (1280) and light mode
 
 ## Needs publish
 - ~~Dec 6, 2026: `Clearance line` (new, 06 · Regulars) and `Credential` Expanded variants now use it; Role default is Member · Grunions. App A6 role rows get per-sport states after publish.~~ Published Dec 6; A6 updated.
+- Dec 6, 2026 (2nd): `Map unavailable` (pin bubble, no ghost text), `Week drawer` Show greeting (off), `Map canvas` legend under the title, new `Month divider`. After publish: A3 top bars + month dividers in date lists.

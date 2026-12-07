@@ -2,6 +2,7 @@
 
 Every correction from Eli, newest first: `date · what went wrong · the rule · where it lives now`. Agents read the top of this file at session start (hook) and add a line in the same turn as any correction (`regulars-definition-of-done` › Learning loop).
 
+- 2026-12-06 · Schedule home had no title (greeting buried in the drawer) and a ghost "No map." below contrast, both carried over from 2.0 · Page title at the top; error states use the Empty state pattern with readable text tokens; never a fill token as text · D-032
 - 2026-12-06 · A Primary button kept a light icon after its Style was switched ("odd light icon") · Icon = label color; run ICON_AUDIT after Figma writes; stop hook requires it · `regulars-figma`, `regulars-definition-of-done`, stop gate
 - 2026-12-06 · Competition crest was a rounded square (my own rule) and looked off in the nav bar · Crests are always round; no invented shapes · `regulars-figma`, library Crest
 - 2026-12-06 · Seen by showed 3 people + "+3 more"; names weren't tappable · Lists show everyone and scroll; a person row opens their profile pushed into the same sheet · library Body / People Mode=Seen

@@ -44,7 +44,7 @@ figma.skipInvisibleInstanceChildren = true;
 const hex = p => p && p.type === 'SOLID' && p.visible !== false ? [p.color.r, p.color.g, p.color.b].map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join('') : null;
 const bad = [];
 for (const pg of figma.root.children) { await pg.loadAsync();
-  for (const b of pg.findAll(n => n.type === 'INSTANCE' && /^(Button|Menu item|Chip|Nav item)/.test(n.mainComponent?.parent?.name || n.mainComponent?.name || ''))) {
+  for (const b of pg.findAll(n => n.type === 'INSTANCE' && /^(Button|Menu item|Chip|Nav item)/.test(n.mainComponent?.parent?.name || n.mainComponent?.name || '') && !/Layout=Rail/.test(n.mainComponent?.name || ''))) {
     const label = b.findAll(n => n.type === 'TEXT' && n.characters.trim())[0], icon = b.findAll(n => n.type === 'INSTANCE' && /^Icon/.test(n.name))[0];
     if (!label || !icon) continue;
     const lc = hex(label.fills[0]);
@@ -52,7 +52,7 @@ for (const pg of figma.root.children) { await pg.loadAsync();
   } }
 return bad;
 ```
-Fix every hit by giving the icon's vectors the label's paint (same token), or fix the component if the main is wrong. Switching a Button's Style keeps an old icon color override: that's how the light "+" on New request happened (Dec 6, 2026).
+Exception: Nav item Layout=Rail (the active icon sits in a lime pill, the label sits outside it on the page background), so it's skipped. Fix every hit by giving the icon's vectors the label's paint (same token), or fix the component if the main is wrong. Switching a Button's Style keeps an old icon color override: that's how the light "+" on New request happened (Dec 6, 2026).
 
 
 ## Report format (end of every task)

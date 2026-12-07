@@ -164,6 +164,12 @@ Admin lite doesn't touch pricing or settle charges (Eli, Dec 6). Pricing setup (
 ### D-026 · Insurance "No number yet" is the club's free trial (Dec 6, 2026)
 The "No number yet" choice at the first Going's insurance step is the club's **Free trial plan**, not a separate free week. It shows only when a Free trial plan covering that sport is on and set to "Offer it at the insurance step". A Free trial's length can be days, sessions, or **Insurance**: it then matches the sport's governing-body trial, which is set on the sport (USA Water Polo trial: 2 weeks, editable). Copy says "2-week free trial", never "free week". Today's `offer_code = usawp_trial` and `length_days = 14` carry over as Insurance length. (Eli, Dec 6)
 
+### D-032 · Schedule home title, map unavailable, month dividers (Dec 6, 2026)
+Eli: "Where is hi name? Title", "Color is off?" (on the ghost "No map."), and "Is there a way to add the months divider line with the month and year like DEC 2026".
+- "Hi, Cleo." is the page title at the top of the Schedule home (Top bar Large, membership eyebrow), over the map; the map legend sits under it; the week drawer starts at "This week" (Week drawer › Show greeting off).
+- Map unavailable: no ghost display text (it failed contrast). Pin icon bubble, readable line, sub line, See the schedule.
+- Month divider (library): caps "DEC 2026" + hairline. Every date-ordered list starts each month with one, the first group included; past lists count backward.
+
 ### D-029 · People filters (Dec 6, 2026)
 Eli: "Can we rethink the filters too? Cause I want to be able to filter if they have a membership or not too and the potential membership types." Then: "adjust the filters based on role."
 - Manage › People: Search, then "48 people" with a **Filter** action (shows "Filter · 3" when filters are on), active filters as removable chips, then the list. Rows read "clearance · plan" (e.g. "Not cleared · No plan").
