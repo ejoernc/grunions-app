@@ -2,6 +2,7 @@
 
 Every correction from Eli, newest first: `date · what went wrong · the rule · where it lives now`. Agents read the top of this file at session start (hook) and add a line in the same turn as any correction (`regulars-definition-of-done` › Learning loop).
 
+- 2026-12-06 · Signed-out screens had no Regulars brand; my first fix stacked an oversized lockup on a back-arrow bar and crammed the spacing · Signed-out screens: brand area (mark 28, 32 top) → Large title → 24 → content; root screens have no back · A10 Guest
 - 2026-12-06 · Lineup Coming up was out of order (April, June, then December) with no years · Date lists are sorted by date with month-year dividers · D-032
 - 2026-12-06 · Row notes grew to two lines and ran over the screens on 99 rows · Screens sit 24 below their note; the app audit fails a note that overlaps · `regulars-definition-of-done`
 - 2026-12-06 · Schedule home had no title (greeting buried in the drawer) and a ghost "No map." below contrast, both carried over from 2.0 · Page title at the top; error states use the Empty state pattern with readable text tokens; never a fill token as text · D-032
