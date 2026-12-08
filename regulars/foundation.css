@@ -2705,3 +2705,4 @@ html body #requestSheet .rg-fieldset[hidden],html body #requestSheet #sportField
 html body #requestSheet .rg-fieldlabel{margin:0;color:var(--text-primary);font:var(--style-small-strong)}
 html body .rg-input .rg-field select,html body .rg-input select{border:0;border-radius:var(--radius-md);background:var(--surface-raised);box-shadow:inset 0 0 0 1px var(--border-control);color:var(--text-primary)}
 html body #toField .rg-seg{margin:0}
+html body main:has(.rg-personal){padding-left:16px;padding-right:16px}

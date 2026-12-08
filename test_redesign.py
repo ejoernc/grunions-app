@@ -967,3 +967,9 @@ def test_who_reacted_lists_every_reaction_with_its_emoji():
     assert data["people"] and data["people"][0]["emoji"] == "🔥"
     page = member.get("/chat?c=team").get_data(as_text=True)
     assert 'id="whoSheet"' in page and "<h2>Reactions</h2>" in page
+
+
+def test_me_chat_is_direct_messages_under_the_me_eyebrow():
+    # Personal messages (A5 · 23): the ME eyebrow, Direct (then Board room for board members), no team section.
+    page = member.get("/inbox?place=me").get_data(as_text=True)
+    assert "<span class=rg-tbleye>Me</span>" in page and "Your teams · unread" not in page

@@ -4134,10 +4134,10 @@ def _joined_people(d, mid):
         WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1 AND id!=?
           AND COALESCE(show_in_picker,1)=1
         ORDER BY first, last""", (mid,)).fetchall()
-def _chat_title(mode):
+def _chat_title(mode, eye=""):
     # Nov 13: everyone gets the +. Members: message someone on their teams, ask the coaches, ask the board.
-    # Top bar · Large (Figma A5 · 1): caps eyebrow = the place (team / YOU), Display/M "Chat", primary + (New chat).
-    eye = "You" if mode == "direct" else "Grunions"
+    # Top bar · Large (Figma A5 · 1, 23): caps eyebrow = the place (team / ME / EVERYTHING), Display/M "Chat", primary +.
+    eye = eye or ("Me" if mode == "direct" else "Grunions")
     return ('<div class="chathead rg-tbl"><span class=rg-tbltitles><span class=rg-tbleye>%s</span><h1 class=chatdisplay>Chat</h1></span>'
             '<button type=button class="chatplus rg-plus rg-tblplus" data-scope="%s" aria-label="New chat">%s</button></div>') % (
                 escape(eye), mode, components.icon("plus"))
@@ -4408,17 +4408,22 @@ def personal_chat_html(d, m):
     roster = d.execute("SELECT COUNT(*) FROM members WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1").fetchone()[0]
     teams = _chat_row("/chat?view=list", "G", "Grunions <span class=count>%d</span>" % roster, blurb, when, total, "lime")
     directs = []
+    board = ""
     if is_board() and chat_enabled(d, "board"):
         n = chat_unread_n(d, mid, "board")
-        latest = d.execute("SELECT MAX(id) FROM messages WHERE channel='board'").fetchone()[0] or 0
         preview, when = channel_preview(d, "board")
-        directs.append((latest, _chat_row("/chat?c=board&place=%s" % place, "B", "Board room", preview or "Private to board members", when, n, "grape", chat_muted(d, mid, "board"))))
+        board = _chat_row("/chat?c=board&place=%s" % place, "B", "Board room", preview or "Private to board members", when, n, "avatar", chat_muted(d, mid, "board"))
     for channel, n, latest in _dm_unread(d, mid)[1]:
         if _hidden_row(d, mid, channel) or _dm_blocked(d, mid, channel):
             continue
         name = _other_dm_name(d, channel, mid)
         preview, when = channel_preview(d, channel)
-        directs.append((latest or 0, _chat_row("/chat?c=%s&place=%s" % (escape(channel), place), escape(name[:1].upper()), escape(name), preview or "Direct", when, n, "sky", chat_muted(d, mid, channel))))
+        # A 1:1 needs no "Name:" before the last line (A5 · 23); groups keep it. Avatar S with two initials.
+        first = (name.split(" ")[0] + ": ") if name else ""
+        if preview and first and preview.startswith(first):
+            preview = preview[len(first):]
+        letters = "".join(part[:1] for part in name.split()[:2]).upper() or "?"
+        directs.append((latest or 0, _chat_row("/chat?c=%s&place=%s" % (escape(channel), place), escape(letters), escape(name), preview or "Direct", when, n, "avatar", chat_muted(d, mid, channel))))
     seen = set()
     titles = {}
     for row in d.execute("SELECT DISTINCT channel FROM messages WHERE channel LIKE 'grp:%'"):
@@ -4436,12 +4441,20 @@ def personal_chat_html(d, m):
         preview, when = channel_preview(d, channel)
         latest = d.execute("SELECT MAX(id) FROM messages WHERE COALESCE(NULLIF(channel,''),'team')=?", (channel,)).fetchone()[0] or 0
         title = titles.get(channel) or channel.split(":", 1)[1].replace("-", " ").title()
-        directs.append((latest, _chat_row("/chat?c=%s&place=%s" % (escape(channel), place), escape(title[:1].upper()), escape(title), preview or "Group", when, n, "bubble", chat_muted(d, mid, channel))))
+        letters = "".join(part[:1] for part in title.replace("·", " ").split()[:2]).upper() or "?"
+        directs.append((latest, _chat_row("/chat?c=%s&place=%s" % (escape(channel), place), escape(letters), escape(title), preview or "Group", when, n, "avatar", chat_muted(d, mid, channel))))
     directs.sort(key=lambda item: item[0], reverse=True)
-    direct_html = "".join(html for _latest, html in directs) or '<p class="ty-muted ty-sm">No direct messages yet.</p>'
-    return (_chat_title("direct")
-            + '<p class="rg-day">Your teams · unread</p><div class=chatlist>%s</div>'
-            + '<p class="rg-day">Direct</p><div class=chatlist>%s</div>%s') % (teams, direct_html, chat_sheets(d, m, "direct"))
+    # Personal messages (A5 · 23): Me › Chat is Direct (1:1s and groups, newest first), then the Board room for board
+    # members. Explore's Chat also lists your teams first.
+    direct_html = "".join(html for _latest, html in directs)
+    body = str(components.group("Direct", direct_html)) if direct_html else str(components.empty(
+        "No messages yet", "Message someone on your teams, or start a group.", icon_name="chat"))
+    if board:
+        body += str(components.group("Board room · board members only", board))
+    if place != "me":
+        body = str(components.group("Your teams", teams)) + body
+    return (_chat_title("direct", "Me" if place == "me" else "Everything")
+            + '<div class="chatlistpage rg-personal">%s</div>%s') % (body, chat_sheets(d, m, "direct"))
 def _chip_date(iso):
     day = dt.date.fromisoformat(str(iso)[:10])
     return "%s %d" % (day.strftime("%a %b"), day.day)

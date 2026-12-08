@@ -92,6 +92,10 @@ def render(paths, admin=False, going=False, as_email="", guest=False, poll=False
     if going:  # --going: Cleo said Going to the first practice
         con.execute("INSERT INTO rsvps(practice_id, member_id, going) VALUES((SELECT MIN(id) FROM practices), ?, 1)", (cleo,))
     seed_competitions(con, cleo, people, t)
+    # Personal messages (A5 · 23): two 1:1s with Cleo.
+    for other_, body_, hm_ in [(people[1], "See you at 7.", "18:12"), (people[2], "Thanks for the ride!", "02:00")]:
+        lo_, hi_ = sorted((cleo, other_))
+        con.execute("INSERT INTO messages(member_id, body, channel, at) VALUES(?,?,?,?)", (other_, body_, "dm:%d:%d" % (lo_, hi_), t.isoformat() + " " + hm_ + ":00"))
     # Requests (A5 · 24): Cleo's open question to the coaches and a resolved one to the board.
     try:
         con.execute("""INSERT INTO club_requests(member_id, audience, topic, subject, status, created_at, updated_at, last_side, staff_replied)
