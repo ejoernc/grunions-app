@@ -2409,3 +2409,12 @@ html body .composer #attach svg,html body .composer #sendBtn svg{display:block;w
 /* Bubbles keep one corner radius at every height (announcements too) */
 html body #chat .m.ann .txt,html body #chat .m.mine.ann .txt{border-radius:var(--radius-lg)}
 html body #chat .seenline{align-self:flex-end}
+/* Message actions (library Menu · Show reactions, 108:1141): reactions row on top (36 emoji circles on surface/raised,
+   space between, + ghost 44), then Menu items; destructive last after the divider */
+html body dialog.rg-menu .rg-reacts{display:flex;align-items:center;justify-content:space-between;padding:0 0 4px}
+html body dialog.rg-menu .rg-reacts button{display:grid;flex:none;place-items:center;width:36px;height:36px;min-height:0;margin:0;padding:0;border:0;border-radius:var(--radius-full);background:var(--surface-raised);box-shadow:none;color:var(--text-primary);font:var(--style-body);line-height:1}
+html body dialog.rg-menu .rg-reacts .rg-reactmore{width:44px;height:44px;background:transparent;color:var(--icon-primary)}
+html body dialog.rg-menu .rg-reacts .rg-reactmore svg{display:block;width:var(--size-icon-md);height:var(--size-icon-md)}
+html body dialog.rg-menu #actSave svg{flex:none;width:var(--size-icon-md);height:var(--size-icon-md)}
+html body dialog.rg-menu .rg-mitem[hidden],html body dialog.rg-menu .rg-mdivider[hidden]{display:none}
+html body dialog.rg-menu #actConfirm{margin:0;padding:8px 12px;color:var(--text-secondary);font:var(--style-small)}

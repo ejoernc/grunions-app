@@ -52,6 +52,7 @@ except ValueError:
 MAX_UPLOAD = 8 * 1024 * 1024
 CHAT_PHOTO_MAX = 20 * 1024 * 1024
 REACTIONS = ["👍", "👎", "❤️", "😂", "🎉", "😮", "🔥", "👀", "🙏", "🥲", "💯"]
+QUICK_REACTIONS = ["👍", "❤️", "😂", "🔥", "🙌", "😮", "🙏", "💯"]  # Message actions row (Figma A5 · 3/4); + opens every emoji
 app = Flask(__name__)
 logging.warning(
     "MAPBOX_TOKEN set=%s length=%d pk_prefix=%s",
@@ -1269,7 +1270,7 @@ def pay_label(member):
     except Exception:
         return ""
     return view["label"] + ((" · " + view["plan"]) if view.get("plan") else "")
-app.jinja_env.globals.update(REACTIONS=REACTIONS, csrf_token=csrf_token, csrf_field=csrf_field, admin_notices=admin_notices, me=me, foundation_css=ui.FOUNDATION, person_tags=person_tags, pay_label=pay_label)
+app.jinja_env.globals.update(REACTIONS=REACTIONS, QUICK_REACTIONS=QUICK_REACTIONS, csrf_token=csrf_token, csrf_field=csrf_field, admin_notices=admin_notices, me=me, foundation_css=ui.FOUNDATION, person_tags=person_tags, pay_label=pay_label)
 def start_session(mid):
     session.clear(); session.permanent = True; session["mid"] = mid; csrf_token()
 def safe_return_path(raw):

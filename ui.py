@@ -2755,6 +2755,11 @@ _NAV3_GLYPHS = {
     "chevron_right": ("M7.5 4.5L13 10L7.5 15.5",),
     "plus": ("M10 4V16M4 10H16",),
     "minus": ("M4 10H16",),  # library Icon/Minus
+    "people": ("M 7.5 9.5 C 9.16 9.5 10.5 8.16 10.5 6.5 C 10.5 4.84 9.16 3.5 7.5 3.5 C 5.84 3.5 4.5 4.84 4.5 6.5 C 4.5 8.16 5.84 9.5 7.5 9.5 Z", "M 2 16.5 C 2 13.74 4.46 11.5 7.5 11.5 C 10.54 11.5 13 13.74 13 16.5 M 13 9.5 C 14.38 9.5 15.5 8.38 15.5 7 C 15.5 5.62 14.38 4.5 13 4.5 M 15.25 11.9 C 16.85 12.55 18 14.15 18 16.5"),  # library Icon/People
+    "reply": ("M 8 5 L 3.5 9.5 M 3.5 9.5 L 8 14 M 3.5 9.5 L 12 9.5 C 14.5 9.5 16.5 11.5 16.5 14 L 16.5 15.5",),  # library Icon/Reply
+    "copy": ("M 7 7 L 15 7 C 15.55 7 16 7.45 16 8 L 16 16 C 16 16.55 15.55 17 15 17 L 7 17 C 6.45 17 6 16.55 6 16 L 6 8 C 6 7.45 6.45 7 7 7 Z", "M 13 4 L 5 4 C 4.45 4 4 4.45 4 5 L 4 13"),  # library Icon/Copy
+    "flag": ("M 4.5 17 L 4.5 3.5 M 4.5 4 L 14 4 L 12 7.5 L 14 11 L 4.5 11",),  # library Icon/Flag
+    "trash": ("M 3.5 5.5 L 16.5 5.5 M 8 5.5 L 8 3.5 L 12 3.5 L 12 5.5 M 5.5 5.5 L 6.25 16.5 L 13.75 16.5 L 14.5 5.5 M 8.5 8.5 L 8.5 13.5 M 11.5 8.5 L 11.5 13.5",),  # library Icon/Trash
     "hand": ("M 10.92 5.5 C 10.92 4.7 10.22 4 9.42 4 C 8.62 4 7.92 4.7 7.92 5.5 L 7.92 10.5 L 7.92 13.5 L 5.62 11.5 C 5.02 10.9 4.13 10.9 3.52 11.5 C 2.92 12.1 2.92 13 3.52 13.6 L 6.23 16.3 C 7.33 17.4 8.52 18 10.42 18 L 10.92 18 C 14.22 18 16.93 15.6 16.93 12 L 16.93 4.5 C 16.93 3.7 16.23 3 15.43 3 C 14.63 3 13.93 3.7 13.93 4.5 M 10.92 5.5 L 10.92 10 M 10.92 5.5 L 10.92 3.5 C 10.92 2.7 11.63 2 12.43 2 C 13.23 2 13.93 2.7 13.93 3.5 L 13.93 10",),  # library Icon/Hand: Interested
     "arrow_right": ("M4 10H16M16 10L11 5M16 10L11 15",),  # library Icon/Arrow Right
     "info": ("M10 9V13.5M10 6.5V6.6M10 2.5C14.1423 2.5 17.5 5.8577 17.5 10C17.5 14.1423 14.1423 17.5 10 17.5C5.8577 17.5 2.5 14.1423 2.5 10C2.5 5.8577 5.8577 2.5 10 2.5Z",),  # library Icon/Info
@@ -6642,18 +6647,20 @@ T["chat"] = """<template id=chatSeed>{{ chat_seed|tojson }}</template>{% if poll
 <p class=attacherr id=attachErr hidden></p>
 </div></dialog>
 <div id=dropveil class=dropcard hidden><div class="attachdrop over"><span class=attachico><img src="/static/nav/attach-upload.svg" width="24" height="24" alt=""></span><b>Drop to add</b><p class=attachcount id=dropCount>1 image</p></div></div>
-<dialog id=actSheet class="botsheet msgactions"><div class=sheet>
-<div class=grab aria-hidden=true></div>
-<div class=emogrid id=actEmoji>{% for e in REACTIONS %}<button type=button data-e="{{e}}">{{e}}</button>{% endfor %}<button type=button data-more=1 aria-label="More emoji">+</button></div>
+<dialog id=actSheet class="botsheet modal rg-shell rg-menu msgactions"><div class=sheet tabindex=-1 role=menu aria-label="Message actions">
+<div class=rg-shhandle aria-hidden=true></div>
+<div class=rg-reacts id=actEmoji>{% for e in QUICK_REACTIONS %}<button type=button data-e="{{e}}" aria-label="React {{e}}">{{e}}</button>{% endfor %}<button type=button class=rg-reactmore data-more=1 aria-label="More emoji">{{ rg_icon('plus') }}</button></div>
 <div class=emopick id=emojiMore hidden></div>
 <p id=actConfirm hidden>Delete this message?</p>
-<div class=actgroup>
-<button type=button class=actrow id=actReply><svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 16a8 8 0 0 0-8-8H6.5M9 4.5 5 8l4 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Reply</button>
-<div id=actSaveGroup hidden><button type=button class=actrow id=actSave><svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v10M8 10l4 4 4-4M5 20h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Save photo</button></div>
-<div id=actCopyGroup><button type=button class=actrow id=actCopy><svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 8V5.5A1.5 1.5 0 0 1 9.5 4h9A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H16M5.5 8h9A1.5 1.5 0 0 1 16 9.5v9A1.5 1.5 0 0 1 14.5 20h-9A1.5 1.5 0 0 1 4 18.5v-9A1.5 1.5 0 0 1 5.5 8Z" stroke="currentColor" stroke-width="1.8"/></svg>Copy text</button></div>
-<button type=button class=actrow id=actReport><svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 20V4M6 5h11l-2 3.5L17 12H6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Report</button>
-<div id=actOwn><button type=button class=actrow id=actEdit><svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>Edit</button><button type=button class="actrow danger" id=actDelete><svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 7h14M9 7V5h6v2M8 7l1 13h6l1-13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span id=actDeleteLabel>Delete</span></button></div>
-</div>
+{{ rg_menu_item('Reply', 'reply', '', 'id=actReply') }}
+<div id=actSaveGroup hidden><button type=button class=rg-mitem id=actSave><svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v10M8 10l4 4 4-4M5 20h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class=rg-mlabel>Save photo</span></button></div>
+<div id=actCopyGroup>{{ rg_menu_item('Copy text', 'copy', '', 'id=actCopy') }}</div>
+{{ rg_menu_item('Edit', 'edit', '', 'id=actEdit') }}
+{{ rg_menu_item('Seen by', 'people', '', 'id=actSeen hidden') }}
+<span class=rg-mdivider role=separator id=actDivider></span>
+{{ rg_menu_item('Report', 'flag', '', 'id=actReport', true) }}
+<button type=button class="rg-mitem destructive" id=actDelete>{{ rg_icon('trash') }}<span class=rg-mlabel id=actDeleteLabel>Delete</span></button>
+<div id=actOwn hidden></div>
 </div></dialog>
 <dialog id=whoSheet class=botsheet><div class=sheet>
 <div class=grab aria-hidden=true></div>
@@ -6919,7 +6926,9 @@ let actId=null,confirming=false,replyTo=null,editId=null;
 function buzz(){try{if(navigator.vibrate)navigator.vibrate(12)}catch(err){}}
 function closeSheet(){actId=null;confirming=false;actConfirm.hidden=true;document.getElementById('actDeleteLabel').textContent='Delete';emojiMore.hidden=true;grunionsCloseSheet(sheet)}
 function openSheet(id){const m=msgs[id];if(!m||m.deleted)return;actId=id;confirming=false;actConfirm.hidden=true;document.getElementById('actDeleteLabel').textContent='Delete';emojiMore.hidden=true;
- actEdit.hidden=!(m.mine&&!m.deleted);actDelete.hidden=!m.can_delete;actOwn.hidden=actEdit.hidden&&actDelete.hidden;actCopyGroup.hidden=!m.body;
+ actEdit.hidden=!(m.mine&&!m.deleted);actDelete.hidden=!m.can_delete;actCopyGroup.hidden=!m.body;
+ document.getElementById('actReport').hidden=!!m.mine;document.getElementById('actSeen').hidden=!(m.mine&&m.seen&&m.seen.label);
+ document.getElementById('actDivider').hidden=document.getElementById('actReport').hidden&&actDelete.hidden;
  document.getElementById('actSaveGroup').hidden=!(m.image&&m.image.full);
  grunionsOpenSheet(sheet)}
 async function savePhoto(url){
@@ -6979,6 +6988,7 @@ function photoError(kind){
 }
 document.getElementById('actReply').onclick=()=>{const id=actId;closeSheet();startReply(id)};
 document.getElementById('actCopy').onclick=async()=>{const m=msgs[actId];if(!m||!m.body)return;try{await navigator.clipboard.writeText(m.body)}catch(err){const t=document.createElement('textarea');t.value=m.body;document.body.appendChild(t);t.select();document.execCommand('copy');t.remove()}closeSheet();toast('Copied')};
+document.getElementById('actSeen').onclick=()=>{const m=msgs[actId];closeSheet();if(m&&m.seen)openSeen(m.seen)};
 document.getElementById('actReport').onclick=()=>{closeSheet();var form=document.getElementById('requestForm');if(form){if(form.subject)form.subject.value='Report a message';if(window.grunionsPaintRequest)grunionsPaintRequest();if(window.grunionsOpenSheet)grunionsOpenSheet(document.getElementById('requestSheet'));return}location.href='/chat?c=requests'};
 document.getElementById('actSave').onclick=async()=>{const m=msgs[actId];if(!m||!m.image)return;var url=m.image.full;closeSheet();await savePhoto(url)};
 actEdit.onclick=(e)=>{e.preventDefault();e.stopPropagation();const id=actId;closeSheet();setTimeout(()=>startEdit(id),0)};
