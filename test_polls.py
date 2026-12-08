@@ -279,3 +279,14 @@ def test_poll_email_has_answer_button_and_push_opens_the_poll():
     finally:
         A.push_member = real_push
         A.send_email = lambda to, subject, text, html=None, ics=None: SENT.append((to, subject, text))
+
+
+def test_new_poll_page_matches_the_a5_frame():
+    # Figma A5 · 12: Input "Title", One answer / Several, labelled options with ✕, library toggles.
+    c = A.app.test_client()
+    import re as _re
+    tok = _re.search(r'(?:name=csrf value=|const CSRF=)"([^"]+)"', c.get("/join").get_data(as_text=True)).group(1)
+    c.post("/join", data=dict(birth_date="1990-03-04", csrf=tok, first="Pia", last="Poll", email="pia.poll12@example.com", phone="1"))
+    page = c.get("/polls/new?c=team").get_data(as_text=True)
+    assert "<span>Title</span>" in page and ">One answer<" in page and ">Several<" in page and "Pick any" not in page
+    assert "data-optx" in page and "Only counts show, not who voted" in page and "<h1" not in page.split("rg-pollnew", 1)[1].split("</form>", 1)[0]

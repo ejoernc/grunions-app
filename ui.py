@@ -6550,37 +6550,39 @@ T["member"] = """{% set cl = clearance(m) %}{% set cred = credential_dates(m) %}
 </script>"""
 
 T["poll_new"] = """<div class="rg-screen rg-pollnew">
-{{ rg_page_title('New poll', 'Posts to ' ~ where ~ '. People vote on its own page; results show in the chat.') }}
+<p class=rg-pollintro>Posts to {{ where }}. People vote on its own page; results show in the chat.</p>
 {% if error %}<p class="rg-note rg-pollerr" role=alert>{{ error }}</p>{% endif %}
 <form method=post id=pollForm>{{ csrf_field() }}<input type=hidden name=c value="{{ ch }}">
-<label class=rg-field><span>TITLE</span><input name=title maxlength=140 placeholder="e.g. Sunday practice?" value="{{ form.get('title','') }}"></label>
+{{ rg_text_field('title', 'Title', form.get('title',''), 'Which night works for the social?', 'text', '', 'maxlength=140') }}
 <div id=pollQs></div>
-<button type=button class="rg-btn secondary rg-wide" id=addQ>Add a question</button>
-{{ rg_label('Settings') }}
-{{ rg_toggle('anonymous', 'Anonymous', "Shows counts only. Off: everyone can see who voted for what.", form.get('anonymous') == '1') }}
-{{ rg_toggle('allow_add', 'Let people add options', "Voters can add their own answer. It doesn't send the poll again.", form.get('allow_add') == '1') }}
-<label class=rg-field><span>ENDS</span><input type=datetime-local name=ends_at value="{{ form.get('ends_at','') }}"><small>Optional. Leave empty to end it yourself.</small></label>
+<button type=button class="rg-btn secondary rg-wide" id=addQ>{{ rg_icon('plus') }}<span>Add a question</span></button>
+<section class=rg-pollsettings>{{ rg_label('Settings') }}
+{{ rg_toggle('anonymous', 'Anonymous', 'Only counts show, not who voted', form.get('anonymous') == '1') }}
+{{ rg_toggle('allow_add', 'Let people add options', '', form.get('allow_add') == '1') }}</section>
+{{ rg_text_field('ends_at', 'Ends', form.get('ends_at',''), '', 'datetime-local', 'Optional. Leave empty to end it yourself.', '', trail_icon='calendar') }}
 {{ rg_button('Preview poll', 'primary') }}
-<p class="ty-muted ty-sm">Preview attaches it to your message. It posts when you hit send.</p>
+<p class=rg-pollintro>Preview attaches it to your message. It posts when you hit send.</p>
 </form>
-<template id=qTpl><div class="rg-chartcard rg-pollqedit" data-q>
-<div class=rg-pollqhead><p class="ty-caps">QUESTION <span data-qn></span></p><button type=button class=rg-dgact data-qx>Remove</button></div>
-<label class=rg-field><input data-qtext maxlength=200 placeholder="Ask something (or leave empty to use the title)" aria-label="Question"></label>
-{{ rg_seg_choice('__multi', [('0','Pick one'),('1','Pick any')], '0') }}
+<template id=qTpl><div class=rg-pollqedit data-q>
+<div class=rg-pollqhead><p class=rg-pollqn>Question <span data-qn></span></p><button type=button class=rg-dgact data-qx>Remove</button></div>
+<label class=rg-input data-qwrap><span>Question</span><input data-qtext maxlength=200 placeholder="Ask something"></label>
+{{ rg_seg_choice('__multi', [('0','One answer'),('1','Several')], '0') }}
 <div class=rg-pollopts data-opts></div>
-<button type=button class="rg-btn ghost" data-addopt>Add an option</button>
+<button type=button class="rg-btn ghost rg-wide" data-addopt>{{ rg_icon('plus') }}<span>Add an option</span></button>
 </div></template>
+<template id=optTpl><label class=rg-input data-optrow><span data-optlabel></span><span class=rg-field><input data-opt maxlength=120><button type=button class=rg-fieldx data-optx aria-label="Remove option">{{ rg_icon('close') }}</button></span></label></template>
 <script>(function(){
  var wrap=document.getElementById('pollQs'),tpl=document.getElementById('qTpl'),n=0;
- function renumber(){[].forEach.call(wrap.querySelectorAll('[data-q]'),function(q,i){
+ function renumber(){var many=wrap.children.length>1;[].forEach.call(wrap.querySelectorAll('[data-q]'),function(q,i){
    q.querySelector('[data-qn]').textContent=i+1;
    q.querySelector('[data-qtext]').name='q'+i+'_text';
+   /* One question: the title is the question (Figma A5 · 12). With more, each asks its own. */
+   q.querySelector('[data-qwrap]').hidden=!many;
    q.querySelectorAll('input[type=radio]').forEach(function(r){r.name='q'+i+'_multi'});
-   q.querySelectorAll('[data-opt]').forEach(function(o){o.name='q'+i+'_opt'});
-   q.querySelector('[data-qx]').hidden=wrap.children.length<2;});}
- function addOpt(q,val){var box=q.querySelector('[data-opts]');var row=document.createElement('div');row.className='rg-pollopt';
-   row.innerHTML='<input data-opt maxlength=120 placeholder="Option '+(box.children.length+1)+'"><button type=button class=rg-dgact aria-label="Remove option">✕</button>';
-   row.querySelector('input').value=val||'';row.querySelector('button').onclick=function(){if(box.children.length>2){row.remove();renumber()}};box.appendChild(row);renumber();}
+   q.querySelectorAll('[data-optrow]').forEach(function(o,j){o.querySelector('[data-opt]').name='q'+i+'_opt';o.querySelector('[data-optlabel]').textContent='Option '+(j+1);o.querySelector('[data-optx]').hidden=q.querySelectorAll('[data-optrow]').length<3});
+   q.querySelector('[data-qx]').hidden=!many;});}
+ function addOpt(q,val){var box=q.querySelector('[data-opts]');var row=document.getElementById('optTpl').content.firstElementChild.cloneNode(true);
+   row.querySelector('input').value=val||'';row.querySelector('[data-optx]').onclick=function(e){e.preventDefault();if(box.children.length>2){row.remove();renumber()}};box.appendChild(row);renumber();}
  function addQ(pre){var q=tpl.content.firstElementChild.cloneNode(true);wrap.appendChild(q);n++;
    q.querySelector('[data-addopt]').onclick=function(){addOpt(q)};q.querySelector('[data-qx]').onclick=function(){q.remove();renumber()};
    if(pre){q.querySelector('[data-qtext]').value=pre.text||'';var radios=q.querySelectorAll('input[type=radio]');radios.forEach(function(r){r.checked=(r.value==='1')===!!pre.multi});

@@ -27,6 +27,8 @@ The Figma skill page (`2688:3905`) installs React, Tailwind, and `npx shadcn`. D
 
 **Controls Figma lacks:** when the code has a filter or control the Figma frame doesn't, design the merge first (e.g. one chip row with a Filter chip that opens a sheet, D-036) and ask Eli before shipping a stacked second row.
 
+**`.rg-ic` is only the icon wrapper:** an old block reused the class name and gave every icon a 12px top and bottom margin (removed Dec 7). Never reuse a component's class name for a layout block.
+
 **Hug metrics can't be size containers:** `.rg-metric` carries `container-type:inline-size`, which makes a tile ignore its own content width. Where a Metric hugs (Person sheet), reset it to `container-type:normal`.
 
 **Push, don't stack, in code:** a link with `data-push` loads its route's `?sheet=1` view into the sheet it sits in (or its own sheet). The view underneath is only hidden, so its listeners survive; `[data-sheet-back]` pops. Tap-a-person links use it with `components.person_sheet`.

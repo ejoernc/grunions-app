@@ -1420,9 +1420,6 @@ a.rg-metric.on{outline:3px solid var(--paper);outline-offset:-3px}
 .evnav{display:grid;gap:8px;margin:16px 0 8px}
 .evnav.two{grid-template-columns:1fr 1fr}
 .evnav .rg-btn{width:100%}
-/* Interest check (Figma 62 I1–I3) */
-.rg-ic{display:grid;gap:8px;margin:12px 0}
-.rg-ic .rg-wide{width:100%}
 .rg-progress{display:grid;gap:10px;padding:16px 20px;border-radius:24px;background:var(--carbon)}
 .rg-progress b{color:var(--paper);font:700 18px/1.2 var(--font-sans)}
 .rg-pbar{display:block;height:12px;border-radius:6px;background:var(--graphite);overflow:hidden}.rg-pbar i{display:block;height:100%;border-radius:6px;background:var(--lime)}
@@ -2570,3 +2567,41 @@ html body #attachSheet .attachico .rg-ic,html body #attachSheet .attachico svg{w
 html body #attachSheet .attachlimit{margin:0;color:var(--text-secondary);font:var(--style-small)}
 html body #attachSheet button.attachcancel{width:100%;max-width:none;height:48px;min-height:48px;margin:0;border-radius:var(--radius-full);background:transparent;box-shadow:inset 0 0 0 1px var(--border-control);color:var(--text-primary);font:var(--style-body-strong)}
 }
+/* New poll (A5 · 12): Content gap 24, 8 top. Intro and note Small secondary. Question card: surface/default, radius 16,
+   padding 16, gap 12 (caps "QUESTION 1", Segmented control, Option inputs with a ✕ inside, ghost + Add an option).
+   Secondary + Add a question. Settings: caps label, raised _Rows with a Toggle, gap 8. Ends: date Input + helper. */
+html body .rg-pollnew{display:flex;flex-direction:column;gap:24px;padding-top:8px}
+html body .rg-pollnew>form{display:flex;flex-direction:column;gap:24px;margin:0}
+html body .rg-pollnew #pollQs{display:flex;flex-direction:column;gap:24px}
+html body .rg-pollintro{margin:0;color:var(--text-secondary);font:var(--style-small)}
+html body .rg-pollqedit{display:flex;flex-direction:column;gap:12px;margin:0;padding:16px;border-radius:16px;background:var(--surface-default);box-shadow:none}
+html body .rg-pollqhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+html body .rg-pollqn{margin:0;color:var(--text-secondary);font:var(--style-caps);letter-spacing:var(--style-caps-tracking);text-transform:var(--style-caps-case)}
+html body .rg-pollqedit .rg-input[hidden]{display:none}
+html body .rg-pollqedit .rg-dgact[hidden]{display:none}
+html body .rg-pollopts{display:flex;flex-direction:column;gap:12px}
+html body .rg-pollnew .rg-fieldx{display:grid;flex:none;place-items:center;width:20px;height:20px;min-height:0;margin:0;padding:0;border:0;background:transparent;color:var(--icon-primary);cursor:pointer}
+html body .rg-pollnew .rg-fieldx[hidden]{display:none}
+html body .rg-pollnew .rg-btn .rg-ic{flex:none}
+html body .rg-pollsettings{display:flex;flex-direction:column;gap:8px;margin:0}
+html body .rg-pollsettings>*{margin:0}
+/* Toggle (library 42:69): 52×32 track. Off = surface/raised with an inset border/control line, 24 knob in
+   icon/secondary at 4. On = action/primary, knob text/on-color at 24. A toggle row is the library _Row (raised,
+   min 56, 10/16, gap 12, radius md; Body/Strong title over Small secondary). plain rows keep no fill. */
+html body .rg-toggle:not(.plain){gap:12px;box-sizing:border-box;min-height:56px;padding:10px 16px;border-radius:var(--radius-md);background:var(--surface-raised)}
+html body .rg-toggle>span{gap:0}
+html body .rg-toggle b{color:var(--text-primary);font:var(--style-body-strong)}
+html body .rg-toggle:not(.plain) small{color:var(--text-secondary);font:var(--style-small)}
+html body .rg-toggle i{box-sizing:border-box;width:52px;height:32px;border-radius:var(--radius-full);background:var(--surface-raised);box-shadow:inset 0 0 0 1px var(--border-control)}
+html body .rg-toggle i::after{top:4px;left:4px;width:24px;height:24px;background:var(--icon-secondary)}
+html body .rg-toggle input:checked+i,html body .rg-toggle i.on{background:var(--action-primary);box-shadow:none}
+html body .rg-toggle input:checked+i::after,html body .rg-toggle i.on::after{transform:translateX(20px);background:var(--text-on-color)}
+html body main:has(.rg-pollnew){padding-left:16px;padding-right:16px}
+html body .rg-pollopts .rg-field{position:relative;display:block}
+html body .rg-pollopts .rg-field input{padding-right:48px}
+html body .rg-pollopts .rg-fieldx{position:absolute;top:14px;right:16px}
+html body .rg-pollqhead{height:16px}
+html body .rg-pollopts .rg-fieldx{top:50%;transform:translateY(-50%);font-size:0;line-height:0}
+html body .rg-pollopts .rg-fieldx .rg-ic{position:static;display:block;width:20px;height:20px;margin:0}
+html body .rg-pollopts .rg-fieldx svg{display:block}
+.rg-input input[type=datetime-local]::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:auto;height:auto;opacity:0;cursor:pointer}

@@ -73,7 +73,7 @@ Figma App file page A5 · Chat (cleared member row `1:92`, 37 screens; the same 
 | 9 | Photo messages | photo bubbles · `/api/messages` | all | Chat message · Content=Photo | ✅ Dec 7 (220×160, cover) |
 | 10 | Read-only practice chat | `chat_locked` · `_thread_bar` for practice chats | all | Top bar · Chat + Chat composer · Locked | ✅ Dec 7 (the old yellow practice card and date picker are gone; switching practices is screen 30) |
 | 11 | Add to chat (+) | `#attachSheet` (photo · poll) | all | Recipe / Add to chat | ✅ Dec 7 (phone; the desktop drop zone is the Desktop · Drop a photo frame, still to do) |
-| 12 / 32 | New poll · Edit poll | `T["poll_new"]` / `T["poll_edit"]` | all | Body / Form | ☐ |
+| 12 / 32 | New poll · Edit poll | `T["poll_new"]` / `T["poll_edit"]` | all | Body / Form | ◐ 12 ✅ Dec 7 (top bar shows the parent, #everyone, per the Top bar rule; the frame shows "New poll" and a ⋯ with nothing behind it). 32 next |
 | 13 | Poll attached | `#pollAttach` | all | composer attachment | ☐ |
 | 14 | Poll in chat · not voted | `components.poll_card` | all | Poll card | ☐ |
 | 15 / 16 | Poll page · vote / results | `T["poll_page"]` | all | Option rows · results | ☐ |
