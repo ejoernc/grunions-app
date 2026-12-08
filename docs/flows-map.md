@@ -67,9 +67,9 @@ Figma App file page A5 · Chat (cleared member row `1:92`, 37 screens; the same 
 | 3 | Message actions · theirs | `#actSheet` (react, reply, copy, report) | all | Menu · Show reactions | ✅ Dec 7 |
 | 4 | Message actions · mine | `#actSheet` (edit, delete) | all | Menu · Show reactions | ✅ Dec 7 |
 | 5 / 5b | Seen by › Person | `#seenSheet` (`rg_sheet`, times from `chat_read_marks`) → `data-push` `/chat/person/<id>?sheet=1` (`components.person_sheet`) | all | Recipe / Seen by · Recipe / Person · Teammate | ✅ Dec 7 (About text and sport chips wait for an About field in Me › Profile; Ask for a ride waits for a ride ask outside a practice) |
-| 6 | Typing | thread JS | all | typing row | ☐ |
-| 7 | Reply | `#quoteBar` | all | composer reply bar | ☐ |
-| 8 | Edit | `#editBar` | all | composer edit bar | ☐ |
+| 6 | Typing | composer `.typing` (D-047) | all | Chat composer · Typing | ✅ Dec 7 (ChatGPT layout per D-047, not the 2.0 pill) |
+| 7 | Reply | `#quoteBar` | all | Chat composer · Reply | ✅ Dec 7 |
+| 8 | Edit | `#editBar` | all | Chat composer · Edit | ✅ Dec 7 |
 | 9 | Photo messages | photo bubbles · `/api/messages` | all | photo bubble | ☐ |
 | 10 | Read-only practice chat | `chat_locked` | all | locked composer | ☐ |
 | 11 | Add to chat (+) | `#attachSheet` (photo · poll) | all | Recipe / Add to chat | ☐ |

@@ -2396,7 +2396,7 @@ html body #chat .earlier{width:100%;min-height:48px;border:0;border-radius:var(-
 /* Chat composer (Eli, Dec 7 over library 19:210): one field (surface/raised, border/control, radius 24 that never changes
    as it grows) holding + (left, ghost 40) · the text · Send (right, Primary 40, only when there's something to send) */
 html body main:has(#chat){padding-left:16px;padding-right:16px}
-html body .composer{padding:0 16px 12px}
+html body .composer{padding:0 16px 12px;background:var(--surface-bg)}
 html body .composer form,html body .composer form.multi{align-items:flex-end;gap:4px;min-height:48px;padding:3px;border-radius:24px;background:var(--surface-raised);box-shadow:inset 0 0 0 1px var(--border-control)}
 html body .composer textarea{box-sizing:border-box;align-self:stretch;height:auto;min-height:42px;padding:9px 4px;border-radius:0;background:transparent;box-shadow:none;color:var(--text-primary);font:var(--style-body)}
 html body .composer textarea::placeholder{color:var(--text-secondary);font:var(--style-body)}
@@ -2534,3 +2534,13 @@ html body .rg-psgroup .rg-day{margin:0}
 html body .rg-psrow{display:flex;flex-direction:column;justify-content:center;box-sizing:border-box;min-height:56px;padding:10px 16px;border-radius:var(--radius-md);background:var(--surface-raised)}
 html body .rg-psrow b{overflow:hidden;color:var(--text-primary);font:var(--style-body-strong);white-space:nowrap;text-overflow:ellipsis}
 html body .rg-psrow small{color:var(--text-secondary);font:var(--style-small)}
+/* Chat composer · Reply / Edit (library 19:219): a quote bar 8 above the field. surface/default, radius md, 8/12,
+   gap 12; 20 icon and caption in accent text; the quoted line Small secondary, one line; ✕ ghost 44 */
+html body .composer .qbar{display:flex;align-items:center;gap:12px;box-sizing:border-box;margin:0 0 8px;padding:8px 12px;border:0;border-radius:var(--radius-md);background:var(--surface-default);box-shadow:none}
+html body .composer .qbar[hidden]{display:none}
+html body .composer .qbar>.rg-ic,html body .composer .qbar>svg{flex:none;width:var(--size-icon-md);height:var(--size-icon-md);color:var(--accent-text)}
+html body .composer .qbar .grow{display:flex;flex:1 1 0;flex-direction:column;min-width:0}
+html body .composer .qbar .grow b{color:var(--accent-text);font:var(--style-caption-strong)}
+html body .composer .qbar .grow span{overflow:hidden;color:var(--text-secondary);font:var(--style-small);white-space:nowrap;text-overflow:ellipsis}
+html body .composer .qbar .qbarx{display:grid;flex:none;place-items:center;width:44px;height:44px;min-height:0;margin:0;padding:0;border:0;border-radius:var(--radius-full);background:transparent;color:var(--icon-primary);font-size:0;line-height:0}
+html body .composer .qbar .qbarx svg{width:var(--size-icon-md);height:var(--size-icon-md)}

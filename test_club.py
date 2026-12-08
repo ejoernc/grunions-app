@@ -258,6 +258,8 @@ def test_coaches_thread_mutes_from_the_name_not_a_week_chip():
     assert form.index("id=attach") < form.index("id=body") < form.index("id=micBtn") < form.index("id=sendBtn") and 'id=sendBtn aria-label="Send" hidden' in form
     # Dictation: the mic stays hidden until the browser offers speech recognition; typing switches the layout.
     assert 'id=micBtn aria-label="Dictate" aria-pressed=false hidden' in form and "SpeechRecognition" in page and "classList.toggle('typing'" in page
+    # Reply / Edit (A5 · 7, 8): a quote bar with the reply or edit icon and an icon ✕, above the field.
+    assert 'id=quoteBar hidden><span class="rg-ic' in page and 'class=qbarx id=quoteX aria-label="Cancel reply"' in page and "'Replying to '+m.who" in page
     # Delete asks in a Confirm dialog (A5 · 29), not inline in the message menu.
     assert 'id="delConfirm"' in page and "Delete this message?" in page and "removes it for everyone in the chat" in page and "id=actConfirm" not in page
     token = csrf(member, "/chat?c=team")
