@@ -2798,7 +2798,10 @@ TABS = ("""</main>{% set nav = nav_context() %}{% if nav.show and not (nav_kind 
 {% if me() %}<span class="crestline"></span>
 <p class="crestlabel">YOUR TEAMS</p>
 <a class="crestrow{% if nav.place == 'team' %} here{% endif %}" href="/practices"><span class="crestmark team">G</span><span><b>Grunions</b><small>Default · opens here</small></span><span class="rolechip role-{{ nav.role|lower }}">{{ nav.role }}</span></a>
-{% if nav.show_find %}<a class="crestgo" href="/discover">+ Find or join a team</a>{% endif %}
+{% if nav.competitions %}<span class="crestline"></span>
+<p class="crestlabel">COMPETITIONS</p>
+{% for c in nav.competitions %}<a class="crestrow{% if nav.place == 'competition' and nav.switch_title == c.name %} here{% endif %}" href="/competitions/{{ c.id }}"><span class="crestmark team" style="background:var(--team-{{ c.tone }})">{{ c.crest }}</span><span><b>{{ c.name }}</b><small>{{ c.sub }}</small></span><span class="rolechip role-member">{{ c.chip }}</span></a>
+{% endfor %}{% endif %}{% if nav.show_find %}<a class="crestgo" href="/discover">+ Find or join a team</a>{% endif %}
 <a class="crestout" href="/logout">Log out</a>{% endif %}
 </dialog>{% endif %}
 <script>

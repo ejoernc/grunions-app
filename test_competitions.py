@@ -167,3 +167,14 @@ def test_titles_have_no_full_stop_and_answers_words_stay_out():
         html = c.get(p).get_data(as_text=True)
         assert not re.search(r"<h1 class=rg-tbtitle>[^<]*\.</h1>", html)
         assert not re.search(r">\s*(In|Maybe|Out)\s*<", html)
+
+
+def test_discover_lists_open_competitions_and_the_crest_menu_lists_yours():
+    cid = make_live("Discover cup")
+    html = A.app.test_client().get("/discover?view=competitions").get_data(as_text=True)  # visitors too (A10 Guest)
+    assert ">Discover</h1>" in html and "Open for registration" in html and "Discover cup" in html and "TOURNAMENT" in html
+    full = org.get("/discover").get_data(as_text=True)
+    assert "Teams near you" in full and "Open to visitors" in full and "Open for registration" in full
+    assert "Teams near you" not in org.get("/discover?view=competitions").get_data(as_text=True)
+    menu = org.get("/practices").get_data(as_text=True).split('id="crestMenu"', 1)[1]
+    assert "COMPETITIONS" in menu and 'href="/competitions/%d"' % cid in menu and "Hosting" in menu

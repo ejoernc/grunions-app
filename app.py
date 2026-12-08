@@ -428,6 +428,24 @@ def _route_area():
     """Nav 3.0 lights the tab of the area the route belongs to (route tree), not where the user came from."""
     ep = request.endpoint or ""
     return nav.area(ep, dict(request.view_args or {})) if nav.entry(ep) else ""
+def _crest_competitions(m):
+    """Crest menu › Competitions (library Recipe / Crest menu): live ones you organize or play in, as places."""
+    try:
+        import competitions as _cm
+        d = db(); _cm.ensure(d)
+        seen, out = set(), []
+        rows = [(c, "Hosting") for c in _cm.hosting(d, m["id"]) if c["status"] == "live"] + [(c, "Registered") for c in _cm.playing(d, m["id"])]
+        for c, chip in rows:
+            if c["id"] in seen:
+                continue
+            seen.add(c["id"])
+            words = [w for w in re.split(r"\s+", c["name"] or "") if w[:1].isalnum()]
+            sub = " · ".join(x for x in ("League" if c["kind"] == "league" else "Tournament", _cm.span(c["starts"], c["ends"]), c["city"]) if x)
+            out.append({"id": c["id"], "name": c["name"], "crest": "".join(w[0] for w in words[:2]).upper(), "tone": c["tone"] or "mango",
+                        "sub": sub, "chip": chip})
+        return out[:6]
+    except sqlite3.Error:
+        return []
 def _competition_nav(m, c):
     """Nav bar · Place=Competition (library 121:17947): crest = the competition's tone + initials, then
     Schedule · Standings · About. Shown signed out too (public pages). Chat waits for competition chat (Q-020)."""
@@ -437,7 +455,11 @@ def _competition_nav(m, c):
     tabs = [("calendar", "Schedule", base + "/schedule", c["tab"] == "schedule"), ("standings", "Standings", base + "/standings", c["tab"] == "standings"),
             ("info", "About", base, c["tab"] == "about")]
     name = ("%s %s" % (display_first(m), m["last"] or "")).strip() if m else ""
-    return {"show": True, "place": "competition", "tabs": tabs, "crest": crest, "crest_tone": c["tone"], "name": name, "role": "",
+    role = ""
+    if m:
+        role = "Board" if is_board_member(m) else ("Admin" if m["is_admin"] else ("Coach" if (m["role"] or "") == "coach" else "Member"))
+    return {"show": True, "place": "competition", "tabs": tabs, "crest": crest, "crest_tone": c["tone"], "name": name, "role": role,
+            "competitions": _crest_competitions(m) if m else [],
             "team": "", "switch_title": c["name"], "switch_sub": "Competition", "chat_unread": 0,
             "everything_href": "/discover" if SHOW_DISCOVER else "/home", "everything_sub": "Discover · map · chat" if SHOW_DISCOVER else "Map · chat",
             "show_find": SHOW_FIND_TEAM and bool(m), "show_everything": SHOW_EVERYTHING and bool(m)}
@@ -512,7 +534,7 @@ def nav_context():
         unread = chat_tab_unread(db(), m["id"], staff)
     except Exception:
         unread = 0
-    return {"show": True, "place": place, "tabs": tabs, "crest": crest,
+    return {"show": True, "place": place, "tabs": tabs, "crest": crest, "competitions": _crest_competitions(m),
             "name": ("%s %s" % (display_first(m), m["last"] or "")).strip(), "role": role,
             "team": "Grunions", "switch_title": switch[0], "switch_sub": switch[1], "chat_unread": unread,
             "everything_href": "/discover" if SHOW_DISCOVER else "/home",
@@ -1394,11 +1416,56 @@ def webmanifest():
 @app.route("/")
 def index(): return redirect("/practices" if me() else "/join")
 @app.route("/discover")
-@login_required
 def discover():
-    """Everything starts here. One live team, not a directory of clubs."""
-    return page("""<p>Grunions is your team. Other clubs are not listed here.</p>
-<p><a class="rg-btn primary" href="/practices">Open the Grunions schedule</a></p>""", tab="discover")
+    """Explore › Discover (A10 Guest 58:1012 · 74:7107): Teams near you, Open to visitors, Open for registration.
+    Chips filter to one of Teams · Events · Competitions (Q-026). One live club, so Teams lists this club."""
+    import competitions as _cm
+    d = db(); _cm.ensure(d); m = me(); today = today_pt()
+    view = request.args.get("view") if request.args.get("view") in ("teams", "events", "competitions") else ""
+    out = [components.top_bar("large", "Discover", eyebrow="EXPLORE"),
+           components.filters([(k, l, "/discover?view=%s" % k if k != view else "/discover") for k, l in
+                               (("teams", "Teams"), ("events", "Events"), ("competitions", "Competitions"))], view, label="Show")]
+    if view in ("", "teams"):
+        import clubadmin
+        try: sport_names = [r["name"] for r in clubadmin.programs(d, active_only=True)]
+        except Exception: sport_names = []
+        city = (os.environ.get("CLUB_CITY") or "").strip()
+        words = [sn.lower() for sn in dict.fromkeys(sport_names)]
+        if words: words[0] = words[0][:1].upper() + words[0][1:]
+        sub = " · ".join(words + ([city] if city else []))
+        out += [components.section("Teams near you"), '<div class=cmp-list>%s</div>' % components.row(org_short(), sub, "/practices" if m else "/join")]
+    if view in ("", "events"):
+        rows = []
+        p = d.execute("""SELECT p.*, (SELECT COUNT(*) FROM rsvps r WHERE r.practice_id=p.id AND r.going=1) AS n FROM practices p
+            WHERE p.date>=? AND COALESCE(p.cancelled,0)=0 AND COALESCE(p.skipped,0)=0 ORDER BY p.date, p.start LIMIT 1""", (today.isoformat(),)).fetchone()
+        if p:
+            when = " · ".join(x for x in (_cm.weekday_short(p["date"]), fmt_clock(p["start"]) if p["start"] else "", p["location"] or "") if x)
+            rows.append(components.event_row("/e/p-%d" % p["id"], (p["sport"] or "").upper(), "%s · %s" % (org_short(), p["title"] or "Practice"), when,
+                                             count=p["n"], count_label="going", tone=components.event_tone(p["activity_type"] or "practice")))
+        try:
+            evs = d.execute("""SELECT e.*, (SELECT COUNT(*) FROM lineup_rsvps r WHERE r.event_id=e.id AND r.state='going') AS n FROM lineup_events e
+                WHERE COALESCE(e.status,'published')='published' AND e.date>=? ORDER BY e.date LIMIT 2""", (today.isoformat(),)).fetchall()
+        except sqlite3.OperationalError:
+            evs = []
+        for e in evs:
+            when = " · ".join(x for x in (_cm.weekday_short(e["date"]), e["city"] or "") if x)
+            rows.append(components.event_row("/e/e-%d" % e["id"], (e["sport"] or "").upper(), e["title"], when, count=e["n"], count_label="going",
+                                             tone=components.event_tone(e["event_type"] or "lineup", False, components.row_color(e))))
+        out += [components.section("Open to visitors"), '<div class=cmp-list>%s</div>' % "".join(str(r) for r in rows) if rows else
+                components.empty("Nothing open yet", "Practices and events open to visitors show up here.")]
+    if view in ("", "competitions"):
+        rows = []
+        for c in d.execute("SELECT * FROM competitions WHERE status='live' ORDER BY starts").fetchall():
+            if not _cm.registration_open(d, c, today):
+                continue
+            sports = _cm.sports_of(d, c["id"])
+            kick = " · ".join(x for x in ((sports[0]["name"].upper() if sports else ""), "LEAGUE" if c["kind"] == "league" else "TOURNAMENT") if x)
+            meta = " · ".join(x for x in (_cm.span(c["starts"], c["ends"]), c["city"] or c["venue"], "until %s" % _cm.short(_cm.closes_on(d, c))) if x)
+            rows.append(components.event_row("/competitions/%d" % c["id"], kick, c["name"], meta, count=len(_cm.teams(d, c["id"])), count_label="teams",
+                                             tone=components.event_tone("game")))
+        out += [components.section("Open for registration"), '<div class=cmp-list>%s</div>' % "".join(str(r) for r in rows) if rows else
+                components.empty("Nothing open for registration", "Tournaments and leagues taking teams show up here.", "New competition" if m else "", "/competitions/new")]
+    return page('<div class=cmp>%s</div>' % "".join(str(x) for x in out), tab="competitions")
 @app.route("/inbox")
 @login_required
 def inbox():
