@@ -201,7 +201,7 @@ Figma files: library `UawfbpdpVhsGuLY9yUlVsg` · app `0SoNyF1LIJdCmYOVA58T2N` ·
 
 ## Sign-in, join, onboarding, start a team, discover, public team page
 
-- **Decisions:** none yet
+- **Decisions:** Q-026, Q-027
 - **Skills:** none
 - **Library (Figma):** 08 · Navigation (crest, nav bars); 08 · Recipe / Crest menu
 - **App file (Figma):** A10 all rows; A2 Pending (join steps 1–6); Refusals
@@ -210,7 +210,7 @@ Figma files: library `UawfbpdpVhsGuLY9yUlVsg` · app `0SoNyF1LIJdCmYOVA58T2N` ·
 - **Templates:** `T["auth_notices"]`, `T["join"]`, `T["login"]`
 - **Sheets:** none found
 - **Components:** `auth_head`
-- **Functions:** `app:migrate_social_joins`, `app:migrate_login_tokens`, `app:login_required`, `app:auth_destination`, `app:discover`, `app:find_team`, `app:competition_setup`, `app:_cmp_join`, `app:competition_join`, `app:_join_card`, `app:join`, `app:login`, `app:auth`, `app:google_authorize_redirect`, `app:auth_google`, `app:auth_google_callback`, `app:_joined_people`, `app:join_practice_chat`, `app:_rejoin_form`, `app:_joined_count`, `app:chat_rejoin`, `app:drive_line_public`, `app:lineup_public`, `app:_widget_payload`, `app:public_feed_api`, `app:widget_frame`, `app:_widget_can_be_framed`, `app:_register_practice`, `app:_register_facts`, `app:register_for_event`
+- **Functions:** `app:migrate_social_joins`, `app:migrate_login_tokens`, `app:login_required`, `app:auth_destination`, `app:discover`, `app:find_team`, `app:competition_setup`, `app:_cmp_join`, `app:competition_join`, `app:_join_card`, `app:join`, `app:_join_page`, `app:login`, `app:auth`, `app:google_authorize_redirect`, `app:auth_google`, `app:auth_google_callback`, `app:_joined_people`, `app:join_practice_chat`, `app:_rejoin_form`, `app:_joined_count`, `app:chat_rejoin`, `app:drive_line_public`, `app:lineup_public`, `app:_widget_payload`, `app:public_feed_api`, `app:widget_frame`, `app:_widget_can_be_framed`, `app:_register_practice`, `app:_register_facts`
 - **Emails:** none found
 - **Watch:** Adults only (18+); gender never shown.
 
@@ -225,7 +225,7 @@ Figma files: library `UawfbpdpVhsGuLY9yUlVsg` · app `0SoNyF1LIJdCmYOVA58T2N` ·
 - **Templates:** none found
 - **Sheets:** none found
 - **Components:** none found
-- **Functions:** `app:_competition_nav`, `app:competitions_home`, `app:competition_new`, `app:competition_setup`, `app:competition_swimming`, `app:competition_page`, `app:competition_join`, `app:competition_teams`, `app:competition_schedule`, `app:competition_standings`, `app:competition_fit`, `app:competition_game`, `app:competition_registration`, `competitions:standings`
+- **Functions:** `app:_crest_competitions`, `app:_competition_nav`, `app:competitions_home`, `app:competition_new`, `app:competition_setup`, `app:competition_swimming`, `app:competition_page`, `app:competition_join`, `app:competition_teams`, `app:competition_schedule`, `app:competition_standings`, `app:competition_fit`, `app:competition_game`, `app:competition_registration`, `competitions:standings`
 - **Emails:** none found
 - **Watch:** Registrations write to the charges ledger (reason competition). Games of your teams show on Me › Calendar. The workspace is organizer-only; players get Organizers only.
 

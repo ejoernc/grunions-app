@@ -59,6 +59,18 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 - **Recommendation:** (1) a per-tone icon (alert for Critical, info for Neutral); (2) one Date field component that shows the formatted date app-wide; (3) keep it unchecked.
 - **Raised:** 2026-12-07 by Claude (A11 build)
 
+### Q-026 · Discover chips
+- **Context:** A10 Guest › Discover (58:1012) shows chips Upcoming · Past · Availability (Calendar's) over Teams near you + Open to visitors; Discover · competitions (74:7107) shows Teams · Events · Competitions with Competitions picked.
+- **Built:** one chip row Teams · Events · Competitions. Nothing picked shows all three sections; a chip shows only its section; tapping the picked chip clears it. "Shared with your network" isn't built (networks are LATER).
+- **Options:** A) as built; B) Teams picked by default.
+- **Recommendation:** A, and fix 58:1012's chips in Figma.
+- **Raised:** 2026-12-07 by Claude (A10 build)
+
+### Q-027 · Sign in and Join details
+- **Context:** (1) Continue with Google is drawn without the Google "G"; Google's branding rules expect the G on Google sign-in buttons. Built as drawn (no G). (2) "Sign in · email not found" says there's no account for that email; the code never confirms whether an address has an account (account enumeration), so the email path shows Check your email either way ("If that email is on the team, we sent a login link to …"). (3) The Join frame has no practice-times-and-price card; the code had one (`_join_card`); built as drawn, so the card is gone from Join. (4) Pending onboarding (A10 Pending) is linked from A2 and wasn't rebuilt here.
+- **Recommendation:** (1) put the G back on the button (Figma + code); (2) keep the privacy wording and change the frame's copy; (3) confirm the card can go; (4) rebuild with A2.
+- **Raised:** 2026-12-07 by Claude (A10 build)
+
 ### Q-001 · Short question
 - **Context:** feature / screen, and what's unclear
 - **Options:** A) … B) … C) …

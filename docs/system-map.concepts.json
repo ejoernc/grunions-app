@@ -154,7 +154,7 @@
       "id": "access",
       "name": "Sign-in, join, onboarding, start a team, discover, public team page",
       "keywords": ["login", "join", "auth", "register", "setup", "discover", "find", "widget", "public"],
-      "decisions": [],
+      "decisions": ["Q-026", "Q-027"],
       "skills": [],
       "library": ["08 · Navigation (crest, nav bars)", "08 · Recipe / Crest menu"],
       "app": ["A10 all rows", "A2 Pending (join steps 1–6)", "Refusals"],

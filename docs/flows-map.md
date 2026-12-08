@@ -36,14 +36,25 @@ Source of truth: routes in `app.py`, templates in `ui.py`, `clubemail.py`, `publ
 | Tools: export (CSV, Google Sheet, all.zip) | `/export…` | same | — | Yes |
 | Tools: email test | `/admin/email-test` | Admin | — | No |
 
-## Inventory · Access (signed out)
+## Inventory · Access (A10, Dec 7, 2026)
 
-| Feature | Code | States | Built? |
+Figma App A10 (`1:166`) › Guest row. Code: `/login`, `/join`, `T["login"]`, `T["join"]`, `T["auth_notices"]`, `components.auth_head` / `brand_mark` / `crest`. Tests: `test_access.py`.
+
+| Screen (Figma) | Code | States | Built? |
 |---|---|---|---|
-| Sign in (Google, email link) | `/login`, `T["login"]` | default; link expired; Google failed; no account for email | Yes |
-| Check your email | `send_link` | sent, resend, different email | Yes |
-| Join (invite) | `/join`, `T["join"]` | form, under 18 | Yes |
-| Google not verified email | `/auth/google/callback` | notice | No |
+| Sign in `58:2` | `/login` | Google (when configured), email, New here? row | ✅ measured: lockup 32, top bar 92, content 194 |
+| Sign in · check your email `58:387` | `/login?sent=1` after POST | same words for known/unknown addresses; Resend · Use a different email | ✅ (wording keeps "If that email is on the team", Q-027) |
+| Sign in · link expired `138:54343` | `/auth/<tok>` → notice | | ✅ text from the frame |
+| Sign in · Google failed `138:54371` | Google callback → notice | | ✅ title from the frame |
+| Sign in · email not found `138:54399` | Google: callback notice; email link: Check your email | | ◐ by design (Q-027) |
+| Join · create account `58:568` | `/join` | values kept on error | ✅ measured: crest 32, top bar 112, fields 214 … 838, button 978, row 1050 |
+| Join · under 18 `58:818` | POST `/join` | DOB error, nothing stored | ✅ |
+| Unsubscribe / done `144:20562` | `/e/u/<token>` | | not re-measured here |
+| Discover `58:1012` / Discover · competitions `74:7107` | `/discover` | all, Teams, Events, Competitions; signed in or out | ✅ measured (chips 82, sections 138); "Shared with your network" LATER; Explore nav not shown to guests; the Discover tab stays hidden in the nav (`SHOW_DISCOVER = False`, live setting) |
+| Team page · about / schedule `58:1294` · `58:1576` (Visiting nav) | none | | ☐ no public team page route yet |
+| Pending onboarding 1–6 (linked from A2) | `/join` → `/setup/week` … | | ☐ not rebuilt here (Q-027) |
+| Crest menu `81:81770` | `ui.TABS #crestMenu` | Competitions section added (Hosting · Registered) | ◐ Competitions rows only; Leagues and Saved sections not built |
+| Start a team (LATER) | none | | ☐ LATER in Figma |
 
 ## Inventory · Chat (A5, Dec 7, 2026)
 
