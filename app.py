@@ -3272,6 +3272,8 @@ def migrate_chat_extras(d):
     req_cols = [r[1] for r in d.execute("PRAGMA table_info(club_requests)")]
     if req_cols and "sport" not in req_cols:
         d.execute("ALTER TABLE club_requests ADD COLUMN sport TEXT")
+    if req_cols and "assignees" not in req_cols:  # A5 · 36: more than one person can pick a request up (JSON ids)
+        d.execute("ALTER TABLE club_requests ADD COLUMN assignees TEXT")
     cols = [r[1] for r in d.execute("PRAGMA table_info(chat_channels)")]
     if cols and "rules" not in cols:
         d.execute("ALTER TABLE chat_channels ADD COLUMN rules TEXT")
@@ -5555,23 +5557,62 @@ def _request_resolve_bar(d, m, ch):
         return ('<div class=resolvebar><span>%s</span><form method=post action="/chat/requests/%d/reopen">%s'
                 '<button class=ghost>%s</button></form></div>') % (escape(line), row["id"], csrf_field(), label)
     if _staff_view(row, m):
-        people = d.execute("""SELECT id, first, last, preferred_first FROM members
-            WHERE COALESCE(role,'')!='system' AND (COALESCE(board_member,0)=1 OR role='coach' OR is_admin=1) ORDER BY first""").fetchall()
-        options = '<option value="">Assign</option>' + "".join(
-            '<option value="%d"%s>%s</option>' % (person["id"], " selected" if person["id"] == row["assignee_id"] else "", escape(display_first(person)))
-            for person in people)
-        if row["assignee_id"]:
-            who = d.execute("SELECT first, last, preferred_first FROM members WHERE id=?", (row["assignee_id"],)).fetchone()
-            status = "%s is on it" % (display_first(who) if who else "Someone")
-        else:
-            status = ""
-        return ('<div class=resolvebar><span>%s</span>'
-                '<form method=post action="/chat/requests/%d/assign">%s<select name=assignee aria-label="Assign" onchange="this.form.submit()">%s</select></form>'
+        ids = _request_assignees(row)
+        names = [display_first(p) for p in (d.execute("SELECT first, last, preferred_first FROM members WHERE id=?", (i,)).fetchone() for i in ids) if p]
+        status = ("%s is on it" % names[0]) if len(names) == 1 else ("%s are on it" % " and ".join(names)) if names else ""
+        return ('<div class=resolvebar><span>%s</span>%s'
                 '<form method=post action="/chat/requests/%d/resolve">%s<button>%sMark resolved</button></form></div>'
-                ) % (escape(status), row["id"], csrf_field(), options, row["id"], csrf_field(), components.icon("check", "sm"))
+                ) % (escape(status), components.button("Assign", "secondary", submit=False, attrs="data-open-dialog=assignSheet"),
+                     row["id"], csrf_field(), components.icon("check", "sm")) + _assign_sheet(d, row)
     # The person who asked (A5 · 26): one Secondary button over the composer; where it stands is in the top bar.
     return ('<div class="resolvebar rg-resolve"><form method=post action="/chat/requests/%d/resolve">%s%s</form></div>'
             ) % (row["id"], csrf_field(), components.button("Mark resolved", "secondary"))
+def _request_assignees(row):
+    """Who picked a request up: the assignees list, else the single assignee_id from before A5 · 36."""
+    try:
+        ids = [int(x) for x in json.loads((row["assignees"] if "assignees" in row.keys() else "") or "[]")]
+    except (ValueError, TypeError):
+        ids = []
+    if not ids and row["assignee_id"]:
+        ids = [row["assignee_id"]]
+    return ids
+def _assignable(d):
+    """People who can pick a request up: coaches and admins, then the board. Subtitle = their role."""
+    leads = {r[0] for r in d.execute("SELECT DISTINCT member_id FROM series_coaches WHERE is_lead=1")}
+    rows = d.execute("""SELECT id, first, last, preferred_first, photo, role, is_admin, board_member FROM members
+        WHERE COALESCE(role,'')!='system' AND COALESCE(joined,1)=1 AND (is_admin=1 OR role='coach' OR COALESCE(board_member,0)=1)
+        ORDER BY first, last""").fetchall()
+    coaches, board = [], []
+    for r in rows:
+        if r["role"] == "coach" or r["is_admin"]:
+            line = "Head coach" if r["id"] in leads else ("Coach" if r["role"] == "coach" else "Admin")
+            coaches.append((r, line))
+        else:
+            board.append((r, "Board"))
+    return coaches, board
+def _assign_sheet(d, row):
+    """Assign (A5 · 36): Sheet over the request, eyebrow = the request. Search, then Coaches and Board as person rows
+    with checkboxes (several can pick it up), Cancel · Assign."""
+    chosen = set(_request_assignees(row))
+    coaches, board = _assignable(d)
+    def rows(people):
+        return "".join(str(components.choice("assignee", r["id"], ("%s %s" % (display_first(r), r["last"] or "")).strip(), line,
+                                             checked=r["id"] in chosen, type="checkbox", lead=("/avatar/%d?v=%s" % (r["id"], r["photo"])) if r["photo"] else initials(r),
+                                             label_attrs='data-name="%s"' % escape(("%s %s" % (display_first(r), r["last"] or "")).lower())))
+                       for r, line in sorted(people, key=lambda item: item[0]["id"] not in chosen))
+    body = '<div class=assignpick>%s%s%s<p class=assignnone hidden>No one by that name.</p></div>' % (
+        components.text_field("q", "", "", "Search people", type="search", lead_icon="search",
+                              attrs='aria-label="Search people" autocomplete=off data-assign-search'),
+        components.group("Coaches", Markup(rows(coaches)), list_class="") if coaches else "",
+        components.group("Board", Markup(rows(board)), list_class="") if board else "")
+    script = ('<script>(function(){var q=document.querySelector("[data-assign-search]");if(!q)return;'
+              'q.addEventListener("input",function(){var t=q.value.trim().toLowerCase(),n=0;'
+              'document.querySelectorAll(".assignpick .rg-choice").forEach(function(r){var on=!t||(r.dataset.name||"").indexOf(t)>=0;r.hidden=!on;if(on)n++;});'
+              'document.querySelectorAll(".assignpick .chatsec").forEach(function(s){s.hidden=!s.querySelector(".rg-choice:not([hidden])");});'
+              'document.querySelector(".assignnone").hidden=n>0;});})();</script>')
+    return str(components.sheet("assignSheet", "Assign", Markup(body), components.sheet_footer("Assign", value="assign"),
+                                eyebrow=row["subject"] or "Request", form_action="/chat/requests/%d/assign" % row["id"],
+                                hidden=Markup(str(csrf_field())), form_id="assignForm")) + script
 _QUESTION_START = re.compile(r"^(can|could|would|will|is|are|do|does|did|how|what|when|where|who|why|which|should|any)\b", re.I)
 def _looks_like_question(text):
     """A hint for coaches only. It never changes a request's status: the person who asked decides that with Reopen."""
@@ -5785,16 +5826,22 @@ def chat_request_assign(rid):
     row = _load_request(d, rid)
     if not row or not _staff_view(row, me()):
         abort(403)
-    assignee = request.form.get("assignee", type=int)
-    if assignee:
-        person = d.execute("SELECT id FROM members WHERE id=? AND (is_admin=1 OR role='coach')", (assignee,)).fetchone()
-        if not person:
-            abort(400)
-    d.execute("UPDATE club_requests SET assignee_id=?, updated_at=? WHERE id=?", (assignee, dt.datetime.now(dt.timezone.utc).isoformat(), rid))
-    if assignee and assignee != row["assignee_id"]:
-        who = d.execute("SELECT first, last, preferred_first FROM members WHERE id=?", (assignee,)).fetchone()
-        if who:
-            d.execute("INSERT INTO messages(member_id, body, channel, event) VALUES(?,?,?,1)", (me()["id"], "%s picked this up" % display_first(who), "req:%d" % rid))
+    coaches, board = _assignable(d)
+    allowed = {r["id"] for r, _line in coaches + board}
+    picked = []
+    for value in request.form.getlist("assignee"):
+        if value.isdigit() and int(value) not in picked:
+            if int(value) not in allowed:
+                abort(400)
+            picked.append(int(value))
+    before = set(_request_assignees(row))
+    d.execute("UPDATE club_requests SET assignees=?, assignee_id=?, updated_at=? WHERE id=?",
+              (json.dumps(picked), picked[0] if picked else None, dt.datetime.now(dt.timezone.utc).isoformat(), rid))
+    new_names = [display_first(p) for p in (d.execute("SELECT first, last, preferred_first FROM members WHERE id=?", (i,)).fetchone()
+                                            for i in picked if i not in before) if p]
+    if new_names:
+        d.execute("INSERT INTO messages(member_id, body, channel, event) VALUES(?,?,?,1)",
+                  (me()["id"], "%s picked this up" % " and ".join(new_names), "req:%d" % rid))
     d.commit()
     return redirect("/chat?c=req:%d" % rid)
 def nudge_stale_requests(d):

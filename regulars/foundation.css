@@ -2734,3 +2734,10 @@ html body .chform .chatsec{display:flex;flex-direction:column;gap:8px;margin:0}
 html body .chform .chatsec>*{margin:0}
 html body .chpanel[hidden]{display:none}
 html body .chpeople{display:flex;flex-direction:column;gap:8px;max-height:40vh;overflow:auto}
+/* A5 · 36 assign sheet: field, then labelled person groups, 12 apart */
+html body .assignpick{display:flex;flex-direction:column;gap:12px}
+html body .assignpick .chatsec{display:flex;flex-direction:column;gap:12px;margin:0}
+html body .assignpick .chatsec>*{margin:0}
+html body .assignpick .chatsec[hidden],html body .assignpick .rg-choice[hidden]{display:none}
+html body .assignnone{margin:0;color:var(--text-secondary);font:var(--style-small)}
+html body .assignpick .rg-input>span:empty{display:block;min-height:20px}

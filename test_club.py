@@ -454,6 +454,21 @@ def test_a_request_replaces_messaging_the_coaches():
     with A.app.app_context():
         rid = A.db().execute("SELECT id FROM club_requests WHERE subject='Lane key'").fetchone()[0]
     assert " · resolved</small>" not in coach.get("/chat?c=req:%d" % rid).get_data(as_text=True)  # top bar says where it stands (A5 · 26)
+    # Assign (A5 · 36): staff open a sheet of coaches and board people; several can pick it up.
+    thread = coach.get("/chat?c=req:%d" % rid).get_data(as_text=True)
+    assign = thread.split('id="assignSheet"', 1)[1].split("</dialog>", 1)[0]
+    assert "data-open-dialog=assignSheet" in thread and ">Assign<" in assign and "Lane key" in assign and "Search people" in assign
+    assert "Nia Coach" in assign and "Ada Ask" not in assign and 'name="assignee"' in assign
+    assert 'id="assignSheet"' not in member.get("/chat?c=req:%d" % rid).get_data(as_text=True)
+    with A.app.app_context():
+        ada = A.db().execute("SELECT id FROM members WHERE email='ada.ask@example.com'").fetchone()[0]
+    tok = csrf(coach, "/chat?c=req:%d" % rid)
+    assert coach.post("/chat/requests/%d/assign" % rid, data=dict(csrf=tok, assignee=[str(ada)])).status_code == 400
+    picked = coach.post("/chat/requests/%d/assign" % rid, data=dict(csrf=tok, assignee=[str(nia)]), follow_redirects=True).get_data(as_text=True)
+    assert "Nia is on it" in picked and "Nia picked this up" in picked
+    with A.app.app_context():
+        row = A.db().execute("SELECT assignee_id, assignees FROM club_requests WHERE id=?", (rid,)).fetchone()
+    assert row["assignee_id"] == nia and row["assignees"] == "[%d]" % nia
     sent = []
     real_send, real_ready, real_thread = A.send_email, A.smtp_ready, A.threading.Thread
     A.send_email = lambda to, subject, text, html=None, ics=None: sent.append((to, subject, text, html))
@@ -475,7 +490,7 @@ def test_a_request_replaces_messaging_the_coaches():
     token = csrf(member, "/chat?c=req:%d" % rid)
     # The status line is an event, not a bubble from the coach.
     events = [m for m in member.get("/api/messages?c=req:%d" % rid).get_json() if m.get("ev")]
-    assert [m["body"] for m in events] == ["Resolved by Nia"]
+    assert [m["body"] for m in events] == ["Nia picked this up", "Resolved by Nia"]
     # A thank-you after it's resolved stays resolved, and doesn't push the coaches.
     pushed = []
     real_push = A.push_member

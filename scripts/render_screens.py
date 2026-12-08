@@ -109,6 +109,15 @@ def render(paths, admin=False, going=False, as_email="", guest=False, poll=False
         rq_ = con.execute("""INSERT INTO club_requests(member_id, audience, topic, subject, status, created_at, updated_at, last_side, staff_replied, sport)
             VALUES(?,?,?,?,?,?,?,?,?,?)""", (cleo, "coaches", "other", "Spare cap for Tuesday?", "open", t.isoformat() + " 16:00:00", t.isoformat() + " 16:00:00", "member", 0, "water-polo")).lastrowid
         con.execute("INSERT INTO messages(member_id, body, channel, at) VALUES(?,?,?,?)", (cleo, "Do we have a spare dark cap? Mine split.", "req:%d" % rq_, t.isoformat() + " 17:02:00"))
+        # Assign (A5 · 36): Ana (head coach) and Marco (coach) picked it up; Jordan coaches too; Sam is on the board.
+        names_ = {r_[1] + " " + r_[2]: r_[0] for r_ in con.execute("SELECT id, first, last FROM members")}
+        for nm_ in ("Ana Kim", "Marco Ruiz", "Jordan Tate"):
+            con.execute("UPDATE members SET role='coach' WHERE id=?", (names_.get(nm_),))
+        con.execute("UPDATE members SET board_member=1 WHERE id=?", (names_.get("Sam Lee"),))
+        con.execute("INSERT OR IGNORE INTO series_coaches(series_id, member_id, is_lead) VALUES(1, ?, 1)", (names_.get("Ana Kim"),))
+        con.execute("INSERT OR IGNORE INTO practice_coaches(practice_id, member_id, is_lead) VALUES((SELECT MIN(id) FROM practices), ?, 1)", (names_.get("Ana Kim"),))
+        con.execute("UPDATE club_requests SET assignees=?, assignee_id=? WHERE id=?",
+                    (json.dumps([names_.get("Ana Kim"), names_.get("Marco Ruiz")]), names_.get("Ana Kim"), rq_))
         rid_ = con.execute("""INSERT INTO club_requests(member_id, audience, topic, subject, status, created_at, updated_at, last_side, staff_replied, resolved_by, resolved_at)
             VALUES(?,?,?,?,?,?,?,?,?,?,?)""", (cleo, "board", "other", "Locker room code", "resolved", "2026-11-01 16:00:00", "2026-11-02 16:00:00", "staff", 1, people[0], "2026-11-02T18:00:00")).lastrowid
     except Exception as exc_:
