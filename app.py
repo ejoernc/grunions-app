@@ -1580,6 +1580,7 @@ def calendar():
     return page('<div class=rg-screen>%s</div>' % "".join(str(x) for x in out), tab="calendar")
 def org_short():
     return (org_name() or "Team").split()[0]
+app.jinja_env.globals.update(org_short=org_short)
 @app.route("/find")
 @login_required
 def find_team():
@@ -2424,16 +2425,15 @@ def join():
     if request.method == "POST":
         f = {k: (request.form.get(k) or "").strip() for k in ("first", "last", "email", "phone")}
         if not all(f.values()) or not re.match(r"[^@\s]+@[^@\s]+\.[^@\s]+$", f["email"]):
-            flash("Please fill in every field with a valid email."); return redirect("/join")
+            flash("Please fill in every field with a valid email."); return _join_page(request.form)
         birth = flows2.parse_birth(request.form.get("birth_date"))
         if not birth:
-            flash("Add your date of birth."); return redirect("/join")
-        if not flows2.is_adult(birth, today_pt()):
-            flash("Grunions is an adults club. You need to be 18 or older to join. Look for a youth water polo program near you."); return redirect("/join")
+            return _join_page(request.form, {"birth_date": "Add your date of birth"})
+        if not flows2.is_adult(birth, today_pt()):  # A10 Join · under 18: nothing is stored
+            return _join_page(request.form, {"birth_date": "You must be 18 or older to join"})
         email = f["email"].lower(); d = db(); pref = clean_preferred(request.form.get("preferred_first"))
         if d.execute("SELECT 1 FROM members WHERE email=?", (email,)).fetchone():
-            flash("You already have an account. We sent you a login link instead.")
-            return send_link(email)
+            return send_link(email)  # Check your email: same screen as Sign in, so an address is never confirmed
         cur = d.execute("INSERT INTO members(first,last,email,phone,is_admin,preferred_first,joined,birth_date) VALUES(?,?,?,?,?,?,1,?)",
                         (f["first"], f["last"], email, f["phone"], int(email in ADMIN_EMAILS), pref, birth.isoformat()))
         gid = flows2.clean_choice(request.form.get("gender_identity"), flows2.GENDER_IDENTITIES)
@@ -2451,8 +2451,15 @@ def join():
         return redirect(dest)
     nxt = safe_return_path(request.args.get("next") or "")
     if nxt: session["next"] = nxt  # from the public schedule: come back to that event after joining
+    return _join_page({})
+
+
+def _join_page(form, errors=None):
+    """A10 Join · create account (58:568) / under 18 (58:818). Keeps what was typed; errors sit on their field."""
     t = today_pt()
-    return page(T["join"], tab="auth", join_card=_join_card(), dob_max="%04d-%02d-%02d" % (t.year - 18, t.month, min(t.day, 28)))
+    keys = ("first", "preferred_first", "last", "email", "phone", "birth_date", "gender_identity", "gender_self")
+    f = {k: (form.get(k) or "") for k in keys}
+    return page(T["join"], tab="auth", f=f, errors=errors or {}, dob_max="%04d-%02d-%02d" % (t.year - 18, t.month, min(t.day, 28)))
 
 def smtp_ready(): return all(SMTP.values())
 class MailError(Exception):
@@ -2552,9 +2559,10 @@ def send_link(email):
                 app.logger.error("login email failed at %s: %s", getattr(e, "stage", "send"), getattr(e, "cause", e).__class__.__name__)
         elif DEV_SHOW_LINKS: app.logger.warning("MAGIC LINK for %s: %s", email, link)
         else: app.logger.error("No SMTP configured; login link not sent")
-    msg = f"If that email is on the team, a login link is on its way (valid {LINK_MINUTES} minutes). If it does not arrive, try again in a few minutes."
-    if DEV_SHOW_LINKS and link: msg += f'<br><b>Dev mode:</b> <a href="{link}">open your login link</a>'
-    flash(msg); return redirect("/login")
+    # A10 Sign in · check your email: the same screen whether or not the email is on the team (no account enumeration).
+    session["sent_to"] = email[:200]
+    session["dev_link"] = link if (DEV_SHOW_LINKS and link) else ""
+    return redirect("/login?sent=1")
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
@@ -2563,7 +2571,10 @@ def login():
         if nxt:
             session["next"] = nxt
     if request.method == "POST": return send_link((request.form.get("email") or "").strip().lower())
-    return page(T["login"], tab="auth", schedule_line=_join_card().get("line", "") if _join_card() else "")
+    sent_to = session.get("sent_to") if request.args.get("sent") else ""
+    if not sent_to:
+        session.pop("sent_to", None)
+    return page(T["login"], tab="auth", sent_to=sent_to or "", dev_link=session.get("dev_link") if sent_to else "")
 
 @app.route("/auth/<tok>")
 def auth(tok):

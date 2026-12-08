@@ -660,8 +660,9 @@ def empty(title, body="", cta="", href="", icon_name="calendar"):
     """Empty state (library 30:1106). Icon bubble, Heading/S title, Small body, centered; the next step is a
     Button/Compact below. Says what is missing and what to do next. Never blames the user."""
     btn = ('<a class="rg-btn primary compact" href="%s"><span>%s</span></a>' % (_e(href), _e(cta))) if cta else ""
-    return Markup('<div class=rg-empty><span class=rg-emptyicon>%s</span><h2>%s</h2>%s%s</div>' % (
-        icon(icon_name, "lg"), _e(title), ('<p>%s</p>' % _e(body)) if body else "", btn))
+    return Markup('<div %s>%s%s%s%s</div>' % (
+        "class=rg-empty" if (title or icon_name) else 'class="rg-empty textonly"', ('<span class=rg-emptyicon>%s</span>' % icon(icon_name, "lg")) if icon_name else "",
+        ('<h2>%s</h2>' % _e(title)) if title else "", ('<p>%s</p>' % _e(body)) if body else "", btn))
 
 
 def checklist(title, steps, done_label=""):
@@ -879,19 +880,21 @@ def block_row(title, sub="", action="Edit", attrs="", handle=True):
 
 
 def brand_mark(label="regulars"):
-    """Icon mark + wordmark set in type (Figma 10 · pre-auth): lime mark in dark, ink in light."""
+    """Brand/Lockup (library): 28 mark (brand/mark) + wordmark in Space Grotesk Bold 28, gap 6."""
     return Markup('<span class=rg-brand><i class=rg-brandmark aria-hidden=true></i><b>%s</b></span>' % _e(label))
 
 
-def auth_head(title, sub="", big=False):
-    """Pre-auth header (Figma 10.02 / 10.07): icon mark + wordmark, then the display title.
-    big = the Log in treatment ("Log / in." over two lines)."""
-    t = _e(title)  # no full stop on titles (D-042)
-    if big and " " in t:
-        first, rest = t.split(" ", 1)
-        t = Markup("%s<br>%s" % (first, rest))
-    return Markup('<div class=rg-authhead>%s<h1 class="rg-authtitle%s">%s</h1>%s</div>' % (
-        brand_mark(), " xl" if big else "", t, ('<p class=rg-authsub>%s</p>' % _e(sub)) if sub else ""))
+def crest(initials, tone="sun", label=""):
+    """Crest (library 121:17941) · Place=Team: 48 round, the team's tone, initials in Body/Strong text/on-color.
+    Crests are always round (lessons, Dec 6)."""
+    return Markup('<span class="rg-crest tone-%s"%s>%s</span>' % (_tone(tone, "sun"), (' aria-label="%s"' % _e(label)) if label else " aria-hidden=true", _e(initials)))
+
+
+def auth_head(title, eyebrow="", crest_initials="", crest_tone="sun"):
+    """Signed-out head (A10 Sign in 58:2 / Join 58:568): Brand/Lockup (or the team Crest on Join) 32 from the top,
+    then Top bar · Large (caps eyebrow + Display/M title, no full stop, D-042). Root screens have no back."""
+    top = crest(crest_initials, crest_tone) if crest_initials else brand_mark()
+    return Markup('<div class=rg-authhead>%s</div>%s' % (top, top_bar("large", title, eyebrow=eyebrow)))
 
 
 def notice(title, body="", tone="lime", icon_name="check", dismiss=True, href=""):
@@ -1057,7 +1060,7 @@ def drive_card(minutes, note="", leave="", kicker="ESTIMATED DRIVE TO PRACTICE",
 def jinja_globals():
     return dict(rg_icon=icon, rg_chip=chip, rg_head=head, rg_section=section, rg_seg=seg, rg_seg_choice=seg_choice, rg_map_unavailable=map_unavailable, rg_month=month_divider, rg_callout_card=callout_card, rg_usawp_card=usawp_card, rg_ride_row=ride_row, rg_ride_pick=ride_pick, rg_week_grid=week_grid, rg_filters=filters, rg_filter_chip=filter_chip, rg_day=day, rg_label=label,
                 rg_event=event_line, rg_event_line=event_line, rg_event_row=event_row, rg_date_tile=date_tile, rg_event_tile=event_tile, rg_attendance=attendance, rg_sport_dot=sport_dot, rg_announcement=announcement, rg_sheet=sheet, rg_sheet_footer=sheet_footer, rg_menu=menu, rg_menu_item=menu_item, rg_text_field=text_field, rg_confirm=confirm, rg_text_area=text_area, rg_avatar=avatar, rg_rsvp_bar=rsvp_bar, rg_rsvp_bar_lineup=rsvp_bar_lineup, rg_event_card=event_card, rg_row=row, rg_callout=callout, rg_metric=metric, rg_metric_row=metric_row,
-                rg_info=info, rg_empty=empty, rg_manage_tile=manage_tile, rg_social_card=social_card, rg_practice_actions=practice_actions, rg_search=search_field, rg_stat=stat_card, rg_chart_switch=chart_switch, rg_top_bar=top_bar, rg_chip_picks=chip_picks, rg_select_field=select_field, rg_qr_card=qr_card, rg_sheet_head=sheet_head, rg_page_title=page_title, rg_button=button, rg_settings_row=settings_row, rg_hub=hub_tile, rg_stack_tile=stack_tile, rg_counts=count_chips, rg_checklist=checklist, rg_checkin_hero=checkin_hero, rg_checkin_row=checkin_row, rg_plus=plus_button, rg_event_hero=event_hero, rg_back=back_button, rg_toggle=toggle, rg_choice=choice, rg_section_count=section_count, rg_status_toggle=status_toggle, rg_choice_chips=choice_chips, rg_code=code_block, rg_steps=steps, rg_block_row=block_row, rg_auth_head=auth_head, rg_brand=brand_mark, rg_notice=notice, rg_divider=divider, rg_dob=dob_field, rg_membership_sex=membership_sex, rg_info_block=info_block, rg_person=person_row, rg_group_card=group_card, rg_detail_group=detail_group, rg_doc_card=doc_card, rg_notif=notif_preview, rg_person_status=person_status, rg_status_list=status_list, rg_pass=pass_card, rg_kv=kv_rows, rg_progress=progress_card, rg_drive=drive_card, rg_color_dots=color_dots, rg_poll=poll_card, rg_poll_bar=poll_bar, event_tone=event_tone, row_color=row_color, EVENT_COLORS=EVENT_COLORS)
+                rg_info=info, rg_empty=empty, rg_manage_tile=manage_tile, rg_social_card=social_card, rg_practice_actions=practice_actions, rg_search=search_field, rg_stat=stat_card, rg_chart_switch=chart_switch, rg_top_bar=top_bar, rg_chip_picks=chip_picks, rg_select_field=select_field, rg_qr_card=qr_card, rg_sheet_head=sheet_head, rg_page_title=page_title, rg_button=button, rg_settings_row=settings_row, rg_hub=hub_tile, rg_stack_tile=stack_tile, rg_counts=count_chips, rg_checklist=checklist, rg_checkin_hero=checkin_hero, rg_checkin_row=checkin_row, rg_plus=plus_button, rg_event_hero=event_hero, rg_back=back_button, rg_toggle=toggle, rg_choice=choice, rg_section_count=section_count, rg_status_toggle=status_toggle, rg_choice_chips=choice_chips, rg_code=code_block, rg_steps=steps, rg_block_row=block_row, rg_auth_head=auth_head, rg_crest=crest, rg_brand=brand_mark, rg_notice=notice, rg_divider=divider, rg_dob=dob_field, rg_membership_sex=membership_sex, rg_info_block=info_block, rg_person=person_row, rg_group_card=group_card, rg_detail_group=detail_group, rg_doc_card=doc_card, rg_notif=notif_preview, rg_person_status=person_status, rg_status_list=status_list, rg_pass=pass_card, rg_kv=kv_rows, rg_progress=progress_card, rg_drive=drive_card, rg_color_dots=color_dots, rg_poll=poll_card, rg_poll_bar=poll_bar, event_tone=event_tone, row_color=row_color, EVENT_COLORS=EVENT_COLORS)
 
 
 def poll_card(s, compact=False, vote=True):

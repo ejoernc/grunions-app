@@ -1081,7 +1081,7 @@ def test_join_needs_an_adult_date_of_birth():
     kid = client()
     r = kid.post("/join", data=dict(birth_date=(A.today_pt().replace(year=A.today_pt().year - 17)).isoformat(), csrf=csrf(kid, "/join"),
                                     first="Kid", last="Young", email="kid.young@example.com", phone="1"), follow_redirects=True)
-    assert "adults club" in r.get_data(as_text=True)
+    assert "You must be 18 or older to join" in r.get_data(as_text=True) and 'value="Kid"' in r.get_data(as_text=True)  # A10 Join · under 18
     with A.app.app_context():
         assert A.db().execute("SELECT 1 FROM members WHERE email='kid.young@example.com'").fetchone() is None
     adult = client()
