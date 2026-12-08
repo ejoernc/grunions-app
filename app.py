@@ -428,9 +428,27 @@ def _route_area():
     """Nav 3.0 lights the tab of the area the route belongs to (route tree), not where the user came from."""
     ep = request.endpoint or ""
     return nav.area(ep, dict(request.view_args or {})) if nav.entry(ep) else ""
+def _competition_nav(m, c):
+    """Nav bar · Place=Competition (library 121:17947): crest = the competition's tone + initials, then
+    Schedule · Standings · About. Shown signed out too (public pages). Chat waits for competition chat (Q-012)."""
+    words = [w for w in re.split(r"\s+", c["name"] or "") if w[:1].isalnum()]
+    crest = "".join(w[0] for w in words[:2]).upper() or "C"
+    base = "/competitions/%d" % c["id"]
+    tabs = [("calendar", "Schedule", base + "/schedule", c["tab"] == "schedule"), ("standings", "Standings", base + "/standings", c["tab"] == "standings"),
+            ("info", "About", base, c["tab"] == "about")]
+    name = ("%s %s" % (display_first(m), m["last"] or "")).strip() if m else ""
+    return {"show": True, "place": "competition", "tabs": tabs, "crest": crest, "crest_tone": c["tone"], "name": name, "role": "",
+            "team": "", "switch_title": c["name"], "switch_sub": "Competition", "chat_unread": 0,
+            "everything_href": "/discover" if SHOW_DISCOVER else "/home", "everything_sub": "Discover · map · chat" if SHOW_DISCOVER else "Map · chat",
+            "show_find": SHOW_FIND_TEAM and bool(m), "show_everything": SHOW_EVERYTHING and bool(m)}
 def nav_context():
     """Where the crest is, and which tabs belong there. Grunions is the only live team."""
     m = me()
+    cmp_nav = getattr(g, "cmp_nav", None)
+    if cmp_nav:
+        return _competition_nav(m, cmp_nav)
+    if (request.endpoint or "").startswith("competition"):  # A11: setup, workspace tools and Join have no nav bar
+        return {"show": False}
     if not m:
         return {"show": False}
     path = request.path or "/"
@@ -1486,6 +1504,800 @@ def org_short():
 def find_team():
     """Find or join opens Everything. The live push sends this to Map with the button off."""
     return redirect("/discover" if SHOW_FIND_TEAM else "/home")
+
+# ---------- Competitions (Figma App A11 · Competitions; D-013) ----------
+# Organizer: My competitions → setup (5 steps) → workspace. Everyone else: the public page, Join, schedule, standings.
+# Screens draw their own top bar (nav kind "screen"); the Competition place adds the crest + Schedule · Standings · About.
+import competitions as cmpn
+
+
+def _cmp_db():
+    d = db(); cmpn.ensure(d); return d
+
+
+def _cmp_or_404(cid):
+    c = cmpn.get(_cmp_db(), cid)
+    if not c or (c["status"] == "draft" and not _cmp_is_organizer(c)):
+        abort(404)
+    return c
+
+
+def _cmp_is_organizer(c, m=None):
+    m = m if m is not None else me()
+    return bool(m and c and c["created_by"] == m["id"])
+
+
+def _cmp_page(body, tab="competitions", **kw):
+    return page('<div class=cmp>%s</div>' % body, tab=tab, **kw)
+
+
+def _cmp_list(rows):
+    return '<div class=cmp-list>%s</div>' % "".join(str(r) for r in rows)
+
+
+def _cmp_host_line(d, c):
+    """HOSTED BY: the organization, or the organizer's club · the organizer."""
+    who = d.execute("SELECT first, last FROM members WHERE id=?", (c["created_by"],)).fetchone() if c["created_by"] else None
+    name = ("%s %s" % (who["first"] or "", who["last"] or "")).strip() if who else ""
+    if c["host_mode"] == "org" and c["host_org"]:
+        return c["host_org"]
+    return " · ".join(x for x in (org_short(), name) if x)
+
+
+def _cmp_sports_caps(d, c):
+    return " · ".join(s["name"].upper() for s in cmpn.sports_of(d, c["id"])) or ("LEAGUE" if c["kind"] == "league" else "TOURNAMENT")
+
+
+def _cmp_game_row(d, c, g, names, href=""):
+    div = d.execute("SELECT name, sport FROM competition_divisions WHERE id=?", (g["division_id"],)).fetchone() if g["division_id"] else None
+    sport = dict(cmpn.SPORTS).get(div["sport"], "") if div else ""
+    kicker = " · ".join(x for x in (sport.upper(), (div["name"] or "").upper() if div else "") if x)
+    title = "%s vs. %s" % (names.get(g["home_id"], "TBD"), names.get(g["away_id"], "TBD"))
+    meta = " · ".join(x for x in (g["pool"], cmpn.clock(g["start"])) if x)
+    if g["day"] and g["day"] != c["starts"] and not g["pool"]:
+        meta = " · ".join(x for x in (cmpn.weekday_short(g["day"]), cmpn.clock(g["start"])) if x)
+    score = ("%d–%d" % (g["home_score"], g["away_score"])) if g["final"] and g["home_score"] is not None else None
+    return components.event_row(href, kicker, title, meta, count=score, count_label="final", tone=components.event_tone("game"))
+
+
+def _cmp_status_word(d, c):
+    if c["status"] == "draft":
+        return "Draft"
+    if cmpn.day(c["ends"]) and cmpn.day(c["ends"]) < today_pt():
+        return "Over"
+    return "Live"
+
+
+@app.route("/competitions")
+@login_required
+def competitions_home():
+    """My competitions (A11 70:2 · 71:788 · 71:1600): Hosting, then Playing. Anyone signed in can organize (01 Roles)."""
+    d = _cmp_db(); m = me(); today = today_pt()
+    out = [components.top_bar("large", "Competitions", eyebrow="ME", action_href="/competitions/new", action_label="New competition")]
+    hosted = cmpn.hosting(d, m["id"])
+    if hosted:
+        rows = []
+        for c in hosted:
+            if c["status"] == "draft":
+                rows.append(components.row(c["name"] or "New competition", "Draft · setup %d of 5" % max(1, min(5, c["step"])),
+                                           "/competitions/%d/setup/%s" % (c["id"], cmpn.STEPS[max(1, min(5, c["step"])) - 1])))
+                continue
+            n = len(cmpn.teams(d, c["id"]))
+            if c["host_mode"] == "org" and c["host_org"]:
+                sub = "Hosted by %s · %s" % (c["host_org"], _cmp_status_word(d, c))
+            else:
+                sub = " · ".join(x for x in (cmpn.span(c["starts"], c["ends"]), c["city"] or c["venue"], _cmp_status_word(d, c)) if x)
+            rows.append(components.row(c["name"], sub, "/competitions/%d" % c["id"], trail="%d team%s" % (n, "" if n == 1 else "s")))
+        out += [components.section("Hosting"), _cmp_list(rows)]
+    play = []
+    for c in cmpn.playing(d, m["id"]):
+        nxt = d.execute("""SELECT day FROM competition_games WHERE competition_id=? AND (home_id=? OR away_id=?) AND final=0 AND day>=?
+            ORDER BY day, start LIMIT 1""", (c["id"], c["team_id"], c["team_id"], today.isoformat())).fetchone()
+        when = (nxt["day"] if nxt else c["starts"])
+        play.append(components.row(c["name"], "%s · registered · %s" % (c["team_name"], cmpn.weekday_short(when)), "/competitions/%d" % c["id"]))
+    for c in cmpn.open_to_join(d, m["id"], today):
+        play.append(components.row(c["name"], "Registration open until %s" % cmpn.short(cmpn.closes_on(d, c)),
+                                   "/competitions/%d" % c["id"], trail="Join"))
+    if play:
+        out += [components.section("Playing"), _cmp_list(play)]
+    if not hosted and not play:
+        out.append(components.empty("No competitions yet", "Tournaments and leagues you organize or play in show up here.",
+                                    "New competition", "/competitions/new", "ticket"))
+    return _cmp_page("".join(str(x) for x in out))
+
+
+def _cmp_task(c, step, body, error_body=""):
+    """Setup screens: Top bar Task (✕ · New competition · Save), content, one primary Next."""
+    title = "New competition" if c is None or c["status"] == "draft" else "Edit competition"
+    save = components.button("Save", "primary", name="go", value="save", attrs="form=cmpForm")
+    bar = components.top_bar("task", title, back_href="/competitions", action_html=save)
+    return _cmp_page(str(bar) + error_body + body)
+
+
+def _cmp_basics_form(c, form, errs):
+    v = lambda k, dflt="": (form.get(k) if form is not None and k in form else (c[k] if c is not None else dflt)) or ""
+    kind, host = v("kind", "tournament") or "tournament", v("host_mode", "self") or "self"
+    parts = [
+        components.text_field("name", "Name", v("name"), placeholder="Harbor Regulars Invitational", error="name" in errs,
+                              helper=errs.get("name", ""), attrs="maxlength=120 autocomplete=off"),
+        components.seg_choice("kind", [("tournament", "Tournament"), ("league", "League")], kind),
+        '<div class=cmp-list>%s%s</div>' % (
+            components.choice("host_mode", "self", "Host it myself", "You manage it", host == "self", attrs="data-cmp-host"),
+            components.choice("host_mode", "org", "An organization hosts it", "Name the club; you still manage it", host == "org", attrs="data-cmp-host")),
+        '<div class=cmp-org%s>%s</div>' % ("" if host == "org" else " hidden", components.text_field("host_org", "Organization", v("host_org"), placeholder="Bay Club Water Polo")),
+        components.text_field("venue", "Venue", v("venue"), placeholder="Pool or address", helper="Verified address" if v("venue") else "",
+                              attrs='data-places data-place-name=venue_place autocomplete=off'),
+        '<div class=cmp-two>%s%s</div>' % (
+            components.text_field("starts", "Starts", v("starts"), type="date", error="starts" in errs, helper=errs.get("starts", ""), trail_icon="chevron_down"),
+            components.text_field("ends", "Ends", v("ends"), type="date", error="ends" in errs, helper=errs.get("ends", ""), trail_icon="chevron_down")),
+        components.button(cmpn.STEP_NEXT["basics"], "primary full", name="go", value="next"),
+    ]
+    return ('<form method=post id=cmpForm class=cmp-form>%s%s</form>'
+            '<script>document.querySelectorAll("[data-cmp-host]").forEach(function(r){r.addEventListener("change",function(){'
+            'document.querySelector(".cmp-org").hidden=r.value!=="org"||!r.checked})})</script>') % (csrf_field(), "".join(str(p) for p in parts))
+
+
+def _cmp_errors_callout(errs):
+    if not errs:
+        return ""
+    title = "Add a name and dates" if ("name" in errs or "starts" in errs) else "Check the dates"
+    return str(components.notice(title, "Fix the fields below to continue.", tone="critical", icon_name="calendar", dismiss=False))
+
+
+@app.route("/competitions/new", methods=["GET", "POST"])
+@login_required
+def competition_new():
+    """Setup · 1 basics (70:399) for a new competition; the draft is created on Next or Save."""
+    d = _cmp_db()
+    if request.method == "POST":
+        errs = cmpn.basics_errors(request.form)
+        if errs and request.form.get("go") != "save":
+            return _cmp_task(None, "basics", _cmp_basics_form(None, request.form, errs), _cmp_errors_callout(errs))
+        if errs and not (request.form.get("name") or "").strip():
+            return _cmp_task(None, "basics", _cmp_basics_form(None, request.form, {"name": "Give it a name"}), _cmp_errors_callout({"name": 1}))
+        cid = cmpn.create(d, me()["id"], request.form, now_pt().isoformat(timespec="seconds"))
+        if request.form.get("go") == "save":
+            return redirect("/competitions")
+        d.execute("UPDATE competitions SET step=MAX(step,2) WHERE id=?", (cid,)); d.commit()
+        return redirect("/competitions/%d/setup/sports" % cid)
+    return _cmp_task(None, "basics", _cmp_basics_form(None, None, {}))
+
+
+def _cmp_organizer_or_403(cid):
+    c = _cmp_or_404(cid)
+    if not _cmp_is_organizer(c):
+        abort(403)
+    return c
+
+
+@app.route("/competitions/<int:cid>/setup/<step>", methods=["GET", "POST"])
+@login_required
+def competition_setup(cid, step):
+    """Setup steps 1–5 (70:399 · 70:867 · 70:1116 · 70:1351 · 70:1607 / 70:1841)."""
+    d = _cmp_db(); c = _cmp_organizer_or_403(cid)
+    if step not in cmpn.STEPS:
+        abort(404)
+    n = cmpn.STEPS.index(step) + 1
+    f = request.form
+    if request.method == "POST":
+        go = f.get("go") or "next"
+        if step == "basics":
+            errs = cmpn.basics_errors(f)
+            if errs and go != "save":
+                return _cmp_task(c, step, _cmp_basics_form(c, f, errs), _cmp_errors_callout(errs))
+            cmpn.save_basics(d, cid, f)
+        elif step == "sports":
+            if go in ("sports", "next", "save") and f.get("sports_form"):
+                cmpn.set_sports(d, cid, f.getlist("sport"))
+            if go == "division":
+                _cmp_save_division(d, c, f)
+            if go == "sports":
+                return redirect("/competitions/%d/setup/sports" % cid)
+            if go == "division":
+                return redirect("/competitions/%d/setup/sports" % cid)
+        elif step == "format":
+            cmpn.save_format(d, cid, f)
+        elif step == "registration":
+            if go in ("window", "addon"):
+                _cmp_save_price_row(d, c, f, go)
+                return redirect("/competitions/%d/setup/registration" % cid)
+            cmpn.save_registration(d, cid, f)
+        elif step == "review" and go == "publish":
+            rows, problems = cmpn.review(d, cmpn.get(d, cid))
+            if problems:
+                return redirect("/competitions/%d/setup/review" % cid)
+            d.execute("UPDATE competitions SET status='live', step=5, published_at=? WHERE id=?", (now_pt().isoformat(timespec="seconds"), cid)); d.commit()
+            return redirect("/competitions/%d" % cid)
+        if go == "save":
+            return redirect("/competitions")
+        nxt = cmpn.STEPS[min(n, 4)]
+        d.execute("UPDATE competitions SET step=MAX(step,?) WHERE id=?", (min(n + 1, 5), cid)); d.commit()
+        return redirect("/competitions/%d/setup/%s" % (cid, nxt))
+    c = cmpn.get(d, cid)
+    if step == "basics":
+        return _cmp_task(c, step, _cmp_basics_form(c, None, {}))
+    if step == "sports":
+        return _cmp_task(c, step, _cmp_sports_body(d, c))
+    if step == "format":
+        return _cmp_task(c, step, _cmp_format_body(d, c))
+    if step == "registration":
+        return _cmp_task(c, step, _cmp_registration_body(d, c))
+    return _cmp_task(c, step, _cmp_review_body(d, c))
+
+
+def _cmp_save_division(d, c, f):
+    try: spots = max(0, min(64, int(f.get("spots") or 0)))
+    except ValueError: spots = 4
+    name = (f.get("name") or "").strip()[:60]
+    did = f.get("division_id")
+    if did and f.get("remove"):
+        if not d.execute("SELECT 1 FROM competition_teams WHERE division_id=?", (did,)).fetchone():
+            d.execute("DELETE FROM competition_divisions WHERE id=? AND competition_id=?", (did, c["id"]))
+    elif did and name:
+        d.execute("UPDATE competition_divisions SET name=?, spots=? WHERE id=? AND competition_id=?", (name, spots, did, c["id"]))
+    elif name and f.get("sport") in dict(cmpn.SPORTS):
+        d.execute("INSERT INTO competition_divisions(competition_id, sport, name, spots) VALUES(?,?,?,?)", (c["id"], f.get("sport"), name, spots))
+    d.commit()
+
+
+def _cmp_save_price_row(d, c, f, kind):
+    rid, name = f.get("row_id"), (f.get("name") or "").strip()[:60]
+    fee = cmpn.cents(f.get("fee")) or 0
+    table = "competition_windows" if kind == "window" else "competition_addons"
+    if rid and f.get("remove"):
+        d.execute("DELETE FROM %s WHERE id=? AND competition_id=?" % table, (rid, c["id"]))
+    elif kind == "window" and name:
+        until = (f.get("until") or "")[:10]
+        if rid: d.execute("UPDATE competition_windows SET name=?, until=?, fee_cents=? WHERE id=? AND competition_id=?", (name, until, fee, rid, c["id"]))
+        else: d.execute("INSERT INTO competition_windows(competition_id, name, until, fee_cents) VALUES(?,?,?,?)", (c["id"], name, until, fee))
+    elif name:
+        if rid: d.execute("UPDATE competition_addons SET name=?, fee_cents=? WHERE id=? AND competition_id=?", (name, fee, rid, c["id"]))
+        else: d.execute("INSERT INTO competition_addons(competition_id, name, fee_cents) VALUES(?,?,?)", (c["id"], name, fee))
+    d.commit()
+
+
+def _cmp_sheet_form(dialog_id, title, cid, step, go, fields, hidden="", primary="Save", remove=False):
+    hid = csrf_field() + Markup('<input type=hidden name=go value="%s">' % escape(go)) + Markup(hidden)
+    foot = components.sheet_footer(primary, value="1", name="ok")
+    if remove:
+        foot = Markup(str(foot) + str(components.button("Remove", "ghost", name="remove", value="1")))
+    return components.sheet(dialog_id, title, "".join(str(x) for x in fields), foot,
+                            form_action="/competitions/%d/setup/%s" % (cid, step), hidden=hid)
+
+
+def _cmp_sports_body(d, c):
+    picked = [s["sport"] for s in cmpn.sports_of(d, c["id"])]
+    out = ['<form method=post id=cmpForm class=cmp-form>%s<input type=hidden name=sports_form value=1>%s' % (
+        csrf_field(), components.chip_picks("sport", list(cmpn.SPORTS), picked, attrs='onchange="this.form.go.value=\'sports\';this.form.requestSubmit()"'))]
+    sheets = []
+    for s in cmpn.sports_of(d, c["id"]):
+        if s["sport"] == "swimming":
+            out.append(str(components.section("Swimming")))
+            base = "/competitions/%d/setup/swimming" % c["id"]
+            out.append(_cmp_list([components.row("Events", cmpn.swim_events_line(s), base),
+                                  components.row("Genders", " · ".join(cmpn.picks(s, "genders")) or "None selected", base),
+                                  components.row("Relays", cmpn.swim_relays_line(s), base)]))
+            continue
+        if s["sport"] not in cmpn.TEAM_SPORTS:
+            out.append(str(components.section(s["name"])))
+            out.append(_cmp_list([components.row("Genders", "Women · Men")]))
+            continue
+        did = "cmpDiv-%s" % s["sport"]
+        out.append(str(components.section_count(s["name"], action_label="Add division", action_attrs='data-open-dialog="%s"' % did)))
+        rows = []
+        for v in cmpn.divisions(d, c["id"], s["sport"]):
+            eid = "cmpDivEdit-%d" % v["id"]
+            rows.append(components.row(v["name"], cmpn.division_line(c, v), extra=' data-open-dialog="%s"' % eid))
+            sheets.append(_cmp_sheet_form(eid, v["name"], c["id"], "sports", "division", [
+                components.text_field("name", "Name", v["name"], attrs="required maxlength=60"),
+                components.text_field("spots", "Teams", str(v["spots"]), type="number", attrs="min=0 max=64 inputmode=numeric")],
+                hidden='<input type=hidden name=division_id value="%d">' % v["id"], remove=True))
+        out.append(_cmp_list(rows))
+        sheets.append(_cmp_sheet_form(did, "Add division", c["id"], "sports", "division", [
+            components.text_field("name", "Name", "", placeholder="Women’s", attrs="required maxlength=60 autofocus"),
+            components.text_field("spots", "Teams", "4", type="number", attrs="min=0 max=64 inputmode=numeric")],
+            hidden='<input type=hidden name=sport value="%s">' % escape(s["sport"]), primary="Add division"))
+    out.append('<input type=hidden name=go value=next>')
+    out.append(str(components.button(cmpn.STEP_NEXT["sports"], "primary full", attrs='onclick="this.form.go.value=\'next\'"')))
+    out.append('</form>')
+    return "".join(out) + "".join(str(x) for x in sheets)
+
+
+@app.route("/competitions/<int:cid>/setup/swimming", methods=["GET", "POST"])
+@login_required
+def competition_swimming(cid):
+    """Setup · 2 sports › Swimming events (111:84007): 1 Events · 2 Genders · 3 Relays, then Done (D-031)."""
+    d = _cmp_db(); c = _cmp_organizer_or_403(cid)
+    row = cmpn.sport_row(d, cid, "swimming")
+    if not row:
+        return redirect("/competitions/%d/setup/sports" % cid)
+    if request.method == "POST":
+        cmpn.save_swimming(d, cid, request.form.getlist("event"), request.form.getlist("gender"), request.form.getlist("relay"))
+        return redirect("/competitions/%d/setup/sports" % cid)
+    ev, gd, rl = cmpn.picks(row, "events"), cmpn.picks(row, "genders"), cmpn.picks(row, "relays")
+    def group(n, title, name, items, sel):
+        act = 'data-cmp-all="%s"' % name
+        return '%s%s' % (components.section_count("%d · %s" % (n, title), action_label="Select all", action_attrs=act),
+                         components.chip_picks(name, [(x, x) for x in items], sel, attrs="data-cmp-count"))
+    body = ('<form method=post class=cmp-form>%s%s%s%s%s</form>' % (
+        csrf_field(), group(1, "Events", "event", cmpn.SWIM_EVENTS, ev), group(2, "Genders", "gender", cmpn.SWIM_GENDERS, gd),
+        group(3, "Relays", "relay", cmpn.SWIM_RELAYS, rl),
+        components.button("Done · %d events, %d relays" % (len(ev), len(rl)), "primary full", attrs="data-cmp-done")))
+    script = ('<script>(function(){var f=document.currentScript.previousElementSibling;function n(k){return f.querySelectorAll("input[name="+k+"]:checked").length}'
+              'function upd(){f.querySelector("[data-cmp-done] span").textContent="Done · "+n("event")+" events, "+n("relay")+" relays"}'
+              'f.addEventListener("change",upd);f.querySelectorAll("[data-cmp-all]").forEach(function(b){b.addEventListener("click",function(){'
+              'f.querySelectorAll("input[name="+b.getAttribute("data-cmp-all")+"]").forEach(function(i){i.checked=true});upd()})})})()</script>')
+    bar = components.top_bar("compact", "Swimming events", back_href="/competitions/%d/setup/sports" % cid, back_label="Sports")
+    return _cmp_page(str(bar) + body + script)
+
+
+def _cmp_format_body(d, c):
+    label, _ = cmpn.game_length(c)
+    custom = c["scoring"] == "custom"
+    pts = '<div class="cmp-two cmp-pts"%s>%s%s%s</div>' % ("" if custom else " hidden",
+        components.text_field("win_pts", "Win", str(c["win_pts"]), type="number", attrs="min=0 max=10 inputmode=numeric"),
+        components.text_field("tie_pts", "Tie", str(c["tie_pts"]), type="number", attrs="min=0 max=10 inputmode=numeric"),
+        components.text_field("loss_pts", "Loss", str(c["loss_pts"]), type="number", attrs="min=0 max=10 inputmode=numeric"))
+    parts = [
+        components.seg_choice("format", list(cmpn.FORMATS), c["format"]),
+        '<div class=cmp-two>%s%s</div>' % (
+            components.select_field("game_length", "Game length", [(k, l) for k, l, _m in cmpn.GAME_LENGTHS], c["game_length"]),
+            components.select_field("break_min", "Break", list(cmpn.BREAKS), c["break_min"])),
+        components.section("Scoring"),
+        '<div class=cmp-list>%s%s</div>' % (
+            components.choice("scoring", "simple", "Simple: win 3 · tie 1 · loss 0", "Ties broken by goal difference", not custom, attrs="data-cmp-score"),
+            components.choice("scoring", "custom", "Custom points", "", custom, attrs="data-cmp-score")),
+        pts,
+        components.button(cmpn.STEP_NEXT["format"], "primary full", name="go", value="next"),
+    ]
+    return ('<form method=post id=cmpForm class=cmp-form>%s%s</form><script>document.querySelectorAll("[data-cmp-score]").forEach(function(r){'
+            'r.addEventListener("change",function(){document.querySelector(".cmp-pts").hidden=!(r.value==="custom"&&r.checked)})})</script>') % (
+        csrf_field(), "".join(str(p) for p in parts))
+
+
+def _cmp_registration_body(d, c):
+    sheets, wrows, arows = [], [], []
+    for w in cmpn.windows(d, c["id"]):
+        sid = "cmpWin-%d" % w["id"]
+        wrows.append(components.row(w["name"], "Until %s · %s" % (cmpn.short(w["until"]), cmpn.money(w["fee_cents"])) if w["until"] else cmpn.money(w["fee_cents"]),
+                                    extra=' data-open-dialog="%s"' % sid))
+        sheets.append(_cmp_sheet_form(sid, w["name"], c["id"], "registration", "window", [
+            components.text_field("name", "Name", w["name"], attrs="required maxlength=60"),
+            components.text_field("until", "Until", w["until"], type="date", trail_icon="chevron_down"),
+            components.text_field("fee", "Fee", cmpn.money(w["fee_cents"]), attrs="inputmode=decimal")],
+            hidden='<input type=hidden name=row_id value="%d">' % w["id"], remove=True))
+    for a in cmpn.addons(d, c["id"]):
+        sid = "cmpAdd-%d" % a["id"]
+        arows.append(components.row(a["name"], "%s per person" % cmpn.money(a["fee_cents"]), extra=' data-open-dialog="%s"' % sid))
+        sheets.append(_cmp_sheet_form(sid, a["name"], c["id"], "registration", "addon", [
+            components.text_field("name", "Name", a["name"], attrs="required maxlength=60"),
+            components.text_field("fee", "Fee per person", cmpn.money(a["fee_cents"]), attrs="inputmode=decimal")],
+            hidden='<input type=hidden name=row_id value="%d">' % a["id"], remove=True))
+    sheets.append(_cmp_sheet_form("cmpWinNew", "Add window", c["id"], "registration", "window", [
+        components.text_field("name", "Name", "", placeholder="Early", attrs="required maxlength=60 autofocus"),
+        components.text_field("until", "Until", "", type="date", trail_icon="chevron_down"),
+        components.text_field("fee", "Fee", "", placeholder="$350", attrs="inputmode=decimal")], primary="Add window"))
+    sheets.append(_cmp_sheet_form("cmpAddNew", "Add add-on", c["id"], "registration", "addon", [
+        components.text_field("name", "Name", "", placeholder="Team dinner", attrs="required maxlength=60 autofocus"),
+        components.text_field("fee", "Fee per person", "", placeholder="$25", attrs="inputmode=decimal")], primary="Add add-on"))
+    fee = ("%s per %s" % (cmpn.money(c["base_fee_cents"]), cmpn.per(c))) if c["base_fee_cents"] else ""
+    parts = [
+        components.seg_choice("fee_mode", [("team", "Team fee"), ("player", "Player fee")], c["fee_mode"]),
+        components.text_field("base_fee", "Base fee", fee, placeholder="$400 per team", attrs="inputmode=decimal autocomplete=off"),
+        components.section_count("Windows", action_label="Add", action_attrs='data-open-dialog="cmpWinNew"'),
+        _cmp_list(wrows) if wrows else "",
+        components.section_count("Add-ons", action_label="Add", action_attrs='data-open-dialog="cmpAddNew"'),
+        _cmp_list(arows) if arows else "",
+        '<div class=cmp-list>%s</div>' % components.choice("require_insurance", "1", "Require insurance for every player",
+                                                           "Checked per sport’s governing body", bool(c["require_insurance"]), type="checkbox"),
+        components.button(cmpn.STEP_NEXT["registration"], "primary full", name="go", value="next"),
+    ]
+    return '<form method=post id=cmpForm class=cmp-form>%s%s</form>%s' % (csrf_field(), "".join(str(p) for p in parts), "".join(str(s) for s in sheets))
+
+
+def _cmp_review_body(d, c):
+    rows, problems = cmpn.review(d, c)
+    if problems:
+        n = len(problems)
+        out = [components.notice("%d thing%s to fix" % (n, "" if n == 1 else "s"), escape(" ".join(problems)), tone="critical", icon_name="calendar", dismiss=False),
+               _cmp_list([components.row(t, s, "/competitions/%d/setup/%s" % (c["id"], k), trail="Fix") for k, t, s, bad in rows if bad])]
+        return '<form method=post id=cmpForm class=cmp-form>%s%s</form>' % (csrf_field(), "".join(str(x) for x in out))
+    out = [_cmp_list([components.row(t, s, "/competitions/%d/setup/%s" % (c["id"], k)) for k, t, s, _bad in rows]),
+           components.notice("Ready to publish", "It shows on Discover and your team page. Registration opens now.", tone="lime", icon_name="calendar", dismiss=False),
+           components.button("Publish", "primary full", name="go", value="publish")]
+    return '<form method=post id=cmpForm class=cmp-form>%s%s</form>' % (csrf_field(), "".join(str(x) for x in out))
+
+
+# --- published competition: About (workspace overview for the organizer; public / join for everyone else) ---
+
+def _cmp_nav(c, tab):
+    """Competition place (library Nav bar · Place=Competition) for nav_context."""
+    g.cmp_nav = {"id": c["id"], "name": c["name"], "tone": c["tone"] or "mango", "tab": tab}
+
+
+@app.route("/competitions/<int:cid>")
+def competition_page(cid):
+    d = _cmp_db()
+    c = cmpn.get(d, cid)
+    if not c or (c["status"] == "draft" and not _cmp_is_organizer(c)):
+        return _cmp_not_found()
+    if c["status"] == "draft":
+        return redirect("/competitions/%d/setup/%s" % (cid, cmpn.STEPS[max(1, min(5, c["step"])) - 1]))
+    m = me(); today = today_pt()
+    names = cmpn.team_names(d, cid)
+    if _cmp_is_organizer(c, m) and request.args.get("view") != "public":
+        _cmp_nav(c, "about")
+        return _cmp_overview(d, c, names, today)
+    info = ('<div class=cmp-info>%s%s%s</div>' % (
+        components.info_block("WHEN", cmpn.when_line(c), "pin"), components.info_block("WHERE", c["venue"] or c["city"] or "To be announced", "pin"),
+        components.info_block("HOSTED BY", _cmp_host_line(d, c), "pin")))
+    cap = cmpn.capacity(d, cid)
+    metrics = components.metric_row(
+        components.metric(str(len(names)), "TEAMS", tone="surface", unit=("/ %d" % cap) if cap else ""),
+        components.metric(cmpn.money(c["base_fee_cents"]), "FEE", tone="surface", unit="/ %s" % cmpn.per(c)))
+    if _cmp_is_organizer(c, m):  # Public page · host view (71:1372)
+        _cmp_nav(c, "about")
+        bar = components.top_bar("large", c["name"], eyebrow=_cmp_sports_caps(d, c))
+        return _cmp_page(str(bar) + info + str(components.button("Open workspace", "secondary full", href="/competitions/%d" % cid)))
+    if not m:  # Public page · open / closed (71:2636 · 71:3091)
+        if cmpn.registration_open(d, c, today):
+            _cmp_nav(c, "about")
+            bar = components.top_bar("large", c["name"], eyebrow=_cmp_sports_caps(d, c))
+            nextp = "/competitions/%d" % cid
+            return _cmp_page(str(bar) + info + metrics + str(components.button("Sign in to register", "primary full", href=url_for("login", next=nextp)))
+                             + str(components.button("Join Regulars", "secondary full", href=url_for("join", next=nextp))))
+        bar = components.top_bar("compact", c["name"], back_href="/discover", back_label="Discover")
+        return _cmp_page(str(bar) + info + metrics + str(components.notice("Registration is closed", "Schedule, results and standings stay public.",
+                                                                           tone="neutral", icon_name="calendar", dismiss=False)))
+    team = cmpn.my_team(d, cid, m["id"])
+    if team:  # Join · already registered (71:2051)
+        bar = components.top_bar("compact", c["name"], back_href="/competitions", back_label="Competitions")
+        mine = d.execute("SELECT * FROM competition_games WHERE competition_id=? AND (home_id=? OR away_id=?) AND final=0 ORDER BY day, start LIMIT 1",
+                         (cid, team["id"], team["id"])).fetchone()
+        line = " · ".join(x for x in (cmpn.weekday_short(c["starts"]), c["venue"]) if x) + ". Your games show on your Calendar."
+        out = [bar, components.notice("%s is registered" % team["name"], escape(line), tone="lime", icon_name="calendar", dismiss=False)]
+        if mine:
+            out.append(_cmp_list([_cmp_game_row(d, c, mine, names, "/competitions/%d/schedule" % cid)]))
+        return _cmp_page("".join(str(x) for x in out))
+    if not cmpn.registration_open(d, c, today):  # Join · closed (71:2242)
+        bar = components.top_bar("compact", c["name"], back_href="/competitions", back_label="Competitions")
+        close = cmpn.closes_on(d, c)
+        title = ("Registration closed %s" % cmpn.short(close)) if close and today.isoformat() > close else "Registration is closed"
+        dm = "/chat?c=%s" % dm_channel(m["id"], c["created_by"]) if c["created_by"] and c["created_by"] != m["id"] else ""
+        return _cmp_page(str(bar) + info + metrics + str(components.notice(title, "Message the organizer to ask about a spot.", tone="neutral", icon_name="calendar", dismiss=False))
+                         + (str(components.button("Message the organizer", "secondary full", href=dm)) if dm else ""))
+    return _cmp_join(d, c, m, today, info, metrics)
+
+
+def _cmp_join(d, c, m, today, info, metrics, err=""):
+    """Join · open (71:1799): register your team as captain, or join a registered team as a player."""
+    fee, window = cmpn.fee_today(d, c, today)
+    team_name = org_short()
+    early = [w for w in cmpn.windows(d, c["id"]) if w["until"] and today.isoformat() <= w["until"]]
+    sub = "As team captain · %s" % cmpn.money(c["base_fee_cents"])
+    if early and early[0]["fee_cents"] != c["base_fee_cents"]:
+        sub += " · %s until %s (%s)" % (early[0]["name"].lower(), cmpn.short(early[0]["until"]), cmpn.money(early[0]["fee_cents"]))
+    divs = cmpn.divisions(d, c["id"])
+    regd = cmpn.teams(d, c["id"])
+    sport_names = [s["name"].lower() for s in cmpn.sports_of(d, c["id"]) if s["sport"] in cmpn.GOVERNING]
+    first = cmpn.sports_of(d, c["id"])
+    body_key = first[0]["sport"] if first else ""
+    parts = [info, metrics, '<div class=cmp-list>%s%s</div>' % (
+        components.choice("as", "captain", "Register %s" % team_name, sub, True, attrs="data-cmp-as"),
+        components.choice("as", "player", "Join as a player", "Pick a team that’s already registered", False, attrs="data-cmp-as" + ("" if regd else " disabled")))]
+    if divs:
+        parts.append('<div class=cmp-cap>%s</div>' % components.select_field("division_id", "Division", [(v["id"], v["name"]) for v in divs]))
+    if regd:
+        parts.append('<div class=cmp-player hidden>%s</div>' % components.select_field("team_id", "Team", [(t["id"], t["name"]) for t in regd]))
+    if c["require_insurance"] and body_key in cmpn.GOVERNING:
+        parts.append('<div class=cmp-list>%s</div>' % components.choice("cleared", "1", "Every player cleared for %s" % (sport_names[0] if sport_names else "this sport"),
+                                                                       "Checked against %s before your first game" % cmpn.GOVERNING[body_key], False, type="checkbox", attrs="required"))
+    if err:
+        parts.insert(0, components.notice(err, "", tone="critical", icon_name="calendar", dismiss=False))
+    label = "Register · %s" % cmpn.money(fee) if fee else "Register"
+    parts.append(components.button(label, "primary full"))
+    bar = components.top_bar("compact", "Join %s" % c["name"], back_href="/competitions", back_label="Competitions")
+    script = ('<script>document.querySelectorAll("[data-cmp-as]").forEach(function(r){r.addEventListener("change",function(){var p=r.value==="player"&&r.checked;'
+              'var a=document.querySelector(".cmp-player"),b=document.querySelector(".cmp-cap");if(a)a.hidden=!p;if(b)b.hidden=p})})</script>')
+    return _cmp_page(str(bar) + '<form method=post action="/competitions/%d/join" class=cmp-form>%s%s</form>%s' % (
+        c["id"], csrf_field(), "".join(str(p) for p in parts), script))
+
+
+@app.route("/competitions/<int:cid>/join", methods=["POST"])
+@login_required
+def competition_join(cid):
+    d = _cmp_db(); c = _cmp_or_404(cid); m = me(); today = today_pt(); now = now_pt().isoformat(timespec="seconds")
+    if c["status"] != "live" or cmpn.my_team(d, cid, m["id"]):
+        return redirect("/competitions/%d" % cid)
+    if not cmpn.registration_open(d, c, today):
+        return redirect("/competitions/%d" % cid)
+    if c["require_insurance"] and not request.form.get("cleared") and cmpn.sports_of(d, cid) and cmpn.sports_of(d, cid)[0]["sport"] in cmpn.GOVERNING:
+        abort(400)
+    if request.form.get("as") == "player":
+        cmpn.join_team(d, c, m, request.form.get("team_id"), today, now)
+    else:
+        div = request.form.get("division_id")
+        divs = {str(v["id"]) for v in cmpn.divisions(d, cid)}
+        cmpn.register_team(d, c, m, org_short(), int(div) if div in divs else None, today, now)
+    return redirect("/competitions/%d" % cid)
+
+
+def _cmp_wp_cleared(p):
+    """Cleared for water polo in a competition: USA Water Polo membership verified and current, or the club trial."""
+    until = p["usawp_valid_until"] or ""
+    if (p["usawp_status"] or "") == "verified" and not (until and until < today_pt().isoformat()):
+        return True
+    tw = trial_window(p)
+    return bool(tw and tw["active"])
+
+
+def _cmp_needs(d, c, today):
+    """Needs you: players not cleared per team (water polo, USA Water Polo), and teams with charges owed."""
+    out = []
+    wp = any(s["sport"] == "water-polo" for s in cmpn.sports_of(d, c["id"]))
+    for t in cmpn.teams(d, c["id"]):
+        if wp and c["require_insurance"]:
+            bad = [p for p in cmpn.team_members(d, t) if not _cmp_wp_cleared(p)]
+            if bad:
+                out.append(components.row("%d player%s not cleared" % (len(bad), "" if len(bad) == 1 else "s"), "%s · USA Water Polo" % t["name"],
+                                          "/competitions/%d/teams" % c["id"], trail="Review"))
+    unpaid = [t for t in cmpn.teams(d, c["id"]) if not cmpn.team_paid(d, c, t)]
+    if unpaid:
+        owed = sum(cmpn.team_owed(d, c, t) for t in unpaid)
+        out.append(components.row("%d team%s unpaid" % (len(unpaid), "" if len(unpaid) == 1 else "s"),
+                                  "%s · %s" % (", ".join(t["name"] for t in unpaid), cmpn.money(owed)), "/competitions/%d/registration" % c["id"], trail="Charges"))
+    return out
+
+
+def _cmp_overview(d, c, names, today):
+    """Workspace · overview (70:2049) / org host (71:1137)."""
+    gs = cmpn.games(d, c["id"])
+    eyebrow = ("HOSTED BY %s" % c["host_org"].upper()) if c["host_mode"] == "org" and c["host_org"] else \
+        "%s · %s" % (_cmp_status_word(d, c).upper(), cmpn.span(c["starts"], c["ends"]).upper())
+    out = [components.top_bar("large", c["name"], eyebrow=eyebrow, action_href="/competitions/%d/fit" % c["id"], action_label="Fit the schedule"),
+           components.metric_row(components.metric(str(len(names)), "TEAMS", tone="surface"),
+                                                   components.metric(str(len(gs)), "GAMES", tone="surface"),
+                                                   components.metric(str(sum(1 for x in gs if x["final"])), "PLAYED", tone="surface"))]
+    deck = [x for x in gs if not x["final"]][:2]
+    if deck:
+        org = c["host_mode"] == "org"
+        if not org:
+            out.append(components.section("On deck", "Schedule", "/competitions/%d/schedule" % c["id"]))
+        out.append(_cmp_list([_cmp_game_row(d, c, x, names, "/competitions/%d/games/%d" % (c["id"], x["id"])) for x in deck]))
+    needs = _cmp_needs(d, c, today)
+    if needs and c["host_mode"] != "org":
+        out += [components.section("Needs you"), _cmp_list(needs)]
+    if c["host_mode"] == "org" and c["host_org"]:
+        out.append(components.notice("You manage it because you created it",
+                                     "%s is listed as host. Board members of %s can be added as co-organizers." % (escape(c["host_org"]), escape(c["host_org"])),
+                                     tone="neutral", icon_name="calendar", dismiss=False))
+    if not deck and not gs:
+        out.append(components.empty("No games yet", "Fit the schedule to place every team’s games.", "Fit the schedule", "/competitions/%d/fit" % c["id"], "calendar"))
+    return _cmp_page("".join(str(x) for x in out))
+
+
+def _cmp_not_for_players(c):
+    """Workspace · not for players (71:2455)."""
+    bar = components.top_bar("compact", c["name"], back_href="/competitions/%d" % c["id"], back_label=c["name"])
+    return _cmp_page(str(bar) + str(components.empty("Organizers only", "Playing isn’t organizing. You’ll see your games, results and standings on the competition page.", icon_name="calendar"))
+                     + str(components.button("Back to the competition", "primary full", href="/competitions/%d" % c["id"])))
+
+
+def _cmp_not_found():
+    """Not found (71:3300)."""
+    bar = components.top_bar("compact", "Competitions", back_href="/competitions" if me() else "/discover", back_label="Competitions")
+    resp = _cmp_page(str(bar) + str(components.empty("We can’t find that competition", "The link may be old, or it was taken down by the organizer.", icon_name="calendar"))
+                     + str(components.button("Discover competitions", "primary full", href="/discover")))
+    resp.status_code = 404
+    return resp
+
+
+def _cmp_division_chips(d, c, base, current, counts=True):
+    divs = cmpn.divisions(d, c["id"])
+    if len(divs) < 2:
+        return "", (divs[0]["id"] if divs else None)
+    cur = next((v for v in divs if str(v["id"]) == str(current)), divs[0])
+    items = [(v["id"], ("%s · %d" % (v["name"], len(cmpn.teams(d, c["id"], v["id"])))) if counts else v["name"], "%s?division=%d" % (base, v["id"])) for v in divs]
+    return str(components.filters(items, cur["id"], label="Division")), cur["id"]
+
+
+@app.route("/competitions/<int:cid>/teams")
+@login_required
+def competition_teams(cid):
+    """Workspace · teams (70:2328): division chips, one row per team (players · clearance · payment)."""
+    d = _cmp_db(); c = _cmp_or_404(cid)
+    if not _cmp_is_organizer(c):
+        return _cmp_not_for_players(c)
+    chips, div = _cmp_division_chips(d, c, "/competitions/%d/teams" % cid, request.args.get("division"))
+    wp = any(s["sport"] == "water-polo" for s in cmpn.sports_of(d, cid))
+    rows, sheets = [], []
+    for t in cmpn.teams(d, cid, div) if div else cmpn.teams(d, cid):
+        people = cmpn.team_members(d, t)
+        bad = [p for p in people if wp and not _cmp_wp_cleared(p)]
+        bits = ["%d player%s" % (len(people), "" if len(people) == 1 else "s")]
+        if wp: bits.append(("%d not cleared" % len(bad)) if bad else "all cleared")
+        bits.append("host" if t["is_host"] else ("paid" if cmpn.team_paid(d, c, t) else "unpaid"))
+        sid = "cmpTeam-%d" % t["id"]
+        rows.append(components.row(t["name"], " · ".join(bits), extra=' data-open-dialog="%s"' % sid))
+        plist = "".join(str(components.person_row(display_first(p) + " " + (p["last"] or ""), ("Not cleared" if p in bad else ("Cleared" if wp else "")),
+                                                  initials(p))) for p in people)
+        sheets.append(components.sheet(sid, t["name"], plist or str(components.empty("No players yet")), eyebrow="TEAM"))
+    bar = components.top_bar("compact", "Teams", back_href="/competitions/%d" % cid, back_label=c["name"])
+    body = chips + (_cmp_list(rows) if rows else str(components.empty("No teams yet", "Teams show up here when they register.", icon_name="calendar")))
+    return _cmp_page(str(bar) + body + "".join(str(s) for s in sheets))
+
+
+@app.route("/competitions/<int:cid>/schedule")
+def competition_schedule(cid):
+    """Workspace · schedule (70:2552) for the organizer; Public page · schedule (71:2872) for everyone else."""
+    d = _cmp_db(); c = cmpn.get(d, cid)
+    if not c or c["status"] == "draft":
+        return _cmp_not_found()
+    org = _cmp_is_organizer(c)
+    names = cmpn.team_names(d, cid)
+    gs = cmpn.games(d, cid)
+    _cmp_nav(c, "schedule")
+    href = (lambda x: "/competitions/%d/games/%d" % (cid, x["id"])) if org else (lambda x: "")
+    out = []
+    if org:
+        out.append(components.top_bar("compact", "Schedule", back_href="/competitions/%d" % cid, back_label=c["name"]))
+        deck = [x for x in gs if not x["final"]][:1]
+        if deck:
+            out += [components.section("On deck"), _cmp_list([_cmp_game_row(d, c, x, names, href(x)) for x in deck])]
+        days = []
+        for x in gs:
+            if x["day"] not in days: days.append(x["day"])
+        for dy in days:
+            dd = cmpn.day(dy)
+            out += [components.section(dd.strftime("%A") if dd else "Games"), _cmp_list([_cmp_game_row(d, c, x, names, href(x)) for x in gs if x["day"] == dy])]
+        if not gs:
+            out.append(components.empty("No games yet", "Fit the schedule to place every team’s games.", "Fit the schedule", "/competitions/%d/fit" % cid, "calendar"))
+    else:
+        out.append(components.top_bar("large", c["name"], eyebrow=_cmp_sports_caps(d, c)))
+        out.append(_cmp_list([_cmp_game_row(d, c, x, names) for x in gs]) if gs else components.empty("No games yet", "The schedule shows up here once the organizer posts it."))
+    return _cmp_page("".join(str(x) for x in out))
+
+
+@app.route("/competitions/<int:cid>/standings")
+def competition_standings(cid):
+    """Workspace · standings (70:3028): division chips, then rank · team over W–L · pts · goal difference."""
+    d = _cmp_db(); c = cmpn.get(d, cid)
+    if not c or c["status"] == "draft":
+        return _cmp_not_found()
+    _cmp_nav(c, "standings")
+    chips, div = _cmp_division_chips(d, c, "/competitions/%d/standings" % cid, request.args.get("division"), counts=False)
+    rows = [components.row("%d · %s" % (i + 1, r["team"]["name"]), cmpn.record_line(r), chevron=False) for i, r in enumerate(cmpn.standings(d, c, div))]
+    bar = components.top_bar("compact", "Standings", back_href="/competitions/%d" % cid, back_label=c["name"])
+    return _cmp_page(str(bar) + chips + (_cmp_list(rows) if rows else str(components.empty("No standings yet", "Standings show up after the first result."))))
+
+
+@app.route("/competitions/<int:cid>/fit", methods=["GET", "POST"])
+@login_required
+def competition_fit(cid):
+    """Workspace · fit planner (70:2807): a division, a window and pools; shows how many games fit, then places them."""
+    d = _cmp_db(); c = _cmp_or_404(cid)
+    if not _cmp_is_organizer(c):
+        return _cmp_not_for_players(c)
+    f = request.form if request.method == "POST" else request.args
+    divs = cmpn.divisions(d, cid)
+    div = next((v for v in divs if str(v["id"]) == str(f.get("division_id"))), divs[0] if divs else None)
+    start, end = f.get("start") or "09:00", f.get("end") or "17:00"
+    pools = [p.strip() for p in (f.get("pools") or "Pool A, Pool B").split(",") if p.strip()][:8]
+    _label, play = cmpn.game_length(c)
+    tids = [t["id"] for t in cmpn.teams(d, cid, div["id"])] if div else []
+    placed, total, b2b = cmpn.fit(tids, start, end, pools, play + int(c["break_min"] or 0))
+    existing = d.execute("SELECT COUNT(*) FROM competition_games WHERE division_id=?", (div["id"],)).fetchone()[0] if div else 0
+    if request.method == "POST" and div and placed and not existing:
+        day = (f.get("day") or c["starts"])[:10]
+        for a, b, pool, t in placed:
+            d.execute("INSERT INTO competition_games(competition_id, division_id, home_id, away_id, pool, day, start) VALUES(?,?,?,?,?,?,?)",
+                      (cid, div["id"], a, b, pool, day, t))
+        d.commit()
+        return redirect("/competitions/%d/schedule" % cid)
+    if existing:
+        note = components.notice("%s already has %d games" % (div["name"], existing), "Results and standings use them.", tone="neutral", icon_name="calendar", dismiss=False)
+    elif len(tids) < 2:
+        note = components.notice("Needs 2 teams", "Games can be placed once 2 teams have registered.", tone="neutral", icon_name="calendar", dismiss=False)
+    else:
+        per_team = len(tids) - 1
+        title = ("%d games fit in %d pool%s" % (total, len(pools), "" if len(pools) == 1 else "s")) if len(placed) == total else \
+            "%d of %d games fit" % (len(placed), total)
+        body = "Every team plays %d; %s" % (per_team, "nobody plays back to back." if not b2b else "some teams play back to back.")
+        if len(placed) < total:
+            body = "Make the window longer or add a pool."
+        note = components.notice(title, body, tone="neutral", icon_name="calendar", dismiss=False)
+    times = [("%02d:%02d" % (h, mm), cmpn.clock("%02d:%02d" % (h, mm))) for h in range(6, 23) for mm in (0, 30)]
+    days = []
+    x, y = cmpn.day(c["starts"]), cmpn.day(c["ends"]) or cmpn.day(c["starts"])
+    while x and y and x <= y and len(days) < 14:
+        days.append((x.isoformat(), x.strftime("%a"))); x += dt.timedelta(days=1)
+    parts = [components.select_field("division_id", "Division", [(v["id"], v["name"]) for v in divs], div["id"] if div else "", attrs="onchange=this.form.requestSubmit()"),
+             '<div class=cmp-two>%s%s</div>' % (
+                 components.select_field("start", "Window starts", [(v, "%s %s" % (days[0][1] if days else "", l)) for v, l in times], start, attrs="onchange=this.form.requestSubmit()"),
+                 components.select_field("end", "Window ends", [(v, "%s %s" % (days[0][1] if days else "", l)) for v, l in times], end, attrs="onchange=this.form.requestSubmit()")),
+             components.text_field("pools", "Pools", ", ".join(pools), attrs="onchange=this.form.requestSubmit() autocomplete=off", trail_icon="chevron_down"),
+             note,
+             components.button("Fit schedule", "primary full", attrs='formmethod=post' + (" disabled" if existing or len(placed) == 0 else ""))]
+    bar = components.top_bar("compact", "Fit the schedule", back_href="/competitions/%d" % cid, back_label=c["name"])
+    return _cmp_page(str(bar) + '<form method=get class=cmp-form>%s%s</form>' % (csrf_field(), "".join(str(p) for p in parts)))
+
+
+@app.route("/competitions/<int:cid>/games/<int:gid>", methods=["GET", "POST"])
+@login_required
+def competition_game(cid, gid):
+    """Workspace · enter result (70:3291): both scores, Final, Save result; standings update and teams get a push."""
+    d = _cmp_db(); c = _cmp_or_404(cid)
+    if not _cmp_is_organizer(c):
+        return _cmp_not_for_players(c)
+    gm = d.execute("SELECT * FROM competition_games WHERE id=? AND competition_id=?", (gid, cid)).fetchone()
+    if not gm:
+        abort(404)
+    names = cmpn.team_names(d, cid)
+    home, away = names.get(gm["home_id"], "Home"), names.get(gm["away_id"], "Away")
+    if request.method == "POST":
+        def score(k):
+            try: return max(0, min(999, int(request.form.get(k))))
+            except (TypeError, ValueError): return None
+        h, a = score("home"), score("away")
+        if h is not None and a is not None:
+            final = bool(request.form.get("final"))
+            cmpn.save_result(d, gid, h, a, final, now_pt().isoformat(timespec="seconds"))
+            if final:
+                for tid in (gm["home_id"], gm["away_id"]):
+                    t = d.execute("SELECT * FROM competition_teams WHERE id=?", (tid,)).fetchone()
+                    for p in (cmpn.team_members(d, t) if t else []):
+                        try: push_member(d, p, "competition", "%s %d–%d %s" % (home, h, a, away), "Final · %s" % c["name"], "/competitions/%d/standings" % cid)
+                        except Exception as e: app.logger.warning("competition push failed: %s", e)
+        return redirect("/competitions/%d/schedule" % cid)
+    v = lambda s: "" if s is None else str(s)
+    parts = ['<div class=cmp-two>%s%s</div>' % (components.text_field("home", home, v(gm["home_score"]), type="number", attrs="min=0 max=999 inputmode=numeric required"),
+                                                 components.text_field("away", away, v(gm["away_score"]), type="number", attrs="min=0 max=999 inputmode=numeric required")),
+             '<div class=cmp-list>%s</div>' % components.choice("final", "1", "Final", "", bool(gm["final"]) or gm["home_score"] is None, type="checkbox"),
+             components.button("Save result", "primary full"),
+             components.notice("Standings update right away", "Teams get a push with the score.", tone="neutral", icon_name="calendar", dismiss=False)]
+    bar = components.top_bar("compact", "%s vs. %s" % (home, away), back_href="/competitions/%d/schedule" % cid, back_label="Schedule")
+    return _cmp_page(str(bar) + '<form method=post class=cmp-form>%s%s</form>' % (csrf_field(), "".join(str(p) for p in parts)))
+
+
+@app.route("/competitions/<int:cid>/registration", methods=["GET", "POST"])
+@login_required
+def competition_registration(cid):
+    """Workspace · registration & charges (70:3505): registered / paid / owed, Mark paid per team (charges ledger)."""
+    d = _cmp_db(); c = _cmp_or_404(cid)
+    if not _cmp_is_organizer(c):
+        return _cmp_not_for_players(c)
+    if request.method == "POST":
+        t = d.execute("SELECT * FROM competition_teams WHERE id=? AND competition_id=?", (request.form.get("team_id"), cid)).fetchone()
+        if t:
+            cmpn.mark_paid(d, c, t, me()["id"], now_pt().isoformat(timespec="seconds"))
+        return redirect("/competitions/%d/registration" % cid)
+    ts = cmpn.teams(d, cid)
+    cap = cmpn.capacity(d, cid)
+    paid = [t for t in ts if cmpn.team_paid(d, c, t) and not t["is_host"]]
+    owed = sum(cmpn.team_owed(d, c, t) for t in ts)
+    rows, forms = [], []
+    for t in ts:
+        if t["is_host"]:
+            continue
+        ok = cmpn.team_paid(d, c, t)
+        amount = cmpn.team_owed(d, c, t) if not ok else sum(int(r["amount_cents"]) for r in cmpn.team_charges(d, c, t))
+        what = (t["window"].lower() if t["window"] else "%s fee" % cmpn.per(c))
+        if ok:
+            rows.append(components.row(t["name"], "%s · %s · paid" % (cmpn.money(amount), what), chevron=False))
+        else:
+            fid = "cmpPaid-%d" % t["id"]
+            forms.append(components.confirm(fid, "Mark %s paid?" % t["name"], escape("%s · %s. It stays in the charges history." % (cmpn.money(amount), what)),
+                                            "Mark paid", form_action="/competitions/%d/registration" % cid,
+                                            hidden=csrf_field() + Markup('<input type=hidden name=team_id value="%d">' % t["id"]), cancel="Cancel", tone="primary"))
+            rows.append(components.row(t["name"], "%s · %s · owed" % (cmpn.money(amount), what), trail="Mark paid", extra=' data-open-dialog="%s"' % fid))
+    out = [components.top_bar("compact", "Registration", back_href="/competitions/%d" % cid, back_label=c["name"]),
+           components.metric_row(components.metric(str(len(ts)), "REGISTERED", tone="surface", unit=("/ %d" % cap) if cap else ""),
+                                                   components.metric(str(len(paid)), "PAID", tone="surface"),
+                                                   components.metric(cmpn.money(owed), "OWED", tone="surface")),
+           _cmp_list(rows) if rows else "",
+           components.notice("Same charges as club pricing", "Registrations are charges with reason Competition; payment links now, Regulars payments later.",
+                             tone="neutral", icon_name="calendar", dismiss=False)]
+    return _cmp_page("".join(str(x) for x in out) + "".join(str(f) for f in forms))
 
 def _short_span(start, end):
     """7–8:30 PM: one meridiem when both ends share it, :00 dropped."""

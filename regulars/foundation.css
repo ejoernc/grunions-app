@@ -2359,3 +2359,55 @@ html body main:has(.chatlistpage){padding:0 16px calc(var(--nav-clear) + 32px + 
 .rg-etile .rg-ecwhen span{font:var(--style-body-strong)}
 .rg-etctx{display:flex;align-items:center;gap:var(--gap-item)}
 .rg-etctx small{flex:1 1 0;min-width:0;overflow:hidden;font:var(--style-small);white-space:nowrap;text-overflow:ellipsis}
+
+/* ===== Competitions (Figma App A11) and library Top bar Large / Task, Chip as a form control, Input select ===== */
+/* Top bar · Type=Large (library 30:982): titles bottom-aligned with the optional +; padding 12/16/8, gap 12; scrolls away */
+html body .rg-topbar.rg-tblg{position:static;display:flex;align-items:flex-end;gap:12px;padding:calc(12px + env(safe-area-inset-top)) 16px 8px;box-shadow:none}
+.rg-tblg .rg-tbtitles{display:flex;flex:1 1 0;flex-direction:column;gap:2px;min-width:0}
+.rg-tblg .rg-tbeyebrow{margin:0;overflow:hidden;color:var(--text-secondary);font:var(--style-caps);letter-spacing:var(--style-caps-tracking);text-transform:var(--style-caps-case);white-space:nowrap;text-overflow:ellipsis}
+html body .rg-topbar.rg-tblg .rg-tbtitle{margin:0;overflow:hidden;color:var(--text-primary);font:var(--style-display-m);letter-spacing:var(--style-display-m-tracking);white-space:nowrap;text-overflow:ellipsis}
+.rg-tbplus{display:grid;flex:none;place-items:center;width:44px;height:44px;border-radius:var(--radius-full);background:var(--action-primary);color:var(--text-on-color);text-decoration:none}
+.rg-tbplus .rg-ic{width:var(--size-icon-md);height:var(--size-icon-md)}
+/* Top bar · Type=Task: ✕ · task name · Save (primary, min 88); padding 0 12 0 8, gap 4 */
+html body .rg-topbar.rg-tbtask{padding:env(safe-area-inset-top) 12px 0 8px}
+.rg-tbtask .rg-tbrow{display:flex;align-items:center;gap:4px;height:56px}
+.rg-tbtask .rg-tbtitle{flex:1 1 0;min-width:0;overflow:hidden;font:var(--style-body-strong);white-space:nowrap;text-overflow:ellipsis}
+.rg-tbtask .rg-btn{flex:none;min-width:88px;margin:0}
+/* Chip (library 14:265) as checkbox / radio: same look as the chip row; check shows only when picked */
+.rg-chippick label{position:relative;display:inline-flex;margin:0;padding:0;text-transform:none;letter-spacing:0;cursor:pointer}
+.rg-chippick input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.rg-chippick label>span{display:inline-flex;align-items:center;justify-content:center;gap:var(--gap-hairline);box-sizing:border-box;max-width:240px;min-height:32px;padding:4px var(--inset-compact);border-radius:var(--radius-full);background:var(--surface-raised);color:var(--text-primary);font:var(--style-small-strong);white-space:nowrap}
+.rg-chippick label>span>.rg-ic{display:none;width:var(--size-icon-sm);height:var(--size-icon-sm);margin:0}
+.rg-chippick input:checked+span{background:var(--action-primary);color:var(--text-on-color)}
+.rg-chippick input:checked+span .rg-ic{display:inline-flex}
+.rg-chippick input:focus-visible+span{outline:2px solid var(--color-focus);outline-offset:2px}
+/* Input (library 13:38): trailing icon (select, date) and State=Error (2px status border + status helper) */
+.rg-input>.rg-field,.rg-input .rg-field{position:relative;display:block;overflow:visible;font:inherit;line-height:normal;white-space:normal;text-overflow:clip}
+.rg-input .rg-field>.rg-ic{position:absolute;top:14px;right:16px;width:var(--size-icon-md);height:var(--size-icon-md);color:var(--icon-primary);pointer-events:none}
+.rg-input .rg-field input{padding-right:44px}
+.rg-input select{display:block;box-sizing:border-box;width:100%;height:48px;margin:0;padding:0 44px 0 var(--inset-default);border:0;border-radius:var(--radius-md);background:var(--surface-raised);box-shadow:inset 0 0 0 1px var(--border-control);color:var(--text-primary);font:var(--style-body);background-image:none;-webkit-appearance:none;appearance:none}
+.rg-input select:focus{outline:none;box-shadow:inset 0 0 0 2px var(--border-focus,var(--action-primary))}
+.rg-input input[type=date]::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:auto;height:auto;opacity:0;cursor:pointer}
+.rg-input.error input,.rg-input.error select{box-shadow:inset 0 0 0 2px var(--status-not-cleared-text)}
+.rg-input.error small{color:var(--status-not-cleared-text)}
+/* A11 screens: Content padding 4/16/0/16, gap 24; lists gap 8; two fields gap 8; info blocks gap 12 */
+html body main:has(.cmp){padding:0 16px calc(var(--nav-clear) + 32px + env(safe-area-inset-bottom))}
+.cmp,.cmp-form{display:flex;flex-direction:column;gap:24px}
+.cmp>.rg-topbar{margin:0 -16px -20px}
+.cmp>*,.cmp-form>*,.cmp .rg-sec,.cmp .rg-notice,.cmp .rg-filters,.cmp .rg-seg,.cmp .rg-erow,.cmp .rg-empty{margin:0}
+.cmp-list{display:flex;flex-direction:column;gap:8px}
+.cmp-list>*,.cmp-list .rg-row,.cmp-list .rg-choice{margin:0}
+.cmp-two{display:flex;gap:8px}.cmp-two>*{flex:1 1 0;min-width:0}
+.cmp-info{display:flex;flex-direction:column;gap:12px}
+.cmp [hidden]{display:none}
+.cmp .rg-secact,.cmp button.rg-secact{min-height:0;height:auto;padding:0;border:0;background:none;color:var(--accent-text);font:var(--style-small-strong);cursor:pointer}
+.cmp .rg-row .rg-side{display:flex;align-items:center;gap:var(--gap-item)}
+.cmp .rg-row .rg-trail{color:var(--text-secondary);font:var(--style-small);white-space:nowrap}
+.cmp .rg-row .rg-chev{display:flex;color:var(--icon-primary)}
+.cmp button.rg-row{width:100%;border:0;font:inherit;text-align:left;cursor:pointer}
+.cmp .rg-empty{padding:var(--space-8) 0 0}
+/* Nav bar · Place=Competition: crest = the competition's tone + initials */
+nav.nav3[data-place="competition"] .nav3-crest-face{background:var(--crest-tone,var(--team-mango));color:var(--fixed-ink);font:var(--style-small-strong)}
+nav.nav3[data-place="competition"] .nav3-initials{display:block}
+.cmp .rg-choice .rg-txt{gap:0}.cmp .rg-choice .rg-txt small,.cmp .rg-choice .rg-txt b{margin:0}
+/* ===== end Competitions ===== */
