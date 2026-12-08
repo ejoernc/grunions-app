@@ -13,7 +13,7 @@ Figma files: library `UawfbpdpVhsGuLY9yUlVsg` · app `0SoNyF1LIJdCmYOVA58T2N` ·
 - **Data:** rsvps.going; lineup_rsvps.state
 - **Routes:** none found
 - **Templates:** none found
-- **Sheets:** `#statusSheet`, `#whoSheet`
+- **Sheets:** `#statusSheet`
 - **Components:** `rsvp_bar`, `rsvp_bar_lineup`
 - **Functions:** `app:practice_has_rsvps`, `app:practice_going_line`, `app:rsvp_seq_fresh`, `app:lineup_rsvp_members`, `app:set_lineup_rsvp`, `app:_promote_waitlist`, `app:mark_event_going`, `app:mark_checked_in_going`, `app:backfill_checkin_going`, `app:_write_going`, `app:run_auto_rsvp_asks`, `app:_cancel_rides_when_not_going`, `components:rsvp_bar_lineup`, `components:rsvp_bar`, `mailhtml:rsvp_not_going_html`, `mailhtml:rsvp_roster_html`, `sportspay:require_rsvp`, `sportspay:set_require_rsvp`
 - **Emails:** none found
