@@ -87,11 +87,11 @@ Figma App file page A5 · Chat (cleared member row `1:92`, 37 screens; the same 
 | 25 | Ask the club | `_request_dialog` | members | Recipe / New request | ☐ |
 | 26 / 36 | Request thread · Assign | `/chat?c=req:<id>` · `/chat/requests/<id>/assign` | all · staff | thread · Recipe / Assign request | ☐ |
 | 27 | Coaches room · not for you | coach channel refusal | members | Empty / refusal | ☐ |
-| 28 | Who reacted | `#whoSheet` · `/api/messages/<id>/reactors` | all | Recipe / Who reacted | ☐ |
+| 28 | Who reacted | `#whoSheet` (`rg_sheet`) · `/api/messages/<id>/reactors` (all emoji unless `?emoji=`) | all | Recipe / Who reacted | ✅ Dec 7 |
 | 29 | Delete message | `#delConfirm` (`rg_confirm`) | sender, admin | Confirm dialog | ✅ Dec 7 |
 | 30 | Practice chats | `/chat?view=practices` · `practice_picker_html` | all | Chat rows | ☐ |
 | 31 | Channels | `/chat/channels` | all | Chat rows · Browse | ☐ |
-| 33 | Photo actions | photo `#actSheet` | all | Menu | ☐ |
+| 33 | Photo actions | photo `#actSheet` (Save photo = `rg_menu_item` with the image icon) | all | Menu · Show reactions | ✅ Dec 7 |
 | — | Left channels · Rejoin | `_rejoin_form` in list | all | Chat row + Rejoin | kept, restyled rows |
 | — | Following a practice (not going) | `chat_follows` row + Leave | all | Chat row | kept, restyled rows |
 

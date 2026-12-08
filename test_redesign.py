@@ -951,3 +951,16 @@ def test_tapping_a_person_in_seen_by_pushes_their_profile_into_the_sheet():
     assert "Teams &amp; groups" in frag or "Teams & groups" in frag
     page = member.get("/chat?c=team").get_data(as_text=True)
     assert "a[data-push]" in page and 'rg-settings" data-push href="/chat/person/' in page
+
+
+def test_who_reacted_lists_every_reaction_with_its_emoji():
+    # Who reacted (A5 · 28): one sheet titled Reactions; each row is a person and the emoji they used.
+    tok = csrf(member, "/chat?c=team")
+    member.post("/api/messages?c=team", json={"body": "React to me A5-28"}, headers={"X-CSRF": tok})
+    mid = sql("SELECT id FROM messages WHERE body='React to me A5-28'")[0][0]
+    me_id = sql("SELECT member_id FROM messages WHERE id=%d" % mid)[0][0]
+    sql("INSERT INTO reactions(message_id, member_id, emoji) VALUES(%d, %d, '🔥')" % (mid, me_id))
+    data = member.get("/api/messages/%d/reactors" % mid).get_json()
+    assert data["people"] and data["people"][0]["emoji"] == "🔥"
+    page = member.get("/chat?c=team").get_data(as_text=True)
+    assert 'id="whoSheet"' in page and "<h2>Reactions</h2>" in page

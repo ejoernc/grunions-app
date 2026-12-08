@@ -1464,8 +1464,6 @@ dialog.attachsheet .grab::after{top:0;width:40px;height:5px;margin-left:-20px;ba
 .msgfoot:has(.rx:not(:empty)){margin-top:6px}.msgfoot:has(.seenline){margin-top:3px}
 .rx{display:flex;flex-wrap:nowrap;gap:6px;margin:0;flex:1 1 auto;min-width:0;justify-content:flex-start;overflow:hidden}
 .seenline{display:block;width:fit-content;max-width:100%;min-width:0;height:auto;min-height:1.3em;margin:0 0 0 auto;padding:0;background:none;border:0;border-radius:0;color:var(--t3);font-size:12px;font-weight:500;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;align-self:flex-start}
-span.avatar.seenav,span.avatar.seenav img{width:32px;height:32px;min-width:32px;max-width:32px;min-height:32px;max-height:32px;flex:0 0 32px;font-size:12px}
-.seenrow{display:flex;align-items:center;gap:10px;min-height:40px}
 .seenlist{max-height:38vh;overflow:auto}
 .seenh{margin:14px 0 6px;font-size:13px;font-weight:650;color:var(--t3);letter-spacing:.02em}
 .rx button{height:30px;min-height:30px;padding:0 10px;border-radius:999px;font-size:14px;font-weight:500;background:var(--surface);color:var(--t2);border:1px solid var(--line);white-space:nowrap;flex:none}
@@ -6699,7 +6697,7 @@ T["chat"] = """<template id=chatSeed>{{ chat_seed|tojson }}</template>{% if poll
 <div class=rg-reacts id=actEmoji>{% for e in QUICK_REACTIONS %}<button type=button data-e="{{e}}" aria-label="React {{e}}">{{e}}</button>{% endfor %}<button type=button class=rg-reactmore data-more=1 aria-label="More emoji">{{ rg_icon('plus') }}</button></div>
 <div class=emopick id=emojiMore hidden></div>
 {{ rg_menu_item('Reply', 'reply', '', 'id=actReply') }}
-<div id=actSaveGroup hidden><button type=button class=rg-mitem id=actSave><svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v10M8 10l4 4 4-4M5 20h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class=rg-mlabel>Save photo</span></button></div>
+<div id=actSaveGroup hidden>{{ rg_menu_item('Save photo', 'image', '', 'id=actSave') }}</div>
 <div id=actCopyGroup>{{ rg_menu_item('Copy text', 'copy', '', 'id=actCopy') }}</div>
 {{ rg_menu_item('Edit', 'edit', '', 'id=actEdit') }}
 {{ rg_menu_item('Seen by', 'people', '', 'id=actSeen hidden') }}
@@ -6709,11 +6707,7 @@ T["chat"] = """<template id=chatSeed>{{ chat_seed|tojson }}</template>{% if poll
 <div id=actOwn hidden></div>
 </div></dialog>
 {% set delbody %}<p>This removes it for everyone in the chat. It can’t be undone.</p>{% endset %}{{ rg_confirm('delConfirm', 'Delete this message?', delbody, 'Delete', '', '', 'Cancel') }}
-<dialog id=whoSheet class=botsheet><div class=sheet>
-<div class=grab aria-hidden=true></div>
-<h2 id=whoTitle style="margin:0 0 8px;font-size:20px"></h2>
-<div class=seenlist id=whoList></div>
-</div></dialog>
+{{ rg_sheet('whoSheet', 'Reactions', '<div class="rg-list seenlist" id=whoList></div>'|safe) }}
 {{ rg_sheet('seenSheet', 'Seen by', '<div class="rg-list seenlist" id=seenPeople></div>'|safe) }}<template id=seenChev>{{ rg_icon('chevron_right') }}</template>
 <script>
 const CSRF="{{csrf_token()}}",CH="{{ch}}",EMO={{REACTIONS|tojson}},PAGE=50;
@@ -6925,9 +6919,6 @@ async function poll(){const gen=++pollGen,epoch=window.grunionsNavEpoch|0;try{co
  grouping=true;j.forEach(add);grouping=false;groupMessages();var seenNow=receipt(r,j);if(seenNow)paintSeen([{id:seenNow.id,seen:seenNow}]);else if(seenNow===null)clearSeen();if(first){more=j.length>=PAGE;paintEarlier()}if((first||j.length)&&follow&&stick)pinBottom();if(first)box.style.visibility='';
  pollN++;if(first){setTimeout(function(){refreshOpen(gen,epoch).then(function(){if(stick)pinBottom()})},0);return}if(pollN%4===0){var h=box.scrollHeight;await refreshOpen(gen,epoch);if(follow&&stick&&box.scrollHeight!==h)pinBottom()}else if(j.length){if(follow&&stick)pinBottom()}}catch(e){grouping=false;box.style.visibility=''}}
 let seenInfo=null;
-function personRow(p){
- const av=p.photo?`<span class="avatar seenav"><img src="${esc(p.photo)}" alt="" width="32" height="32"></span>`:`<span class="avatar seenav">${esc(p.initials||'')}</span>`;
- return `<div class=seenrow>${av}<span>${esc(p.name||'')}</span></div>`}
 function seenKey(info){return info.id+'|'+info.n+'|'+info.total+'|'+info.label}
 function clearSeen(){var line=document.getElementById('seenLine');if(line)line.remove();seenInfo=null}
 function paintSeen(list){
@@ -7015,7 +7006,7 @@ async function sendReact(id,emoji){
   if(r.ok){const j=await r.json().catch(()=>null);if(j&&typeof j==='object'&&!j.error)paintOneRx(id,j)}}catch(_){}
  poll()}
 async function reactWith(id,emoji){closeSheet();sendReact(id,emoji)}
-async function showWho(pill){const r=await fetch('/api/messages/'+pill.dataset.m+'/reactors?emoji='+encodeURIComponent(pill.dataset.e));const j=await r.json().catch(()=>({}));document.getElementById('whoTitle').textContent=pill.dataset.e||'';document.getElementById('whoList').innerHTML=(j.people||[]).map(personRow).join('')||'<p class="ty-muted ty-sm sm">No one</p>';grunionsOpenSheet(document.getElementById('whoSheet'))}
+async function showWho(pill){const r=await fetch('/api/messages/'+pill.dataset.m+'/reactors');const j=await r.json().catch(()=>({}));document.getElementById('whoList').innerHTML=(j.people||[]).map(p=>{const av=p.photo?`<img src="${esc(p.photo)}" alt="" width="32" height="32">`:esc(p.initials||'');return `<div class="rg-row rg-settings"><span class="rg-lead avatar">${av}</span><span class=rg-txt><b>${esc(p.name||'')}</b></span><span class=rg-side><span class="rg-trail rg-emoji">${esc(p.emoji||'')}</span></span></div>`}).join('')||'<p class="ty-muted ty-sm sm">No reactions yet.</p>';grunionsOpenSheet(document.getElementById('whoSheet'))}
 function toast(msg, ms){const el=document.createElement('div');el.className='toast noprint';el.setAttribute('role','status');el.textContent=msg;document.body.appendChild(el);setTimeout(()=>el.remove(),ms||2000)}
 function photoKind(f){
  var name=(f.name||'').toLowerCase(), type=(f.type||'').toLowerCase();

@@ -3807,9 +3807,12 @@ def reactors(mid):
     ch = r["channel"] or "team"
     if not can_read(ch): abort(403)
     e = request.args.get("emoji") or ""
-    people = [member_brief(m) for m in d.execute("""SELECT p.id, p.first, p.last, p.preferred_first, p.photo
+    # Who reacted (A5 · 28): every reaction on the message, in the order people reacted, each with its emoji.
+    # ?emoji= narrows to one.
+    rows = d.execute("""SELECT p.id, p.first, p.last, p.preferred_first, p.photo, x.emoji
         FROM reactions x JOIN members p ON p.id=x.member_id
-        WHERE x.message_id=? AND x.emoji=? ORDER BY p.last, p.first""", (mid, e))]
+        WHERE x.message_id=? AND (?='' OR x.emoji=?) ORDER BY x.rowid""", (mid, e, e)).fetchall()
+    people = [dict(member_brief(m), emoji=m["emoji"]) for m in rows]
     return jsonify(emoji=e, people=people)
 @app.route("/api/messages/<int:mid>", methods=["POST", "DELETE"])
 @login_required

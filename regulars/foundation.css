@@ -2497,13 +2497,13 @@ html body .rg-auth .rg-input :is(input,select){background:var(--surface-raised)}
 /* ===== end A10 Access ===== */
 /* Recipe 121:15899 · Body / People Mode=Seen: raised _Row per person, gap 8; Avatar S · name
    Body/Strong · meta Small secondary · chevron; min 56, 10/16 padding, gap 12, radius md */
-html body #seenSheet .seenlist{display:flex;flex-direction:column;gap:8px;max-height:none;overflow:visible;margin:0;padding:0;background:none;box-shadow:none}
-html body #seenSheet .seenlist .rg-row{display:flex;align-items:center;gap:12px;box-sizing:border-box;min-height:56px;margin:0;padding:10px 16px;border:0;border-radius:var(--radius-md);background:var(--surface-raised);box-shadow:none;color:var(--text-primary);text-decoration:none}
-html body #seenSheet .seenlist .rg-lead.avatar{display:grid;flex:none;place-items:center;box-sizing:border-box;width:32px;height:32px;min-width:0;min-height:0;padding:0;border:0;overflow:hidden;border-radius:var(--radius-full);background:var(--surface-raised);font:var(--style-small-strong)}
-html body #seenSheet .seenlist .rg-lead.avatar img{width:100%;height:100%;object-fit:cover}
-html body #seenSheet .seenlist .rg-txt{flex:1 1 0;min-width:0}
-html body #seenSheet .seenlist .rg-txt b{display:block;overflow:hidden;font:var(--style-body-strong);white-space:nowrap;text-overflow:ellipsis}
-html body #seenSheet .seenlist .rg-trail{color:var(--text-secondary);font:var(--style-small);white-space:nowrap}
+html body :is(#seenSheet,#whoSheet) .seenlist{display:flex;flex-direction:column;gap:8px;max-height:none;overflow:visible;margin:0;padding:0;background:none;box-shadow:none}
+html body :is(#seenSheet,#whoSheet) .seenlist .rg-row{display:flex;align-items:center;gap:12px;box-sizing:border-box;min-height:56px;margin:0;padding:10px 16px;border:0;border-radius:var(--radius-md);background:var(--surface-raised);box-shadow:none;color:var(--text-primary);text-decoration:none}
+html body :is(#seenSheet,#whoSheet) .seenlist .rg-lead.avatar{display:grid;flex:none;place-items:center;box-sizing:border-box;width:32px;height:32px;min-width:0;min-height:0;padding:0;border:0;overflow:hidden;border-radius:var(--radius-full);background:var(--surface-raised);font:var(--style-small-strong)}
+html body :is(#seenSheet,#whoSheet) .seenlist .rg-lead.avatar img{width:100%;height:100%;object-fit:cover}
+html body :is(#seenSheet,#whoSheet) .seenlist .rg-txt{flex:1 1 0;min-width:0}
+html body :is(#seenSheet,#whoSheet) .seenlist .rg-txt b{display:block;overflow:hidden;font:var(--style-body-strong);white-space:nowrap;text-overflow:ellipsis}
+html body :is(#seenSheet,#whoSheet) .seenlist .rg-trail{color:var(--text-secondary);font:var(--style-small);white-space:nowrap}
 html body #seenSheet .seenlist .rg-chev{display:flex;flex:none;color:var(--icon-primary)}
 /* Pushed views inside one sheet (library Sheet: push, don't stack); _Header Back = ghost 44 */
 .rg-view{display:flex;flex-direction:column;min-height:0}
@@ -2678,3 +2678,4 @@ html body #chatActions form{display:contents;margin:0}
 html body #chatActions .rg-mitem[hidden],html body #chatActions .rg-mdivider[hidden],html body #chatActions [hidden]{display:none}
 html body #chatActions #actMutes .rg-shbody{gap:8px}
 html body #chatActions #actMutes .rg-choice{margin:0}
+html body #whoSheet .seenlist .rg-emoji{color:var(--text-primary);font:var(--style-small)}
