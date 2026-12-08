@@ -186,7 +186,8 @@ def group(label, inner, list_class="chatlist"):
 
 def event_tile(href, coin, title, clock, meridiem="", place="", people=(), going_n=0, tone="sun"):
     """Event tile · Wide (library Event tile): coin · name · ↗ / time (Display/M) / where ↔ who's going. No RSVP
-    where the tile isn't for answering (the practice-chat card in Chat). The whole tile is the link."""
+    where the tile isn't for answering (the practice-chat card in Chat). Wide hugs its content (no 168 minimum, which
+    is for Square tiles in a row). The whole tile is the link."""
     t = _tone(tone, "sun")
     who = str(attendance(people, going_n, t)) if going_n else ""
     return Markup('<a class="rg-etile tone-%s" href="%s"><span class=rg-ethead><span class=rg-etcoin>%s</span><b>%s</b>'

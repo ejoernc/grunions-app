@@ -2350,7 +2350,7 @@ html body main:has(.chatlistpage){padding:0 16px calc(var(--nav-clear) + 32px + 
 .rg-row.rg-chat .rg-count{min-width:20px;height:20px;padding:0 6px;border-radius:var(--radius-full);background:var(--action-primary);color:var(--text-on-color);font:var(--style-caption-strong);line-height:20px}
 .rg-row.rg-chat .rg-chev{display:flex;color:var(--icon-primary)}
 /* Event tile · Wide (library Event tile) */
-.rg-etile{display:flex;flex-direction:column;gap:var(--gap-item);box-sizing:border-box;min-height:168px;padding:var(--inset-default);border-radius:var(--radius-lg);background:var(--tone);color:var(--fixed-ink);text-decoration:none}
+.rg-etile{display:flex;flex-direction:column;gap:var(--gap-item);box-sizing:border-box;padding:var(--inset-default);border-radius:var(--radius-lg);background:var(--tone);color:var(--fixed-ink);text-decoration:none}
 .rg-ethead{display:flex;align-items:center;gap:8px;height:32px}
 .rg-ethead b{flex:1 1 0;min-width:0;overflow:hidden;font:var(--style-body-strong);white-space:nowrap;text-overflow:ellipsis}
 .rg-etcoin{display:grid;flex:none;place-items:center;width:24px;height:24px;border-radius:var(--radius-full);background:var(--fixed-ink);color:var(--tone);font:var(--style-caption-strong)}

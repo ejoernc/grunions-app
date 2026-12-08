@@ -27,6 +27,8 @@ The Figma skill page (`2688:3905`) installs React, Tailwind, and `npx shadcn`. D
 
 **Controls Figma lacks:** when the code has a filter or control the Figma frame doesn't, design the merge first (e.g. one chip row with a Filter chip that opens a sheet, D-036) and ask Eli before shipping a stacked second row.
 
+**Hidden parts leave no space:** when an optional part of a component is off (RSVP, action, subtitle), check that no fixed or minimum size still holds its space. Minimums belong only to the variant that needs them (Square Event tiles match in a row; Wide hugs).
+
 ## Where to change things
 
 All of these are in `regulars/foundation.css`. `:root` is dark. `[data-theme=light]` overrides the same names.
