@@ -137,7 +137,7 @@ def test_leave_by_api_window_and_last_location_saved_rounded():
     assert sql("SELECT last_lat, last_lng FROM members WHERE id=?", (RAE,))[0] == (33.812, -118.168)
     assert "Leave by" in member.get("/practices/%d/leave-by" % pid).get_data(as_text=True)
     priv = member.get("/privacy").get_data(as_text=True)
-    assert "Save my last location" in priv and "Last saved" in priv and "Forget my location" in priv
+    assert "Save my last location" in priv and "For leave-by alerts · only you see it" in priv and "Forget my location" in priv  # A6 · 8
     member.post("/privacy/location/forget", data=dict(csrf=csrf(member, "/privacy")))
     assert sql("SELECT last_lat, last_loc_at FROM members WHERE id=?", (RAE,))[0] == (None, None)
     # Turning saving off stops it; turning it back on lets the next device fix save.
@@ -1020,8 +1020,8 @@ def test_your_week_days_going_and_away_dates():
 def test_me_profile_credential_clearance_and_settings():
     """A6 · 4 / 5 / 6 / 12: Credential with the role per club and one Clearance line per sport (gray until asked,
     D-028); Cleared sports and Compliance rows open where the fix is (D-057); Edit profile and Settings pages."""
-    pf = join("Pia", "Profile", "pia@example.com")
-    pid_ = sql("SELECT id FROM members WHERE email='pia@example.com'")[0][0]
+    pf = join("Pia", "Profile", "pia.a6@example.com")
+    pid_ = sql("SELECT id FROM members WHERE email='pia.a6@example.com'")[0][0]
     page = pf.get("/profile").get_data(as_text=True)
     assert "<p class=displayeye>Me</p><h1>Profile</h1>" in page and "class=rg-cred>" in page and "Member · " in page
     assert 'class="rg-clrline unknown"' in page and "Cleared sports" not in page  # nothing asked yet: gray, no words
@@ -1035,7 +1035,7 @@ def test_me_profile_credential_clearance_and_settings():
     assert "Change photo" in edit and "As on your insurance" in edit and "Sex on your sport membership" in edit and "Leave blank to use your legal first name" in edit
     t = csrf(pf, "/profile/edit")
     pf.post("/profile", data=dict(csrf=t, action="identity", first="Pia", last="Profile", preferred_first="Pi", pronouns="she/her",
-                                  email="pia@example.com", phone="7145550142", gender_identity="woman"))
+                                  email="pia.a6@example.com", phone="7145550142", gender_identity="woman"))
     assert sql("SELECT preferred_first, pronouns FROM members WHERE id=?", (pid_,)) == [("Pi", "she/her")]
     settings = pf.get("/settings").get_data(as_text=True)
     for word in ("Notifications", "Privacy", "Appearance", "Your week", "Rides", "Leave-by alerts", "Delete account", "Type DELETE to confirm"):

@@ -1255,3 +1255,9 @@ def poll_bar(s):
                       % (e(s["href"]), e(s["title"]), pct, e(name), pct, s["voters"], (" · " + e(s["ends"])) if s["ends"] else ""))
     return Markup('<a class="rg-pollsticky" href="%s"><span class=rg-pollstx><small>NEW POLL%s</small><b>%s</b></span><span class="rg-btn primary rg-pollgo">Vote</span></a>'
                   % (e(s["href"]), (" · " + e(s.get("ends_short") or s["ends"]).upper()) if s["ends"] else "", e(s["title"])))
+
+
+def screen(name, inner):
+    """Screen body wrapper for Me pages: `rg-screen` plus the page's own class (e.g. "rg-meset").
+    Plain str, not Markup: page() concatenates onto it, and Markup would escape what is added."""
+    return '<div class="rg-screen %s">%s</div>' % (name, inner)

@@ -117,6 +117,7 @@ route("notifications", "Notifications", "settings", "profile")
 route("privacy", "Privacy", "settings", "profile")
 route("appearance", "Appearance", "settings", "profile")
 route("ride_settings", "Rides", "settings", "profile")
+route("leave_by_alerts", "Leave-by alerts", "settings", "profile")
 # Manage
 route("manage_home", "Manage", None, "manage", "root")
 route("manage_search", "Search", "manage_home", "manage")

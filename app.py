@@ -268,7 +268,8 @@ def migrate_members(d):
                  ("show_attendance", "INTEGER DEFAULT 1"), ("show_pronouns", "INTEGER DEFAULT 1"),
                  ("messages_outside", "INTEGER DEFAULT 0"), ("show_in_picker", "INTEGER DEFAULT 1"),
                  ("share_exact_location", "INTEGER DEFAULT 1"), ("pronouns", "TEXT"), ("other_clubs", "TEXT"),
-                 ("appearance", "TEXT DEFAULT 'dark'"), ("lineup_email", "INTEGER"), ("chat_email", "INTEGER")):
+                 ("appearance", "TEXT DEFAULT 'dark'"), ("lineup_email", "INTEGER"), ("chat_email", "INTEGER"),
+                 ("ride_ask", "INTEGER DEFAULT 0")):  # ride_ask: A6 · 10 Ask me each time
         if c not in cols: d.execute(f"ALTER TABLE members ADD COLUMN {c} {t}")
     # /join always stores a phone. Existing registrations keep Google sign-in; a blank phone is not one.
     cols = [r[1] for r in d.execute("PRAGMA table_info(members)")]
@@ -1608,10 +1609,11 @@ function open(id,a,b){f.elements.id.value=id||"";f.querySelector("[data-away-rem
 document.addEventListener("click",function(e){var r=e.target.closest("[data-away]");if(r){e.preventDefault();open(r.dataset.away,r.dataset.start,r.dataset.end);return}
  if(e.target.closest("[data-away-add]")){e.preventDefault();open("","","")}});
 if(%s)open("","","");})();</script>""" % ("true" if open_away else "false"))
-    return ('%s<div class="rg-screen rg-mweek">%s%s%s%s<div class=mwaway>%s</div></div>%s%s%s' % (
+    return ('%s%s%s%s%s' % (
         components.top_bar("compact", "Calendar", back_href="/calendar", back_label="Calendar"),
-        components.section("Days you usually come"), days, going,
-        components.section_count("Away", action_label="Add", action_attrs="data-away-add"), rows,
+        components.screen("rg-mweek", '%s%s%s%s<div class=mwaway>%s</div>' % (
+            components.section("Days you usually come"), days, going,
+            components.section_count("Away", action_label="Add", action_attrs="data-away-add"), rows)),
         sheet, components.CALENDAR_JS, script))
 def me_calendar_html(d, m, week="", day=""):
     """Me › Calendar (A6 · 1, Figma 81:9617)."""
@@ -1655,7 +1657,7 @@ def me_calendar_html(d, m, week="", day=""):
               's.addEventListener("touchstart",function(e){x0=e.touches[0].clientX;y0=e.touches[0].clientY},{passive:true});'
               's.addEventListener("touchend",function(e){if(x0===null)return;var dx=e.changedTouches[0].clientX-x0,dy=e.changedTouches[0].clientY-y0;x0=null;'
               'if(Math.abs(dx)>48&&Math.abs(dx)>Math.abs(dy)*1.5)location.href=s.getAttribute(dx<0?"data-next":"data-prev");});})();</script>')
-    return '<div class="rg-screen rg-mecal">%s</div>%s' % ("".join(str(x) for x in out), script)
+    return "%s%s" % (components.screen("rg-mecal", "".join(str(x) for x in out)), script)
 def org_short():
     return (org_name() or "Team").split()[0]
 app.jinja_env.globals.update(org_short=org_short)
@@ -3039,7 +3041,7 @@ def me_profile_html(d, m):
     if compliance:
         out += [components.section("Compliance"), Markup('<div class=mprows>%s</div>' % "".join(compliance))]
     out.append(components.row("Settings", "", "/settings", chevron="always"))
-    return '<div class="rg-screen rg-meprof">%s</div>%s' % ("".join(str(x) for x in out), "".join(sheets))
+    return "%s%s" % (components.screen("rg-meprof", "".join(str(x) for x in out)), "".join(sheets))
 def me_edit_profile_html(d, m):
     """Me › Edit profile (A6 · 5, Figma 103:10672): ‹ Profile; photo (Avatar L + Change photo); Legal name (first,
     last "As on your insurance"); Personal (preferred name, pronouns, email, phone, gender identity, sex on your
@@ -3068,8 +3070,8 @@ def me_edit_profile_html(d, m):
         components.button("Save", "primary")))
     script = ('<script>(function(){var s=document.querySelector("select[name=gender_identity]"),t=document.querySelector("[data-gender-self]");'
               'if(!s||!t)return;var box=t.closest(".rg-input")||t;function f(){box.hidden=s.value!=="self"}s.addEventListener("change",f);f();})();</script>')
-    return '<div class="rg-screen rg-meedit">%s<form method=post action=/profile class=meform>%s<input type=hidden name=action value=identity>%s</form></div>%s' % (
-        photo, csrf_field(), fields, script)
+    return "%s%s" % (components.screen("rg-meedit", '%s<form method=post action=/profile class=meform>%s<input type=hidden name=action value=identity>%s</form>' % (
+        photo, csrf_field(), fields)), script)
 @app.route("/profile/edit")
 @login_required
 def profile_edit():
@@ -3089,16 +3091,105 @@ def me_settings_html(d, m):
             components.row("Appearance", "", "/appearance", trail=theme),
             components.row("Your week", "", "/calendar?when=availability", trail=days),
             components.row("Rides", "", "/rides/settings", trail="Offering" if m["ride_offer"] else "Off"),
-            components.row("Leave-by alerts", "", "/leave-by", trail=leave)]
+            components.row("Leave-by alerts", "", "/settings/leave-by", trail=leave)]
     word = components.text_field("confirm", "Type DELETE to confirm", "", "DELETE", attrs='autocomplete=off autocapitalize=characters data-delete-word')
     dialog = components.confirm("deleteAccount", "Delete your account?", Markup(
         '<div class=medelete><p>You’ll leave %s and every other club. Your RSVPs, messages and documents are deleted. This can’t be undone.</p>%s</div>' % (
             escape(org_short()), word)), "Delete account", form_action="/profile/delete", hidden=Markup(str(csrf_field())), cancel="Keep my account")
     script = ('<script>(function(){var w=document.querySelector("[data-delete-word]");if(!w)return;var b=w.form.querySelector(".rg-btn.danger");'
               'function f(){b.disabled=w.value.trim()!=="DELETE"}w.addEventListener("input",f);f();})();</script>')
-    return '<div class="rg-screen rg-mesettings"><div class=mprows>%s</div>%s%s</div>%s%s' % (
+    return "%s%s%s" % (components.screen("rg-mesettings", '<div class=mprows>%s</div>%s%s' % (
         "".join(str(r) for r in rows), components.button("Log out", "secondary", "/logout"),
-        components.button("Delete account", "danger", submit=False, attrs="data-open-dialog=deleteAccount"), dialog, script)
+        components.button("Delete account", "danger", submit=False, attrs="data-open-dialog=deleteAccount"))), dialog, script)
+def _autosave_form(action, inner, hidden=""):
+    """One form whose controls save as you change them (A6 settings pages: no Save button)."""
+    return '<form method=post action="%s" class=mesform onchange="this.requestSubmit()">%s%s%s</form>' % (action, csrf_field(), hidden, inner)
+def _club_reminder_hours(d):
+    import clubadmin
+    try:
+        return int(clubadmin.reminder_settings(d)["hours"])
+    except Exception:
+        return 3
+def me_notifications_html(d, m):
+    """Settings › Notifications (A6 · 7, Figma 81:9622): Push on this phone, then what to send as Option rows
+    (checkbox), saved as you tap; a Callout that cancellations always send. Other push kinds keep their settings."""
+    prefs = notify_prefs(m)
+    rows = [components.choice("device_push", "1", "Push on this phone", type="checkbox", attrs="data-device-push"),
+            components.choice("push", "practice_reminder", "Practice reminders", "About %d hours before" % _club_reminder_hours(d),
+                              checked=prefs.get("practice_reminder", True), type="checkbox"),
+            components.choice("push", "team_chat", "Chat messages", checked=prefs.get("team_chat", True), type="checkbox"),
+            components.choice("push", "lineup", "New Lineup events", checked=prefs.get("lineup", True), type="checkbox"),
+            components.choice("push", "expiry", "Membership, SafeSport and trial reminders", "7 days before, 1 day before and the day it expires",
+                              checked=prefs.get("expiry", True), type="checkbox")]
+    script = ("""<script>(function(){var c=document.querySelector("[data-device-push]");if(!c)return;
+var ok=("serviceWorker" in navigator)&&("PushManager" in window)&&("Notification" in window);if(!ok){c.disabled=true;return}
+navigator.serviceWorker.ready.then(function(r){return r.pushManager.getSubscription()}).then(function(s){c.checked=!!s&&Notification.permission==="granted"});
+function b64(s){var pad="=".repeat((4-s.length%4)%4);var b=atob((s+pad).replace(/-/g,"+").replace(/_/g,"/"));var a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a}
+c.addEventListener("change",function(e){e.stopPropagation();var on=c.checked;
+ navigator.serviceWorker.ready.then(function(reg){
+  if(on)return Notification.requestPermission().then(function(p){if(p!=="granted"){c.checked=false;return}
+   return reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(VAPID_PUBLIC)}).then(function(sub){
+    return fetch("/api/push/subscribe",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF":PUSH_CSRF},body:JSON.stringify(sub)})})});
+  return reg.pushManager.getSubscription().then(function(sub){if(!sub)return;var ep=sub.endpoint;return sub.unsubscribe().then(function(){
+   return fetch("/api/push/unsubscribe",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF":PUSH_CSRF},body:JSON.stringify({endpoint:ep})})})})
+ }).catch(function(){c.checked=!on})},true);})();</script>""")
+    body = _autosave_form("/notifications", '<div class=mprows>%s</div>' % "".join(str(r) for r in rows), "<input type=hidden name=a6 value=1>")
+    return "%s%s" % (components.screen("rg-meset", "%s%s" % (body, components.notice(
+        "Cancellations always send", "Emails include a link to turn practice reminder emails off.", tone="neutral", icon_name="calendar", dismiss=False))), script)
+def me_privacy_html(d, m):
+    """Settings › Privacy (A6 · 8, Figma 81:9623): Who sees your profile, Messages, Location as Option rows that
+    save as you tap; Forget my location; a Callout on what people outside your teams see."""
+    pr = _privacy_prefs(m)
+    pron = (m["pronouns"] if "pronouns" in m.keys() else "") or ""
+    def opt(key, title, sub=""):
+        return str(components.choice(key, "1", title, sub, checked=pr[key], type="checkbox"))
+    inner = "".join(str(x) for x in (
+        components.section("Who sees your profile"),
+        components.row("Profile visible to", "", "", trail="Your teams", chevron=False),
+        Markup('<div class=mprows>%s%s</div>' % (opt("show_attendance", "Show practices attended", "Teammates see your count"),
+                                                 opt("show_pronouns", "Show pronouns", pron))),
+        components.section("Messages"),
+        Markup('<div class=mprows>%s%s</div>' % (opt("messages_outside", "Messages from outside my teams", "Coaches and admins always can"),
+                                                 opt("show_in_picker", "Show me in Message someone"))),
+        components.section("Location"),
+        Markup('<div class=mprows>%s%s</div>' % (opt("share_exact_location", "Share my exact location", "Only with a driver picking you up"),
+                                                 opt("save_location", "Save my last location", "For leave-by alerts · only you see it")))))
+    return str(components.screen("rg-meset", "%s%s%s" % (
+        _autosave_form("/privacy", inner).replace("class=mesform", "class=\"mesform mesgroups\""),
+        components.button("Forget my location", "secondary", submit=False, attrs='form=forgetLoc type=submit'),
+        components.notice("People not on your teams", "See your first name, last initial and club only.", tone="neutral", icon_name="calendar", dismiss=False)))) + (
+        '<form id=forgetLoc method=post action=/privacy/location/forget>%s</form>' % csrf_field())
+def me_appearance_html(d, m):
+    """Settings › Appearance (A6 · 9, Figma 81:9624): System · Light · Dark as Option rows (radio), saved as you tap."""
+    cur = (m["appearance"] if "appearance" in m.keys() else "") or "dark"
+    rows = "".join(str(components.choice("appearance", v, label, checked=cur == v)) for v, label in (("system", "System"), ("light", "Light"), ("dark", "Dark")))
+    return components.screen("rg-meset", _autosave_form("/appearance", '<div class=mprows>%s</div>' % rows))
+def me_rides_html(d, m):
+    """Settings › Rides (A6 · 10, Figma 81:9625): Offer rides, Seats, Leaving from (an area, never an address),
+    Ask me each time (off: you offer seats on every practice you're going to). Saves as you change it."""
+    keys = m.keys()
+    ask = bool(m["ride_ask"]) if "ride_ask" in keys and m["ride_ask"] is not None else False
+    offering = bool(m["ride_offer"]) or ask
+    inner = "".join(str(x) for x in (
+        components.choice("ride_offer", "1", "Offer rides", "Teammates going to the same practice can ask you", checked=offering, type="checkbox"),
+        components.text_field("ride_seats", "Seats", str(m["ride_seats"] or 2), type="number", attrs="min=1 max=6 inputmode=numeric"),
+        components.text_field("ride_area", "Leaving from", m["ride_area"] or "", "Neighborhood or city", helper="Riders see an area, never your address",
+                              attrs="maxlength=60 autocomplete=off"),
+        components.choice("ride_ask", "1", "Ask me each time", "Off: offer seats on every practice you’re going to", checked=ask, type="checkbox"),
+        components.choice("ride_wnb", "1", "Women & non-binary only",
+                          "Your offers and asks are only seen by, and matched with, teammates who identify as a woman or non-binary",
+                          checked=bool(m["ride_wnb"]), type="checkbox")
+        if flows2.wnb_eligible(m) else ""))
+    return components.screen("rg-meset", _autosave_form("/rides/settings", inner, "<input type=hidden name=a6 value=1>"))
+def me_leave_by_html(d, m):
+    """Settings › Leave-by (A6 · 11, Figma 81:9626): Leave-by alerts (push), Arrive early by. Usually leave from and
+    Drive · Transit wait on Q-035 (nothing stores a home place, and routing is drive-only)."""
+    prefs = notify_prefs(m)
+    buf = int(m["leave_buffer"]) if "leave_buffer" in m.keys() and m["leave_buffer"] is not None else 5
+    inner = "".join(str(x) for x in (
+        components.choice("leave_alerts", "1", "Leave-by alerts", "A push when it’s time to go, with live traffic", checked=prefs.get("leave_by", True), type="checkbox"),
+        components.select_field("buffer_min", "Arrive early by", [(str(n), "%d minutes" % n if n else "On time") for n in (0, 5, 10, 15, 20)], str(buf))))
+    return components.screen("rg-meset", _autosave_form("/leave-by/settings", inner, "<input type=hidden name=a6 value=1>"))
 def _privacy_prefs(m):
     def flag(key, default):
         try:
@@ -3146,8 +3237,7 @@ def privacy():
         d.commit()
         flash("Saved", "toast")
         return redirect("/privacy")
-    hist = d.execute("SELECT practice_date FROM checkins WHERE member_id=?", (m["id"],)).fetchall()
-    return page(T["privacy"], tab="privacy", prefs=_privacy_prefs(m), hist=hist)
+    return page(me_privacy_html(d, m), tab="me_screen")
 @app.route("/appearance", methods=["GET", "POST"])
 @login_required
 def appearance():
@@ -3159,7 +3249,7 @@ def appearance():
             d = db(); d.execute("UPDATE members SET appearance=? WHERE id=?", (v, m["id"])); d.commit()
             flash("Saved", "toast")
         return redirect("/appearance")
-    return page(ui.APPEARANCE_PAGE, tab="appearance")
+    return page(me_appearance_html(db(), m), tab="me_screen")
 @app.route("/profile/delete", methods=["POST"])
 @login_required
 def delete_own_account():
@@ -15353,6 +15443,13 @@ def service_worker():
     resp.headers["Cache-Control"] = "no-cache"
     resp.headers["Service-Worker-Allowed"] = "/"
     return resp
+@app.route("/api/push/unsubscribe", methods=["POST"])
+@login_required
+def push_unsubscribe():
+    """Settings › Notifications (A6 · 7): Push on this phone turned off. Forget this phone's subscription."""
+    ep = ((request.get_json(silent=True) or {}).get("endpoint") or "")[:2000]
+    d = db(); d.execute("DELETE FROM push_subscriptions WHERE member_id=? AND endpoint=?", (me()["id"], ep)); d.commit()
+    return jsonify(ok=True)
 @app.route("/api/push/subscribe", methods=["POST"])
 @login_required
 def push_subscribe():
@@ -15644,6 +15741,19 @@ def membership_ack():
 @login_required
 def notifications():
     d = db(); m = d.execute("SELECT * FROM members WHERE id=?", (me()["id"],)).fetchone()
+    if request.method == "POST" and request.form.get("a6"):  # A6 · 7: only the rows on the page change
+        chosen = set(request.form.getlist("push"))
+        prefs = notify_prefs(m)
+        for key in ("practice_reminder", "team_chat", "lineup", "expiry"):
+            prefs[key] = key in chosen
+        if "coaches_chat" in prefs or is_active_coach(m):
+            prefs["coaches_chat"] = "team_chat" in chosen
+        d.execute("UPDATE members SET notify_prefs=? WHERE id=?", (json.dumps(prefs), m["id"]))
+        if "practice_reminder" not in chosen:
+            d.execute("UPDATE members SET practice_reminder='off' WHERE id=?", (m["id"],))
+        elif practice_reminder_choice(m) == "off":
+            d.execute("UPDATE members SET practice_reminder='both' WHERE id=?", (m["id"],))
+        d.commit(); flash("Saved", "toast"); return redirect("/notifications")
     if request.method == "POST":
         chosen = set(request.form.getlist("push"))
         prefs = notify_prefs(m)
@@ -15660,9 +15770,7 @@ def notifications():
         d.execute("UPDATE members SET lineup_email=? WHERE id=?", (1 if request.form.get("lineup_email") else 0, m["id"]))
         d.execute("UPDATE members SET chat_email=? WHERE id=?", (1 if request.form.get("chat_email") else 0, m["id"]))
         d.commit(); flash("Notification settings saved."); return redirect("/notifications")
-    poll_email = not ("poll_email" in m.keys() and m["poll_email"] == 0)
-    lineup_email = not ("lineup_email" in m.keys() and m["lineup_email"] == 0)
-    return page(T["notifications"], tab="notifications", types=notify_types_for(m), prefs=notify_prefs(m), email_on=wants_email_reminders(m), practice_reminder=practice_reminder_choice(m), poll_email=poll_email, lineup_email=lineup_email, chat_email=wants_chat_email(m))
+    return page(me_notifications_html(d, m), tab="me_screen")
 
 # ---------- Regulars 2.0 flows (flows2.py) ----------
 def _trial_active(m):
@@ -15913,10 +16021,21 @@ def api_leave_by():
     resp.headers["Cache-Control"] = "no-store"
     return resp
 
+@app.route("/settings/leave-by")
+@login_required
+def leave_by_alerts():
+    return page(me_leave_by_html(db(), me()), tab="me_screen")
 @app.route("/leave-by/settings", methods=["POST"])
 @login_required
 def leave_by_settings():
-    d = db(); d.execute("UPDATE members SET leave_buffer=? WHERE id=?", (5 if request.form.get("buffer") else 0, me()["id"])); d.commit()
+    d = db(); m = me()
+    if request.form.get("a6"):  # Settings › Leave-by (A6 · 11): alerts on/off and the minutes to arrive early
+        mins = request.form.get("buffer_min", type=int)
+        d.execute("UPDATE members SET leave_buffer=? WHERE id=?", (mins if mins in (0, 5, 10, 15, 20) else 5, m["id"]))
+        prefs = notify_prefs(m); prefs["leave_by"] = bool(request.form.get("leave_alerts"))
+        d.execute("UPDATE members SET notify_prefs=? WHERE id=?", (json.dumps(prefs), m["id"])); d.commit()
+        flash("Saved", "toast"); return redirect("/settings/leave-by")
+    d.execute("UPDATE members SET leave_buffer=? WHERE id=?", (5 if request.form.get("buffer") else 0, me()["id"])); d.commit()
     nxt = request.form.get("next") or "/practices"
     return redirect(nxt if safe_return_path(urllib.parse.urlparse(nxt).path) else "/practices")
 
@@ -16105,9 +16224,11 @@ def ride_settings():
         if offer and not area:
             flash("Add the area you drive from to offer rides."); return redirect("/rides/settings")
         wnb = 1 if (request.form.get("ride_wnb") and flows2.wnb_eligible(m)) else 0
-        d.execute("UPDATE members SET ride_offer=?, ride_area=?, ride_seats=?, ride_wnb=? WHERE id=?", (offer, area, seats, wnb, m["id"]))
+        ask = 1 if (offer and request.form.get("ride_ask")) else 0  # A6 · 10: asked each time = not offered by default
+        d.execute("UPDATE members SET ride_offer=?, ride_area=?, ride_seats=?, ride_wnb=?, ride_ask=? WHERE id=?",
+                  (0 if ask else offer, area, seats, wnb, ask, m["id"]))
         d.commit(); flash("Saved", "toast"); return redirect("/rides/settings")
-    return page(flows2.RIDE_SETTINGS, tab="rides", rs=flows2.ride_defaults(m))
+    return page(me_rides_html(d, m), tab="me_screen")
 
 def _cancel_rides_when_not_going(d, pid, mid):
     d.execute("UPDATE ride_requests SET status='cancelled' WHERE practice_id=? AND rider_id=? AND status IN ('open','matched')", (pid, mid))

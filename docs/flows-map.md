@@ -108,11 +108,11 @@ Figma App file page A6 · Me (Cleared member row `1:115`, 13 screens; other rows
 | 4 | Me · Profile | `/profile` · `me_profile_html` · `profile_sports` · `_sport_requirement_rows` · POST action=usawp | all, role per club (`club_role_word`) | Top bar Large (ME) · Credential Expanded + Clearance line (new components) · List row · Metric row · Section headers · Sheets (sport requirements, USA Water Polo) | ✅ Dec 8 (coins use status tones per D-028, the frame shows team tones; only active sports, gray until asked; Member badge = an active club membership plan, D-055; This season from Sep 1 until Q-033; Finish setup (Pending row) not built yet) |
 | 5 | Me · Edit profile | `/profile/edit` · `me_edit_profile_html` (saves via `/profile` identity / photo) | all | Top bar Compact (nav) · Avatar L + Change photo · Section headers · Inputs · selects · Save | ✅ Dec 8 (Change photo opens the device picker and saves; the old crop step is gone; In your words appears only for Self-describe) |
 | 6 | Me · Settings | `/settings` · `me_settings_html` | all | List rows with values · Button secondary (Log out) · Button destructive | ✅ Dec 8 (Log out kept, not in the frame: Q-034; the club row opens the Schedule until a club page exists) |
-| 7 | Settings · Notifications | `/notifications` | all | Toggle rows | ☐ |
-| 8 | Settings · Privacy | `/privacy` | all | Toggle rows · settings row | ☐ |
-| 9 | Settings · Appearance | `/appearance` | all | Option rows | ☐ |
-| 10 | Settings · Rides | `/rides/settings` | all | Toggle row · stepper · Input | ☐ |
-| 11 | Settings · Leave-by | `/leave-by/settings` | all | Toggle row · seg (Drive / Transit) · select | ☐ |
+| 7 | Settings · Notifications | `/notifications` · `me_notifications_html` · POST `a6` (practice_reminder, team_chat, lineup, expiry) | all | Option rows Checkbox (save as you tap) · Callout | ✅ Dec 8 (Practice reminders reads the club's real lead time, "About N hours before"; Push on this phone row kept for device permission) |
+| 8 | Settings · Privacy | `/privacy` · `me_privacy_html` · POST `/privacy/location/forget` | all | Section headers · List row · Option rows Checkbox · Button secondary · Callout | ✅ Dec 8 (Profile visible to is read-only "Your teams"; the pronouns row has no subtitle when none are set) |
+| 9 | Settings · Appearance | `/appearance` · `me_appearance_html` | all | Option rows Radio | ✅ Dec 8 |
+| 10 | Settings · Rides | `/rides/settings` · `me_rides_html` · new column `ride_ask` | all | Option row · Inputs · Option row | ✅ Dec 8 (Women & non-binary only row stays for eligible members) |
+| 11 | Settings · Leave-by | `/settings/leave-by` · `me_leave_by_html` · POST `/leave-by/settings` `a6` | all | Option row · Input (select) | ✅ Dec 8 (Usually leave from and Drive / Transit left out: no data behind them, Q-035) |
 | 12 | Settings · Delete account | `#deleteAccount` (`components.confirm`) · POST `/profile/delete` | all | Dialog · Input (type DELETE) · Keep my account · Delete account (enabled once DELETE is typed) | ✅ Dec 8 |
 | 13 | Me · What you owe | — | members on end-of-period billing | Sheet (pricing) | ☐ waits for the pricing build (`charges`, Track charges off by default) |
 

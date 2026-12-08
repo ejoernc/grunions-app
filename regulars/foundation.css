@@ -2256,7 +2256,7 @@ dialog.rg-shell .rg-shacts .rg-btn{width:auto;min-width:88px;max-width:360px;mar
 
 .lnlist{display:flex;flex-direction:column;gap:8px}.lnlist>*{margin:0}
 /* Lineup page: Top bar Large (Figma A4 50:3): padding 12/16/8, no full stop; content inset 16 */
-body.lineuppage main,body:has(.rg-mecal) main,body:has(.rg-mweek) main,body:has(.rg-meprof) main,body:has(.rg-meedit) main,body:has(.rg-mesettings) main{padding-left:16px;padding-right:16px;padding-top:0}
+body.lineuppage main,body:has(.rg-mecal) main,body:has(.rg-mweek) main,body:has(.rg-meprof) main,body:has(.rg-meedit) main,body:has(.rg-mesettings) main,body:has(.rg-meset) main{padding-left:16px;padding-right:16px;padding-top:0}
 body.lineuppage header.homehead:has(.displayhead),body:has(.rg-mecal) header.homehead:has(.displayhead),body:has(.rg-meprof) header.homehead:has(.displayhead){height:auto;min-height:0;padding:calc(12px + env(safe-area-inset-top)) 16px 8px}
 body.lineuppage header.homehead .displayhead h1::after,body:has(.rg-mecal) header.homehead .displayhead h1::after,body:has(.rg-meprof) header.homehead .displayhead h1::after{content:none}
 .rg-metric.tone-surface b{color:var(--text-primary)}
@@ -2864,3 +2864,8 @@ html body .medelete p{margin:0;color:var(--text-secondary);font:var(--style-body
 .rg-credhead .rg-txt{gap:0}
 .rg-credhead .rg-txt small{display:block}
 .rg-clrline .rg-coin{font:var(--style-caption-strong);letter-spacing:0;box-shadow:none}
+/* A6 · 7–11 settings pages: blocks 24 apart; option rows inside a group 8 apart */
+html body .rg-meset,html body .rg-meset .mesform{display:flex;flex-direction:column;gap:24px}
+html body .rg-meset{padding-top:4px}
+html body .rg-meset>*,html body .rg-meset .mesform>*{margin:0}
+html body .rg-meset>.rg-btn{width:100%}

@@ -79,6 +79,13 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 - **Blocks:** nothing; confirms the placement.
 - **Raised:** 2026-12-08 by Claude (A6 · 6)
 
+### Q-035 · Leave-by: "Usually leave from" and Drive / Transit
+- **Context:** A6 · 11 shows a "Usually leave from" input and a Drive / Transit segmented control. Leave-by alerts work from your live location (or your last saved one) and assume driving; nothing stores a home area or a travel mode.
+- **Options:** A) add `leave_from` and `travel_mode` columns (additive) and use them in the alert; B) drop both from the frame; C) keep the frame, build later.
+- **Recommendation:** B. Live location already answers "from where", and a mode switch is one more setting for a rare case.
+- **Blocks:** nothing; the screen ships without them.
+- **Raised:** 2026-12-08 by Claude (A6 · 11)
+
 ### Q-001 · Short question
 - **Context:** feature / screen, and what's unclear
 - **Options:** A) … B) … C) …

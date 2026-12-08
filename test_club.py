@@ -362,7 +362,7 @@ def test_profile_views_hide_contact_and_privacy_hides_the_roster():
     staff = admin.get("/profile/%d" % sam).get_data(as_text=True)
     assert "sam.view@example.com" in staff and "Update compliance" in staff and "Remove from Grunions" in staff
     priv = member.get("/privacy").get_data(as_text=True)
-    assert "Show me in 'Message someone'" in priv and "Messages from outside my teams" in priv and "Share my exact location" in priv
+    assert "Show me in Message someone" in priv and "Messages from outside my teams" in priv and "Share my exact location" in priv
     member.post("/privacy", data={"csrf": csrf(member, "/privacy"), "show_attendance": "1", "show_pronouns": "1", "share_exact_location": "1"})
     with A.app.app_context():
         nia = A.db().execute("SELECT id, show_in_picker FROM members WHERE email='nia.view@example.com'").fetchone()
@@ -904,7 +904,7 @@ def test_practice_reminders_stay_off_and_use_the_branded_mail():
     page = admin.get("/manage/club/reminders").get_data(as_text=True)
     assert "Practice reminders" in page and "3 hours before" in page and "Off — nothing is sent" in page and "data-off" in page
     settings = admin.get("/notifications").get_data(as_text=True)
-    assert "Practice reminders" in settings and 'value="both"' in settings and "checked" in settings
+    assert "Practice reminders" in settings and 'value="practice_reminder" checked' in settings  # A6 · 7
     sent = []
     real_send, real_ready = A.send_email, A.smtp_ready
     A.send_email = lambda to, subj, text, html=None: sent.append((to, subj, text, html))
