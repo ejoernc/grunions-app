@@ -430,7 +430,7 @@ def _route_area():
     return nav.area(ep, dict(request.view_args or {})) if nav.entry(ep) else ""
 def _competition_nav(m, c):
     """Nav bar · Place=Competition (library 121:17947): crest = the competition's tone + initials, then
-    Schedule · Standings · About. Shown signed out too (public pages). Chat waits for competition chat (Q-012)."""
+    Schedule · Standings · About. Shown signed out too (public pages). Chat waits for competition chat (Q-020)."""
     words = [w for w in re.split(r"\s+", c["name"] or "") if w[:1].isalnum()]
     crest = "".join(w[0] for w in words[:2]).upper() or "C"
     base = "/competitions/%d" % c["id"]
@@ -1461,6 +1461,20 @@ def calendar():
                 continue
             items.append((event["date"], "", "/lineup/%d" % event["id"], event["title"] or "Lineup",
                           "Lineup · %s" % ("registered" if state == "going" else state), components.event_tone(event["event_type"] or "lineup", False, components.row_color(event))))
+    if show != "availability" and kind == "all":  # A11: games of the competition teams you play on
+        try:
+            import competitions as _cm
+            _cm.ensure(d)
+            for gm in d.execute("""SELECT g.*, c.name AS cname FROM competition_games g JOIN competitions c ON c.id=g.competition_id
+                    WHERE c.status='live' AND g.day%s? AND EXISTS(SELECT 1 FROM competition_teams t WHERE t.id IN (g.home_id, g.away_id)
+                    AND (t.captain_id=? OR EXISTS(SELECT 1 FROM competition_players p WHERE p.team_id=t.id AND p.member_id=?)))""" % op,
+                    (today, m["id"], m["id"])).fetchall():
+                tn = _cm.team_names(d, gm["competition_id"])
+                title = "%s vs. %s" % (tn.get(gm["home_id"], "TBD"), tn.get(gm["away_id"], "TBD"))
+                items.append((gm["day"], gm["start"] or "", "/competitions/%d/schedule" % gm["competition_id"],
+                              ("%s · %s" % (fmt_clock(gm["start"]), title)) if gm["start"] else title, gm["cname"], components.event_tone("game")))
+        except sqlite3.OperationalError:
+            pass
     items.sort(key=lambda item: (item[0] or "", item[1]), reverse=(show == "past"))
     when_items = calendar_when_items(kind)
     kinds = [("all", "All"), ("practices", "Practices"), ("scrimmages", "Scrimmages"), ("games", "Games"), ("lineup", "Lineup")]
@@ -1778,10 +1792,6 @@ def _cmp_sports_body(d, c):
             out.append(_cmp_list([components.row("Events", cmpn.swim_events_line(s), base),
                                   components.row("Genders", " · ".join(cmpn.picks(s, "genders")) or "None selected", base),
                                   components.row("Relays", cmpn.swim_relays_line(s), base)]))
-            continue
-        if s["sport"] not in cmpn.TEAM_SPORTS:
-            out.append(str(components.section(s["name"])))
-            out.append(_cmp_list([components.row("Genders", "Women · Men")]))
             continue
         did = "cmpDiv-%s" % s["sport"]
         out.append(str(components.section_count(s["name"], action_label="Add division", action_attrs='data-open-dialog="%s"' % did)))

@@ -14,8 +14,8 @@ Figma files: library `UawfbpdpVhsGuLY9yUlVsg` · app `0SoNyF1LIJdCmYOVA58T2N` ·
 - **Routes:** none found
 - **Templates:** none found
 - **Sheets:** `#statusSheet`, `#whoSheet`
-- **Components:** none found
-- **Functions:** `app:practice_has_rsvps`, `app:practice_going_line`, `app:rsvp_seq_fresh`, `app:lineup_rsvp_members`, `app:set_lineup_rsvp`, `app:_promote_waitlist`, `app:mark_event_going`, `app:mark_checked_in_going`, `app:backfill_checkin_going`, `app:_write_going`, `app:run_auto_rsvp_asks`, `app:_cancel_rides_when_not_going`, `mailhtml:rsvp_not_going_html`, `mailhtml:rsvp_roster_html`, `sportspay:require_rsvp`, `sportspay:set_require_rsvp`
+- **Components:** `rsvp_bar`, `rsvp_bar_lineup`
+- **Functions:** `app:practice_has_rsvps`, `app:practice_going_line`, `app:rsvp_seq_fresh`, `app:lineup_rsvp_members`, `app:set_lineup_rsvp`, `app:_promote_waitlist`, `app:mark_event_going`, `app:mark_checked_in_going`, `app:backfill_checkin_going`, `app:_write_going`, `app:run_auto_rsvp_asks`, `app:_cancel_rides_when_not_going`, `components:rsvp_bar_lineup`, `components:rsvp_bar`, `mailhtml:rsvp_not_going_html`, `mailhtml:rsvp_roster_html`, `sportspay:require_rsvp`, `sportspay:set_require_rsvp`
 - **Emails:** none found
 - **Watch:** Any new count, header, filter, toast or email that mentions an answer.
 
@@ -60,7 +60,7 @@ Figma files: library `UawfbpdpVhsGuLY9yUlVsg` · app `0SoNyF1LIJdCmYOVA58T2N` ·
 - **Templates:** `T["pass"]`, `T["passes"]`
 - **Sheets:** `#paidNew`, `#passNew`
 - **Components:** `membership_sex`, `pass_card`
-- **Functions:** `app:membership_sexes`, `app:membership_sex_label`, `app:_membership_body_name`, `app:_rg_membership_sex`, `app:is_coach_membership`, `app:is_referee_membership`, `app:apply_membership_type`, `app:clean_plan`, `app:save_coaching_plan`, `app:save_assigned_plan`, `app:hide_coaching_plan`, `app:manage_pricing`, `app:manage_pay_plans`, `app:manage_pay_membership`, `app:_bucket_plan`, `app:club_plans`, `app:club_plan_new`, `app:club_plan`, `app:attendance_membership_type`, `app:_save_membership_sex`, `app:_ensure_membership_ack`, `app:_membership_plan`, `app:membership_prompt_for`, `app:membership_drawer_context`, `app:membership_prompt`, `app:membership_ack`, `clubadmin:_map_plans`, `clubadmin:save_plan_programs`, `clubadmin:plan_program_names`, `clubadmin:membership_tags`
+- **Functions:** `app:membership_sexes`, `app:membership_sex_label`, `app:_membership_body_name`, `app:_rg_membership_sex`, `app:is_coach_membership`, `app:is_referee_membership`, `app:_cmp_save_price_row`, `app:apply_membership_type`, `app:clean_plan`, `app:save_coaching_plan`, `app:save_assigned_plan`, `app:hide_coaching_plan`, `app:manage_pricing`, `app:manage_pay_plans`, `app:manage_pay_membership`, `app:_bucket_plan`, `app:club_plans`, `app:club_plan_new`, `app:club_plan`, `app:attendance_membership_type`, `app:_save_membership_sex`, `app:_ensure_membership_ack`, `app:_membership_plan`, `app:membership_prompt_for`, `app:membership_drawer_context`, `app:membership_prompt`, `app:membership_ack`, `clubadmin:_map_plans`, `clubadmin:save_plan_programs`, `clubadmin:plan_program_names`
 - **Emails:** none found
 - **Watch:** Free is the default. Admin lite never sees pricing (D-025).
 
@@ -75,7 +75,7 @@ Figma files: library `UawfbpdpVhsGuLY9yUlVsg` · app `0SoNyF1LIJdCmYOVA58T2N` ·
 - **Templates:** none found
 - **Sheets:** `#memSheet`, `#paidHistory`, `#paidNew`, `#paidSheet`
 - **Components:** none found
-- **Functions:** `clubadmin:entitlement_details`, `sportspay:save_entitlement`, `sportspay:update_entitlement`, `sportspay:end_entitlement`, `sportspay:entitlements`, `sportspay:_entitlement_state`
+- **Functions:** `clubadmin:entitlement_details`, `competitions:team_paid`, `competitions:mark_paid`, `sportspay:save_entitlement`, `sportspay:update_entitlement`, `sportspay:end_entitlement`, `sportspay:entitlements`, `sportspay:_entitlement_state`
 - **Emails:** none found
 - **Watch:** Track charges is off by default; never rewrite RSVPs.
 
@@ -119,8 +119,8 @@ Figma files: library `UawfbpdpVhsGuLY9yUlVsg` · app `0SoNyF1LIJdCmYOVA58T2N` ·
 - **Routes:** `/lineup`, `/lineup/new`, `/lineup/<int:eid>`, `/lineup/<int:eid>/email`, `/lineup/<int:eid>/interest`, `/lineup/<int:eid>/shifts`, `/lineup/<int:eid>/shifts/<int:sid>`, `/lineup/<int:eid>/shifts/<int:sid>.ics`, `/lineup/<int:eid>/edit`, `/lineup-image/<int:eid>`, `/manage/lineup`
 - **Templates:** `T["interest_results"]`, `T["lineup"]`, `T["lineup_edit"]`, `T["lineup_event"]`, `T["manage_lineup"]`
 - **Sheets:** none found
-- **Components:** none found
-- **Functions:** `app:migrate_lineup`, `app:lineup_organizer_required`, `app:lineup_where`, `app:lineup_map_href`, `app:lineup_range`, `app:lineup_span_label`, `app:lineup_month`, `app:ensure_lineup_coords`, `app:lineup_event_row`, `app:lineup_query`, `app:lineup_ended`, `app:lineup_public`, `app:lineup_seen`, `app:lineup_tile`, `app:lineup_dir_href`, `app:lineup_when_label`, `app:lineup_status_text`, `app:lineup_event_type`, `app:lineup_tag`, `app:lineup_card_line`, `app:lineup_host_line`, `app:lineup_status_label`, `app:lineup_sports`, `app:lineup_sport_options`, `app:lineup_pack`, `app:lineup_groups`, `app:profile_lineup`, `app:_lineup_back`, `app:notify_lineup_people`, `app:lineup_rsvp_members`
+- **Components:** `rsvp_bar_lineup`
+- **Functions:** `app:migrate_lineup`, `app:lineup_organizer_required`, `app:lineup_where`, `app:lineup_map_href`, `app:lineup_range`, `app:lineup_span_label`, `app:lineup_month`, `app:ensure_lineup_coords`, `app:lineup_event_row`, `app:lineup_query`, `app:lineup_ended`, `app:lineup_public`, `app:lineup_seen`, `app:lineup_tile`, `app:lineup_dir_href`, `app:lineup_when_label`, `app:lineup_card_date`, `app:lineup_status_text`, `app:lineup_event_type`, `app:lineup_tag`, `app:lineup_card_line`, `app:lineup_host_line`, `app:lineup_status_label`, `app:lineup_sports`, `app:lineup_sport_options`, `app:lineup_pack`, `app:lineup_groups`, `app:profile_lineup`, `app:_lineup_back`, `app:notify_lineup_people`
 - **Emails:** `email_lineup_cancelled`, `email_lineup_cancelled_later`
 - **Watch:** Interest checks use Interested · Going · Pass; results by team when shared.
 
@@ -131,11 +131,11 @@ Figma files: library `UawfbpdpVhsGuLY9yUlVsg` · app `0SoNyF1LIJdCmYOVA58T2N` ·
 - **Library (Figma):** 06 · Event card; 06 · Event row; 06 · Week strip; 06 · Map *; 07 · Recipe / Assign coaches, Notes, Cancel practice, When & where, Skip dates, Event details
 - **App file (Figma):** A1 all rows; A3 all rows; A8 Coach; A9 Activities › Schedule, Weekly schedule
 - **Data:** practices; practice_coaches; series
-- **Routes:** `/practice-image/<int:pid>`, `/practices`, `/practices/<int:pid>/event.ics`, `/practices/<int:pid>`, `/practices/series/new`, `/practices/series/<int:sid>`, `/practices/<int:pid>/participate`, `/api/practice-reminder/tonight`, `/practice-reminders/off/<token>`, `/manage/club/programs/<slug>/schedule/new`, `/manage/club/programs/<slug>/schedule/<int:day_id>`, `/manage/usual-schedule`, `/manage/usual-schedule/<slug>`, `/manage/schedule`, `/api/practices/<int:pid>/seen`, `/export/practices.csv`, `/practices/<int:pid>/signup`, `/practices/<int:pid>/rides`, `/practices/<int:pid>/leave-by`, `/practices/<int:pid>/wrap`
+- **Routes:** `/competitions/<int:cid>/schedule`, `/practice-image/<int:pid>`, `/practices`, `/practices/<int:pid>/event.ics`, `/practices/<int:pid>`, `/practices/series/new`, `/practices/series/<int:sid>`, `/practices/<int:pid>/participate`, `/api/practice-reminder/tonight`, `/practice-reminders/off/<token>`, `/manage/club/programs/<slug>/schedule/new`, `/manage/club/programs/<slug>/schedule/<int:day_id>`, `/manage/usual-schedule`, `/manage/usual-schedule/<slug>`, `/manage/schedule`, `/api/practices/<int:pid>/seen`, `/export/practices.csv`, `/practices/<int:pid>/signup`, `/practices/<int:pid>/rides`, `/practices/<int:pid>/leave-by`, `/practices/<int:pid>/wrap`
 - **Templates:** `T["manage_schedule"]`, `T["practice"]`, `T["practices"]`, `T["series_edit"]`
-- **Sheets:** `#evMore`, `#pqMore`, `#pqWhen`, `#scheduleSheet`
+- **Sheets:** `#pqWhen`, `#scheduleSheet`
 - **Components:** `practice_actions`, `social_card`
-- **Functions:** `app:_social_address_sql`, `app:migrate_practices`, `app:migrate_social_joins`, `app:migrate_practice_coaches`, `app:migrate_series`, `app:expiry_notes`, `app:view_expiry_notes`, `app:can_host_practice`, `app:practice_chat_unread`, `app:flag_practice`, `app:mark_practice_seen`, `app:practice_chat_locked`, `app:practice_image`, `app:apply_practice_image`, `app:_past_practice_summary`, `app:join_practice_chat`, `app:_practice_sessions`, `app:practice_picker_html`, `app:practice_switcher`, `app:note_schedule_gap`, `app:clear_schedule_gap`, `app:series_weekday_set`, `app:_series_val`, `app:series_interval`, `app:series_end_count`, `app:series_horizon`, `app:date_on_series`, `app:series_selected_rows`, `app:apply_series_selected`, `app:series_dates`
+- **Functions:** `app:_social_address_sql`, `app:migrate_practices`, `app:migrate_social_joins`, `app:migrate_practice_coaches`, `app:migrate_series`, `app:expiry_notes`, `app:view_expiry_notes`, `app:can_host_practice`, `app:competition_schedule`, `app:practice_chat_unread`, `app:flag_practice`, `app:mark_practice_seen`, `app:practice_chat_locked`, `app:practice_image`, `app:apply_practice_image`, `app:_past_practice_summary`, `app:join_practice_chat`, `app:_practice_sessions`, `app:practice_picker_html`, `app:practice_switcher`, `app:note_schedule_gap`, `app:clear_schedule_gap`, `app:series_weekday_set`, `app:_series_val`, `app:series_interval`, `app:series_end_count`, `app:series_horizon`, `app:date_on_series`, `app:series_selected_rows`, `app:apply_series_selected`
 - **Emails:** `send_practice_signup`
 - **Watch:** Editing a whole practice lives behind ⋯.
 
@@ -163,7 +163,7 @@ Figma files: library `UawfbpdpVhsGuLY9yUlVsg` · app `0SoNyF1LIJdCmYOVA58T2N` ·
 - **Data:** members.role/is_admin/board_member; leadership_roles; leadership_members
 - **Routes:** `/profile/<int:mid>/role`, `/manage/club/programs/<slug>/roles/<role>`, `/manage/club/coaches/<slug>`, `/manage/club/leaders/board`, `/manage/club/permissions`, `/manage/club/permissions/new`, `/manage/club/permissions/<int:member_id>`, `/manage/club/leadership`, `/manage/club/leadership/new`, `/manage/club/leadership/<int:role_id>`, `/manage/club/programs/<slug>/leadership/new`, `/manage/club/programs/<slug>/leadership/<int:role_id>`, `/members/<int:mid>/roles`
 - **Templates:** none found
-- **Sheets:** `#boardSheet`, `#pqCoaches`, `#roleAdd`, `#roleSheet`, `#seatSheet`
+- **Sheets:** `#boardSheet`, `#roleAdd`, `#roleSheet`, `#seatSheet`
 - **Components:** none found
 - **Functions:** `app:migrate_practice_coaches`, `app:is_role_coach`, `app:coach_clearance`, `app:view_coach_clearance`, `app:view_coach_eligibility`, `app:view_coach_row_expiry`, `app:view_usawp_coach_badge`, `app:is_active_coach`, `app:is_board_member`, `app:is_board`, `app:coach_sports`, `app:_can_read_coach_chat`, `app:legacy_coach_slug`, `app:coach_channel`, `app:coach_room_members`, `app:role_label`, `app:is_coach_membership`, `app:coach_eligibility`, `app:usawp_coach_badge`, `app:coach_row_expiry`, `app:on_coaching_list`, `app:person_role`, `app:_coach_chat_title`, `app:_inbox_role_sections`, `app:_own_board`, `app:replace_series_coaches`, `app:copy_series_coaches`, `app:save_coach_note`, `app:add_coaching`, `app:drop_usawp_coaching`
 - **Emails:** none found
@@ -206,28 +206,28 @@ Figma files: library `UawfbpdpVhsGuLY9yUlVsg` · app `0SoNyF1LIJdCmYOVA58T2N` ·
 - **Library (Figma):** 08 · Navigation (crest, nav bars); 08 · Recipe / Crest menu
 - **App file (Figma):** A10 all rows; A2 Pending (join steps 1–6); Refusals
 - **Data:** members; login_tokens
-- **Routes:** `/discover`, `/find`, `/join`, `/login`, `/auth/<tok>`, `/auth/google`, `/auth/google/callback`, `/chat/rejoin`, `/api/public/feed`, `/widget`, `/register`, `/manage/widget`, `/e/<ref>`, `/public-image/<kind>/<int:rid>`, `/setup/week`, `/setup/dismiss`
+- **Routes:** `/discover`, `/find`, `/competitions/<int:cid>/setup/<step>`, `/competitions/<int:cid>/setup/swimming`, `/competitions/<int:cid>/join`, `/join`, `/login`, `/auth/<tok>`, `/auth/google`, `/auth/google/callback`, `/chat/rejoin`, `/api/public/feed`, `/widget`, `/register`, `/manage/widget`, `/e/<ref>`, `/public-image/<kind>/<int:rid>`, `/setup/week`, `/setup/dismiss`
 - **Templates:** `T["auth_notices"]`, `T["join"]`, `T["login"]`
-- **Sheets:** `#icSetup`
+- **Sheets:** none found
 - **Components:** `auth_head`
-- **Functions:** `app:migrate_social_joins`, `app:migrate_login_tokens`, `app:login_required`, `app:auth_destination`, `app:discover`, `app:find_team`, `app:_join_card`, `app:join`, `app:login`, `app:auth`, `app:google_authorize_redirect`, `app:auth_google`, `app:auth_google_callback`, `app:_joined_people`, `app:join_practice_chat`, `app:_rejoin_form`, `app:_joined_count`, `app:chat_rejoin`, `app:drive_line_public`, `app:lineup_public`, `app:_widget_payload`, `app:public_feed_api`, `app:widget_frame`, `app:_widget_can_be_framed`, `app:_register_practice`, `app:_register_facts`, `app:register_for_event`, `app:_widget_autosave`, `app:manage_widget`, `app:public_event_page`
+- **Functions:** `app:migrate_social_joins`, `app:migrate_login_tokens`, `app:login_required`, `app:auth_destination`, `app:discover`, `app:find_team`, `app:competition_setup`, `app:_cmp_join`, `app:competition_join`, `app:_join_card`, `app:join`, `app:login`, `app:auth`, `app:google_authorize_redirect`, `app:auth_google`, `app:auth_google_callback`, `app:_joined_people`, `app:join_practice_chat`, `app:_rejoin_form`, `app:_joined_count`, `app:chat_rejoin`, `app:drive_line_public`, `app:lineup_public`, `app:_widget_payload`, `app:public_feed_api`, `app:widget_frame`, `app:_widget_can_be_framed`, `app:_register_practice`, `app:_register_facts`, `app:register_for_event`
 - **Emails:** none found
 - **Watch:** Adults only (18+); gender never shown.
 
 ## Competitions (tournaments and leagues)
 
-- **Decisions:** none yet
+- **Decisions:** D-013, Q-020, Q-021, Q-022, Q-023, Q-024, Q-025
 - **Skills:** none
-- **Library (Figma):** 08 · Nav bar (Competition); 06 · Event row (Game)
+- **Library (Figma):** 08 · Nav bar (Competition); 08 · Crest (Competition); 06 · Event row (Game); Top bar (Large · Compact · Task); Metric; Chip; Input; Option row; Callout; Empty state
 - **App file (Figma):** A11 Organizer, Org host, Participant, Signed out; A10 Guest (Discover · competitions)
-- **Data:** (module branch bc-eb28df79; not in main)
-- **Routes:** none found
+- **Data:** competitions; competition_sports; competition_divisions; competition_windows; competition_addons; competition_teams; competition_players; competition_games; charges (reason competition)
+- **Routes:** `/competitions`, `/competitions/new`, `/competitions/<int:cid>/setup/<step>`, `/competitions/<int:cid>/setup/swimming`, `/competitions/<int:cid>`, `/competitions/<int:cid>/join`, `/competitions/<int:cid>/teams`, `/competitions/<int:cid>/schedule`, `/competitions/<int:cid>/standings`, `/competitions/<int:cid>/fit`, `/competitions/<int:cid>/games/<int:gid>`, `/competitions/<int:cid>/registration`
 - **Templates:** none found
 - **Sheets:** none found
 - **Components:** none found
-- **Functions:** none found
+- **Functions:** `app:_competition_nav`, `app:competitions_home`, `app:competition_new`, `app:competition_setup`, `app:competition_swimming`, `app:competition_page`, `app:competition_join`, `app:competition_teams`, `app:competition_schedule`, `app:competition_standings`, `app:competition_fit`, `app:competition_game`, `app:competition_registration`, `competitions:standings`
 - **Emails:** none found
-- **Watch:** Registrations write to the same charges ledger.
+- **Watch:** Registrations write to the charges ledger (reason competition). Games of your teams show on Me › Calendar. The workspace is organizer-only; players get Organizers only.
 
 ## Automatic and club emails
 

@@ -16,7 +16,7 @@ STEP_NEXT = {"basics": "Next: sports", "sports": "Next: format", "format": "Next
 
 # Step 2 chips. Team sports get divisions; swimming gets events · genders · relays (D-031).
 SPORTS = (("water-polo", "Water polo"), ("swimming", "Swimming"), ("open-water", "Open water"), ("other", "Other sport"))
-TEAM_SPORTS = ("water-polo", "other")
+TEAM_SPORTS = ("water-polo", "open-water", "other")  # sports set up with divisions (swimming uses events)
 GOVERNING = {"water-polo": "USA Water Polo", "swimming": "US Masters Swimming", "open-water": "US Masters Swimming"}
 
 SWIM_EVENTS = ("50 free", "100 free", "200 free", "400 free", "800 free", "1500 free", "50 back", "100 back", "200 back",
