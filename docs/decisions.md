@@ -163,6 +163,9 @@ Eli picked coaches and admins (was Q-007): "coaches should be able to see if the
 ### D-044 · Prorating: charge the full price (Dec 7, 2026)
 Eli picked A (was Q-004). A membership or club fee that starts mid-period is charged in full.
 
+### D-047 · Chat composer: two states and dictation (Dec 7, 2026)
+Eli, from ChatGPT screenshots: the placeholder ("Message the team") sits left by the +, and "I do want to support voice if possible". He picked Dictation and the screenshot layout. Empty: + · placeholder · mic in one row. With something to send: the text runs full width on top; below it + on the left, mic and lime Send on the right. Radius stays 24 (D-046). The mic (library Icon/Mic 375:2) shows only where the browser offers speech recognition; tapping it fills the field with what you say and tapping again stops. While listening it takes a lime ring (the closest selected pattern; confirm in Figma). No voice messages and no AI. The library Chat composer (19:210) needs Empty and Typing variants to match.
+
 ### D-046 · Chat composer: + and Send inside the field (Dec 7, 2026)
 Eli: "the upload button and send button should go inside the message the team. With the plus on the left". The composer is one field (surface/raised, border/control, radius 24) holding + on the left (ghost 40, opens Add to chat), the text, and Send on the right (Primary 40, arrow) only once there's something to send. The field's corner radius stays 24 as it grows to more lines; chat bubbles keep radius lg at every height (announcements too). Overrides the library Chat composer (19:210), which puts + outside the field; the library needs the same change.
 

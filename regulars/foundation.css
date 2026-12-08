@@ -2405,7 +2405,17 @@ html body .composer #sendBtn{background:var(--action-primary);color:var(--text-o
 html body .composer #sendBtn[hidden]{display:none}
 html body .composer #attach,html body .composer #sendBtn{display:flex;align-items:center;justify-content:center;font-size:0;line-height:0}
 html body .composer #attach::before,html body .composer #attach::after,html body .composer #sendBtn::before,html body .composer #sendBtn::after{content:none}
-html body .composer #attach svg,html body .composer #sendBtn svg{display:block;width:var(--size-icon-md);height:var(--size-icon-md);margin:0;transform:none}
+html body .composer #attach svg,html body .composer #sendBtn svg,html body .composer #micBtn svg{display:block;width:var(--size-icon-md);height:var(--size-icon-md);margin:0;transform:none}
+/* Composer layout (D-047): empty = plus, field, mic in one row; typing = text on top, plus left and mic + send right below */
+html body .composer form{flex-wrap:wrap}
+html body .composer textarea{flex:1 1 0;min-width:0}
+html body .composer #micBtn{display:flex;flex:none;align-items:center;justify-content:center;width:40px;height:40px;min-height:0;margin:1px 0;padding:0;border:0;border-radius:var(--radius-full);background:transparent;color:var(--icon-primary);box-shadow:none;font-size:0;line-height:0}
+html body .composer #micBtn::before,html body .composer #micBtn::after{content:none}
+html body .composer #micBtn[hidden]{display:none}
+html body .composer #micBtn[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--action-primary);color:var(--action-primary)}
+html body .composer form.typing{row-gap:0}
+html body .composer form.typing textarea{order:-1;flex-basis:100%;padding:9px 13px 5px}
+html body .composer form.typing #attach{margin-right:auto}
 /* Bubbles keep one corner radius at every height (announcements too) */
 html body #chat .m.ann .txt,html body #chat .m.mine.ann .txt{border-radius:var(--radius-lg)}
 html body #chat .seenline{align-self:flex-end}

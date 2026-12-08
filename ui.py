@@ -2762,6 +2762,7 @@ _NAV3_GLYPHS = {
     "trash": ("M 3.5 5.5 L 16.5 5.5 M 8 5.5 L 8 3.5 L 12 3.5 L 12 5.5 M 5.5 5.5 L 6.25 16.5 L 13.75 16.5 L 14.5 5.5 M 8.5 8.5 L 8.5 13.5 M 11.5 8.5 L 11.5 13.5",),  # library Icon/Trash
     "hand": ("M 10.92 5.5 C 10.92 4.7 10.22 4 9.42 4 C 8.62 4 7.92 4.7 7.92 5.5 L 7.92 10.5 L 7.92 13.5 L 5.62 11.5 C 5.02 10.9 4.13 10.9 3.52 11.5 C 2.92 12.1 2.92 13 3.52 13.6 L 6.23 16.3 C 7.33 17.4 8.52 18 10.42 18 L 10.92 18 C 14.22 18 16.93 15.6 16.93 12 L 16.93 4.5 C 16.93 3.7 16.23 3 15.43 3 C 14.63 3 13.93 3.7 13.93 4.5 M 10.92 5.5 L 10.92 10 M 10.92 5.5 L 10.92 3.5 C 10.92 2.7 11.63 2 12.43 2 C 13.23 2 13.93 2.7 13.93 3.5 L 13.93 10",),  # library Icon/Hand: Interested
     "arrow_right": ("M4 10H16M16 10L11 5M16 10L11 15",),  # library Icon/Arrow Right
+    "mic": ("M10 2.5C11.66 2.5 13 3.84 13 5.5V9.5C13 11.16 11.66 12.5 10 12.5C8.34 12.5 7 11.16 7 9.5V5.5C7 3.84 8.34 2.5 10 2.5ZM4.5 9.5C4.5 12.54 6.96 15 10 15C13.04 15 15.5 12.54 15.5 9.5M10 15V17.5",),  # library Icon/Mic 375:2
     "info": ("M10 9V13.5M10 6.5V6.6M10 2.5C14.1423 2.5 17.5 5.8577 17.5 10C17.5 14.1423 14.1423 17.5 10 17.5C5.8577 17.5 2.5 14.1423 2.5 10C2.5 5.8577 5.8577 2.5 10 2.5Z",),  # library Icon/Info
     "bell": ("M6 13.5V9C6 6.79 7.79 5 10 5C12.21 5 14 6.79 14 9V13.5L15.5 15H4.5L6 13.5Z", "M10 5V3M8.5 15.5C8.5 16.33 9.17 17 10 17C10.83 17 11.5 16.33 11.5 15.5"),  # library Icon/Bell
     "arrow_up_right": ("M6 14L14 6M14 6H7.5M14 6V12.5",),  # library Icon/Arrow Up Right: open / go deeper
@@ -6622,6 +6623,7 @@ T["chat"] = """<template id=chatSeed>{{ chat_seed|tojson }}</template>{% if poll
 <form id=f data-nonav><input class=fileclip type=file id=file accept="image/*,image/heic,image/heif,image/heic-sequence,image/heif-sequence,.heic,.heif,.gif,.png,.jpg,.jpeg,.webp" multiple>
 <button type=button class="iconbtn send" id=attach aria-label="Add to chat">{{ rg_icon('plus') }}</button>
 <textarea id=body rows=1 maxlength=2000 placeholder="{{ chat_placeholder or 'Message' }}" aria-label="Message" {% if chat_locked %}disabled{% endif %}></textarea>
+<button type=button class="iconbtn" id=micBtn aria-label="Dictate" aria-pressed=false hidden>{{ rg_icon('mic') }}</button>
 <button type=button class="iconbtn sendbtn" id=sendBtn aria-label="Send" hidden>{{ rg_icon('arrow_right') }}</button>
 </form></div>
 <dialog id=attachSheet class="botsheet attachsheet"><div class=sheet>
@@ -7048,7 +7050,7 @@ function filesNow(){return [].slice.call(file.files||[])}
 function composeReady(){return !ta.disabled && (!!ta.value.trim() || filesNow().length || !!pollDraft);}
 // Chat composer (library 19:210): Empty = "+" (Secondary) opens Add to chat; Typing = Send (Primary, Arrow Right).
 // Composer (Eli, Dec 7): + on the left inside the field opens Add to chat; Send (Primary, arrow) appears on the right once there's something to send.
-function paintCompose(){var act=document.getElementById('attach'),snd=document.getElementById('sendBtn');if(!act)return;if(ta.disabled){act.disabled=true;if(snd)snd.hidden=true;return}act.disabled=false;if(snd)snd.hidden=!composeReady()}
+function paintCompose(){var act=document.getElementById('attach'),snd=document.getElementById('sendBtn'),fm=document.getElementById('f');if(!act)return;if(ta.disabled){act.disabled=true;if(snd)snd.hidden=true;if(fm)fm.classList.remove('typing');return}act.disabled=false;var on=composeReady();if(snd)snd.hidden=!on;if(fm)fm.classList.toggle('typing',on)}
 function paintThumbs(){
  var files=filesNow();
  prev.hidden=!files.length;
@@ -7076,6 +7078,13 @@ function openAttach(){var sheet=document.getElementById('attachSheet');attachErr
 function shutAttach(){var sheet=document.getElementById('attachSheet');if(window.grunionsCloseSheet)grunionsCloseSheet(sheet);else sheet.close()}
 document.getElementById('attach').onclick=function(){openAttach();};
 document.getElementById('sendBtn').onclick=function(){document.getElementById('f').requestSubmit();};
+(function(){var mic=document.getElementById('micBtn'),SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!mic||!SR||ta.disabled)return;mic.hidden=false;var rec=null,base='';
+function stop(){if(rec){try{rec.stop()}catch(_){}}}
+function done(){rec=null;mic.setAttribute('aria-pressed','false');mic.setAttribute('aria-label','Dictate')}
+mic.onclick=function(){if(rec){stop();return}rec=new SR();rec.lang=document.documentElement.lang||'en-US';rec.continuous=true;rec.interimResults=true;base=ta.value&&!/\s$/.test(ta.value)?ta.value+' ':ta.value;
+rec.onresult=function(e){var t='';for(var i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;ta.value=(base+t).slice(0,2000);grow()};rec.onend=done;rec.onerror=done;
+try{rec.start();mic.setAttribute('aria-pressed','true');mic.setAttribute('aria-label','Stop dictating')}catch(_){done()}};
+document.getElementById('f').addEventListener('submit',stop)})();
 document.getElementById('attachCancel').onclick=shutAttach;
 document.getElementById('attachWideX').onclick=shutAttach;
 document.getElementById('takePhoto').onclick=function(){file.setAttribute('capture','environment');file.click()};
