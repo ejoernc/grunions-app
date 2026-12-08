@@ -1529,7 +1529,7 @@ dialog.botsheet.profmenu .grab,dialog#chatActions .grab,dialog.msgactions .grab{
 .actgroup .actrow:last-child{border-bottom:0}
 .actgroup .actrow svg{width:20px;height:20px;flex:none;display:block}
 .actgroup .actrow.danger,.actgroup .actrow.danger svg{color:var(--bad)}
-#actConfirm{margin:0 0 10px;font-weight:600}
+
 .lightbox{position:fixed;inset:0;background:var(--color-lightbox);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:20;padding:16px}.lightbox img{max-width:96vw;max-height:80vh;border-radius:8px}.lightbox .savephoto{flex:none}
 .gobtn{background:none;height:auto;padding:4px 0;color:var(--t2);font-weight:500;font-size:14px}.gobtn::after{content:" ›";color:var(--t3)}
 .ci-name,a.ci-name{flex:1;min-width:0;height:auto;padding:0;background:none;display:flex;align-items:center;gap:12px;text-align:left;font-weight:400;color:inherit;text-decoration:none}
@@ -6655,7 +6655,6 @@ T["chat"] = """<template id=chatSeed>{{ chat_seed|tojson }}</template>{% if poll
 <div class=rg-shhandle aria-hidden=true></div>
 <div class=rg-reacts id=actEmoji>{% for e in QUICK_REACTIONS %}<button type=button data-e="{{e}}" aria-label="React {{e}}">{{e}}</button>{% endfor %}<button type=button class=rg-reactmore data-more=1 aria-label="More emoji">{{ rg_icon('plus') }}</button></div>
 <div class=emopick id=emojiMore hidden></div>
-<p id=actConfirm hidden>Delete this message?</p>
 {{ rg_menu_item('Reply', 'reply', '', 'id=actReply') }}
 <div id=actSaveGroup hidden><button type=button class=rg-mitem id=actSave><svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v10M8 10l4 4 4-4M5 20h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class=rg-mlabel>Save photo</span></button></div>
 <div id=actCopyGroup>{{ rg_menu_item('Copy text', 'copy', '', 'id=actCopy') }}</div>
@@ -6663,9 +6662,10 @@ T["chat"] = """<template id=chatSeed>{{ chat_seed|tojson }}</template>{% if poll
 {{ rg_menu_item('Seen by', 'people', '', 'id=actSeen hidden') }}
 <span class=rg-mdivider role=separator id=actDivider></span>
 {{ rg_menu_item('Report', 'flag', '', 'id=actReport', true) }}
-<button type=button class="rg-mitem destructive" id=actDelete>{{ rg_icon('trash') }}<span class=rg-mlabel id=actDeleteLabel>Delete</span></button>
+<button type=button class="rg-mitem destructive" id=actDelete>{{ rg_icon('trash') }}<span class=rg-mlabel>Delete</span></button>
 <div id=actOwn hidden></div>
 </div></dialog>
+{% set delbody %}<p>This removes it for everyone in the chat. It can’t be undone.</p>{% endset %}{{ rg_confirm('delConfirm', 'Delete this message?', delbody, 'Delete', '', '', 'Cancel') }}
 <dialog id=whoSheet class=botsheet><div class=sheet>
 <div class=grab aria-hidden=true></div>
 <h2 id=whoTitle style="margin:0 0 8px;font-size:20px"></h2>
@@ -6923,13 +6923,13 @@ function paintSeen(list){
 function openSeen(info){
  document.getElementById('seenPeople').innerHTML=(info.seen||[]).map(personRow).join('')||'<p class="ty-muted ty-sm sm">No one has seen this yet.</p>';
  grunionsOpenSheet(document.getElementById('seenSheet'))}
-const sheet=document.getElementById('actSheet'),actEdit=document.getElementById('actEdit'),actDelete=document.getElementById('actDelete'),actConfirm=document.getElementById('actConfirm'),actOwn=document.getElementById('actOwn'),actCopyGroup=document.getElementById('actCopyGroup'),emojiMore=document.getElementById('emojiMore'),quoteBar=document.getElementById('quoteBar'),editBar=document.getElementById('editBar');
+const sheet=document.getElementById('actSheet'),actEdit=document.getElementById('actEdit'),actDelete=document.getElementById('actDelete'),actOwn=document.getElementById('actOwn'),actCopyGroup=document.getElementById('actCopyGroup'),emojiMore=document.getElementById('emojiMore'),quoteBar=document.getElementById('quoteBar'),editBar=document.getElementById('editBar');
 const MORE=["😀","😁","😊","😉","😍","😘","😎","🤔","😭","😡","🤯","🤗","🫡","🤝","👏","🙌","💪","✌️","👋","✅","⭐","💧","🏊","🤽","🏆","📣","📸","🧡","💛","💚","💙","💜","🖤","🤍","💔","🤣","😅","😴","🎉"];
 emojiMore.innerHTML=MORE.map(e=>`<button type=button data-e="${e}">${e}</button>`).join('');
-let actId=null,confirming=false,replyTo=null,editId=null;
+let actId=null,delId=null,replyTo=null,editId=null;
 function buzz(){try{if(navigator.vibrate)navigator.vibrate(12)}catch(err){}}
-function closeSheet(){actId=null;confirming=false;actConfirm.hidden=true;document.getElementById('actDeleteLabel').textContent='Delete';emojiMore.hidden=true;grunionsCloseSheet(sheet)}
-function openSheet(id){const m=msgs[id];if(!m||m.deleted)return;actId=id;confirming=false;actConfirm.hidden=true;document.getElementById('actDeleteLabel').textContent='Delete';emojiMore.hidden=true;
+function closeSheet(){actId=null;emojiMore.hidden=true;grunionsCloseSheet(sheet)}
+function openSheet(id){const m=msgs[id];if(!m||m.deleted)return;actId=id;emojiMore.hidden=true;
  actEdit.hidden=!(m.mine&&!m.deleted);actDelete.hidden=!m.can_delete;actCopyGroup.hidden=!m.body;
  document.getElementById('actReport').hidden=!!m.mine;document.getElementById('actSeen').hidden=!(m.mine&&m.seen&&m.seen.label);
  document.getElementById('actDivider').hidden=document.getElementById('actReport').hidden&&actDelete.hidden;
@@ -6996,10 +6996,10 @@ document.getElementById('actSeen').onclick=()=>{const m=msgs[actId];closeSheet()
 document.getElementById('actReport').onclick=()=>{closeSheet();var form=document.getElementById('requestForm');if(form){if(form.subject)form.subject.value='Report a message';if(window.grunionsPaintRequest)grunionsPaintRequest();if(window.grunionsOpenSheet)grunionsOpenSheet(document.getElementById('requestSheet'));return}location.href='/chat?c=requests'};
 document.getElementById('actSave').onclick=async()=>{const m=msgs[actId];if(!m||!m.image)return;var url=m.image.full;closeSheet();await savePhoto(url)};
 actEdit.onclick=(e)=>{e.preventDefault();e.stopPropagation();const id=actId;closeSheet();setTimeout(()=>startEdit(id),0)};
-actDelete.onclick=async()=>{if(!confirming){confirming=true;actConfirm.hidden=false;document.getElementById('actDeleteLabel').textContent='Delete message';return}
- const id=actId;pollGen++;const r=await fetch('/api/messages/'+id,{method:'DELETE',headers:{'X-CSRF':CSRF}}),j=await r.json().catch(()=>({}));closeSheet();if(r.ok&&j.message)upsert(j.message,true)};
+actDelete.onclick=()=>{delId=actId;closeSheet();const d=document.getElementById('delConfirm');if(window.grunionsOpenSheet)grunionsOpenSheet(d);else d.showModal()};
+document.querySelector('#delConfirm form').addEventListener('submit',async e=>{e.preventDefault();const d=document.getElementById('delConfirm'),id=delId;delId=null;if(window.grunionsCloseSheet)grunionsCloseSheet(d);else d.close();if(!id)return;pollGen++;const r=await fetch('/api/messages/'+id,{method:'DELETE',headers:{'X-CSRF':CSRF}}),j=await r.json().catch(()=>({}));if(r.ok&&j.message)upsert(j.message,true)});
 sheet.addEventListener('click',e=>{if(e.target===sheet)closeSheet()});
-sheet.addEventListener('close',()=>{confirming=false;actConfirm.hidden=true;document.getElementById('actDeleteLabel').textContent='Delete';emojiMore.hidden=true});
+sheet.addEventListener('close',()=>{emojiMore.hidden=true});
 document.getElementById('actEmoji').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.more){emojiMore.hidden=!emojiMore.hidden;return}if(actId&&b.dataset.e)reactWith(actId,b.dataset.e)});
 emojiMore.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.e&&actId)reactWith(actId,b.dataset.e)});
 box.addEventListener('pointerdown',e=>{if(e.button)return;

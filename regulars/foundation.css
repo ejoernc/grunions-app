@@ -2427,7 +2427,6 @@ html body dialog.rg-menu .rg-reacts .rg-reactmore{width:44px;height:44px;backgro
 html body dialog.rg-menu .rg-reacts .rg-reactmore svg{display:block;width:var(--size-icon-md);height:var(--size-icon-md)}
 html body dialog.rg-menu #actSave svg{flex:none;width:var(--size-icon-md);height:var(--size-icon-md)}
 html body dialog.rg-menu .rg-mitem[hidden],html body dialog.rg-menu .rg-mdivider[hidden]{display:none}
-html body dialog.rg-menu #actConfirm{margin:0;padding:8px 12px;color:var(--text-secondary);font:var(--style-small)}
 
 /* ===== Competitions (Figma App A11) and library Top bar Large / Task, Chip as a form control, Input select ===== */
 /* Top bar · Type=Large (library 30:982): titles bottom-aligned with the optional +; padding 12/16/8, gap 12; scrolls away */

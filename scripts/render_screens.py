@@ -175,7 +175,7 @@ async def _api(route):
     from urllib.parse import urlsplit
     u = urlsplit(route.request.url)
     r = CLIENT.open(u.path + (("?" + u.query) if u.query else ""), method=route.request.method,
-                    data=route.request.post_data_buffer, headers={"Content-Type": route.request.headers.get("content-type", "")})
+                    data=route.request.post_data_buffer, headers={"Content-Type": route.request.headers.get("content-type", ""), "X-CSRF": route.request.headers.get("x-csrf", "")})
     await route.fulfill(status=r.status_code, body=r.get_data(), headers={"Content-Type": r.headers.get("Content-Type", "text/plain")})
 
 
