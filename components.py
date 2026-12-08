@@ -428,22 +428,40 @@ def person_sheet(role, name, initials_, photo="", lines=(), actions="", metrics=
     return Markup('%s<div class="rg-shbody rg-person-sheet">%s%s%s%s</div>' % (head, who, acts, mets, grp))
 
 
-def menu_item(label, icon_name, href="", attrs="", destructive=False):
+def menu_item(label, icon_name, href="", attrs="", destructive=False, label_id=""):
     """Menu item (library 108:1050): 20 icon + verb label (Body), 44 tall. href = a link; otherwise a button with attrs
     (data-open-dialog=…, data-copy=…). Destructive (Cancel, Delete) uses the not-cleared text color and goes last."""
-    inner = '%s<span class=rg-mlabel>%s</span>' % (icon(icon_name), _e(label))
+    inner = '%s<span class=rg-mlabel%s>%s</span>' % (icon(icon_name), (' id=%s' % _e(label_id)) if label_id else "", _e(label))
     cls = "rg-mitem destructive" if destructive else "rg-mitem"
     if href:
         return Markup('<a class="%s" href="%s" %s>%s</a>' % (cls, _e(href), attrs, inner))
-    return Markup('<button type=button class="%s" %s>%s</button>' % (cls, attrs, inner))
+    kind = "" if "type=submit" in attrs else "type=button "
+    return Markup('<button %sclass="%s" %s>%s</button>' % (kind, cls, attrs, inner))
 
 
-def menu(dialog_id, items, destructive=""):
+def menu(dialog_id, items, destructive="", main_id="", divider_id="", views=""):
     """Menu · Sheet (library 108:1141): the ⋯ menu on phones. Grabber, full-width items, no title; the destructive
-    item goes last after a divider. items and destructive are menu_item() HTML. Max 7 items."""
-    tail = ('<span class=rg-mdivider role=separator></span>%s' % destructive) if destructive else ""
-    return Markup('<dialog class="botsheet modal rg-shell rg-menu" id="%s"><div class=sheet tabindex=-1 autofocus role=menu>'
-                  '<div class=rg-shhandle aria-hidden=true></div>%s%s</div></dialog>' % (_e(dialog_id), "".join(str(i) for i in items), tail))
+    item goes last after a divider. items and destructive are menu_item() HTML. Max 7 items.
+    main_id wraps the menu so pushed views (views, from sheet_view) can replace it inside the same sheet."""
+    tail = ('<span class=rg-mdivider role=separator%s></span>%s' % ((' id=%s' % _e(divider_id)) if divider_id else "", destructive)) if destructive else ""
+    body = '<div class=rg-shhandle aria-hidden=true></div>%s%s' % ("".join(str(i) for i in items), tail)
+    if main_id:
+        return Markup('<dialog class="botsheet modal rg-shell rg-menu" id="%s"><div class=sheet tabindex=-1><div id=%s role=menu>%s</div>%s</div></dialog>'
+                      % (_e(dialog_id), _e(main_id), body, views))
+    return Markup('<dialog class="botsheet modal rg-shell rg-menu" id="%s"><div class=sheet tabindex=-1 autofocus role=menu>%s</div></dialog>' % (_e(dialog_id), body))
+
+
+def sheet_view(view_id, title, body, footer="", back_id="", form_action="", hidden="", title_id=""):
+    """A view pushed into an open Sheet (push, don't stack): _Handle · _Header (Back · title · Close) · Body · _Footer.
+    Hidden until shown; with form_action the view is the form. body, footer and hidden are safe HTML."""
+    head = ('<div class=rg-shhandle aria-hidden=true></div><div class=rg-shhead>'
+            '<button type=button class=rg-shback%s aria-label="Back">%s</button><div class=rg-shtitles><h2%s>%s</h2></div>'
+            '<button type=button class=rg-shclose aria-label="Close" onclick="%s">%s</button></div>') % (
+        (' id=%s' % _e(back_id)) if back_id else "", icon("chevron_left"), (' id=%s' % _e(title_id)) if title_id else "", _e(title), _CLOSE_SHEET, icon("close"))
+    inner = '%s<div class=rg-shbody>%s</div>%s' % (head, body, ('<div class=rg-shfoot>%s</div>' % footer) if footer else "")
+    if form_action:
+        return Markup('<form method=post action="%s" id=%s class=rg-view hidden>%s%s</form>' % (_e(form_action), _e(view_id), hidden, inner))
+    return Markup('<div id=%s class=rg-view hidden>%s</div>' % (_e(view_id), inner))
 
 
 def sheet_footer(primary, value="", name="action", cancel="Cancel", tone="primary"):
@@ -1081,7 +1099,7 @@ def drive_card(minutes, note="", leave="", kicker="ESTIMATED DRIVE TO PRACTICE",
 
 def jinja_globals():
     return dict(rg_icon=icon, rg_chip=chip, rg_head=head, rg_section=section, rg_seg=seg, rg_seg_choice=seg_choice, rg_map_unavailable=map_unavailable, rg_month=month_divider, rg_callout_card=callout_card, rg_usawp_card=usawp_card, rg_ride_row=ride_row, rg_ride_pick=ride_pick, rg_week_grid=week_grid, rg_filters=filters, rg_filter_chip=filter_chip, rg_day=day, rg_label=label,
-                rg_event=event_line, rg_event_line=event_line, rg_event_row=event_row, rg_date_tile=date_tile, rg_event_tile=event_tile, rg_attendance=attendance, rg_sport_dot=sport_dot, rg_announcement=announcement, rg_sheet=sheet, rg_sheet_footer=sheet_footer, rg_menu=menu, rg_menu_item=menu_item, rg_person_sheet=person_sheet, rg_text_field=text_field, rg_confirm=confirm, rg_text_area=text_area, rg_avatar=avatar, rg_rsvp_bar=rsvp_bar, rg_rsvp_bar_lineup=rsvp_bar_lineup, rg_event_card=event_card, rg_row=row, rg_callout=callout, rg_metric=metric, rg_metric_row=metric_row,
+                rg_event=event_line, rg_event_line=event_line, rg_event_row=event_row, rg_date_tile=date_tile, rg_event_tile=event_tile, rg_attendance=attendance, rg_sport_dot=sport_dot, rg_announcement=announcement, rg_sheet=sheet, rg_sheet_footer=sheet_footer, rg_menu=menu, rg_sheet_view=sheet_view, rg_menu_item=menu_item, rg_person_sheet=person_sheet, rg_text_field=text_field, rg_confirm=confirm, rg_text_area=text_area, rg_avatar=avatar, rg_rsvp_bar=rsvp_bar, rg_rsvp_bar_lineup=rsvp_bar_lineup, rg_event_card=event_card, rg_row=row, rg_callout=callout, rg_metric=metric, rg_metric_row=metric_row,
                 rg_info=info, rg_empty=empty, rg_manage_tile=manage_tile, rg_social_card=social_card, rg_practice_actions=practice_actions, rg_search=search_field, rg_stat=stat_card, rg_chart_switch=chart_switch, rg_top_bar=top_bar, rg_chip_picks=chip_picks, rg_select_field=select_field, rg_qr_card=qr_card, rg_sheet_head=sheet_head, rg_page_title=page_title, rg_button=button, rg_settings_row=settings_row, rg_hub=hub_tile, rg_stack_tile=stack_tile, rg_counts=count_chips, rg_checklist=checklist, rg_checkin_hero=checkin_hero, rg_checkin_row=checkin_row, rg_plus=plus_button, rg_event_hero=event_hero, rg_back=back_button, rg_toggle=toggle, rg_choice=choice, rg_section_count=section_count, rg_status_toggle=status_toggle, rg_choice_chips=choice_chips, rg_code=code_block, rg_steps=steps, rg_block_row=block_row, rg_auth_head=auth_head, rg_crest=crest, rg_brand=brand_mark, rg_notice=notice, rg_divider=divider, rg_dob=dob_field, rg_membership_sex=membership_sex, rg_info_block=info_block, rg_person=person_row, rg_group_card=group_card, rg_detail_group=detail_group, rg_doc_card=doc_card, rg_notif=notif_preview, rg_person_status=person_status, rg_status_list=status_list, rg_pass=pass_card, rg_kv=kv_rows, rg_progress=progress_card, rg_drive=drive_card, rg_color_dots=color_dots, rg_poll=poll_card, rg_poll_kicker=poll_kicker, rg_poll_bar=poll_bar, event_tone=event_tone, row_color=row_color, EVENT_COLORS=EVENT_COLORS)
 
 

@@ -281,7 +281,7 @@ def test_coaches_thread_mutes_from_the_name_not_a_week_chip():
     everyone = listing.split('data-ch="team"', 1)[1].split("</a>", 1)[0]
     assert "Muted" in everyone and "rg-count" not in everyone and 'data-title="everyone"' in everyone
     # Chat actions (A5 · 18): Menu items; the destructive ones come last after the divider.
-    acts = listing.split("id=chatActions", 1)[1].split("</dialog>", 1)[0]
+    acts = listing.split('id="chatActions"', 1)[1].split("</dialog>", 1)[0]
     assert "Left list" not in listing and 'class="rg-mitem destructive" id=actLeave' in acts and 'id=actDivider' in acts
 
 

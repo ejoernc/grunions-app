@@ -5136,48 +5136,39 @@ def _actions_bundle():
     block = ico("M6 6l12 12M18 6 6 18")
     def item(tag, ident, label, icon_name, attrs="", destructive=False, sub_id=""):
         """Menu item (library 108:1050) inside the chat actions sheet; forms post with the chat in their hidden c."""
-        cls = "rg-mitem destructive" if destructive else "rg-mitem"
-        lab = '<span class=rg-mlabel%s>%s</span>' % ((' id=%s' % sub_id) if sub_id else "", label)
-        return '<%s class="%s" id=%s %s>%s%s</%s>' % (tag, cls, ident, attrs, str(components.icon(icon_name)), lab, tag)
+        href = ""
+        if tag == "a":
+            href = attrs.split('href="', 1)[1].split('"', 1)[0]
+            attrs = attrs.replace('href="%s"' % href, "").strip()
+        return str(components.menu_item(label, icon_name, href, ("id=%s %s" % (ident, attrs)).strip(), destructive, sub_id))
     def posted(action, button):
         return '<form method=post action=%s>%s<input type=hidden name=c>%s</form>' % (action, token, button)
     # Chat actions (A5 · 18, 34): Menu · Sheet — grabber, items, divider, the destructive item last. Items show by chat
     # kind (openActions). Mute pushes its choices into the same sheet (A5 · 19).
-    html = (
-        '<dialog id=chatActions class="botsheet modal rg-shell rg-menu"><div class=sheet tabindex=-1>'
-        '<div id=actMain role=menu aria-label="Chat actions"><div class=rg-shhandle aria-hidden=true></div>'
-        '<span hidden><b id=actTitle>Chat</b><small id=actSub></small><span id=actMark></span></span>'
-        + item("a", "actInfo", "Channel info", "info", 'href="/chat/info"')
-        + item("a", "actProfile", "View profile", "person", 'href="/" hidden')
-        + item("button", "actMuteOpen", "Mute", "bell_off", "type=button", sub_id="actMuteLabel")
-        + posted("/chat/pin", item("button", "actPin", "Pin to top", "pin_top", "name=pin value=on", sub_id="actPinLabel"))
-        + posted("/chat/read", item("button", "actRead", "Mark as read", "check", "name=read value=1"))
-        + item("a", "actPolls", "Polls", "poll", 'href="/chat/polls" hidden')
-        + item("a", "actChanEdit", "Edit channel", "edit", 'href="/chat/channels" hidden')
-        + posted("/chat/block", item("button", "actBlock", "Block", "close", "hidden", sub_id="actBlockLabel"))
-        + '<span class=rg-mdivider role=separator id=actDivider></span>'
-        + posted("/chat/leave", item("button", "actLeave", "Leave channel", "close", "", True))
-        + posted("/chat/hide", item("button", "actDeleteChat", "Delete chat", "trash", "hidden", True))
-        + item("button", "actChanDelete", "Delete channel", "trash", "type=button hidden", True)
-        + '</div>'
-        '<form method=post action=/chat/mute id=actMutes class=rg-view hidden>' + token + '<input type=hidden name=c>'
-        '<div class=rg-shhandle aria-hidden=true></div><div class=rg-shhead>'
-        '<button type=button class=rg-shback id=actMuteBack aria-label="Back">' + str(components.icon("chevron_left")) + '</button>'
-        '<div class=rg-shtitles><h2 id=actMuteTitle>Mute</h2></div>'
-        '<button type=button class=rg-shclose aria-label="Close" onclick="grunionsCloseSheet(this.closest(\'dialog\'))">' + str(components.icon("close")) + '</button></div>'
-        '<div class="rg-shbody rg-choices">'
-        + str(components.choice("mute", "1h", "1 hour"))
-        + str(components.choice("mute", "8h", "8 hours", checked=True))
-        + str(components.choice("mute", "tomorrow", "Until tomorrow", "8 AM"))
-        + str(components.choice("mute", "on", "Until I turn it back on"))
-        + '<span id=actUnmuteWrap hidden>' + str(components.choice("mute", "off", "Unmute")) + '</span>'
-        '</div><div class=rg-shfoot><div class=rg-shacts><button type=button class="rg-btn secondary" id=actMuteCancel>Back</button>'
-        '<button class="rg-btn primary">Mute</button></div></div></form>'
-        '<form method=post action=/chat/channel-delete id=actDeleteForm class="newcard actcard" hidden>' + token + '<input type=hidden name=c>'
-        '<p id=actDeleteCopy></p><label>Type the channel name<input name=confirm autocomplete=off></label>'
-        '<p class="ty-muted ty-sm" id=actDeleteHelp></p><button class="rg-btn primary full">Delete channel</button></form>'
-        '</div></dialog>'
-    )
+    mutes = (str(components.choice("mute", "1h", "1 hour")) + str(components.choice("mute", "8h", "8 hours", checked=True))
+             + str(components.choice("mute", "tomorrow", "Until tomorrow", "8 AM")) + str(components.choice("mute", "on", "Until I turn it back on"))
+             + '<span id=actUnmuteWrap hidden>' + str(components.choice("mute", "off", "Unmute")) + '</span>')
+    mute_foot = ('<div class=rg-shacts><button type=button class="rg-btn secondary" id=actMuteCancel>Back</button>'
+                 + str(components.button("Mute", "primary")) + '</div>')
+    views = (str(components.sheet_view("actMutes", "Mute", mutes, mute_foot, back_id="actMuteBack", form_action="/chat/mute",
+                                       hidden=token + '<input type=hidden name=c>', title_id="actMuteTitle"))
+             + '<form method=post action=/chat/channel-delete id=actDeleteForm class="newcard actcard" hidden>' + token + '<input type=hidden name=c>'
+             '<p id=actDeleteCopy></p><label>Type the channel name<input name=confirm autocomplete=off></label>'
+             '<p class="ty-muted ty-sm" id=actDeleteHelp></p><button class="rg-btn primary full">Delete channel</button></form>')
+    html = str(components.menu("chatActions", [
+        '<span hidden><b id=actTitle>Chat</b><small id=actSub></small><span id=actMark></span></span>',
+        item("a", "actInfo", "Channel info", "info", 'href="/chat/info"'),
+        item("a", "actProfile", "View profile", "person", 'href="/" hidden'),
+        item("button", "actMuteOpen", "Mute", "bell_off", "", sub_id="actMuteLabel"),
+        posted("/chat/pin", item("button", "actPin", "Pin to top", "pin_top", "name=pin value=on type=submit", sub_id="actPinLabel")),
+        posted("/chat/read", item("button", "actRead", "Mark as read", "check", "name=read value=1 type=submit")),
+        item("a", "actPolls", "Polls", "poll", 'href="/chat/polls" hidden'),
+        item("a", "actChanEdit", "Edit channel", "edit", 'href="/chat/channels" hidden'),
+        posted("/chat/block", item("button", "actBlock", "Block", "close", "hidden type=submit", sub_id="actBlockLabel"))],
+        destructive=(posted("/chat/leave", item("button", "actLeave", "Leave channel", "close", "type=submit", True))
+                     + posted("/chat/hide", item("button", "actDeleteChat", "Delete chat", "trash", "hidden type=submit", True))
+                     + item("button", "actChanDelete", "Delete channel", "trash", "hidden", True)),
+        main_id="actMain", divider_id="actDivider", views=views))
     script = (
         '<script>(function(){if(window.grunionsChatActions)return;window.grunionsChatActions=1;'
         'function openBox(el,anchor){if(!el)return;if(window.grunionsOpenSheet)grunionsOpenSheet(el);else el.showModal();'
