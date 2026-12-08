@@ -20,6 +20,21 @@ def when_label(iso):
     return "%s %d, %s" % (e.strftime("%b"), e.day, clock)
 
 
+def when_short(iso, now):
+    """'Fri' when it ends within the coming week, else 'Dec 11' (Poll card and Poll bar kickers: "ENDS FRI")."""
+    try:
+        e = dt.datetime.fromisoformat(iso)
+        n = now if isinstance(now, dt.datetime) else dt.datetime.fromisoformat(str(now))
+    except (TypeError, ValueError):
+        return ""
+    days = (e.date() - n.date()).days
+    if days == 0:
+        return "Today"
+    if 0 < days < 7:
+        return e.strftime("%a")
+    return "%s %d" % (e.strftime("%b"), e.day)
+
+
 def enabled(ch):
     """Where polls are available: #everyone, club channels, practice chats, the board chat and coaches chats.
     Not personal messages, personal groups, requests or ask threads."""
@@ -220,7 +235,8 @@ def summary(d, p, viewer_id, now, name_of, can_end=False):
         out_q.append({"id": q["id"], "text": q["text"], "multi": q["multi"], "options": opts})
     closed = is_closed(p, now)
     ends = ("Ends " + when_label(p["ends_at"])) if p["ends_at"] and not closed and when_label(p["ends_at"]) else ""
-    return {"id": p["id"], "title": p["title"], "anonymous": bool(p["anonymous"]), "closed": closed, "ends": ends,
+    ends_short = ("Ends " + when_short(p["ends_at"], now)) if ends and when_short(p["ends_at"], now) else ""
+    return {"id": p["id"], "title": p["title"], "anonymous": bool(p["anonymous"]), "closed": closed, "ends": ends, "ends_short": ends_short,
             "voters": voters, "voted": bool(mine), "questions": out_q, "can_end": bool(can_end and not closed), "can_edit": bool(can_end),
             "allow_add": bool(p["allow_add"]) if "allow_add" in p.keys() else False,
             "href": "/polls/%d" % p["id"]}

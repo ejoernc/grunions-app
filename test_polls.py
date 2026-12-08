@@ -290,3 +290,11 @@ def test_new_poll_page_matches_the_a5_frame():
     page = c.get("/polls/new?c=team").get_data(as_text=True)
     assert "<span>Title</span>" in page and ">One answer<" in page and ">Several<" in page and "Pick any" not in page
     assert "data-optx" in page and "Only counts show, not who voted" in page and "<h1" not in page.split("rg-pollnew", 1)[1].split("</form>", 1)[0]
+
+
+def test_poll_end_label_is_the_weekday_within_a_week():
+    import datetime as _dt, polls as _P
+    now = _dt.datetime(2026, 12, 7, 9, 0)  # a Monday
+    assert _P.when_short("2026-12-11T21:00", now) == "Fri"
+    assert _P.when_short("2026-12-07T21:00", now) == "Today"
+    assert _P.when_short("2026-12-20T21:00", now) == "Dec 20"

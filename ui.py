@@ -7140,11 +7140,11 @@ ta.addEventListener('paste',function(e){var list=[].slice.call((e.clipboardData&
 document.getElementById('quoteX').onclick=()=>{replyTo=null;quoteBar.hidden=true};
 document.getElementById('editX').onclick=()=>{editId=null;editBar.hidden=true;ta.value='';grow()};
 /* A previewed poll rides on the next message, like an attached photo. */
-var pollDraft=null;const PENCIL={{ rg_icon('edit', 'md')|string|tojson }};
+var pollDraft=null;const PENCIL={{ rg_icon('edit', 'md')|string|tojson }},XICON={{ rg_icon('close', 'md')|string|tojson }};
 function dropPollDraft(){pollDraft=null;var el=document.getElementById('pollAttach');if(el){el.hidden=true;el.innerHTML=''}try{paintCompose();syncComposer()}catch(_){}try{var u=new URL(location.href);u.searchParams.delete('poll');history.replaceState(history.state,'',u.pathname+u.search)}catch(_){}}
 (async function(){var id=new URLSearchParams(location.search).get('poll');var el=document.getElementById('pollAttach');if(!id||!el)return;
  try{var r=await fetch('/api/polls/'+encodeURIComponent(id)+'/draft?c='+encodeURIComponent(CH));if(!r.ok){dropPollDraft();return}var j=await r.json();
-  pollDraft=j.id;el.innerHTML='<div class=pollattachhead><span>Poll attached · add a message or just send</span><span class=pollattachact><a class=pollattachbtn href="/polls/new?c='+encodeURIComponent(CH)+'&from='+j.id+'" aria-label="Edit poll">'+PENCIL+'</a><button type=button class=pollattachbtn id=pollAttachX aria-label="Remove poll">✕</button></span></div>'+j.html;el.hidden=false;
+  pollDraft=j.id;el.innerHTML='<div class=pollattachhead><span>Poll attached · add a message or just send</span><span class=pollattachact><a class=pollattachbtn href="/polls/new?c='+encodeURIComponent(CH)+'&from='+j.id+'" aria-label="Edit poll">'+PENCIL+'</a><button type=button class=pollattachbtn id=pollAttachX aria-label="Remove poll">'+XICON+'</button></span></div>'+j.html;el.hidden=false;
   document.getElementById('pollAttachX').onclick=dropPollDraft;paintCompose();syncComposer()}catch(_){}})();
 let sending=false;
 document.getElementById('f').onsubmit=async e=>{e.preventDefault();if(sending)return;const f=file.files[0];const text=ta.value;

@@ -1092,7 +1092,7 @@ def poll_card(s, compact=False, vote=True):
     e = escape
     bits = ["%d voted" % s["voters"]]
     if s["closed"]: bits.append("Closed")
-    elif s["ends"]: bits.append(s["ends"])
+    elif s["ends"]: bits.append(s.get("ends_short") or s["ends"])
     if s["anonymous"]: bits.append("Anonymous")
     kicker = "POLL · " + " · ".join(b.upper() for b in bits)
     link = compact and vote  # in the chat and the polls list the whole card opens the poll; no button
@@ -1110,12 +1110,12 @@ def poll_card(s, compact=False, vote=True):
             who = ""
             if o["who"] and not compact:
                 who = '<small class=rg-pollwho>%s</small>' % e(", ".join(o["who"]))
-            out.append('<div class="rg-pollrow%s%s"><span class=rg-polllabel>%s%s</span>'
-                       '<span class=rg-polltrack><i class="rg-pollbar%s" style="width:%.1f%%"></i></span>'
-                       '<b class=rg-polln>%d</b>%s</div>' % (
+            # Progress (library 19:434): label (Small/Strong, one line) and count (Small) over an 8px track.
+            out.append('<div class="rg-pollrow%s%s"><span class=rg-polllabels><span class=rg-polllabel>%s%s</span><b class=rg-polln>%d</b></span>'
+                       '<span class=rg-polltrack><i class="rg-pollbar%s" style="width:%.1f%%"></i></span>%s</div>' % (
                            " top" if o["top"] else "", " mine" if o["mine"] else "",
-                           e(o["text"]), ' <em>· You</em>' if o["mine"] else "",
-                           " zero" if not o["n"] else "", w, o["n"], who))
+                           e(o["text"]), ' <em>· You</em>' if o["mine"] else "", o["n"],
+                           " zero" if not o["n"] else "", w, who))
         out.append('</div>')
     if vote and not link:
         out.append('<a class="rg-btn %s rg-wide" href="%s">%s</a>' % ("secondary" if s["voted"] or s["closed"] else "primary", e(s["href"]),
@@ -1138,4 +1138,4 @@ def poll_bar(s):
                       '<small>%d voted%s</small></span><span class=rg-pollgo>Results</span></a>'
                       % (e(s["href"]), e(s["title"]), pct, e(name), pct, s["voters"], (" · " + e(s["ends"])) if s["ends"] else ""))
     return Markup('<a class="rg-pollsticky" href="%s"><span class=rg-pollstx><small>NEW POLL%s</small><b>%s</b></span><span class="rg-btn primary rg-pollgo">Vote</span></a>'
-                  % (e(s["href"]), (" · " + e(s["ends"]).upper()) if s["ends"] else "", e(s["title"])))
+                  % (e(s["href"]), (" · " + e(s.get("ends_short") or s["ends"]).upper()) if s["ends"] else "", e(s["title"])))

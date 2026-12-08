@@ -74,8 +74,8 @@ Figma App file page A5 · Chat (cleared member row `1:92`, 37 screens; the same 
 | 10 | Read-only practice chat | `chat_locked` · `_thread_bar` for practice chats | all | Top bar · Chat + Chat composer · Locked | ✅ Dec 7 (the old yellow practice card and date picker are gone; switching practices is screen 30) |
 | 11 | Add to chat (+) | `#attachSheet` (photo · poll) | all | Recipe / Add to chat | ✅ Dec 7 (phone; the desktop drop zone is the Desktop · Drop a photo frame, still to do) |
 | 12 / 32 | New poll · Edit poll | `T["poll_new"]` / `T["poll_edit"]` | all | Body / Form | ◐ 12 ✅ Dec 7 (top bar shows the parent, #everyone, per the Top bar rule; the frame shows "New poll" and a ⋯ with nothing behind it). 32 next |
-| 13 | Poll attached | `#pollAttach` | all | composer attachment | ☐ |
-| 14 | Poll in chat · not voted | `components.poll_card` | all | Poll card | ☐ |
+| 13 | Poll attached | `#pollAttach` | all | Chat composer · Poll attached | ✅ Dec 7 |
+| 14 | Poll in chat · not voted | `components.poll_card` · `poll_bar` | all | Poll card · Poll bar | ✅ Dec 7 (kicker ends as "ENDS FRI" within a week) |
 | 15 / 16 | Poll page · vote / results | `T["poll_page"]` | all | Option rows · results | ☐ |
 | 17 | Polls list | `/chat/polls` · `T["chat_polls"]` | all | List rows | ☐ |
 | 18 / 34 | Chat actions · DM actions | `data-kind` action sheet (`_actions_bundle`) | all | Menu | ☐ |

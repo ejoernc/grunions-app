@@ -13,7 +13,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUT = pathlib.Path("/tmp/screens-comp")
 
 
-def render(paths, admin=False, going=False, as_email="", guest=False):
+def render(paths, admin=False, going=False, as_email="", guest=False, poll=False):
     data = tempfile.mkdtemp()
     os.environ.update(DATA_DIR=data, ADMIN_EMAIL="boss@example.com", DEV_SHOW_LINKS="0")
     os.environ.pop("GRUNIONS_DB", None); os.environ.pop("GRUNIONS_UPLOADS", None)
@@ -92,6 +92,18 @@ def render(paths, admin=False, going=False, as_email="", guest=False):
     if going:  # --going: Cleo said Going to the first practice
         con.execute("INSERT INTO rsvps(practice_id, member_id, going) VALUES((SELECT MIN(id) FROM practices), ?, 1)", (cleo,))
     seed_competitions(con, cleo, people, t)
+    if poll:  # --poll: Cleo's poll in #everyone, 7 voted (Figma A5 · 14)
+        import polls as P
+        P.ensure(con)
+        ends = (t + dt.timedelta(days=(4 - t.weekday()) % 7 or 7)).isoformat() + "T21:00"
+        pid_ = P.create(con, "team", cleo, "Which night works for the social?", False, ends,
+                        [{"text": "Which night works for the social?", "multi": False, "options": ["Thursday", "Friday", "Saturday"]}], t.isoformat() + "T08:39")
+        mid_ = con.execute("INSERT INTO messages(member_id, body, channel, at, poll_id) VALUES(?,?,?,?,?)", (cleo, "Vote by Wednesday!", "team", t.isoformat() + " 16:40:00", pid_)).lastrowid
+        con.execute("UPDATE polls SET message_id=? WHERE id=?", (mid_, pid_))
+        qid_ = con.execute("SELECT id FROM poll_questions WHERE poll_id=?", (pid_,)).fetchone()[0]
+        opts_ = [r[0] for r in con.execute("SELECT id FROM poll_options WHERE question_id=? ORDER BY ord", (qid_,))]
+        for i_, who in enumerate(people[:7]):
+            con.execute("INSERT INTO poll_votes(question_id, option_id, member_id, at) VALUES(?,?,?,?)", (qid_, opts_[0 if i_ < 4 else (1 if i_ < 6 else 2)], who, t.isoformat()))
     con.commit(); con.close()
     if as_email:  # --as EMAIL: the same pages as another seeded member (p0@example.com is Ana Kim)
         with c.session_transaction() as s_:
@@ -225,5 +237,6 @@ if __name__ == "__main__":
     ap.add_argument("--open", default="", help="dialog id to open before the screenshot")
     ap.add_argument("--as", dest="who", default="", help="render as this seeded member's email (p0@example.com = Ana Kim)")
     ap.add_argument("--guest", action="store_true", help="render signed out")
+    ap.add_argument("--poll", action="store_true", help="add a poll to #everyone (7 voted)")
     a = ap.parse_args()
-    asyncio.run(shoot(render(a.paths, a.admin, a.going, a.who, a.guest), a.selector, a.wait, a.full, a.open))
+    asyncio.run(shoot(render(a.paths, a.admin, a.going, a.who, a.guest, a.poll), a.selector, a.wait, a.full, a.open))
