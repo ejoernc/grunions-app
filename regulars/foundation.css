@@ -2403,7 +2403,9 @@ html body .composer textarea::placeholder{color:var(--text-secondary);font:var(-
 html body .composer #attach,html body .composer #sendBtn{display:grid;flex:none;place-items:center;width:40px;height:40px;min-height:0;margin:1px 0;padding:0;border:0;border-radius:var(--radius-full);background:transparent;color:var(--icon-primary);box-shadow:none}
 html body .composer #sendBtn{background:var(--action-primary);color:var(--text-on-color)}
 html body .composer #sendBtn[hidden]{display:none}
-html body .composer #attach .rg-ic,html body .composer #sendBtn .rg-ic{width:var(--size-icon-md);height:var(--size-icon-md)}
+html body .composer #attach,html body .composer #sendBtn{display:flex;align-items:center;justify-content:center;font-size:0;line-height:0}
+html body .composer #attach::before,html body .composer #attach::after,html body .composer #sendBtn::before,html body .composer #sendBtn::after{content:none}
+html body .composer #attach svg,html body .composer #sendBtn svg{display:block;width:var(--size-icon-md);height:var(--size-icon-md);margin:0;transform:none}
 /* Bubbles keep one corner radius at every height (announcements too) */
 html body #chat .m.ann .txt,html body #chat .m.mine.ann .txt{border-radius:var(--radius-lg)}
 html body #chat .seenline{align-self:flex-end}
