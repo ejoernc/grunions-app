@@ -96,7 +96,7 @@ def test_create_vote_results_and_access():
     assert picked == {(q0, o0[0]), (q1, o1[0]), (q1, o1[1])}  # single choice keeps one; multi keeps both
 
     page = coach.get("/polls/%d" % p["id"]).get_data(as_text=True)
-    assert "Cole T." in page  # votes visible by default
+    assert "data-voters=" in page and "<template id=pv" in page and "Cole" in page.split("<template id=pv", 1)[1]  # votes visible by default, in Who voted (D-048)
     sticky = coach.get("/api/polls/sticky?c=coaches").get_json()["html"]
     assert "Results" in sticky  # answered: collapsed bar
     sticky2 = _as(COACH2).get("/api/polls/sticky?c=coaches").get_json()["html"]

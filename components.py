@@ -1130,15 +1130,15 @@ def poll_card(s, compact=False, vote=True, kicker=""):
             out.append('<p class=rg-pollqt>%s<small>%s</small></p>' % (e(q["text"]), "Pick any" if q["multi"] else "Pick one"))
         for o in q["options"]:
             w = (100 * o["n"] / top) if top else 0
-            who = ""
-            if o["who"] and not compact:
-                who = '<small class=rg-pollwho>%s</small>' % e(", ".join(o["who"]))
-            # Progress (library 19:434): label (Small/Strong, one line) and count (Small) over an 8px track.
-            out.append('<div class="rg-pollrow%s%s"><span class=rg-polllabels><span class=rg-polllabel>%s%s</span><b class=rg-polln>%d</b></span>'
-                       '<span class=rg-polltrack><i class="rg-pollbar%s" style="width:%.1f%%"></i></span>%s</div>' % (
-                           " top" if o["top"] else "", " mine" if o["mine"] else "",
-                           e(o["text"]), ' <em>· You</em>' if o["mine"] else "", o["n"],
-                           " zero" if not o["n"] else "", w, who))
+            # Progress (library 19:434): label (Small/Strong, one line) and count (Small) over an 8px track. On the poll
+            # page a row with voters opens Who voted (D-048); names never sit under the bars.
+            tap = bool(o.get("ids")) and not compact
+            out.append('<%s class="rg-pollrow%s%s"%s><span class=rg-polllabels><span class=rg-polllabel>%s%s</span><b class=rg-polln>%d</b></span>'
+                       '<span class=rg-polltrack><i class="rg-pollbar%s" style="width:%.1f%%"></i></span></%s>' % (
+                           "button type=button" if tap else "div", " top" if o["top"] else "", " mine" if o["mine"] else "",
+                           (' data-voters=%d aria-label="Who voted %s"' % (o["id"], e(o["text"]))) if tap else "",
+                           e(o["text"]), "", o["n"],
+                           " zero" if not o["n"] else "", w, "button" if tap else "div"))
         out.append('</div>')
     if vote and not link:
         out.append('<a class="rg-btn %s rg-wide" href="%s">%s</a>' % ("secondary" if s["voted"] or s["closed"] else "primary", e(s["href"]),

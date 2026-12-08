@@ -1362,6 +1362,17 @@ def nav_context_processor():
     # Leave-by opened from the drive card on the map / week goes back there; from a practice, back to the practice.
     if ep == "leave_by_page" and (request.args.get("from") or "") in ("home", "week"):
         href, back_title = ("/home" if request.args.get("from") == "home" else "/practices"), "My week"
+    # Polls go back to the chat they live in ("‹ #everyone", A5 · 12–17, Q-029); Edit poll goes back to its poll.
+    if ep in ("poll_new", "poll_page", "chat_polls", "poll_edit"):
+        ch = request.args.get("c") or ""
+        pid = (request.view_args or {}).get("pid")
+        if pid:
+            row = db().execute("SELECT channel FROM polls WHERE id=?", (pid,)).fetchone()
+            ch = row["channel"] if row else ch
+        if ep == "poll_edit" and pid:
+            href, back_title = "/polls/%d" % pid, "Poll"
+        elif ch:
+            href, back_title = "/chat?c=%s" % ch, _thread_title(db(), me(), ch)
     return {"nav_kind": kind, "nav_area": nav.area(ep, args), "nav_back_href": href,
             "nav_back_title": back_title, "nav_title": nav.title(ep, args),
             "nav_topbar": kind == "page" and bool(href)}
@@ -15157,7 +15168,11 @@ def poll_page(pid):
     s = poll_summary(d, p)
     mine = polls.my_votes(d, pid, me()["id"])
     creator = d.execute("SELECT first, last, preferred_first FROM members WHERE id=?", (p["creator_id"],)).fetchone()
-    return page(T["poll_page"], tab="chat", p=p, s=s, qs=polls.questions(d, pid), mine=mine, closed=closed, error=error,
+    # Who voted (D-048): the people behind each option, for the sheet a results row opens. Empty when anonymous.
+    ids = {i for q in s["questions"] for o in q["options"] for i in o.get("ids", [])}
+    people = {r["id"]: member_brief(r) for r in d.execute("SELECT id, first, last, preferred_first, photo FROM members WHERE id IN (%s)" % ",".join("?" * len(ids)), tuple(ids))} if ids else {}
+    voters = {o["id"]: [people[i] for i in o.get("ids", []) if i in people] for q in s["questions"] for o in q["options"]}
+    return page(T["poll_page"], tab="chat", p=p, s=s, qs=polls.questions(d, pid), mine=mine, closed=closed, error=error, voters=voters,
                 by=("%s %s." % (display_first(creator), (creator["last"] or "")[:1])) if creator else "", admin_back="/chat?c=%s" % p["channel"])
 @app.route("/polls/<int:pid>/edit", methods=["GET", "POST"])
 @login_required

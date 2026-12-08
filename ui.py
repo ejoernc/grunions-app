@@ -6612,6 +6612,11 @@ T["poll_page"] = """<div class="rg-screen rg-pollpage">
 {{ rg_poll(s, compact=false, vote=false, kicker=('Results · You voted ' ~ picks|join(', ') if picks else ('Results · Closed' if closed else 'Results'))|upper) }}
 {% if not closed %}<a class="rg-btn secondary rg-wide" href="/polls/{{ p.id }}?change=1">Change vote</a>{% endif %}
 {% endif %}
+{% if voters %}{{ rg_sheet('voteSheet', 'Who voted', '<div class="rg-list seenlist" id=voteList></div>'|safe) }}
+{% for oid, people in voters.items() if people %}<template id=pv{{ oid }}>{% for v in people %}{{ rg_row(v.name, '', '/chat/person/' ~ v.id ~ '?back=' ~ ('/polls/' ~ p.id)|urlencode, v.initials, 'avatar', chevron='always', extra=' data-push') }}{% endfor %}</template>{% endfor %}
+<script>document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-voters]');if(!b)return;var t=document.getElementById('pv'+b.dataset.voters);if(!t)return;
+var d=document.getElementById('voteSheet');d.querySelector('.rg-shtitles h2').textContent=b.querySelector('.rg-polllabel').firstChild.textContent.trim();
+document.getElementById('voteList').innerHTML=t.innerHTML;grunionsOpenSheet(d)})</script>{% endif %}
 {% if s.can_edit %}<section class=rg-pollyours>{{ rg_label('Your poll') }}
 <a class="rg-btn ghost rg-wide" href="/polls/{{ p.id }}/edit">{{ rg_icon('edit') }}<span>Edit poll</span></a>
 {% if s.can_end %}<form method=post action="/polls/{{ p.id }}/end">{{ csrf_field() }}{{ rg_button('End poll now', 'danger') }}</form>{% endif %}</section>{% endif %}

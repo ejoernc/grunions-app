@@ -22,13 +22,6 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ## Open
 
-### Q-028 · Poll results: show who voted? (Dec 7, 2026)
-The poll page frame (A5 · 16) shows counts only. The app lists voter names under each bar when a poll isn't anonymous, which is what the New poll "Anonymous · Only counts show, not who voted" setting promises. Options: A) keep names under the bars (built now; the card is 71px taller with 7 voters); B) counts only, with names in a Who voted sheet from each row (like Who reacted). Recommend B.
-
-### Q-029 · Back from a poll goes to Chat, not the thread
-The poll frames show "‹ #everyone". The nav tree's parent for poll pages is Chat (no channel), so Back lands on the Chat list. Fix needs the poll's channel in the route's parent. Recommend fixing when the nav parent can read the poll's channel.
- — needs Eli
-
 ### Q-020 · Chat in the Competition nav bar
 - **Context:** A11 · library Nav bar Place=Competition is Schedule · Standings · Chat · About. There's no competition chat yet (no Figma frame, no channel), and Chat is being rebuilt in parallel.
 - **Options:** A) a channel per competition (`comp:<id>`: organizer + captains + players) opened by the Chat tab; B) leave Chat out of the Competition place.
@@ -47,12 +40,6 @@ The poll frames show "‹ #everyone". The nav tree's parent for poll pages is Ch
 - **Context:** 01 Roles & permissions says every signed-in role can organize a competition; A11 › Participant › My competitions · playing hides the +.
 - **Options:** A) everyone signed in (the matrix); B) only people already organizing one.
 - **Recommendation:** A (built), and show + on the Participant frame.
-- **Raised:** 2026-12-07 by Claude (A11 build)
-
-### Q-023 · Workspace details Figma leaves open
-- **Context:** A11 workspace: (1) the + on the overview's Large top bar has no destination; (2) team rows have a chevron but no team screen; (3) Teams has ⋯ with no menu; (4) Custom points has no fields; (5) the fit planner's window is one day for a two-day event; (6) Bracket and "Both" have no bracket screen.
-- **Built (closest patterns):** (1) + opens Fit the schedule; (2) a team row opens a Sheet listing its players (Person rows, Cleared / Not cleared); (3) ⋯ not shown; (4) Custom points shows Win · Tie · Loss number fields; (5) times on the first day; (6) Fit places the round robin only.
-- **Recommendation:** confirm (1)–(4); design a team screen, a bracket screen and a day picker in Fit.
 - **Raised:** 2026-12-07 by Claude (A11 build)
 
 ### Q-024 · Players' way to Schedule and Standings
@@ -218,6 +205,18 @@ Eli picked coaches and admins (was Q-007): "coaches should be able to see if the
 
 ### D-044 · Prorating: charge the full price (Dec 7, 2026)
 Eli picked A (was Q-004). A membership or club fee that starts mid-period is charged in full.
+
+### D-048 · Who voted is a sheet, not names under the bars (Dec 7, 2026)
+Eli picked B for Q-028. Poll results show counts only, as the A5 · 16 frame draws them. On a poll that isn't anonymous, a results row with votes is a button that opens a Who voted sheet (the option's people, raised Person rows; tap one to push their profile). The "· You" tag is gone from result rows; the page kicker says what you voted.
+
+### D-049 · Poll pages go back to their chat (Dec 7, 2026)
+Eli: "Back to chat" (Q-029). New poll, the poll page and Polls go back to the chat the poll lives in ("‹ #everyone"); Edit poll goes back to its poll.
+
+### D-050 · Mic while dictating (Dec 7, 2026)
+Eli confirmed the lime ring on the mic while it listens ("sure, draw it"): it goes into the library Chat composer with the Empty and Typing states (D-047).
+
+### D-051 · Competition workspace stand-ins (Dec 7, 2026)
+Eli said yes to Q-023's stand-ins: the overview + opens Fit the schedule, a team row opens a sheet of its players, no ⋯ on Teams, Custom points shows Win · Tie · Loss. The team screen, bracket screen and Fit day picker still need design. Eli: the rest of Competitions waits for him.
 
 ### D-047 · Chat composer: two states and dictation (Dec 7, 2026)
 Eli, from ChatGPT screenshots: the placeholder ("Message the team") sits left by the +, and "I do want to support voice if possible". He picked Dictation and the screenshot layout. Empty: + · placeholder · mic in one row. With something to send: the text runs full width on top; below it + on the left, mic and lime Send on the right. Radius stays 24 (D-046). The mic (library Icon/Mic 375:2) shows only where the browser offers speech recognition; tapping it fills the field with what you say and tapping again stops. While listening it takes a lime ring (the closest selected pattern; confirm in Figma). No voice messages and no AI. The library Chat composer (19:210) needs Empty and Typing variants to match.

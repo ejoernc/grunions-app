@@ -231,7 +231,8 @@ def summary(d, p, viewer_id, now, name_of, can_end=False):
             ids = by_opt.get(o["id"], [])
             opts.append({"id": o["id"], "text": o["text"], "n": len(ids), "pct": round(100 * len(ids) / answered) if answered else 0,
                          "mine": (q["id"], o["id"]) in mine, "top": bool(ids) and len(ids) == top,
-                         "who": [] if p["anonymous"] else [name_of(i) for i in ids]})
+                         "who": [] if p["anonymous"] else [name_of(i) for i in ids],
+                         "ids": [] if p["anonymous"] else list(ids)})
         out_q.append({"id": q["id"], "text": q["text"], "multi": q["multi"], "options": opts})
     closed = is_closed(p, now)
     ends = ("Ends " + when_label(p["ends_at"])) if p["ends_at"] and not closed and when_label(p["ends_at"]) else ""
