@@ -1451,10 +1451,10 @@ def program_detail_html(d, program, csrf):
         tiles.append(str(C.stack_tile("/manage/club/programs/%s/roles/%s" % (slug, role), label, sub, None, tones[role])))
     if code == "self":
         note = "Your club covers insurance. No outside membership is checked."
-        block = str(C.info_block("Insurance", "Club covers it", "Add a waiver or proof under Athletes."))
+        block = str(C.info_block("Insurance", "Club covers it. Add a waiver or proof under Athletes.", "info"))
     elif code == "none":
         note = "No governing body. Only your club's own requirements apply."
-        block = str(C.info_block("Insurance", "Not set", "Nothing checked unless you add it."))
+        block = str(C.info_block("Insurance", "Not set. Nothing checked unless you add it.", "info"))
     else:
         note = "Decides which memberships and insurance count. Picking one doesn't add requirements."
         block = ""
