@@ -64,8 +64,8 @@ Figma App file page A5 · Chat (cleared member row `1:92`, 37 screens; the same 
 |---|---|---|---|---|---|
 | 1 | chat/list · Chat | `/chat?view=list` · `team_chat_html` | all | Top bar Large · Chat row · Event tile Wide · Slot/Icon row | ✅ Dec 7 |
 | 2 | chat/team · #everyone | `/chat?c=team` · `T["chat"]` | all | Top bar Chat · message bubbles · composer | ✅ Dec 7 (Seen by under your last message) |
-| 3 | Message actions · theirs | `#actSheet` (react, reply, copy, report) | all | Menu · Show reactions | ☐ |
-| 4 | Message actions · mine | `#actSheet` (edit, delete) | all | Menu · Show reactions | ☐ |
+| 3 | Message actions · theirs | `#actSheet` (react, reply, copy, report) | all | Menu · Show reactions | ✅ Dec 7 |
+| 4 | Message actions · mine | `#actSheet` (edit, delete) | all | Menu · Show reactions | ✅ Dec 7 |
 | 5 / 5b | Seen by › Person | `#seenSheet` → `/chat/person/<id>` | all | Recipe / Seen by · Person | ☐ |
 | 6 | Typing | thread JS | all | typing row | ☐ |
 | 7 | Reply | `#quoteBar` | all | composer reply bar | ☐ |
@@ -88,7 +88,7 @@ Figma App file page A5 · Chat (cleared member row `1:92`, 37 screens; the same 
 | 26 / 36 | Request thread · Assign | `/chat?c=req:<id>` · `/chat/requests/<id>/assign` | all · staff | thread · Recipe / Assign request | ☐ |
 | 27 | Coaches room · not for you | coach channel refusal | members | Empty / refusal | ☐ |
 | 28 | Who reacted | `#whoSheet` · `/api/messages/<id>/reactors` | all | Recipe / Who reacted | ☐ |
-| 29 | Delete message | `#actConfirm` | sender, admin | Confirm dialog | ☐ |
+| 29 | Delete message | `#delConfirm` (`rg_confirm`) | sender, admin | Confirm dialog | ✅ Dec 7 |
 | 30 | Practice chats | `/chat?view=practices` · `practice_picker_html` | all | Chat rows | ☐ |
 | 31 | Channels | `/chat/channels` | all | Chat rows · Browse | ☐ |
 | 33 | Photo actions | photo `#actSheet` | all | Menu | ☐ |
