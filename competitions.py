@@ -480,37 +480,50 @@ def round_robin_pairs(team_ids):
 
 
 def fit(team_ids, start, end, pools, slot_minutes):
-    """Place a round robin into time slots across pools. Nobody plays two slots in a row when that can be avoided.
+    """Place a round robin into time slots across pools. First try never to have a team play two slots in a row
+    (a pool can sit out a slot); only if the window is too short, allow back to back.
     Returns (placed [(home, away, pool, 'HH:MM')], total games, back_to_back)."""
-    pairs = [p for rnd in round_robin_pairs(team_ids) for p in rnd]
-    total = len(pairs)
+    order = [p for rnd in round_robin_pairs(team_ids) for p in rnd]
+    total = len(order)
     try:
         sh, sm = [int(x) for x in start.split(":")]
         eh, em = [int(x) for x in end.split(":")]
     except (ValueError, AttributeError):
         return [], total, False
-    t, stop = sh * 60 + sm, eh * 60 + em
-    placed, last, b2b = [], set(), False
     pools = [p for p in pools if p] or ["Pool A"]
-    while pairs and t + slot_minutes <= stop:
-        here, busy = [], set()
-        for want_rest in (True, False):
-            for p in list(pairs):
+    t0, stop = sh * 60 + sm, eh * 60 + em
+    nslots = max(0, (stop - t0) // slot_minutes) if slot_minutes > 0 else 0
+
+    def run(strict):
+        pairs, placed, last_slot, b2b = list(order), [], {}, False
+        for k in range(nslots):
+            if not pairs:
+                break
+            busy, here = set(), []
+            # Longest-rested teams first; keep round order otherwise.
+            ranked = sorted(pairs, key=lambda p: (max(last_slot.get(p[0], -9), last_slot.get(p[1], -9)), order.index(p)))
+            for p in ranked:
                 if len(here) >= len(pools):
                     break
                 if p[0] in busy or p[1] in busy:
                     continue
-                if want_rest and (p[0] in last or p[1] in last):
+                again = last_slot.get(p[0]) == k - 1 or last_slot.get(p[1]) == k - 1
+                if again and strict:
                     continue
-                if not want_rest and (p[0] in last or p[1] in last):
-                    b2b = True
-                here.append(p); busy.update(p); pairs.remove(p)
-            if here and want_rest and len(here) == len(pools):
-                break
-        for i, (a, b) in enumerate(here):
-            placed.append((a, b, pools[i], "%02d:%02d" % (t // 60, t % 60)))
-        last = busy
-        t += slot_minutes
+                b2b = b2b or again
+                here.append(p); busy.update(p)
+            for i, (a, b) in enumerate(here):
+                t = t0 + k * slot_minutes
+                placed.append((a, b, pools[i], "%02d:%02d" % (t // 60, t % 60)))
+                last_slot[a] = last_slot[b] = k
+                pairs.remove((a, b))
+        return placed, b2b
+
+    placed, b2b = run(True)
+    if len(placed) < total:
+        loose, b2 = run(False)
+        if len(loose) > len(placed):
+            placed, b2b = loose, b2
     return placed, total, b2b
 
 

@@ -1708,7 +1708,8 @@ def competition_setup(cid, step):
                 return redirect("/competitions/%d/setup/review" % cid)
             d.execute("UPDATE competitions SET status='live', step=5, published_at=? WHERE id=?", (now_pt().isoformat(timespec="seconds"), cid)); d.commit()
             return redirect("/competitions/%d" % cid)
-        if go == "save":
+        if go == "save":  # Save keeps the draft at the step you're on ("Draft · setup 3 of 5")
+            d.execute("UPDATE competitions SET step=MAX(step,?) WHERE id=?", (n, cid)); d.commit()
             return redirect("/competitions")
         nxt = cmpn.STEPS[min(n, 4)]
         d.execute("UPDATE competitions SET step=MAX(step,?) WHERE id=?", (min(n + 1, 5), cid)); d.commit()
