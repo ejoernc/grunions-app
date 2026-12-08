@@ -2359,3 +2359,48 @@ html body main:has(.chatlistpage){padding:0 16px calc(var(--nav-clear) + 32px + 
 .rg-etile .rg-ecwhen span{font:var(--style-body-strong)}
 .rg-etctx{display:flex;align-items:center;gap:var(--gap-item)}
 .rg-etctx small{flex:1 1 0;min-width:0;overflow:hidden;font:var(--style-small);white-space:nowrap;text-overflow:ellipsis}
+/* Chat thread (Figma A5 · 2). Top bar Type=Chat: 56 tall, 0 8 padding, gap 4; ghost 44 back and ⋯; Avatar S + titles gap 12 */
+html body .chead{display:flex;align-items:center;gap:4px;box-sizing:border-box;height:56px;margin:0 -16px;padding:0 8px;background:var(--surface-bg)}
+html body .chead .cheadback,html body .chead .cheadmore{display:grid;flex:none;place-items:center;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:var(--radius-full);background:transparent;color:var(--icon-primary);box-shadow:none;font:inherit}
+html body .chead .cheadback .rg-ic,html body .chead .cheadmore .rg-ic{width:var(--size-icon-md);height:var(--size-icon-md)}
+html body .chead .cheadmark{display:grid;flex:none;place-items:center;width:32px;height:32px;margin:0 8px 0 0;overflow:hidden;border-radius:var(--radius-full);background:var(--surface-raised);color:var(--text-primary);font:var(--style-small-strong)}
+html body .chead .cheadmark img{width:100%;height:100%;object-fit:cover}
+html body .chead .cheadname{display:flex;flex:1 1 0;flex-direction:column;align-items:flex-start;min-width:0;height:auto;margin:0;padding:0;border:0;background:none;box-shadow:none;color:var(--text-primary);text-align:left}
+html body .chead .cheadname b{max-width:100%;overflow:hidden;font:var(--style-body-strong);white-space:nowrap;text-overflow:ellipsis}
+html body .chead .cheadname small{max-width:100%;overflow:hidden;color:var(--text-secondary);font:var(--style-small);white-space:nowrap;text-overflow:ellipsis}
+/* Chat message (library 19:161): Them = Avatar XS (24, 2px bg ring) beside the first bubble + name·time above;
+   Me = lime bubble right, time above; bubble max 280, 8/12 padding, radius lg, Body; reactions + Seen by below */
+html body #chat .chatin{display:flex;flex-direction:column;gap:12px;padding:8px 0 0}
+html body #chat .m{display:flex;flex-direction:row;align-items:flex-start;gap:8px;margin:0;padding:0;background:none}
+html body #chat .m.mine{justify-content:flex-end}
+html body #chat .m .mav{display:grid;flex:none;place-items:center;box-sizing:border-box;width:24px;height:24px;margin-top:28px;border:2px solid var(--surface-bg);border-radius:var(--radius-full);background:var(--surface-raised);color:var(--text-primary);font:var(--style-caption-strong)}
+html body #chat .m.g-mid .mav,html body #chat .m.g-last .mav{visibility:hidden}
+html body #chat .m .mstack{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;max-width:280px;margin:0;padding:0;background:none;box-shadow:none}
+html body #chat .m.mine .mstack{align-items:flex-end}
+html body #chat .m .who{display:flex;gap:8px;margin:0;padding:0;color:var(--text-secondary);font:var(--style-caption);white-space:nowrap}
+html body #chat .m .who b{font:var(--style-caption-strong)}
+html body #chat .m .txt,html body #chat .m .img{box-sizing:border-box;max-width:280px;margin:0;padding:8px 12px;border-radius:var(--radius-lg);background:var(--surface-raised);color:var(--text-primary);font:var(--style-body);overflow-wrap:anywhere}
+html body #chat .m.mine .txt{background:var(--action-primary);color:var(--text-on-color)}
+html body #chat .m .msgfoot{display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin:0}
+html body #chat .m.mine .msgfoot{align-items:flex-end}
+html body #chat .m .msgfoot .msgtime{display:none}
+html body #chat .m .rx:empty{display:none}
+html body #chat .m .more{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);opacity:0}
+html body #chat .m .more:focus-visible{position:static;width:24px;height:24px;clip:auto;opacity:1}
+html body #chat .m{position:relative}
+html body #chat .daydiv{margin:0;padding:8px 0;color:var(--text-secondary);font:var(--style-caps);letter-spacing:var(--style-caps-tracking);text-align:center;text-transform:var(--style-caps-case)}
+html body #chat .m.ev{justify-content:center}
+html body #chat .m.ev .evline{margin:8px 0;padding:4px 12px;border-radius:var(--radius-full);background:var(--surface-default);color:var(--text-secondary);font:var(--style-small)}
+html body #chat .seenline{align-self:flex-end;margin:0;padding:0;border:0;background:none;color:var(--text-secondary);font:var(--style-caption)}
+html body #chat .earlier{width:100%;min-height:48px;border:0;border-radius:var(--radius-full);background:transparent;color:var(--text-primary);font:var(--style-body-strong)}
+/* Chat composer (library 19:210): pill field (surface/raised, border/control, 48) + 44 Icon button: Secondary "+" when empty, Primary Send when typing */
+html body main:has(#chat){padding-left:16px;padding-right:16px}
+html body .composer{padding:0 16px 12px}
+html body .composer form{gap:8px;min-height:0;padding:0;border-radius:0;background:transparent}
+html body .composer textarea{box-sizing:border-box;height:48px;min-height:48px;padding:12px 16px;border-radius:24px;background:var(--surface-raised);box-shadow:inset 0 0 0 1px var(--border-control);color:var(--text-primary);font:var(--style-body)}
+html body .composer textarea::placeholder{color:var(--text-secondary);font:var(--style-body)}
+html body .composer form.multi{border-radius:0;align-items:flex-end;padding:0}
+html body .composer #attach{display:grid;flex:none;place-items:center;width:44px;height:44px;min-height:0;margin:0;padding:0;border:0;border-radius:var(--radius-full);background:var(--surface-raised);color:var(--icon-primary);box-shadow:none}
+html body .composer #attach.ready{background:var(--action-primary);color:var(--text-on-color)}
+html body .composer #attach .rg-ic{width:var(--size-icon-md);height:var(--size-icon-md)}
+html body #chat .seenline{align-self:flex-end}

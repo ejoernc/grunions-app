@@ -6616,7 +6616,7 @@ T["chat"] = """<template id=chatSeed>{{ chat_seed|tojson }}</template>{% if poll
 {% if chat_locked %}<p class=chatlock>read-only · this practice ended.</p>{% endif %}<div class="composer noprint">{% if polls_enabled(ch) %}<div class=pollattach id=pollAttach hidden></div>{% endif %}<div class=qbar id=quoteBar hidden><div class=grow><b id=quoteWho></b><span id=quoteTxt></span></div><button type=button id=quoteX aria-label="Cancel reply">✕</button></div><div class=qbar id=editBar hidden><div class=grow><b>Editing</b><span id=editHint></span></div><button type=button id=editX aria-label="Cancel edit">✕</button></div><div class=thumbs id=prev hidden></div>
 <form id=f data-nonav><input class=fileclip type=file id=file accept="image/*,image/heic,image/heif,image/heic-sequence,image/heif-sequence,.heic,.heif,.gif,.png,.jpg,.jpeg,.webp" multiple>
 <textarea id=body rows=1 maxlength=2000 placeholder="{{ chat_placeholder or 'Message' }}" {% if chat_locked %}disabled{% endif %}></textarea>
-<button type=button class="iconbtn send" id=attach aria-label="Add photo">+</button>
+<button type=button class="iconbtn send" id=attach aria-label="Add to chat">{{ rg_icon('plus') }}</button>
 </form></div>
 <dialog id=attachSheet class="botsheet attachsheet"><div class=sheet>
 <div class=grab aria-hidden=true></div>
@@ -6770,9 +6770,10 @@ function fill(d,m){
  if(kept&&kept.parentNode) kept.parentNode.removeChild(kept);
  d.className='m'+(m.ev?' ev':(m.mine?' mine':''))+(m.ann&&!m.deleted?' ann':'');
  d.dataset.g='';
- if(m.ev){d.innerHTML='<div class=evline>'+esc(m.body)+' · '+esc(t(m.at))+'</div>';if(kept)d.appendChild(kept);return}
+ if(m.ev){d.innerHTML='<div class=evline>'+esc(m.body)+'</div>';if(kept)d.appendChild(kept);return}
  var html=(m.deleted?'':`<button type=button class=more data-act=${m.id} aria-label="Message actions"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Z"/></svg></button>`)+
   '<div class=mstack>'+bodyHtml(m)+'<div class=msgfoot><span class="exact msgtime">'+esc(t(m.at))+'</span><div class=rx>'+rxHtml(m.id,m.rx)+'</div></div></div>';
+ if(!m.mine) html='<span class=mav aria-hidden=true>'+esc(m.ini||'')+'</span>'+html;  // Chat message · Them: Avatar XS beside the first bubble
  d.innerHTML=html;
  var rxEl=d.querySelector('.rx'); if(rxEl) rxEl.dataset.h=rxHtml(m.id,m.rx);
  var foot=d.querySelector('.msgfoot'), home=foot||d;
@@ -6787,15 +6788,17 @@ function sameGroup(prev,cur){
  return delta>=0&&delta<30*60*1000}
 function placeWho(el,m,at){
  if(m&&m.ev) return;
- var text=((m.ann&&!m.deleted)?'Announcement · ':'')+m.who;
+ // Chat message meta (library 19:161): Them = name + time above the bubble; Me = time only.
+ var name=m.mine?'':(((m.ann&&!m.deleted)?'Announcement · ':'')+m.who);
+ var html=(name?'<b>'+esc(name)+'</b>':'')+'<span>'+esc(t(m.at))+'</span>';
  var who=el.querySelector('.who');
  if(!who){
   who=document.createElement('div'); who.className='who';
-  var more=el.querySelector('.more');
-  if(more) more.insertAdjacentElement('afterend', who);
+  var stack=el.querySelector('.mstack');
+  if(stack) stack.insertBefore(who, stack.firstChild);
   else el.insertBefore(who, el.firstChild);
  }
- if(who.textContent!==text) who.textContent=text}
+ if(who.innerHTML!==html) who.innerHTML=html}
 function groupMessages(){
  var rows=[].slice.call(box.querySelectorAll('.m')), i=0;
  while(i<rows.length){
@@ -7032,7 +7035,9 @@ box.addEventListener('load',function(e){if(e.target&&e.target.tagName==='IMG'&&s
 function syncComposer(){var c=document.querySelector('.composer');if(!c)return;var cf=c.querySelector('form');if(cf)cf.classList.toggle('multi',cf.offsetHeight>64);var h=c.offsetHeight+'px';if(document.documentElement.style.getPropertyValue('--composer-h')===h)return;document.documentElement.style.setProperty('--composer-h',h);if(stick)pinBottom()}
 function filesNow(){return [].slice.call(file.files||[])}
 function composeReady(){return !ta.disabled && (!!ta.value.trim() || filesNow().length || !!pollDraft);}
-function paintCompose(){var act=document.getElementById('attach');if(!act)return;if(ta.disabled){act.disabled=true;act.textContent='↑';act.classList.add('ready');act.setAttribute('aria-label','Read only');return}act.disabled=false;if(composeReady()){act.textContent='↑';act.classList.add('ready');act.setAttribute('aria-label','Send')}else{act.textContent='+';act.classList.remove('ready');act.setAttribute('aria-label','Add photo')}}
+var IC_PLUS={{ rg_icon('plus')|string|tojson }}, IC_SEND={{ rg_icon('arrow_right')|string|tojson }};
+// Chat composer (library 19:210): Empty = "+" (Secondary) opens Add to chat; Typing = Send (Primary, Arrow Right).
+function paintCompose(){var act=document.getElementById('attach');if(!act)return;if(ta.disabled){act.disabled=true;act.innerHTML=IC_SEND;act.classList.add('ready');act.setAttribute('aria-label','Read only');return}act.disabled=false;if(composeReady()){act.innerHTML=IC_SEND;act.classList.add('ready');act.setAttribute('aria-label','Send')}else{act.innerHTML=IC_PLUS;act.classList.remove('ready');act.setAttribute('aria-label','Add to chat')}}
 function paintThumbs(){
  var files=filesNow();
  prev.hidden=!files.length;

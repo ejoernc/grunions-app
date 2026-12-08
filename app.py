@@ -2229,7 +2229,7 @@ def msg_dict(r):
         reply = {"id": r["reply_to"], "who": "%s %s." % (who, (r["rlast"] or "")[:1]), "body": text}
     return {"id": r["id"], "uid": r["member_id"], "body": "" if deleted else (r["body"] or ""), "ann": bool(r["announcement"]), "at": _utc_iso(r["at"]),
             "ev": _is_event_msg(r) and not deleted,
-            "who": f'{display_first(r)} {r["last"][:1]}.', "mine": mine, "admin": bool(r["is_admin"]),
+            "who": f'{display_first(r)} {r["last"][:1]}.', "ini": initials(r), "mine": mine, "admin": bool(r["is_admin"]),
             "edited": edited and not deleted, "deleted": deleted,
             "deleted_at": (r["deleted_at"] if deleted and "deleted_at" in r.keys() else None) or None,
             "can_delete": (mine or bool(me()["is_admin"])) and not deleted,
@@ -4217,14 +4217,14 @@ def _thread_back():
         return "/inbox"
     return "/chat?view=list"
 def _thread_bar(d, m, ch):
-    """2.0 / Chat header. The title and the more button open chat actions."""
+    """Top bar · Type=Chat (library 19:8): ‹ back · chat avatar · name over "N people · team" · ⋯ (chat actions)."""
     title = _thread_title(d, m, ch)
     attrs = _action_attrs(ch, title)
     chevron = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>'
     return ('<div class=chead><a class=cheadback href="%s" aria-label="Back">%s</a>%s'
             '<button type=button class=cheadname id=threadName %s><b>%s</b><small>%s</small></button>'
-            '<button type=button class=cheadmore id=threadMore aria-label="Chat actions" %s>•••</button></div>'
-            ) % (escape(_thread_back()), chevron, _thread_mark(d, m, ch), attrs, escape(title), escape(_thread_subtitle(d, ch)), attrs)
+            '<button type=button class=cheadmore id=threadMore aria-label="Chat actions" %s>%s</button></div>'
+            ) % (escape(_thread_back()), components.icon("chevron_left"), _thread_mark(d, m, ch), attrs, escape(title), escape(_thread_subtitle(d, ch)), attrs, components.icon("more"))
 def _actions_bundle():
     """06.35–06.37 Chat actions. Two graphite cards, not one gray menu."""
     token = str(csrf_field())

@@ -253,8 +253,8 @@ def test_coaches_thread_mutes_from_the_name_not_a_week_chip():
     assert 'id=threadName' in page and 'id=threadMore' in page and "Grunions Aquatics" in page and "Grunion Aquatics" not in page
     assert 'class=cheadback' in page and 'cheadmark lime' in page and "<a class=brand" not in page.split("<main>", 1)[0]
     assert "daydiv" in page
-    form = page.split(".composer form{", 1)[1].split("}", 1)[0]
-    assert "align-items:center" in form and "min-height:60px" in form and "padding:6px 6px 6px 20px" in form
+    # Chat composer (library 19:210): the field is its own pill and + is a separate 44 button next to it.
+    assert 'class="iconbtn send" id=attach aria-label="Add to chat"' in page and 'id=body' in page
     token = csrf(member, "/chat?c=team")
     assert member.post("/chat/mute", data=dict(csrf=token, c="team", mute="week")).status_code == 400
     muted = member.post("/chat/mute", data=dict(csrf=token, c="team", mute="1h"), follow_redirects=True)
