@@ -47,6 +47,14 @@ def render(paths, admin=False, going=False):
     cleo = con.execute("SELECT id FROM members WHERE email='cleo@example.com'").fetchone()[0]
     con.execute("INSERT INTO messages(member_id, body, announcement, channel) VALUES(?,?,1,'team')", (people[0], "Pool is 25 yards Thursday. Bring fins for the swim set."))
     con.execute("INSERT INTO notices(member_id, body) VALUES(?,?)", (cleo, "Saturday swim is cancelled: pool closed for maintenance."))
+    # #everyone thread (Figma A5 · 2): theirs, a reaction, mine with Seen by, theirs again.
+    today_iso = t.isoformat()
+    for who, body, hm in [(people[1], "Caps at the pool tonight.", "16:16"), (people[2], "I can bring an extra cap.", "16:17"),
+                          (people[3], "See you at Preview Pool.", "16:20"), (cleo, "Anyone bringing an extra cap?", "16:31"),
+                          (people[4], "Caps are in the bin by lane 3.", "16:33")]:
+        mid_ = con.execute("INSERT INTO messages(member_id, body, channel, at) VALUES(?,?,'team',?)", (who, body, today_iso + " " + hm + ":00")).lastrowid
+        if body.startswith("See you"):
+            for r_ in people[5:7]: con.execute("INSERT INTO reactions(message_id, member_id, emoji) VALUES(?,?,?)", (mid_, r_, "👍"))
     # Lineup (Figma A4 81:1606): pinned interest-check tournament, then a social, a tournament and a volunteer day.
     for days, title, etype, sport, start, venue, city, intent, featured, going_n, int_n in [
             (12, "Long Beach Masters Water Polo Classic", "Tournament", "Water Polo", "08:00", "Belmont Plaza", "Long Beach", "considering", 1, 3, 9),
@@ -89,7 +97,21 @@ def render(paths, admin=False, going=False):
                 html = html.replace(src, "/" + local)
         (OUT / (name + ".html")).write_text(html, encoding="utf-8")
         names.append(name)
+    global CLIENT
+    CLIENT = c  # pages that load data with fetch (chat messages, polls) are answered by the signed-in test client
     return names
+
+
+CLIENT = None
+
+
+async def _api(route):
+    """Answer /api/* and other app GETs the page fetches from the signed-in Flask test client."""
+    from urllib.parse import urlsplit
+    u = urlsplit(route.request.url)
+    r = CLIENT.open(u.path + (("?" + u.query) if u.query else ""), method=route.request.method,
+                    data=route.request.post_data_buffer, headers={"Content-Type": route.request.headers.get("content-type", "")})
+    await route.fulfill(status=r.status_code, body=r.get_data(), headers={"Content-Type": r.headers.get("Content-Type", "text/plain")})
 
 
 async def shoot(names, selector, wait, full=False, open_id=""):
@@ -100,6 +122,8 @@ async def shoot(names, selector, wait, full=False, open_id=""):
     async with async_playwright() as pw:
         b = await pw.chromium.launch()
         pg = await b.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=2)
+        if CLIENT is not None:
+            await pg.route("**/api/**", _api)
         for n in names:
             await pg.goto("http://127.0.0.1:%d/%s.html" % (srv.server_port, n))
             await pg.wait_for_timeout(wait)  # the launch splash
