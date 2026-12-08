@@ -72,6 +72,13 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 - **Blocks:** the second metric's number.
 - **Raised:** 2026-12-08 by Claude (A6 · 4)
 
+### Q-034 · Settings: where does Log out go?
+- **Context:** A6 · 6 has no Log out. The old Settings had one, and people need it on shared devices.
+- **Options:** A) a secondary Log out button above Delete account (built now); B) a Log out row in the list; C) in the crest menu.
+- **Recommendation:** A.
+- **Blocks:** nothing; confirms the placement.
+- **Raised:** 2026-12-08 by Claude (A6 · 6)
+
 ### Q-001 · Short question
 - **Context:** feature / screen, and what's unclear
 - **Options:** A) … B) … C) …

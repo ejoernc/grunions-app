@@ -1559,14 +1559,14 @@ def your_week_line(d, m):
     away = ""
     if aways:
         s0, e0 = dt.date.fromisoformat(aways[0]["start_date"]), dt.date.fromisoformat(aways[0]["end_date"])
-        away = "Away " + (s0.strftime("%b %-d") if s0 == e0 else "%s – %s" % (s0.strftime("%b %-d"), e0.strftime("%b %-d") if e0.month != s0.month else e0.strftime("%-d")))
+        away = "Away " + _range_text(aways[0]["start_date"], aways[0]["end_date"])
     return title, away
 def _range_text(a, b):
     """Dec 18 – 23 · Dec 20 – Jan 2 · Dec 18 (one day)."""
     s0, e0 = dt.date.fromisoformat(a), dt.date.fromisoformat(b)
     if s0 == e0:
-        return s0.strftime("%b %-d")
-    return "%s – %s" % (s0.strftime("%b %-d"), e0.strftime("%-d") if (e0.month, e0.year) == (s0.month, s0.year) else e0.strftime("%b %-d"))
+        return "%s %d" % (s0.strftime("%b"), s0.day)
+    return "%s %d – %s" % (s0.strftime("%b"), s0.day, str(e0.day) if (e0.month, e0.year) == (s0.month, s0.year) else "%s %d" % (e0.strftime("%b"), e0.day))
 def me_week_html(d, m, open_away=False):
     """Me › Your week (A6 · 2, Figma 81:9618): ‹ Calendar; Days you usually come (Chips, save as you tap); Mark me
     Going on my days (Option row · Checkbox, auto_rsvp); Away (Section header + Add) with a List row per away
@@ -1646,7 +1646,7 @@ def me_calendar_html(d, m, week="", day=""):
         rows = "".join(str(components.event_row(href, sport, title, meta, n, "Went" if key < today.isoformat() else "going", components.event_tone(kind)))
                        for _d, _s, href, sport, title, meta, n, kind in by_day[key])
         out.append(Markup('<section class=rg-calday id=d%s>%s<div class=rg-calrows>%s</div></section>' % (
-            key, components.section(dd.strftime("%a, %b %-d")), rows)))
+            key, components.section("%s %d" % (dd.strftime("%a, %b"), dd.day)), rows)))
     title, away = your_week_line(d, m)
     out.append(Markup('<section class=rg-calday>%s%s</section>' % (
         components.section("Your week", "Edit", "/calendar?when=availability"),
@@ -2754,24 +2754,28 @@ def home():
         if d.execute("SELECT changes()").fetchone()[0]: flash("2-week USAWP trial started", "toast")
         d.commit(); sync_practice_sheets(d); return redirect("/home")
     if request.method == "POST":
-        until = m["usawp_valid_until"] or ""
-        if (m["usawp_status"] or "") == "verified" and not (until and until < today_pt().isoformat()):
-            flash("Your USAWP number is already verified."); return redirect("/home")
-        num = (request.form.get("usawp_number") or "").strip()
-        if not re.fullmatch(r"[0-9]{4,10}", num):
-            flash("Membership number must be 4-10 digits."); return redirect("/home")
-        since = (dt.datetime.now() - dt.timedelta(hours=1)).isoformat(timespec="seconds")
-        if d.execute("SELECT COUNT(*) FROM usawp_submits WHERE member_id=? AND at>=?", (m["id"], since)).fetchone()[0] >= 3:
-            flash("You can only submit a membership number 3 times per hour."); return redirect("/home")
-        d.execute("UPDATE members SET usawp_number=? WHERE id=?", (num, m["id"]))
-        d.execute("INSERT INTO usawp_submits(member_id, at) VALUES(?,?)", (m["id"], dt.datetime.now().isoformat(timespec="seconds")))
-        bg_exp = parse_date(request.form.get("background_expires"))
-        if bg_exp: save_background_expiry(d, m["id"], bg_exp, display_first(m) + " " + (m["last"] or ""))
-        create_verify_request(d, m["id"], update_pending=True)
-        sync_practice_sheets(d)
-        flash("Sent to Grunions for verification", "toast")
+        msg = _submit_usawp(d, m, request.form)
+        flash(msg, "toast") if msg == "Sent to Grunions for verification" else flash(msg)
         return redirect("/home")
     return combined_view("home")
+def _submit_usawp(d, m, form):
+    """A member sends their USA Water Polo number for a check (Home, Profile › USA Water Polo). Returns the message."""
+    until = m["usawp_valid_until"] or ""
+    if (m["usawp_status"] or "") == "verified" and not (until and until < today_pt().isoformat()):
+        return "Your USAWP number is already verified."
+    num = (form.get("usawp_number") or "").strip()
+    if not re.fullmatch(r"[0-9]{4,10}", num):
+        return "Membership number must be 4-10 digits."
+    since = (dt.datetime.now() - dt.timedelta(hours=1)).isoformat(timespec="seconds")
+    if d.execute("SELECT COUNT(*) FROM usawp_submits WHERE member_id=? AND at>=?", (m["id"], since)).fetchone()[0] >= 3:
+        return "You can only submit a membership number 3 times per hour."
+    d.execute("UPDATE members SET usawp_number=? WHERE id=?", (num, m["id"]))
+    d.execute("INSERT INTO usawp_submits(member_id, at) VALUES(?,?)", (m["id"], dt.datetime.now().isoformat(timespec="seconds")))
+    bg_exp = parse_date(form.get("background_expires"))
+    if bg_exp: save_background_expiry(d, m["id"], bg_exp, display_first(m) + " " + (m["last"] or ""))
+    create_verify_request(d, m["id"], update_pending=True)
+    sync_practice_sheets(d)
+    return "Sent to Grunions for verification"
 
 @app.route("/profile", methods=["GET", "POST"])
 @login_required
@@ -2820,6 +2824,10 @@ def profile():
         d.commit()
         flash("Saved", "toast")
         return redirect("/profile")
+    if request.method == "POST" and request.form.get("action") == "usawp":  # Profile › USA Water Polo sheet (D-057)
+        msg = _submit_usawp(d, m, request.form)
+        flash(msg, "toast") if msg == "Sent to Grunions for verification" else flash(msg)
+        return redirect("/profile")
     if request.method == "POST" and request.form.get("action") == "save":
         phone = normalize_phone(request.form.get("phone"))
         if not phone:
@@ -2857,21 +2865,240 @@ def profile():
         except ValueError as e:
             d.rollback(); flash(str(e))
         return redirect("/profile")
-    hist = d.execute("SELECT practice_date FROM checkins WHERE member_id=?", (m["id"],)).fetchall()
-    month = today_pt().strftime("%Y-%m")
-    vr_pending = d.execute("SELECT 1 FROM verify_requests WHERE member_id=? AND status='pending'", (m["id"],)).fetchone() is not None
     raw_tab = (request.args.get("tab") or "").strip()
     if raw_tab in ("lineup", "interested"): return redirect("/calendar?kind=lineup", 301)   # Figma 60: Lineup is a Calendar filter
     if raw_tab in ("hosting", "mine"): return redirect("/calendar?kind=hosting", 301)
-    ptab = {"interested": "lineup", "mine": "hosting"}.get((request.args.get("tab") or "general").strip(), (request.args.get("tab") or "general").strip())
-    if ptab not in ("general", "lineup", "hosting"): ptab = "general"
-    hosts = d.execute("SELECT 1 FROM lineup_events WHERE created_by=? OR host_id=? LIMIT 1", (m["id"], m["id"])).fetchone() is not None
-    if ptab == "hosting" and not hosts: ptab = "general"
-    prof_upcoming, prof_past, prof_past_n = ([], [], 0)
-    if ptab in ("lineup", "hosting"):
-        prof_upcoming, prof_past, prof_past_n = profile_lineup(d, m["id"], "mine" if ptab == "hosting" else "interested")
-    return page(T["profile"], tab="profile", m=m, hist=hist, nmonth=sum(1 for h in hist if h["practice_date"].startswith(month)), vr_pending=vr_pending,
-        ptab=ptab, hosts=hosts, prof_upcoming=prof_upcoming, prof_past=prof_past, prof_past_n=prof_past_n, prof_back="/profile?tab=" + ptab)
+    return page(me_profile_html(d, m), tab="me_profile")
+_SPORT_BODY_SHORT = {"usawp": "USA Water Polo", "usms": "USMS", "usas": "USA Swimming", "self": "Self-insured", "none": ""}
+def _sport_code(name):
+    """Two-letter sport code for a Sport dot (WP, SW, OW): initials of a two-word name, else the first two letters."""
+    words = [w for w in re.split(r"[\s-]+", name or "") if w]
+    special = {"swimming": "SW", "swim": "SW", "pool swimming": "SW"}
+    if (name or "").strip().lower() in special:
+        return special[(name or "").strip().lower()]
+    return ("".join(w[0] for w in words[:2]) if len(words) > 1 else (name or "?")[:2]).upper()
+def profile_sports(d, m):
+    """Per-sport clearance for Me › Profile (A6 · 4, D-028, D-054): every active sport of the club, each with the
+    governing body's record and the sport's own requirements (clubadmin.eligibility). None (gray, no words) until
+    the person has said Going to that sport or holds its record. Returns dicts with code, name, body, line, status,
+    the record (number, until) and the missing items."""
+    import clubadmin
+    today = today_pt().isoformat()
+    labels = {(r[0] or "").strip().lower() for r in d.execute("""SELECT DISTINCT p.sport FROM practices p
+        WHERE p.id IN (SELECT practice_id FROM rsvps WHERE member_id=? AND going=1)
+           OR p.date IN (SELECT practice_date FROM checkins WHERE member_id=?)""", (m["id"], m["id"]))}
+    coached = clubadmin.coached_slugs(d, m["id"])
+    out = []
+    for prog in clubadmin.programs(d, active_only=True):
+        body = prog["governing_body"] or "none"
+        if body == "usawp":
+            number, status, until = (m["usawp_number"] or "").strip(), (m["usawp_status"] or ""), str(m["usawp_valid_until"] or "")[:10]
+        else:
+            row = d.execute("SELECT number, status, valid_until FROM external_memberships WHERE member_id=? AND body=?", (m["id"], body)).fetchone()
+            number, status, until = ((row["number"] or "").strip(), row["status"] or "", str(row["valid_until"] or "")[:10]) if row else ("", "", "")
+        names = {prog["name"].lower(), prog["public_name"].lower(), prog["slug"], (prog["legacy_slug"] or "").lower()}
+        asked = bool(labels & names) or prog["slug"] in coached or bool(number)
+        role = "coach" if prog["slug"] in coached else "athlete"
+        elig = clubadmin.eligibility(d, m, prog, "practice", role, today)
+        short = _SPORT_BODY_SHORT.get(body, clubadmin.body_label(d, body, ""))
+        line, state = "", "none"
+        if asked and elig["applied"]:
+            left = days_left(until) if until else None
+            tw = trial_window(m) if body == "usawp" else None
+            if elig["status"] == "Cleared":
+                if tw and tw.get("active") and status != "verified":
+                    line, state = "Trial · %s" % trial_left_phrase(tw), "attention"
+                elif left is not None and 0 <= left <= EXPIRING_DAYS:
+                    line, state = "Expires in %d day%s" % (left, "" if left == 1 else "s"), "attention"
+                else:
+                    line, state = ("Cleared · %s" % dt.date.fromisoformat(until).strftime("%b %Y")) if until else "Cleared", "cleared"
+            elif elig["status"] == "Pending verification":
+                line, state = "Waiting for a check", "attention"
+            else:
+                line, state = "Not cleared", "not cleared"
+        out.append(dict(program=prog, code=_sport_code(prog["public_name"]), name=prog["public_name"], body=body, short=short,
+                        text=" · ".join(x for x in (prog["public_name"], short) if x), line=line, status=state,
+                        number=number, until=until, record_status=status, missing=elig.get("missing", []) if asked else [], asked=asked))
+    return out
+def club_role_word(d, m):
+    """Role at this club, as Profile and Settings say it (A6 rows: Owner · Admin · Admin lite · Board · Coach ·
+    Practice coach · Member)."""
+    import clubadmin
+    if m["is_admin"]:
+        return "Admin"
+    if clubadmin.member_has_permission(d, m["id"], "admin_lite"):
+        return "Admin lite"
+    if m["board_member"]:
+        return "Board"
+    if m["role"] == "coach":
+        return "Coach"
+    if d.execute("SELECT 1 FROM practice_coaches WHERE member_id=? LIMIT 1", (m["id"],)).fetchone():
+        return "Practice coach"
+    return "Member"
+def holds_club_membership(d, m):
+    """D-055: an active club membership plan (not a drop-in, pack or trial)."""
+    try:
+        return d.execute("""SELECT 1 FROM access_entitlements e JOIN payment_plans p ON p.id=e.plan_id
+            WHERE e.member_id=? AND e.status='active' AND p.kind NOT IN ('drop_in','pack','trial')
+            AND (e.paid_through='' OR e.paid_through>=?) LIMIT 1""", (m["id"], today_pt().isoformat())).fetchone() is not None
+    except sqlite3.OperationalError:
+        return False
+def _long_day(iso):
+    """May 29, 2027."""
+    try:
+        day = dt.date.fromisoformat(str(iso)[:10])
+        return "%s %d, %d" % (day.strftime("%b"), day.day, day.year)
+    except ValueError:
+        return ""
+def _sport_requirement_rows(d, m, sport):
+    """Compliance rows for one sport (D-054): its governing body's record, then the requirements the sport sets
+    (SafeSport and background screening come with USA Water Polo). Rows open where the fix is (D-057)."""
+    import clubadmin
+    rows = []
+    today = today_pt().isoformat()
+    body, number, until = sport["body"], sport["number"], sport["until"]
+    fix = 'data-open-dialog=usawpSheet' if body == "usawp" else ""
+    if body not in ("none", "self", ""):
+        name = clubadmin.body_label(d, body, "")
+        if not number:
+            sub = "Missing · add it"
+        elif until and until < today:
+            sub = "Expired %s · renew" % _long_day(until)
+        elif sport["record_status"] == "pending":
+            sub = "#%s · waiting for a check" % number
+        elif until:
+            sub = "#%s · valid until %s" % (number, _long_day(until))
+        else:
+            sub = "#%s" % number
+        rows.append(str(components.row(name, sub, "", chevron=bool(fix), extra=fix)))
+    role = "coach" if sport["program"]["slug"] in clubadmin.coached_slugs(d, m["id"]) else "athlete"
+    for rule in d.execute("""SELECT r.*, q.name, q.kind, q.id AS qid FROM program_rules r JOIN requirements q ON q.id=r.requirement_id
+            WHERE r.program_id=? AND q.active=1 ORDER BY q.name""", (sport["program"]["id"],)).fetchall():
+        if (rule["kind"] or "") == "membership" or not clubadmin._role_ok(rule, role):
+            continue
+        mr = d.execute("SELECT * FROM member_reqs WHERE member_id=? AND req_id=?", (m["id"], rule["qid"])).fetchone()
+        exp = str(mr["expires_on"] or "")[:10] if mr else ""
+        if not mr or not (mr["completed_on"] or mr["expires_on"]):
+            sub = "Missing · add it"
+        elif exp and exp < today:
+            sub = "Expired %s" % _long_day(exp)
+        elif exp:
+            sub = "Valid until %s" % _long_day(exp)
+        else:
+            sub = "Done %s" % _long_day(mr["completed_on"]) if mr["completed_on"] else "Done"
+        rows.append(str(components.row(rule["name"], sub, "", chevron=bool(fix), extra=fix)))
+    return rows
+def season_start(today):
+    """Q-033: a season starts Sep 1 until a club sets its own."""
+    year = today.year if today.month >= 9 else today.year - 1
+    return dt.date(year, 9, 1)
+def me_profile_html(d, m):
+    """Me › Profile (A6 · 4, Figma 81:9620): Credential (role per club, Member badge for the club membership D-055,
+    one Clearance line per sport D-028), Edit profile, This month · This season, Cleared sports, Compliance, Settings.
+    A sport row opens its requirements; the USA Water Polo rows open the number sheet (D-057)."""
+    sports = profile_sports(d, m)
+    role = "%s · %s" % (club_role_word(d, m), org_short())
+    photo = ("/avatar/%d?v=%s" % (m["id"], m["photo"])) if m["photo"] else ""
+    cred = components.credential("%s %s" % (display_first(m), m["last"] or ""), role, initials(m), photo,
+                                 [(sp["code"], sp["text"], sp["line"], sp["status"]) for sp in sports], holds_club_membership(d, m))
+    today = today_pt()
+    month = today.strftime("%Y-%m")
+    since = season_start(today).isoformat()
+    n_month = d.execute("SELECT COUNT(*) FROM checkins WHERE member_id=? AND substr(practice_date,1,7)=?", (m["id"], month)).fetchone()[0]
+    n_season = d.execute("SELECT COUNT(*) FROM checkins WHERE member_id=? AND practice_date>=?", (m["id"], since)).fetchone()[0]
+    asked = [sp for sp in sports if sp["asked"]]
+    sport_rows, sheets, compliance = [], [], []
+    for sp in asked:
+        slug = sp["program"]["slug"]
+        reqs = _sport_requirement_rows(d, m, sp)
+        compliance += reqs
+        if sp["status"] == "cleared":
+            sub = " · ".join(x for x in ("Cleared", sp["short"], dt.date.fromisoformat(sp["until"]).strftime("%b %Y") if sp["until"] else "") if x)
+        else:
+            sub = " · ".join(x for x in (sp["line"] or "Not cleared", sp["short"]) if x)
+        sport_rows.append(str(components.row("%s · %s" % (org_short(), sp["name"]), sub, "", chevron="always",
+                                             extra="data-open-dialog=sport-%s" % slug)))
+        sheets.append(str(components.sheet("sport-%s" % slug, sp["name"], Markup('<div class=mprows>%s</div>' % ("".join(reqs) or
+                                           str(components.empty("Nothing to add", "This sport doesn't ask for anything yet.")))),
+                                           eyebrow="Cleared sports")))
+    usawp = next((sp for sp in sports if sp["body"] == "usawp"), None)
+    if usawp:
+        coach = is_role_coach(m)
+        bg = background_view(d, m) if coach else None
+        body = '<div class=mpform>%s%s%s</div>' % (
+            components.text_field("usawp_number", "Membership number", usawp["number"], "", attrs="inputmode=numeric autocomplete=off required pattern=[0-9]{4,10}",
+                                  helper="4–10 digits. SafeSport and background screening come with your USA Water Polo record."),
+            components.membership_sex(m["legal_gender"] or "", "USA Water Polo", options=membership_sexes()),
+            components.text_field("background_expires", "Background screening expires", (bg or {}).get("date", ""), "", type="date") if coach else "")
+        sheets.append(str(components.sheet("usawpSheet", "USA Water Polo", Markup(body), components.sheet_footer("Send for a check", value="usawp"),
+                                           eyebrow="Compliance", form_action="/profile", hidden=Markup(str(csrf_field())))))
+    out = [cred, components.row("Edit profile", "Photo, name, email, phone", "/profile/edit", chevron="always"),
+           components.metric_row(components.metric(n_month, "This month", tone="surface"), components.metric(n_season, "This season", tone="surface"))]
+    if sport_rows:
+        out += [components.section("Cleared sports"), Markup('<div class=mprows>%s</div>' % "".join(sport_rows))]
+    if compliance:
+        out += [components.section("Compliance"), Markup('<div class=mprows>%s</div>' % "".join(compliance))]
+    out.append(components.row("Settings", "", "/settings", chevron="always"))
+    return '<div class="rg-screen rg-meprof">%s</div>%s' % ("".join(str(x) for x in out), "".join(sheets))
+def me_edit_profile_html(d, m):
+    """Me › Edit profile (A6 · 5, Figma 103:10672): ‹ Profile; photo (Avatar L + Change photo); Legal name (first,
+    last "As on your insurance"); Personal (preferred name, pronouns, email, phone, gender identity, sex on your
+    sport membership); Save. Saves through /profile (action=identity); the photo through action=photo."""
+    face = ('<img src="/avatar/%d?v=%s" alt="">' % (m["id"], m["photo"])) if m["photo"] else str(escape(initials(m)))
+    keys = m.keys()
+    photo = ('<form method=post action=/profile enctype=multipart/form-data class=mephoto>%s<input type=hidden name=action value=photo>'
+             '<span class="rg-avl%s" aria-hidden=true>%s</span>'
+             '<input type=file name=photo id=mePhotoFile accept="image/*,.heic,.heif" class=fileclip onchange="this.form.requestSubmit()">%s</form>') % (
+        csrf_field(), " hasphoto" if m["photo"] else "", face,
+        components.button("Change photo", "secondary", submit=False, attrs="onclick=\"document.getElementById('mePhotoFile').click()\""))
+    gid = (m["gender_identity"] if "gender_identity" in keys else "") or ""
+    fields = "".join(str(x) for x in (
+        components.section("Legal name"),
+        components.text_field("first", "First name", m["first"] or "", attrs="required autocomplete=given-name"),
+        components.text_field("last", "Last name", m["last"] or "", helper="As on your insurance", attrs="required autocomplete=family-name"),
+        components.section("Personal"),
+        components.text_field("preferred_first", "Preferred name", m["preferred_first"] or "", helper="Leave blank to use your legal first name", attrs="autocomplete=nickname"),
+        components.text_field("pronouns", "Pronouns", (m["pronouns"] if "pronouns" in keys else "") or "", "she/her", attrs="maxlength=40 autocomplete=off"),
+        components.text_field("email", "Email", m["email"] or "", type="email", helper="Who sees it: Settings › Privacy", attrs="required autocomplete=email"),
+        components.text_field("phone", "Phone", "" if fmt_phone(m["phone"]) == "—" else fmt_phone(m["phone"]), type="tel", attrs="required inputmode=tel autocomplete=tel"),
+        components.select_field("gender_identity", "Gender identity", [("", "Choose")] + list(flows2.GENDER_IDENTITIES), gid),
+        components.text_field("gender_self", "In your words", (m["gender_self"] if "gender_self" in keys else "") or "", attrs="maxlength=40 data-gender-self" + ("" if gid == "self" else " hidden")),
+        components.select_field("legal_gender", "Sex on your sport membership", [("", "Choose")] + list(membership_sexes()), m["legal_gender"] or "",
+                                helper="As on USA Water Polo; asked per sport"),
+        components.button("Save", "primary")))
+    script = ('<script>(function(){var s=document.querySelector("select[name=gender_identity]"),t=document.querySelector("[data-gender-self]");'
+              'if(!s||!t)return;var box=t.closest(".rg-input")||t;function f(){box.hidden=s.value!=="self"}s.addEventListener("change",f);f();})();</script>')
+    return '<div class="rg-screen rg-meedit">%s<form method=post action=/profile class=meform>%s<input type=hidden name=action value=identity>%s</form></div>%s' % (
+        photo, csrf_field(), fields, script)
+@app.route("/profile/edit")
+@login_required
+def profile_edit():
+    return page(me_edit_profile_html(db(), me()), tab="me_screen")
+def me_settings_html(d, m):
+    """Me › Settings (A6 · 6, Figma 81:9621): your club and role, Notifications · Privacy · Appearance · Your week ·
+    Rides · Leave-by alerts as List rows with their current value, Log out (Q-034), then Delete account, which opens
+    the Delete your account? dialog (A6 · 12): type DELETE, Keep my account · Delete account."""
+    keys = m.keys()
+    push_on = bool(d.execute("SELECT 1 FROM push_subscriptions WHERE member_id=?", (m["id"],)).fetchone())
+    theme = {"system": "System", "light": "Light", "dark": "Dark"}.get((m["appearance"] if "appearance" in keys else "") or "dark", "Dark")
+    days = " · ".join(x for x in (m["avail_days"] or "").split(",") if x) or "Not set"
+    leave = "On" if ("leave_alerts" in keys and m["leave_alerts"]) else "Off"
+    rows = [components.row(org_short(), club_role_word(d, m), "/practices", chevron=True),
+            components.row("Notifications", "", "/notifications", trail="On" if push_on else "Off"),
+            components.row("Privacy", "", "/privacy"),
+            components.row("Appearance", "", "/appearance", trail=theme),
+            components.row("Your week", "", "/calendar?when=availability", trail=days),
+            components.row("Rides", "", "/rides/settings", trail="Offering" if m["ride_offer"] else "Off"),
+            components.row("Leave-by alerts", "", "/leave-by", trail=leave)]
+    word = components.text_field("confirm", "Type DELETE to confirm", "", "DELETE", attrs='autocomplete=off autocapitalize=characters data-delete-word')
+    dialog = components.confirm("deleteAccount", "Delete your account?", Markup(
+        '<div class=medelete><p>You’ll leave %s and every other club. Your RSVPs, messages and documents are deleted. This can’t be undone.</p>%s</div>' % (
+            escape(org_short()), word)), "Delete account", form_action="/profile/delete", hidden=Markup(str(csrf_field())), cancel="Keep my account")
+    script = ('<script>(function(){var w=document.querySelector("[data-delete-word]");if(!w)return;var b=w.form.querySelector(".rg-btn.danger");'
+              'function f(){b.disabled=w.value.trim()!=="DELETE"}w.addEventListener("input",f);f();})();</script>')
+    return '<div class="rg-screen rg-mesettings"><div class=mprows>%s</div>%s%s</div>%s%s' % (
+        "".join(str(r) for r in rows), components.button("Log out", "secondary", "/logout"),
+        components.button("Delete account", "danger", submit=False, attrs="data-open-dialog=deleteAccount"), dialog, script)
 def _privacy_prefs(m):
     def flag(key, default):
         try:
@@ -2903,9 +3130,7 @@ def forget_location():
 @login_required
 def settings():
     """Me › Profile › Settings (Figma 60 · D). Roles are per organization; there is no global Admin label."""
-    m = me()
-    return page(T["settings"], tab="settings", my_roles=[(org_name() or "Your club", role_label(m).capitalize())],
-                push_on=bool(db().execute("SELECT 1 FROM push_subscriptions WHERE member_id=?", (m["id"],)).fetchone()))
+    return page(me_settings_html(db(), me()), tab="me_screen")
 @app.route("/privacy", methods=["GET", "POST"])
 @login_required
 def privacy():
@@ -2942,7 +3167,7 @@ def delete_own_account():
     d = db(); mid = me()["id"]
     if (request.form.get("confirm") or "") != "DELETE":
         flash("Type DELETE to confirm.", "toast")
-        return redirect("/profile")
+        return redirect("/settings")
     d.execute("UPDATE members SET joined=0 WHERE id=?", (mid,))
     d.commit()
     session.clear()

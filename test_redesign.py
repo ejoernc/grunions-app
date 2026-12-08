@@ -984,7 +984,7 @@ def test_me_calendar_is_a_week_strip_with_day_groups_and_your_week():
     page = member.get("/calendar?week=%s" % day).get_data(as_text=True)
     assert "<p class=displayeye>Me</p><h1>Calendar</h1>" in page and "class=rg-weekstrip" in page and page.count("class=\"rg-wday") == 7
     d = dt.date.fromisoformat(day)
-    assert ("id=d%s" % day) in page and d.strftime("%a, %b %-d") in page and "Calendar Week" in page and "Ride Pool Calendar Week · Going" in page
+    assert ("id=d%s" % day) in page and ("%s %d" % (d.strftime("%a, %b"), d.day)) in page and "Calendar Week" in page and "Ride Pool Calendar Week · Going" in page
     assert "Your week" in page and 'href="/calendar?when=availability"' in page
     picked = member.get("/calendar?week=%s&day=%s" % (day, day)).get_data(as_text=True)
     assert 'class="rg-wday selected"' in picked and "aria-current=date" in picked
@@ -1015,3 +1015,28 @@ def test_your_week_days_going_and_away_dates():
     assert sql("SELECT end_date, note FROM away_dates WHERE id=?", (aid,)) == [((b + dt.timedelta(days=2)).isoformat(), "Holidays")]
     yw.post("/availability/away", data=dict(csrf=t, id=str(aid), action="delete"))
     assert not sql("SELECT 1 FROM away_dates WHERE id=?", (aid,))
+
+
+def test_me_profile_credential_clearance_and_settings():
+    """A6 · 4 / 5 / 6 / 12: Credential with the role per club and one Clearance line per sport (gray until asked,
+    D-028); Cleared sports and Compliance rows open where the fix is (D-057); Edit profile and Settings pages."""
+    pf = join("Pia", "Profile", "pia@example.com")
+    pid_ = sql("SELECT id FROM members WHERE email='pia@example.com'")[0][0]
+    page = pf.get("/profile").get_data(as_text=True)
+    assert "<p class=displayeye>Me</p><h1>Profile</h1>" in page and "class=rg-cred>" in page and "Member · " in page
+    assert 'class="rg-clrline unknown"' in page and "Cleared sports" not in page  # nothing asked yet: gray, no words
+    assert "THIS MONTH" in page.upper() and "This season" in page and 'href="/profile/edit"' in page and 'href="/settings"' in page
+    sql("UPDATE members SET usawp_number='1002003', usawp_status='verified', usawp_valid_until=? WHERE id=?",
+        ((A.today_pt() + dt.timedelta(days=400)).isoformat(), pid_))
+    page = pf.get("/profile").get_data(as_text=True)
+    assert "Cleared sports" in page and "Compliance" in page and "#1002003 · valid until" in page
+    assert 'id="usawpSheet"' in page and "data-open-dialog=usawpSheet" in page and "Send for a check" in page
+    edit = pf.get("/profile/edit").get_data(as_text=True)
+    assert "Change photo" in edit and "As on your insurance" in edit and "Sex on your sport membership" in edit and "Leave blank to use your legal first name" in edit
+    t = csrf(pf, "/profile/edit")
+    pf.post("/profile", data=dict(csrf=t, action="identity", first="Pia", last="Profile", preferred_first="Pi", pronouns="she/her",
+                                  email="pia@example.com", phone="7145550142", gender_identity="woman"))
+    assert sql("SELECT preferred_first, pronouns FROM members WHERE id=?", (pid_,)) == [("Pi", "she/her")]
+    settings = pf.get("/settings").get_data(as_text=True)
+    for word in ("Notifications", "Privacy", "Appearance", "Your week", "Rides", "Leave-by alerts", "Delete account", "Type DELETE to confirm"):
+        assert word in settings

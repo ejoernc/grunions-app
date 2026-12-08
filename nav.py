@@ -111,6 +111,7 @@ route("availability_away", "Away dates", ("calendar", {"when": "availability"}),
 route("setup_week", "Your week", ("calendar", {"when": "availability"}), "calendar", "sheet")
 # Profile (Me)
 route("profile", "Profile", None, "profile", "root")
+route("profile_edit", "Edit profile", "profile", "profile")
 route("settings", "Settings", "profile", "profile")
 route("notifications", "Notifications", "settings", "profile")
 route("privacy", "Privacy", "settings", "profile")

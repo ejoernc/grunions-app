@@ -2256,9 +2256,9 @@ dialog.rg-shell .rg-shacts .rg-btn{width:auto;min-width:88px;max-width:360px;mar
 
 .lnlist{display:flex;flex-direction:column;gap:8px}.lnlist>*{margin:0}
 /* Lineup page: Top bar Large (Figma A4 50:3): padding 12/16/8, no full stop; content inset 16 */
-body.lineuppage main,body:has(.rg-mecal) main,body:has(.rg-mweek) main{padding-left:16px;padding-right:16px;padding-top:0}
-body.lineuppage header.homehead:has(.displayhead),body:has(.rg-mecal) header.homehead:has(.displayhead){height:auto;min-height:0;padding:calc(12px + env(safe-area-inset-top)) 16px 8px}
-body.lineuppage header.homehead .displayhead h1::after,body:has(.rg-mecal) header.homehead .displayhead h1::after{content:none}
+body.lineuppage main,body:has(.rg-mecal) main,body:has(.rg-mweek) main,body:has(.rg-meprof) main,body:has(.rg-meedit) main,body:has(.rg-mesettings) main{padding-left:16px;padding-right:16px;padding-top:0}
+body.lineuppage header.homehead:has(.displayhead),body:has(.rg-mecal) header.homehead:has(.displayhead),body:has(.rg-meprof) header.homehead:has(.displayhead){height:auto;min-height:0;padding:calc(12px + env(safe-area-inset-top)) 16px 8px}
+body.lineuppage header.homehead .displayhead h1::after,body:has(.rg-mecal) header.homehead .displayhead h1::after,body:has(.rg-meprof) header.homehead .displayhead h1::after{content:none}
 .rg-metric.tone-surface b{color:var(--text-primary)}
 /* Filter chip (library Chip 14:265 at the end of a chip row): opens a sheet; picked = brand fill, check, Remove */
 .rg-chipf{display:inline-flex;align-items:center;gap:var(--gap-hairline);box-sizing:border-box;max-width:240px;min-height:32px;padding:4px var(--inset-compact);border-radius:var(--radius-full);background:var(--surface-raised);color:var(--text-primary);font:var(--style-small-strong);white-space:nowrap}
@@ -2820,4 +2820,47 @@ html body .rg-mweek form>*{margin:0}
 html body .rg-mweek .mwaway:empty{display:none}
 html body .mwsheet{display:flex;flex-direction:column;gap:12px}
 html body .mwsheet .mwnote{margin:0;color:var(--text-secondary);font:var(--style-small)}
-html body main:has(.rg-mweek)>.rg-topbar.compact{margin:0 -16px}
+html body main:has(.rg-mweek)>.rg-topbar.compact,html body main:has(.rg-meedit)>.rg-topbar.compact{margin:0 -16px}
+/* Credential · Expanded (library 54:147): raised card, avatar in a ring, name over role, Member badge, sport lines */
+.rg-cred{display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:var(--radius-lg);background:var(--surface-raised)}
+.rg-credhead{display:flex;align-items:center;gap:12px}
+.rg-credav{display:grid;place-items:center;flex:none;width:32px;height:32px;margin:4px;border-radius:var(--radius-full);background:var(--surface-raised);color:var(--text-primary);font:var(--style-small-strong);overflow:hidden}
+.rg-credav img{width:100%;height:100%;object-fit:cover}
+.rg-credhead .rg-txt{display:flex;flex-direction:column;flex:1;min-width:0}
+.rg-credhead .rg-txt b{font:var(--style-body-strong);color:var(--text-primary)}
+.rg-credhead .rg-txt small{font:var(--style-small);color:var(--text-secondary)}
+.rg-membadge{display:inline-flex;align-items:center;gap:6px;flex:none;padding:4px 10px 4px 4px;border-radius:var(--radius-full);background:var(--surface-default);color:var(--text-primary);font:var(--style-caption-strong)}
+.rg-memcoin{display:grid;place-items:center;width:24px;height:24px;border-radius:var(--radius-full);background:var(--action-primary)}
+.rg-memcoin .rg-brandmark{width:12px;height:12px;background:var(--text-on-color);-webkit-mask:url(/static/brand/mark.svg) center/contain no-repeat;mask:url(/static/brand/mark.svg) center/contain no-repeat}
+.rg-credlines{display:flex;flex-direction:column;gap:8px}
+/* Clearance line (library 329:1311): coin · sport · status in its color; None is gray with no label */
+.rg-clrline{display:flex;align-items:center;gap:8px;min-height:24px}
+.rg-clrline>b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-primary);font:var(--style-small-strong)}
+.rg-clrline>small{flex:none;font:var(--style-caption-strong);color:var(--status-cleared-text)}
+.rg-clrline.attention>small{color:var(--status-attention-text)}
+.rg-clrline.not-cleared>small{color:var(--status-not-cleared-text)}
+.rg-clrline.unknown>b{color:var(--text-secondary)}
+/* A6 · 4 profile: 24 between blocks, a section header then its rows 24 apart, rows 8 apart */
+html body .rg-meprof{display:flex;flex-direction:column;gap:24px;padding-top:4px}
+html body .rg-meprof>*{margin:0}
+html body .mprows{display:flex;flex-direction:column;gap:8px}
+html body .mprows>*{margin:0}
+html body .mpform{display:flex;flex-direction:column;gap:16px}
+/* A6 · 5 edit profile: photo row (Avatar L 64 + Change photo), then every field and header 24 apart */
+html body .rg-meedit,html body .rg-meedit .meform{display:flex;flex-direction:column;gap:24px}
+html body .rg-meedit{padding-top:4px}
+html body .rg-meedit>*,html body .rg-meedit .meform>*{margin:0}
+html body .rg-meedit .meform>[hidden]{display:none}
+html body .mephoto{display:flex;align-items:center;gap:16px;margin:0}
+html body .rg-avl{display:grid;place-items:center;flex:none;width:64px;height:64px;border-radius:var(--radius-full);background:var(--surface-raised);color:var(--text-primary);font:var(--style-heading-s);overflow:hidden}
+html body .rg-avl img{width:100%;height:100%;object-fit:cover}
+/* A6 · 6 settings: rows 8 apart, then the buttons 24 below; A6 · 12 dialog body */
+html body .rg-mesettings{display:flex;flex-direction:column;gap:24px;padding-top:4px}
+html body .rg-mesettings>*{margin:0}
+html body .rg-mesettings>.rg-btn{width:100%}
+html body .rg-mesettings>.rg-btn+.rg-btn{margin-top:-16px}
+html body .medelete{display:flex;flex-direction:column;gap:16px}
+html body .medelete p{margin:0;color:var(--text-secondary);font:var(--style-body)}
+.rg-credhead .rg-txt{gap:0}
+.rg-credhead .rg-txt small{display:block}
+.rg-clrline .rg-coin{font:var(--style-caption-strong);letter-spacing:0;box-shadow:none}
