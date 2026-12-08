@@ -925,3 +925,16 @@ def test_event_menu_is_a_library_menu_and_cancel_email_are_confirm_dialogs():
     assert "rg-mdivider" in menu and 'class="rg-mitem destructive"' in menu and "Cancel event" in menu
     assert 'class="modal rg-shell rg-confirm" id="cancelSheet"' in page and "Cancel this event?" in page and "&lt;p&gt;" not in page
     assert 'class="modal rg-shell rg-confirm" id="emailConfirm"' in page and "Email everyone?" in page and "confirm(" not in page.split('id="emailSheet"', 1)[1].split("</dialog>", 1)[0]
+
+
+def test_seen_by_sits_under_my_last_message_even_after_others_reply():
+    tok = csrf(member, "/chat?c=team")
+    member.post("/api/messages?c=team", json={"body": "Mine first A5"}, headers={"X-CSRF": tok})
+    btok = csrf(boss, "/chat?c=team")
+    boss.post("/api/messages?c=team", json={"body": "Theirs after A5"}, headers={"X-CSRF": btok})
+    mine_id = sql("SELECT id FROM messages WHERE body='Mine first A5'")[0][0]
+    theirs_id = sql("SELECT id FROM messages WHERE body='Theirs after A5'")[0][0]
+    data = member.get("/api/messages?c=team&after=0&limit=200").get_json()
+    items = data["messages"] if isinstance(data, dict) and "messages" in data else data
+    seen = [m for m in items if m.get("seen")]
+    assert seen and seen[-1]["id"] == mine_id and theirs_id not in [m["id"] for m in seen]

@@ -52,7 +52,7 @@ Figma App file page A5 · Chat (cleared member row `1:92`, 37 screens; the same 
 | # | Screen (Figma) | Code | Who | v3 component / recipe | Built? |
 |---|---|---|---|---|---|
 | 1 | chat/list · Chat | `/chat?view=list` · `team_chat_html` | all | Top bar Large · Chat row · Event tile Wide · Slot/Icon row | ✅ Dec 7 |
-| 2 | chat/team · #everyone | `/chat?c=team` · `T["chat"]` | all | Top bar Chat · message bubbles · composer | ☐ |
+| 2 | chat/team · #everyone | `/chat?c=team` · `T["chat"]` | all | Top bar Chat · message bubbles · composer | ✅ Dec 7 (Seen by under your last message) |
 | 3 | Message actions · theirs | `#actSheet` (react, reply, copy, report) | all | Menu · Show reactions | ☐ |
 | 4 | Message actions · mine | `#actSheet` (edit, delete) | all | Menu · Show reactions | ☐ |
 | 5 / 5b | Seen by › Person | `#seenSheet` → `/chat/person/<id>` | all | Recipe / Seen by · Person | ☐ |

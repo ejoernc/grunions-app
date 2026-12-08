@@ -2616,8 +2616,11 @@ def seen_summary(d, channel, message_id, sender_id):
     label = "Seen by everyone" if n == total else "Seen by %d" % n
     return {"id": mid, "n": n, "total": total, "label": label, "seen": seen}
 def latest_seen(d, channel):
+    """Seen by sits under YOUR last message (library Chat message · Show seen), even when others wrote after it."""
+    who = me()
+    if not who: return None
     latest = d.execute("""SELECT id, member_id FROM messages WHERE COALESCE(NULLIF(channel,''),'team')=? AND COALESCE(deleted,0)=0
-        ORDER BY id DESC LIMIT 1""", (channel,)).fetchone()
+        AND member_id=? ORDER BY id DESC LIMIT 1""", (channel, who["id"])).fetchone()
     if not latest: return None
     return seen_summary(d, channel, latest["id"], latest["member_id"])
 def reactions_for_ids(d, ids):
