@@ -65,13 +65,6 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 - **Recommendation:** (1) put the G back on the button (Figma + code); (2) keep the privacy wording and change the frame's copy; (3) confirm the card can go; (4) rebuild with A2.
 - **Raised:** 2026-12-07 by Claude (A10 build)
 
-### Q-030 · Channels: second fact on each row, and the way in
-- **Context:** A5 · 31 rows read "By sport · you follow it", "By role · Leave", "Picked people · coaches post". Channels have rules (who's in, members can leave, who posts) but no per-person follow, and nothing in Chat or Manage links to the Channels page.
-- **Options:** A) the rule: "required" (can't leave), "members can leave", "coaches post"; B) your own state: "you're in it" / "Leave" as a button; C) both. Way in: from New chat › New channel's sheet header, from Manage › Chat, or the Chat list ⋯.
-- **Recommendation:** A (built now, from data that exists); way in from Manage › Chat.
-- **Blocks:** the exact subtitle words, and reaching the page without typing the address.
-- **Raised:** 2026-12-07 by Claude (A5 · 31)
-
 ### Q-001 · Short question
 - **Context:** feature / screen, and what's unclear
 - **Options:** A) … B) … C) …
@@ -228,6 +221,11 @@ Eli said yes to Q-023's stand-ins: the overview + opens Fit the schedule, a team
 ### D-052 · New channel: the sport, role or people pick is a pushed view
 - **Decision:** Choosing By sport, By role or Pick people in New / Edit channel pushes a view inside the same sheet (push, don't stack) listing the sports, roles or people; Back returns, and the row's subtitle shows what was picked. Draw it in the library first, then build.
 - **Decided:** 2026-12-08 by Eli ("the third makes sense with your suggestion"; was Q-031)
+
+### D-053 · Channels: second line is the chat, the way in is ⋯, following comes later
+- **Decision:** A channel row's second line is the chat itself, like every Chat row: the last message or poll, or "You're a member" before the first message. Who's in and its rules don't go there. Coaches and admins reach Channels from the chat ⋯ menu (Channels). Rows open the channel; admins edit from its ⋯.
+- **Later (not built):** following a channel. Some channels add people by rule (sport, role); admins can make a channel required (can't leave); a channel you follow gets notifications and pins to the top.
+- **Decided:** 2026-12-08 by Eli (was Q-030)
 
 ### D-047 · Chat composer: two states and dictation (Dec 7, 2026)
 Eli, from ChatGPT screenshots: the placeholder ("Message the team") sits left by the +, and "I do want to support voice if possible". He picked Dictation and the screenshot layout. Empty: + · placeholder · mic in one row. With something to send: the text runs full width on top; below it + on the left, mic and lime Send on the right. Radius stays 24 (D-046). The mic (library Icon/Mic 375:2) shows only where the browser offers speech recognition; tapping it fills the field with what you say and tapping again stops. While listening it takes a lime ring (the closest selected pattern; confirm in Figma). No voice messages and no AI. The library Chat composer (256:1465) has Empty, Typing and Listening, and the Reply, Edit and Poll attached states use the same field (Dec 7). Typing is 91 tall in Figma and 92 in code (1px of row gap rounding).

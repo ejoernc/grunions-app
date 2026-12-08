@@ -392,11 +392,16 @@ def test_only_an_admin_can_delete_a_normal_channel():
     # Channels (A5 · 31): #everyone first, then each channel as a Chat row with who's in · its rule; Create channel opens
     # the New channel sheet. A coach opens the channel; an admin opens it to edit.
     listing = coach.get("/chat/channels").get_data(as_text=True)
-    assert "#everyone is always here." in listing and "Everyone on the team · required" in listing
-    assert "Everyone on the team · members can leave" in listing and 'href="/chat?c=ch:social"' in listing
+    # Second line is the chat's last message or poll, like the Chat list; before the first message, "You're a member" (D-053).
+    assert "#everyone is always here." in listing and "You\u2019re a member" in listing and 'href="/chat?c=ch:social"' in listing
+    rows_html = listing.split("rg-channelsnote", 1)[1].split("data-open-channel", 1)[0]
+    assert "By role" not in rows_html and "members can leave" not in rows_html
+    # The way in is the chat ⋯ menu: Channels shows for coaches and admins (D-053).
+    assert 'data-channels="1"' in coach.get("/chat?c=team").get_data(as_text=True) and "id=actChannels" in coach.get("/chat?c=team").get_data(as_text=True)
+    assert 'data-channels="0"' in member.get("/chat?c=team").get_data(as_text=True)
     assert "data-open-channel" in listing and 'id="channelSheet"' in listing
     assert listing.find("#everyone</b>") < listing.find("#social</b>")
-    assert 'href="/chat/channels?edit=social"' in admin.get("/chat/channels").get_data(as_text=True)
+    assert 'href="/chat?c=ch:social"' in admin.get("/chat/channels").get_data(as_text=True)
     # New channel (A5 · 22) and Edit channel (35): one sheet; edit opens over the channel.
     sheet = admin.get("/chat?view=list").get_data(as_text=True).split('id="channelSheet"', 1)[1].split("</dialog>", 1)[0]
     assert "Grunions · official team chat" in sheet and ">New channel<" in sheet and "Who’s in" in sheet and "Who can post" in sheet
@@ -408,7 +413,7 @@ def test_only_an_admin_can_delete_a_normal_channel():
     with A.app.app_context():
         rules = __import__("json").loads(A.db().execute("SELECT rules FROM chat_channels WHERE slug='carpool-fv'").fetchone()["rules"])
     assert rules["audience"] == "people" and rules["who_posts"] == "staff" and rules["can_leave"] is False and rules["auto_remove"] is False
-    assert "Picked people · coaches post" in admin.get("/chat/channels").get_data(as_text=True)
+    assert "#carpool-fv" in admin.get("/chat/channels").get_data(as_text=True)
     assert admin.get("/chat/channels?edit=carpool-fv").headers["Location"].endswith("/chat?c=ch:carpool-fv&edit=1")
     thread = admin.get("/chat?c=ch:carpool-fv&edit=1").get_data(as_text=True)
     edit = thread.split('id="channelEditSheet"', 1)[1].split("</dialog>", 1)[0]

@@ -4097,8 +4097,8 @@ def _action_attrs(channel, title):
         except sqlite3.OperationalError:
             pinned = 0
     admin = 1 if (me() and is_club_admin()) else 0
-    return ('data-ch="%s" data-kind="%s" data-required="%d" data-manage="%d" data-title="%s" data-profile="%s" data-permanent="%s" data-people="%d" data-muted="%d" data-mute="%s" data-pinned="%d" data-admin="%d"'
-            % (escape(channel or ""), kind, required, manage, escape(_plain_chat_title(title)), escape(profile), permanent, people, muted, escape(mute_label), pinned, admin))
+    return ('data-ch="%s" data-kind="%s" data-required="%d" data-manage="%d" data-title="%s" data-profile="%s" data-permanent="%s" data-people="%d" data-muted="%d" data-mute="%s" data-pinned="%d" data-admin="%d" data-channels="%d"'
+            % (escape(channel or ""), kind, required, manage, escape(_plain_chat_title(title)), escape(profile), permanent, people, muted, escape(mute_label), pinned, admin, 1 if (me() and can_make_channel()) else 0))
 _ROW_TONE = {"bubble": "bubblegum"}
 def _chat_row(href, mark, title, sub, when="", n=0, tone="sun", muted=False):
     """Chat list row. Rendered by components.row(kind='chat') so every chat list matches 2.0 / List row."""
@@ -4498,14 +4498,14 @@ def team_chat_html(d, m, sheets=True):
         shown.add(ch)
         preview, when = channel_preview(d, ch)
         label = escape(row["title"] or row["slug"])
-        channels.append(_chat_row("/chat?c=%s" % escape(ch), "G", "#" + str(label), preview or "Team channel", when, chat_unread_n(d, mid, ch), "sun", chat_muted(d, mid, ch)))
+        channels.append(_chat_row("/chat?c=%s" % escape(ch), "G", "#" + str(label), preview or CHAT_NOT_STARTED, when, chat_unread_n(d, mid, ch), "sun", chat_muted(d, mid, ch)))
     for row in d.execute("SELECT DISTINCT channel FROM messages WHERE channel LIKE 'ch:%' ORDER BY channel"):
         ch = row["channel"]
         if ch in shown:
             continue
         slug = ch.split(":", 1)[1]
         preview, when = channel_preview(d, ch)
-        channels.append(_chat_row("/chat?c=%s" % escape(ch), "G", "#" + str(escape(slug)), preview or "Team channel", when, chat_unread_n(d, mid, ch), "sun", chat_muted(d, mid, ch)))
+        channels.append(_chat_row("/chat?c=%s" % escape(ch), "G", "#" + str(escape(slug)), preview or CHAT_NOT_STARTED, when, chat_unread_n(d, mid, ch), "sun", chat_muted(d, mid, ch)))
     channels, left = _without_hidden(d, mid, channels)
     channels = _pins_first(d, mid, channels)
     left_html = ('<p class="rg-day">Left</p><div class=chatlist>%s</div>' % "".join(
@@ -5135,6 +5135,7 @@ def _actions_bundle():
         posted("/chat/read", item("button", "actRead", "Mark as read", "check", "name=read value=1 type=submit")),
         item("a", "actPolls", "Polls", "poll", 'href="/chat/polls" hidden'),
         item("a", "actChanEdit", "Edit channel", "edit", 'href="/chat/channels" hidden'),
+        item("a", "actChannels", "Channels", "chat", 'href="/chat/channels" hidden'),
         posted("/chat/block", item("button", "actBlock", "Block", "close", "hidden type=submit", sub_id="actBlockLabel"))],
         destructive=(posted("/chat/leave", item("button", "actLeave", "Leave channel", "close", "type=submit", True))
                      + posted("/chat/hide", item("button", "actDeleteChat", "Delete chat", "trash", "hidden type=submit", True))
@@ -5170,7 +5171,8 @@ def _actions_bundle():
         'show("actProfile", kind==="direct"&&!!profile);var prof=document.getElementById("actProfile");if(prof)prof.href=profile||"#";'
         'show("actRead", !fromThread);'
         'show("actPolls", /^(team|board|coaches)$|^(ch|practice|coach):/.test(ch));var pl=document.getElementById("actPolls");if(pl)pl.href="/chat/polls?c="+encodeURIComponent(ch);'
-        'show("actChanEdit", (manage&&kind==="channel"&&!permanent)||(everyone&&admin));'
+        'show("actChanEdit", manage&&kind==="channel"&&!permanent);'
+        'show("actChannels", channel&&kind!=="group"&&src.getAttribute("data-channels")==="1");'
         'var edit=document.getElementById("actChanEdit");if(edit)edit.href=ch==="team"?"/chat/channels":"/chat/channels?edit="+encodeURIComponent(ch.split(":").slice(1).join(":"));'
         'show("actBlock", kind==="direct");var blockLabel=document.getElementById("actBlockLabel");if(blockLabel) blockLabel.textContent="Block "+title;'
         # Hidden, not dimmed, when it can't be done (#everyone, required and permanent rooms): no row for a dead action.
@@ -5941,24 +5943,18 @@ def chat_channels():
     if current:  # Edit channel (A5 · 35) is a sheet over the channel.
         return redirect("/chat?c=ch:%s&edit=1" % current["slug"])
     return page(channels_html(d) + _channel_sheet(d) + _CHAT_PLUS_JS, tab="chat")
-_CHANNEL_AUDIENCE = {"everyone": "Everyone on the team", "sport": "By sport", "role": "By role", "people": "Picked people"}
-def _channel_line(rules):
-    """Channels (A5 · 31) subtitle: who's in · how it behaves, from the channel's rules."""
-    try:
-        r = json.loads(rules or "{}")
-    except ValueError:
-        r = {}
-    rule = "coaches post" if r.get("who_posts") in ("staff", "coaches") else ("members can leave" if r.get("can_leave", True) else "required")
-    return "%s · %s" % (_CHANNEL_AUDIENCE.get(r.get("audience") or "everyone", "Everyone on the team"), rule)
+CHAT_NOT_STARTED = "You\u2019re a member"  # a channel's second line before its first message (D-053)
 def channels_html(d):
-    """Channels (A5 · 31), coaches and admins (the ‹ Chat bar comes from nav): a line on what channels are, #everyone then each official channel
-    as a Chat row (team crest, #name, who's in · rule), and Create channel. Admins open a row to edit it."""
-    rows = [str(components.row("#everyone", "Everyone on the team · required", "/chat?c=team", lead="G",
-                               lead_tone=_ROW_TONE.get("sun", "sun"), kind="chat"))]
-    for r in d.execute("SELECT title, slug, rules FROM chat_channels WHERE kind='official' ORDER BY title"):
-        href = ("/chat/channels?edit=%s" % r["slug"]) if is_club_admin() else ("/chat?c=ch:%s" % r["slug"])
-        rows.append(str(components.row("#" + (r["title"] or r["slug"]).lstrip("#"), _channel_line(r["rules"]), href, lead="G",
-                                       lead_tone=_ROW_TONE.get("sun", "sun"), kind="chat")))
+    """Channels (A5 · 31), coaches and admins (the ‹ Chat bar comes from nav): a line on what channels are, #everyone then
+    each official channel as a Chat row like the Chat list (last message or poll, time, unread; "You're a member" before
+    the first message), and Create channel. Rows open the channel; admins edit from its ⋯ (D-053)."""
+    mid = me()["id"]
+    rows = []
+    for ch, title in [("team", "everyone")] + [("ch:%s" % r["slug"], (r["title"] or r["slug"]).lstrip("#"))
+                                              for r in d.execute("SELECT title, slug FROM chat_channels WHERE kind='official' ORDER BY title")]:
+        preview, when = channel_preview(d, ch)
+        rows.append(_chat_row("/chat?c=%s" % escape(ch), "G", "#" + str(escape(title)), preview or CHAT_NOT_STARTED, when,
+                              chat_unread_n(d, mid, ch), "sun", chat_muted(d, mid, ch)))
     return ('<div class="chatlistpage rg-channels"><p class=rg-channelsnote>#everyone is always here. Official channels stay in the team; '
               'members can\u2019t create them.</p>%s%s</div>' % ("".join(rows), str(components.button(
                   "Create channel", "primary", icon_name="plus", submit=False, attrs="data-open-channel"))))

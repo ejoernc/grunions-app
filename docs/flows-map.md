@@ -91,7 +91,7 @@ Figma App file page A5 · Chat (cleared member row `1:92`, 37 screens; the same 
 | 28 | Who reacted | `#whoSheet` (`rg_sheet`) · `/api/messages/<id>/reactors` (all emoji unless `?emoji=`) | all | Recipe / Who reacted | ✅ Dec 7 |
 | 29 | Delete message | `#delConfirm` (`rg_confirm`) | sender, admin | Confirm dialog | ✅ Dec 7 |
 | 30 | Practice chats | `/chat?view=practices` · `practice_picker_html` · `_session_row` | all | Top bar Compact · Input (search, `text_field(lead_icon=)`) · List row + Date tile | ✅ Dec 7 (bar reads ‹ Chat, the parent, like the poll pages; ⋯ left out: nothing for it to open yet; Lineup events you're Going to join Up next and Earlier) |
-| 31 | Channels | `/chat/channels` · `channels_html` · `_channel_line` | coaches, admins | Top bar Compact (nav) · Chat row · Button primary (opens `#channelSheet`) | ✅ Dec 7 (subtitle's second fact and the way in are Q-030; admins open a row to edit, coaches open the channel) |
+| 31 | Channels | `/chat/channels` · `channels_html` · `_channel_line` | coaches, admins | Top bar Compact (nav) · Chat row · Button primary (opens `#channelSheet`) | ✅ Dec 8 (D-053: second line = last message or poll, "You're a member" before the first; reached from the chat ⋯ › Channels; rows open the channel) |
 | 33 | Photo actions | photo `#actSheet` (Save photo = `rg_menu_item` with the image icon) | all | Menu · Show reactions | ✅ Dec 7 |
 | — | Left channels · Rejoin | `_rejoin_form` in list | all | Chat row + Rejoin | kept, restyled rows |
 | — | Following a practice (not going) | `chat_follows` row + Leave | all | Chat row | kept, restyled rows |

@@ -25,6 +25,7 @@ Every correction from Eli, newest first: `date · what went wrong · the rule ·
 - 2026-12-06 · App screens sat on top of an old "Page ·" frame and each other · Restack rows after every write; run the app audit · `regulars-definition-of-done`
 - 2026-12-06 · New library sheets weren't usable in the app file · Library changes need Eli to publish; list them under Needs publish · `regulars-figma-files`, PostToolUse tracker
 - 2026-12-06 · Admin lite was going to see pricing · Admin lite never touches pricing or charges · D-025
+- 2026-12-08 · Channel rows showed who's in and the channel's rules as the second line, read literally from frame 31 · A chat row's second line is always the chat: last message or poll, else "You're a member"; rules and following live elsewhere · D-053
 
 ## Hook ideas
 
