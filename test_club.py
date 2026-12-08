@@ -58,10 +58,11 @@ def test_preview_lists_follow_the_practice_and_request_pattern():
     finally:
         os.environ.pop("IS_PULL_REQUEST", None)
         clear_preview_rows()
-    assert "Practice chats." in picker and "Your practice chats." not in picker
-    assert "Cancelled — pool closed" in picker and "Harbor Invitational" in picker and "Photos from the weekend" in picker
-    assert 'class="rg-row rg-chat"' in picker and 'class="rg-lead tone-sun"' in picker  # next session = sun list row
-    assert picker.find("Earlier") < picker.find("Search all practice chats")
+    # Practice chats (A5 · 30): ‹ Chat, Search first, then Date tile rows grouped Up next · Earlier.
+    assert "Back to Chat" in picker and "Practice chats." not in picker
+    assert "Cancelled · pool closed" in picker and "Harbor Invitational" in picker and "Photos from the weekend" in picker
+    assert 'class="rg-row rg-chat"' in picker and 'class="rg-datetile tone-' in picker
+    assert picker.find("Search all practice chats") < picker.find("Earlier")
     assert "Ask the club" in reqs and "<h1 class=chatdisplay>Requests</h1>" in reqs  # Requests (A5 · 24)
     assert "Open · " in reqs and "Pool key for Saturday" in reqs and "Does my trial end this week?" in reqs
     assert "Typo in my waiver name" in reqs and "Resolved by Mira" in reqs
@@ -219,14 +220,9 @@ def test_team_chat_list_keeps_everyone_and_personal_messages():
     ask = html.split("Ask the club", 1)[1].split("<dialog", 1)[0]
     assert "Message the board" not in ask and "Create channel" not in html
     picker = member.get("/chat?view=practices").get_data(as_text=True)
-    assert "Practice chats." in picker and "Up next" in picker and "Earlier" in picker
-    # Search shows only when there's history to search (Nov 13).
-    if "No earlier practices yet." in picker:
-        assert "Search all practice chats" not in picker
-    else:
-        assert picker.find("Earlier") < picker.find("Search all practice chats")
+    assert "Search all practice chats" in picker and ("Up next" in picker or "No practice chats yet" in picker)
     sheet = member.get("/chat?view=practices&sheet=1").get_data(as_text=True)
-    assert "Your practice chats." in sheet and "Practices you went to or are going to." in sheet
+    assert "Search all practice chats" in sheet and "Back to Chat" not in sheet
     with A.app.app_context():
         A.db().execute("UPDATE members SET role='athlete' WHERE email='nia.chat@example.com'")
         A.db().commit()

@@ -2711,3 +2711,14 @@ html body .resolvebar.rg-resolve{padding:0;border-radius:0;background:transparen
 html body .resolvebar.rg-resolve form{flex:1 1 auto}
 html body .resolvebar.rg-resolve .rg-btn{width:100%;height:48px;padding:0 24px;border-radius:var(--radius-full);font:var(--style-body-strong)}
 html body .rg-roomrefusal{display:flex;flex:1;align-items:center;justify-content:center;min-height:60dvh}
+/* Practice chats (A5 · 30): labelled Search, then caps-labelled groups of Date tile List rows (surface, radius lg) */
+html body main:has(.rg-pcpage){padding-left:16px;padding-right:16px}
+html body .rg-pcpage{display:flex;flex-direction:column;gap:24px;padding-top:8px}
+html body .rg-pcsearch{margin:0}
+html body .rg-pcpage .rg-row .rg-lead:has(.rg-datetile){width:auto;height:auto;padding:0;background:none;border-radius:0}
+/* Input with a leading icon (library Input · search): icon 20 at 16 in, value starts 8 after it */
+.rg-input .rg-field.lead>.rg-ic{left:16px;right:auto;color:var(--icon-primary)}
+.rg-input .rg-field.lead input{padding-left:44px;padding-right:var(--inset-default)}
+.rg-input input[type=search]{-webkit-appearance:none;appearance:none}
+html body .rg-pcpage>*{margin:0}
+@media (max-width:767px){html body main:has(.rg-pcpage) .rg-topbar.compact{margin-left:-16px;margin-right:-16px}}

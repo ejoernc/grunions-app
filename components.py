@@ -480,12 +480,15 @@ def text_area(name, label, value="", helper="", placeholder="", maxlength=4000, 
         _e(label), _e(name), int(maxlength), _e(placeholder), " autofocus" if autofocus else "", _e(value), ('<small>%s</small>' % _e(helper)) if helper else ""))
 
 
-def text_field(name, label, value="", placeholder="", type="text", helper="", attrs="", error=False, trail_icon=""):
+def text_field(name, label, value="", placeholder="", type="text", helper="", attrs="", error=False, trail_icon="", lead_icon=""):
     """Input · Lines=Single (library 42:204): persistent label (Small/Strong), 48 field on surface/raised with a
     border/control line, Body value, helper below. attrs: required, inputmode=numeric, maxlength=…
-    error: State=Error (2px status border, helper in the status color). trail_icon: e.g. chevron_down on a date."""
+    error: State=Error (2px status border, helper in the status color). trail_icon: e.g. chevron_down on a date.
+    lead_icon: the leading icon of a search field (search), 20 at 16 in, value 8 after it."""
     field = '<input type="%s" name="%s" value="%s" placeholder="%s" %s>' % (_e(type), _e(name), _e(value), _e(placeholder), attrs)
-    if trail_icon:
+    if lead_icon:
+        field = '<span class="rg-field lead">%s%s</span>' % (icon(lead_icon), field)
+    elif trail_icon:
         field = '<span class=rg-field>%s%s</span>' % (field, icon(trail_icon))
     return Markup('<label class="rg-input%s"><span>%s</span>%s%s</label>' % (
         " error" if error else "", _e(label), field, ('<small>%s</small>' % _e(helper)) if helper else ""))

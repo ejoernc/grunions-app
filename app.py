@@ -4559,54 +4559,51 @@ def join_practice_chat(d, pid, mid):
 def _practice_sessions(d, mid):
     """Upcoming sessions this person is Going to or has entered the chat for, then earlier ones."""
     today = today_pt().isoformat()
-    upcoming = d.execute("""SELECT p.id, p.date, p.start, p.title, p.location, p.cancelled, p.cancel_reason FROM practices p
+    upcoming = d.execute("""SELECT p.id, p.date, p.start, p.title, p.location, p.cancelled, p.cancel_reason, p.activity_type FROM practices p
         WHERE p.date>=? AND (
             EXISTS(SELECT 1 FROM rsvps r WHERE r.practice_id=p.id AND r.member_id=? AND r.going=1)
             OR EXISTS(SELECT 1 FROM chat_follows f WHERE f.practice_id=p.id AND f.member_id=?))
         ORDER BY p.date, p.start""", (today, mid, mid)).fetchall()
-    earlier = d.execute("""SELECT p.id, p.date, p.start, p.title, p.location, p.cancelled, p.cancel_reason FROM practices p
+    earlier = d.execute("""SELECT p.id, p.date, p.start, p.title, p.location, p.cancelled, p.cancel_reason, p.activity_type FROM practices p
         WHERE p.date<? AND (
             EXISTS(SELECT 1 FROM rsvps r WHERE r.practice_id=p.id AND r.member_id=? AND r.going=1)
             OR EXISTS(SELECT 1 FROM chat_follows f WHERE f.practice_id=p.id AND f.member_id=?))
         ORDER BY p.date DESC LIMIT 20""", (today, mid, mid)).fetchall()
     return upcoming, earlier
-def _history_row(href, mark, title, sub, meta="", unread=0, featured=False):
-    """06.27 / 06.39. The next session is sun; the rest are graphite. Same list-row component as every chat row."""
-    return str(components.row(title, sub or "", href, lead=Markup(mark), lead_tone="sun" if featured else "graphite",
-                              kind="chat", trail=meta, badge=unread or ""))
-def _session_row(d, mid, row, featured=False, upcoming=False):
+def _session_row(d, mid, row, upcoming=False):
+    """List row with a Date tile (A5 · 30): the practice's title; when and how many are going (coming up) or its last
+    line (earlier); new messages, or Read-only once the chat is closed."""
     ch = "practice:%d" % row["id"]
     preview, _when = channel_preview(d, ch)
     n = chat_unread_n(d, mid, ch)
-    count = d.execute("SELECT COUNT(*) FROM messages WHERE COALESCE(NULLIF(channel,''),'team')=? AND COALESCE(deleted,0)=0", (ch,)).fetchone()[0]
-    day = "%02d" % dt.date.fromisoformat(str(row["date"])[:10]).day
-    where = (row["location"] or row["title"] or "Practice").strip()
-    title = "%s · %s" % (_chip_date(row["date"]), where)
-    reason = ""
-    try:
-        reason = (row["cancel_reason"] or "").strip()
-    except (KeyError, IndexError):
-        reason = ""
+    day = dt.date.fromisoformat(str(row["date"])[:10])
+    keys = row.keys() if hasattr(row, "keys") else []
+    kind = (row["activity_type"] if "activity_type" in keys else "") or "practice"
+    title = ((row["title"] if "title" in keys else "") or "").strip() or ("%s practice" % day.strftime("%A"))
+    tile = components.date_tile(day.strftime("%a").upper(), str(day.day), components.event_tone(kind, bool(row["cancelled"])))
     if row["cancelled"]:
-        sub = "Cancelled — %s" % reason if reason else "Cancelled"
-        meta = "%d msgs" % count
-    elif featured and str(row["date"])[:10] == today_pt().isoformat():
-        sub = preview or "Now"
-        meta = "Now"
+        reason = ((row["cancel_reason"] if "cancel_reason" in keys else "") or "").strip()
+        sub, meta = ("Cancelled · %s" % reason) if reason else "Cancelled.", ""
     elif upcoming:
-        sub = preview or "Starts when the first person RSVPs"
-        meta = ""
+        when = "Tonight" if day == today_pt() else day.strftime("%a")
+        bits = [when, fmt_clock(row["start"]) if row["start"] else ""]
+        going = d.execute("SELECT COUNT(*) FROM rsvps WHERE practice_id=? AND going=1", (row["id"],)).fetchone()[0]
+        if day == today_pt() and going:
+            bits.append("%d going" % going)
+        elif (row["location"] or "").strip():
+            bits.append(row["location"].strip())
+        sub, meta = " · ".join(b for b in bits if b), ("%d new" % n) if n else ""
     else:
         sub = preview or "No messages yet"
-        meta = "%d msgs" % count
-    return _history_row("/chat?c=%s&keep=1" % ch, day, title, sub, meta, n, featured)
+        meta = "Read-only" if practice_chat_locked(d, ch) else (("%d new" % n) if n else "")
+    return str(components.row(title, sub, "/chat?c=%s&keep=1" % ch, lead=tile, trail=meta, kind="chat", chevron="always"))
 def practice_picker_html(d, m, query="", sheet=False):
-    """06.11 full page, or the 06.27 date-chip sheet. Same rows."""
+    """Practice chats (A5 · 30): Search, then Tonight · Up next · Earlier, each a list of Date tile rows."""
     upcoming, earlier = _practice_sessions(d, m["id"])
-    try:
-        lineup = d.execute("""SELECT e.id, e.date, e.title, e.venue, e.city, e.description FROM lineup_events e
+    try:  # Lineup events you're Going to: coming up ones join Up next, past ones Earlier.
+        lineup = d.execute("""SELECT e.id, e.date, e.start, e.kind, e.title, e.venue, e.city, e.description FROM lineup_events e
             JOIN lineup_rsvps r ON r.event_id=e.id AND r.member_id=? AND (r.going=1 OR r.state='going')
-            WHERE e.date<? ORDER BY e.date DESC LIMIT 8""", (m["id"], today_pt().isoformat())).fetchall()
+            ORDER BY e.date DESC LIMIT 16""", (m["id"],)).fetchall()
     except sqlite3.OperationalError:
         lineup = []
     q = (query or "").strip().lower()
@@ -4618,32 +4615,41 @@ def practice_picker_html(d, m, query="", sheet=False):
         return q in blob or q in (preview or "").lower()
     upcoming = [row for row in upcoming if keep_practice(row)]
     earlier = [row for row in earlier if keep_practice(row)]
-    featured_id = upcoming[0]["id"] if upcoming and not q else None
-    up_html = "".join(_session_row(d, m["id"], row, featured=(row["id"] == featured_id), upcoming=True) for row in upcoming) or '<p class="ty-muted ty-sm">Nothing coming up.</p>'
+    today = today_pt().isoformat()
+    tonight = [row for row in upcoming if str(row["date"])[:10] == today]
+    later = [row for row in upcoming if str(row["date"])[:10] != today]
     early_bits = [(str(row["date"]), _session_row(d, m["id"], row)) for row in earlier]
+    later_bits = [(str(row["date"]) + (row["start"] or ""), _session_row(d, m["id"], row, upcoming=True)) for row in later]
     for event in lineup:
         blob = " ".join([event["date"] or "", event["title"] or "", event["venue"] or "", event["city"] or ""]).lower()
         if q and q not in blob:
             continue
-        day = "%02d" % dt.date.fromisoformat(str(event["date"])[:10]).day
-        place = (event["venue"] or event["city"] or "Lineup").strip()
-        title = "%s · %s" % (_chip_date(event["date"]), event["title"] or place)
-        sub = (event["description"] or "Photos from the weekend").strip()
-        early_bits.append((str(event["date"]), _history_row("/lineup/%d" % event["id"], day, title, sub, "")))
+        day = dt.date.fromisoformat(str(event["date"])[:10])
+        place = (event["venue"] or event["city"] or "").strip()
+        tile = components.date_tile(day.strftime("%a").upper(), str(day.day), components.event_tone(event["kind"]))
+        if day >= today_pt():
+            sub = " · ".join(x for x in (day.strftime("%a"), fmt_clock(event["start"]) if event["start"] else "", "Lineup") if x)
+            later_bits.append((str(event["date"]) + (event["start"] or ""), str(components.row(
+                event["title"] or place, sub, "/lineup/%d" % event["id"], lead=tile, kind="chat", chevron="always"))))
+        else:
+            early_bits.append((str(event["date"]), str(components.row(event["title"] or place, (event["description"] or "").strip() or place,
+                                                                   "/lineup/%d" % event["id"], lead=tile, kind="chat", chevron="always"))))
     early_bits.sort(key=lambda item: item[0], reverse=True)
-    early_html = "".join(html for _date, html in early_bits) or '<p class="ty-muted ty-sm">No earlier practices yet.</p>'
-    if sheet:
-        title, sub = "Your practice chats.", "Practices you went to or are going to. Pick one to open its chat — older ones are read-only."
-    else:
-        title, sub = "Practice chats.", "The chat follows the next practice you're signed up for. Earlier ones stay here, read-only after 7 days."
-    return ('<div class=chathead><h1 class=chatdisplay>%s</h1></div>'
-            '<p class="ty-muted ty-sm">%s</p>'
-            '<p class="rg-day">Up next</p><div class="chatlist histlist">%s</div>'
-            '<p class="rg-day">Earlier</p><div class="chatlist histlist">%s</div>%s'
-            ) % (title, sub, up_html, early_html,
-                 ('<form method=get action=/chat class=searchpill><input type=hidden name=view value=practices>'
-                  '<input name=q value="%s" placeholder="Search all practice chats" aria-label="Search all practice chats"></form>' % escape(query or ""))
-                 if (early_bits or query) else "")
+    later_bits.sort(key=lambda item: item[0])
+    body = ""
+    if tonight:
+        body += str(components.group("Tonight", "".join(_session_row(d, m["id"], row, upcoming=True) for row in tonight)))
+    if later_bits:
+        body += str(components.group("Up next", "".join(html for _key, html in later_bits)))
+    if early_bits:
+        body += str(components.group("Earlier", "".join(html for _date, html in early_bits)))
+    if not body:
+        body = str(components.empty("No practice chats yet", "Tap Going on a practice and its chat shows up here.", icon_name="chat"))
+    search = ('<form method=get action=/chat class=rg-pcsearch><input type=hidden name=view value=practices>%s</form>'
+              % components.text_field("q", "Search", query or "", "Search all practice chats", type="search", lead_icon="search",
+                                      attrs="enterkeyhint=search autocomplete=off"))
+    bar = "" if sheet else str(components.top_bar("compact", "Chat", back_href="/chat?view=list", back_label="Chat"))
+    return bar + '<div class="chatlistpage rg-pcpage">%s%s</div>' % (search, body)
 @app.route("/chat")
 @login_required
 def chat():

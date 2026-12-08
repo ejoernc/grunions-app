@@ -43,6 +43,7 @@ def render(paths, admin=False, going=False, as_email="", guest=False, poll=False
     # A practice that ended ten days ago, for the read-only practice chat (Figma A5 · 10). It is practice 6.
     old_ = con.execute("INSERT INTO practices(date,start,end,location,sport,title,activity_type) VALUES(?,?,?,?,?,?,?)",
                        ((t - dt.timedelta(days=10)).isoformat(), "19:00", "20:30", "Westminster HS", "Water Polo", "Tuesday practice", "practice")).lastrowid
+    con.execute("INSERT INTO rsvps(practice_id,member_id,going) VALUES(?,?,1)", (old_, people[0]))
     for who, body, hm in [(people[1], "Lane lines are in. See everyone at 7.", "18:40"), (people[0], "Great practice tonight.", "20:45")]:
         con.execute("INSERT INTO messages(member_id, body, channel, at) VALUES(?,?,?,?)", (who, body, "practice:%d" % old_, (t - dt.timedelta(days=10)).isoformat() + " " + hm + ":00"))
     # Cleo is a cleared member who finished setup, so Schedule home opens at Half (Figma 81:127265).
