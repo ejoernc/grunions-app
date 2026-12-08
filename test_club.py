@@ -62,11 +62,11 @@ def test_preview_lists_follow_the_practice_and_request_pattern():
     assert "Cancelled — pool closed" in picker and "Harbor Invitational" in picker and "Photos from the weekend" in picker
     assert 'class="rg-row rg-chat"' in picker and 'class="rg-lead tone-sun"' in picker  # next session = sun list row
     assert picker.find("Earlier") < picker.find("Search all practice chats")
-    assert "Questions sent to the coaches or the board." in reqs
+    assert "Ask the club" in reqs and "<h1 class=chatdisplay>Requests</h1>" in reqs  # Requests (A5 · 24)
     assert "Open · " in reqs and "Pool key for Saturday" in reqs and "Does my trial end this week?" in reqs
     assert "Typo in my waiver name" in reqs and "Resolved by Mira" in reqs
     assert reqs.find("Resolved") < reqs.find("Search all requests")
-    assert 'class="rg-lead tone-sun"' in reqs
+    assert 'class="rg-lead avatar"' in reqs
 
 
 def test_nav_3_lands_on_schedule_and_lists_only_grunions():
@@ -206,15 +206,15 @@ def test_team_chat_list_keeps_everyone_and_personal_messages():
         clear_preview_rows()
     assert "Personal messages" in html and "everyone" in html and "No practice chat right now" in html and "Requests" in html and "Ask the club" in html
     # Nov 13: the + on Chat is for coaches and admins only; members get + only on Lineup.
-    assert 'Ask the board' in html and 'chatplus' in coach and 'data-scope="team"' in coach and "<h1>Team</h1>" not in html
-    assert "New chat" in html and "Message someone" in html and "New group" in html and "Ask the club" in html
+    assert 'data-lock=board' in html and 'chatplus' in coach and 'data-scope="team"' in coach and "<h1>Team</h1>" not in html
+    # New chat (A5 · 20) and New message / New group (A5 · 21): Option rows with Avatar S, Search, caps label, Back · Next.
+    assert ">New message<" in html and ">New group<" in html and "Ask the club" in html
     roster = html.split("id=pickList", 1)[1].split("id=pickEmpty", 1)[0]
     assert "Adele Voss" in roster and "Player · Water polo" in roster and "Mira Solano" in roster and "Coach · Water polo" in roster
-    assert "Grunions Aquatics ·" in html and 'id=pickEmpty class="ty-muted ty-sm" hidden' in html and "No one on your teams by that name" in html
-    assert "Search people and groups" in html and "<textarea id=pickData" in html and 'id=pickData>' not in html.split("<textarea id=pickData", 1)[0]
-    assert "class=rg-search" in html and ".pickbox{box-sizing:border-box;width:24px;height:24px;border:1.5px solid var(--r2-smoke);border-radius:999px" in html and "border-radius:6px" not in html.split(".pickbox{", 1)[1].split("}", 1)[0]
-    assert "pickEmpty').hidden=!q||!!list.length" in html
-    assert "New channel" not in html and "Board room" not in html and "Message the coaches" not in html and "New message" in html
+    assert 'class="rg-choice checkbox"' in roster and 'class="rg-lead avatar"' in roster
+    assert "No one on your teams by that name" in html and "Search people" in html and "id=pickNext disabled>Next · 0<" in html
+    assert "class=rg-search" in html and "pickData" not in html
+    assert "New channel" not in html and "Message the coaches" not in html
     assert "Preview Tuesday practice" not in html and "Preview Friday practice" not in html and "Preview recent practice" not in html
     ask = html.split("Ask the club", 1)[1].split("<dialog", 1)[0]
     assert "Message the board" not in ask and "Create channel" not in html
@@ -234,9 +234,9 @@ def test_team_chat_list_keeps_everyone_and_personal_messages():
     assert "Your teams" in inbox and ">Grunions<" in inbox and "Direct" in inbox
     assert 'data-place="everything"' in inbox
     assert 'data-place="me"' in mine and ">Calendar<" in mine and ">Profile<" in mine
-    assert "Message someone" in mine and "New group" in mine and "Ask the club" not in mine and "New channel" not in mine
-    sheet = coach.split("id=newChat", 1)[1].split("</dialog>", 1)[0]
-    assert "Ask the club" in sheet and "New channel" in sheet and "Board room" not in sheet and "Message the coaches" not in sheet
+    assert ">New message<" in mine and ">New group<" in mine and "New channel" not in mine
+    sheet = coach.split('id="newChat"', 1)[1].split("</dialog>", 1)[0]
+    assert ">New channel<" in sheet and ">New message<" in sheet and "Board room" not in sheet and "Message the coaches" not in sheet
     team = coach.split("Grunions · team", 1)[1].split(">Ask the club<", 1)[0]
     assert "Board room" not in team and "c=requests" not in team and "c=board" not in team
     channel = coach.split("id=channelSheet", 1)[1]

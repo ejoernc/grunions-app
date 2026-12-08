@@ -2681,3 +2681,27 @@ html body #chatActions #actMutes .rg-choice{margin:0}
 html body #whoSheet .seenlist .rg-emoji{color:var(--text-primary);font:var(--style-small)}
 /* A results row with voters is a button that opens Who voted (D-048) */
 html body button.rg-pollrow{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:8px;height:auto;width:100%;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+/* New message / New group (A5 · 20, 21): Search, caps label, Option rows with Avatar S (gap 8). New message rows
+   open the chat, so they carry no checkbox. */
+html body dialog.pickpeople .pickbody{display:flex;flex-direction:column;gap:16px}
+html body dialog.pickpeople .pickbody[hidden]{display:none}
+html body dialog.pickpeople #pickList{display:flex;flex-direction:column;gap:8px}
+html body dialog.pickpeople .rg-choice[hidden]{display:none}
+html body dialog.pickpeople[data-mode=direct] .rg-choice i{display:none}
+html body dialog.pickpeople .rg-day{margin:0 0 -8px;color:var(--text-secondary);font:var(--style-caps);letter-spacing:var(--style-caps-tracking);text-transform:var(--style-caps-case)}
+html body .rg-choice .rg-lead.avatar{display:grid;flex:none;place-items:center;box-sizing:border-box;width:32px;height:32px;min-width:0;min-height:0;margin:0;padding:0;overflow:hidden;border:0;border-radius:var(--radius-full);background:var(--surface-raised);color:var(--text-primary);font:var(--style-small-strong)}
+html body .rg-choice .rg-lead.avatar img{width:100%;height:100%;object-fit:cover}
+html body dialog.pickpeople .rg-shfoot[hidden],html body dialog.pickpeople .rg-shacts>[hidden]{display:none}
+html body #pickFoot .rg-btn{height:48px;min-height:48px;font:var(--style-body-strong)}
+html body #pickFoot .rg-btn.primary{flex:1 1 0}
+html body #pickFoot .rg-btn.secondary{flex:none;padding:0 24px}
+/* Requests (A5 · 24): the chat list layout; New request fills the width under the groups */
+html body .rg-requests>.rg-btn{margin:0}
+html body main:has(.rg-requests){padding-left:16px;padding-right:16px}
+/* Ask the club (A5 · 25): Body fields gap 16; the To segmented control has a Small/Strong label like an Input */
+html body #requestSheet .rg-shbody{gap:16px}
+html body #requestSheet .rg-fieldset{display:flex;flex-direction:column;gap:8px;margin:0}
+html body #requestSheet .rg-fieldset[hidden],html body #requestSheet #sportField[hidden]{display:none}
+html body #requestSheet .rg-fieldlabel{margin:0;color:var(--text-primary);font:var(--style-small-strong)}
+html body .rg-input .rg-field select,html body .rg-input select{border:0;border-radius:var(--radius-md);background:var(--surface-raised);box-shadow:inset 0 0 0 1px var(--border-control);color:var(--text-primary)}
+html body #toField .rg-seg{margin:0}

@@ -26,7 +26,7 @@ def render(paths, admin=False, going=False, as_email="", guest=False, poll=False
     # Mirrors the Figma A3 list: practice (12 going), scrimmage (18 going), cancelled, next month (nobody yet).
     names = ["Ana Kim", "Marco Ruiz", "Sam Lee", "Dana Park", "Nia Wells", "Jordan Tate", "Priya Shah", "Leo Grant", "Mia Chen",
              "Owen Ford", "Rosa Diaz", "Theo Banks", "Kai Moore", "Eva Lund", "Raj Patel", "Lena Fox", "Omar Said", "Ivy Cole"]
-    people = [con.execute("INSERT INTO members(first,last,email) VALUES(?,?,?)", (n.split()[0], n.split()[1], "p%d@example.com" % i)).lastrowid
+    people = [con.execute("INSERT INTO members(first,last,email,joined) VALUES(?,?,?,1)", (n.split()[0], n.split()[1], "p%d@example.com" % i)).lastrowid
               for i, n in enumerate(names)]
     for d, title, kind, place, cancelled, n in [
             (t + dt.timedelta(days=1), "Tuesday practice", "practice", "Westminster HS", 0, 12),
@@ -92,6 +92,14 @@ def render(paths, admin=False, going=False, as_email="", guest=False, poll=False
     if going:  # --going: Cleo said Going to the first practice
         con.execute("INSERT INTO rsvps(practice_id, member_id, going) VALUES((SELECT MIN(id) FROM practices), ?, 1)", (cleo,))
     seed_competitions(con, cleo, people, t)
+    # Requests (A5 · 24): Cleo's open question to the coaches and a resolved one to the board.
+    try:
+        con.execute("""INSERT INTO club_requests(member_id, audience, topic, subject, status, created_at, updated_at, last_side, staff_replied)
+            VALUES(?,?,?,?,?,?,?,?,?)""", (cleo, "coaches", "other", "Spare cap for Tuesday?", "open", t.isoformat() + " 16:00:00", t.isoformat() + " 16:00:00", "member", 0))
+        rid_ = con.execute("""INSERT INTO club_requests(member_id, audience, topic, subject, status, created_at, updated_at, last_side, staff_replied, resolved_by, resolved_at)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?)""", (cleo, "board", "other", "Locker room code", "resolved", "2026-11-01 16:00:00", "2026-11-02 16:00:00", "staff", 1, people[0], "2026-11-02T18:00:00")).lastrowid
+    except Exception as exc_:
+        print("requests seed skipped:", exc_)
     if poll:  # --poll: Cleo's poll in #everyone, 7 voted (Figma A5 · 14)
         import polls as P
         P.ensure(con)

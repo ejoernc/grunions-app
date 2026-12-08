@@ -4143,8 +4143,6 @@ def _chat_title(mode):
                 escape(eye), mode, components.icon("plus"))
 def _person_tone(n):
     return ("sun", "sky", "bubble", "grape", "mango", "aqua")[n % 6]
-def _pick_button(person):
-    return str(components.person_row(person["name"], person["line"], person["initials"], attrs='data-person="%d"' % person["id"], tone=person["tone"], photo=person.get("photo") or ""))
 def _ask_rows(d, m):
     """Figma 62 · N1 / L6: Ask the club — the board and each sport's leads that take requests."""
     import leaders
@@ -4186,66 +4184,34 @@ def _pick_people(d, m, ask=False):
             "photo": ("/avatar/%d?v=%s" % (person["id"], person["photo"])) if person["photo"] else "",
             "href": "/chat?c=%s&place=me" % dm_channel(m["id"], person["id"]),
         })
-    roster = len(people)
-    recent_rows = [person for person in people if person["recent"]]
-    blob = json.dumps(people).replace("<", "\\u003c")
-    ask_html = ""
-    if ask:
-        rows = _ask_rows(d, m)
-        group = str(components.person_row("New group", "Pick people · not an official team chat", "+", attrs="data-pick=group", tone="lime"))
-        ask_html = ('<div id=pickAsk>%s<div class=rg-stack8>%s</div></div>' % ('<p class=rg-day>Ask the club</p><div class=rg-stack8>%s</div>' % "".join(rows) if rows else "", group))
-    return ('<dialog id=pickPeople class="botsheet pickpeople"><div class=sheet><div class=grab aria-hidden=true></div>'
-            '<div class=pickhead><button type=button class=pickx data-sheet-close aria-label=Close>%s</button><h2 id=pickTitle>New message</h2>'
-            '<button type=button id=pickNext hidden disabled>Next · 0</button></div>'
-            '<div id=pickChips class=pickchips hidden></div>'
-            '%s'
-            '<div id=pickName hidden><label>Group name, optional<input id=groupName maxlength=40 placeholder="Carpool, captains…"></label>'
-            '<button type=button class="rg-btn primary full" id=pickCreate>Create</button></div>'
-            '<div id=pickBody>%s<p id=pickRecentLabel class=rg-day%s>Recent</p><div id=pickRecent>%s</div>'
-            '<p class="rg-day" id=pickTeam%s>Grunions Aquatics · %d</p><div id=pickList>%s</div>'
-            '<p id=pickEmpty class="ty-muted ty-sm" hidden>No one on your teams by that name</p>'
-            '<p id=pickFoot class="ty-muted ty-sm">Opens a 1:1 in Me › Chat. You can message anyone on a team you\'re on.</p></div>'
-            '<textarea id=pickData hidden readonly>%s</textarea>%s</div></dialog>'
-            ) % (components.icon("close", "md"), components.search_field("pickSearch", "Search people and groups"), ask_html,
-                 "" if recent_rows else " hidden", "".join(_pick_button(person) for person in recent_rows),
-                 "" if people else " hidden", roster, "".join(_pick_button(person) for person in people), blob, csrf_field())
+    people.sort(key=lambda p: (not p["recent"], p["name"].lower()))
+    rows = "".join(str(components.choice("pick", p["id"], p["name"], p["line"], False, "checkbox", lead=p["photo"] or p["initials"],
+                                         label_attrs='data-href="%s" data-name="%s"' % (escape(p["href"]), escape(p["name"].lower()))))
+                   for p in people)
+    # New message / New group (A5 · 20, 21): pushed from the New chat menu (Back returns to it). Option rows with an
+    # Avatar S; New message opens the 1:1 on tap, New group checks people, then Next · N asks for a name.
+    head = ('<div class=rg-shhandle aria-hidden=true></div><div class=rg-shhead>'
+            '<button type=button class=rg-shback data-pick-back aria-label="Back">%s</button>'
+            '<div class=rg-shtitles><p>Personal · Me › Chat</p><h2 id=pickTitle>New message</h2></div>'
+            '<button type=button class=rg-shclose data-sheet-close aria-label="Close">%s</button></div>') % (components.icon("chevron_left"), components.icon("close"))
+    body = ('<div class="rg-shbody pickbody" id=pickBody>%s%s<div class=rg-choices id=pickList>%s</div>'
+            '<p id=pickEmpty class=rg-pollintro hidden>No one on your teams by that name</p></div>'
+            '<div class="rg-shbody pickbody" id=pickName hidden>%s</div>') % (
+        components.search_field("pickSearch", "Search people"), components.label("%s · %d" % (org_name(), len(people))) if people else "", rows,
+        components.text_field("groupName", "Group name", "", "Carpool, captains…", "text", "Optional", "maxlength=40 id=groupName"))
+    foot = ('<div class=rg-shfoot id=pickFoot hidden><div class=rg-shacts><button type=button class="rg-btn secondary" data-pick-back>Back</button>'
+            '<button type=button class="rg-btn primary" id=pickNext disabled>Next · 0</button>'
+            '<button type=button class="rg-btn primary" id=pickCreate hidden>Create</button></div></div>')
+    return ('<dialog id=pickPeople class="botsheet modal rg-shell pickpeople" data-mode=direct><div class=sheet tabindex=-1>%s%s%s%s</div></dialog>'
+            % (head, body, foot, csrf_field()))
 def _new_chat_sheet(d, m, team):
-    """06.30 member, 06.31 coach/admin. Me and Everything keep only the personal section."""
-    personal = (
-        '<p class="rg-day">Personal · goes to your Me › Chat</p><div class=newcard>'
-        '<button type=button class=newrow data-pick=direct><span class="mark lime" aria-hidden=true>'
-        '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5V13a2.5 2.5 0 0 1-2.5 2.5H9l-3.2 2.4A.8.8 0 0 1 4.5 17V6.5Z"/></svg></span>'
-        '<span class=grow><b>Message someone</b><small>1:1 with anyone on your teams</small></span><span class=chatgo>›</span></button>'
-        '<button type=button class=newrow data-pick=group><span class="mark sky" aria-hidden=true>'
-        '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M9 11a3 3 0 1 0-3-3 3 3 0 0 0 3 3Zm6 0a2.5 2.5 0 1 0-2.5-2.5A2.5 2.5 0 0 0 15 11ZM9 12.5c-2.8 0-5 1.4-5 3.2V17h7.2a4.7 4.7 0 0 1-.2-1.4A4.4 4.4 0 0 1 14 11.6 6.6 6.6 0 0 0 9 12.5Zm6 .5a3.6 3.6 0 0 0-1.6.4 3.2 3.2 0 0 1 1.6 2.7V17H20v-.8c0-1.8-2.2-3.2-5-3.2Z"/></svg></span>'
-        '<span class=grow><b>New group</b><small>Pick people · not an official team chat</small></span><span class=chatgo>›</span></button>'
-        '</div>')
-    club = ""
-    if team:
-        if is_board():
-            rows = ""
-        elif is_active_coach() and not (leaders.board_requests_on(db()) and leaders.board_people(db())):
-            rows = ""
-        elif is_active_coach():
-            rows = ('<button type=button class=newrow data-open-request data-to=board data-lock=board data-about=other><span class="mark grape" aria-hidden=true>B</span>'
-                    '<span class=grow><b>Ask the club</b><small>Request the board. You already see coach requests.</small></span><span class=chatgo>›</span></button>')
-        else:
-            rows = ('<button type=button class=newrow data-open-request data-to=coaches><span class="mark sun" aria-hidden=true>C</span>'
-                    '<span class=grow><b>Ask the coaches</b><small>A request to one sport\'s coaches</small></span><span class=chatgo>›</span></button>'
-                    '<button type=button class=newrow data-open-request data-to=board data-lock=board data-about=other><span class="mark grape" aria-hidden=true>B</span>'
-                    '<span class=grow><b>Ask the board</b><small>Membership, waivers, anything club-wide</small></span><span class=chatgo>›</span></button>')
-        if is_board() and chat_enabled(db(), "board"):
-            rows += ('<a class=newrow href="/chat?c=board"><span class="mark grape" aria-hidden=true>'
-                     '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 3.5 13.6 8H18l-3.6 2.6 1.4 4.4L12 12.4 8.2 15l1.4-4.4L6 8h4.4Z"/></svg></span>'
-                     '<span class=grow><b>Board room</b><small>Board only · it can\'t be deleted</small></span><span class=mini>Board</span><span class=chatgo>›</span></a>')
-        if can_make_channel():
-            rows += ('<button type=button class=newrow data-open-channel><span class="mark mango" aria-hidden=true>+</span>'
-                     '<span class=grow><b>New channel</b><small>Official · sport, role or everyone</small></span>'
-                     '<span class=mini>Coach · admin</span><span class=chatgo>›</span></button>')
-        club = '<p class="rg-day">Grunions</p><div class=newcard>%s</div>' % rows
-    direct = " data-direct" if team and not is_board() and not can_make_channel() else ""
-    return ('<dialog id=newChat class="botsheet newchat"%s><div class=sheet><div class=grab aria-hidden=true></div>'
-            '<h2 class=newtitle>New chat</h2>%s%s</div></dialog>') % (direct, personal, club)
+    """New chat (A5 · 20): Menu · Sheet from the + on Chat. New message and New group go to Me › Chat; New channel
+    (official) only for people who can make one, on a team's Chat. Asking the coaches or the board lives in Requests."""
+    items = [components.menu_item("New message", "chat", "", "data-pick=direct"),
+             components.menu_item("New group", "people", "", "data-pick=group")]
+    if team and can_make_channel():
+        items.append(components.menu_item("New channel", "plus", "", "data-open-channel"))
+    return str(components.menu("newChat", items))
 def _channel_sheet(d):
     try:
         sports = d.execute("SELECT slug, public_name, name FROM programs WHERE COALESCE(active,0)=1 ORDER BY name").fetchall()
@@ -4293,11 +4259,6 @@ def _channel_sheet(d):
 _CHAT_PLUS_JS = """<script>
 (function(){
  var mode='direct', picked={};
- function roster(){
-  var node=document.getElementById('pickData');
-  if(!node) return [];
-  try{ return JSON.parse(node.value||node.textContent||'[]')||[]; }catch(err){ return []; }
- }
  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
  function openSheet(id, anchor){var el=document.getElementById(id); if(!el) return; if(window.grunionsOpenSheet) grunionsOpenSheet(el); else el.showModal(); placePopover(el, anchor);}
  function shut(el){if(!el) return; if(window.grunionsCloseSheet) grunionsCloseSheet(el); else el.close();}
@@ -4309,71 +4270,54 @@ _CHAT_PLUS_JS = """<script>
   if(top+Math.min(h, window.innerHeight*0.9)>window.innerHeight-16) top=Math.max(16, r.top-Math.min(h, window.innerHeight*0.9)-8);
   el.style.left=left+'px'; el.style.top=top+'px';
  }
+ function picks(){ return [].slice.call(document.querySelectorAll('#pickList input[name=pick]:checked')); }
  function paintPick(){
-  var people=roster();
-  var q=(document.getElementById('pickSearch').value||'').trim().toLowerCase();
-  var listEl=document.getElementById('pickList');
-  if(!people.length && !q && listEl && listEl.querySelector('[data-person]')){
-   document.getElementById('pickEmpty').hidden=true;
-   return;
-  }
-  var list=people.filter(function(p){ return !q || p.name.toLowerCase().indexOf(q)>=0; });
-  var recent=list.filter(function(p){ return p.recent; });
-  document.getElementById('pickRecentLabel').hidden=mode!=='direct' || !recent.length;
-  document.getElementById('pickRecent').innerHTML=mode==='direct'?recent.map(row).join(''):'';
-  listEl.innerHTML=list.map(row).join('');
-  document.getElementById('pickEmpty').hidden=!q||!!list.length;
-  var ask=document.getElementById('pickAsk'); if(ask) ask.hidden=mode!=='direct'||!!q;
-  document.getElementById('pickTeam').hidden=!list.length;
-  var n=Object.keys(picked).length, next=document.getElementById('pickNext');
-  next.hidden=false; next.style.visibility=mode==='group'?'visible':'hidden'; next.disabled=n<1; next.textContent='Next · '+n;
-  var chips=document.getElementById('pickChips');
-  chips.hidden=mode!=='group' || !n;
-  chips.innerHTML=people.filter(function(p){ return picked[p.id]; }).map(function(p){
-   return '<button type=button class=pickchip data-drop="'+p.id+'"><span class="mark '+esc(p.tone)+(p.photo?' hasphoto':'')+'">'+(p.photo?'<img src="'+esc(p.photo)+'" alt="">':esc(p.initials))+'</span>'+esc(p.name.split(' ')[0])+'<svg width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M5 5L10 10M10 10L15 15M10 10L15 5M10 10L5 15" stroke="#8B8F93" stroke-width="1.75" stroke-linecap="round"/></svg></button>';
-  }).join('');
- }
- function row(p){
-  var on=!!picked[p.id];
-  var box=mode==='group'?'<span class="pickbox'+(on?' on':'')+'" aria-hidden=true>'+(on?'<svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M4 10.5L8.2 14.5L16 6" stroke="#0B0B0C" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>':'')+'</span>':'';
-  return '<button type=button class=rg-person data-person="'+p.id+'"><span class="rg-pav tone-'+esc(p.tone)+(p.photo?' hasphoto':'')+'" aria-hidden=true>'+(p.photo?'<img src="'+esc(p.photo)+'" alt="" loading=lazy decoding=async>':esc(p.initials))+'</span><span class=rg-txt><b>'+esc(p.name)+'</b><small>'+esc(p.line)+'</small></span>'+box+'</button>';
+  var q=(document.getElementById('pickSearch').value||'').trim().toLowerCase(), shown=0;
+  document.querySelectorAll('#pickList .rg-choice').forEach(function(row){ var hit=!q||(row.getAttribute('data-name')||'').indexOf(q)>=0; row.hidden=!hit; if(hit) shown++; });
+  document.getElementById('pickEmpty').hidden=!!shown;
+  var n=picks().length, next=document.getElementById('pickNext');
+  next.disabled=n<1; next.textContent='Next · '+n;
  }
  function showPick(kind, anchor){
-  mode=kind; picked={};
+  mode=kind;
+  var sheet=document.getElementById('pickPeople');
+  sheet.setAttribute('data-mode', kind);
   document.getElementById('pickTitle').textContent=kind==='group'?'New group':'New message';
-  document.getElementById('pickFoot').textContent=kind==='group'?'Group chats you make live in Me › Chat. Anyone in the group can add people or leave.':'Opens a 1:1 in Me › Chat. You can message anyone on a team you\\'re on.';
   document.getElementById('pickSearch').value='';
+  picks().forEach(function(i){ i.checked=false; });
   document.getElementById('pickName').hidden=true;
   document.getElementById('pickBody').hidden=false;
+  document.getElementById('pickFoot').hidden=kind!=='group';
+  document.getElementById('pickNext').hidden=false; document.getElementById('pickCreate').hidden=true;
   paintPick();
   shut(document.getElementById('newChat'));
   openSheet('pickPeople', anchor);
  }
+ document.addEventListener('input', function(e){ if(e.target && e.target.id==='pickSearch') paintPick(); });
+ document.addEventListener('change', function(e){
+  var box=e.target.closest&&e.target.closest('#pickList .rg-choice');
+  if(!box) return;
+  if(mode==='direct'){ e.target.checked=false; location.href=box.getAttribute('data-href'); return; }
+  paintPick();
+ });
  document.addEventListener('click', function(e){
   var plus=e.target.closest&&e.target.closest('.chatplus');
-  if(plus){ e.preventDefault(); var nc=document.getElementById('newChat'); if(nc&&nc.hasAttribute('data-direct')) showPick('direct', plus); else openSheet('newChat', plus); return; }
+  if(plus){ e.preventDefault(); openSheet('newChat', plus); return; }
   var pick=e.target.closest&&e.target.closest('[data-pick]');
   if(pick){ showPick(pick.getAttribute('data-pick'), document.querySelector('.chatplus')); return; }
+  var back=e.target.closest&&e.target.closest('[data-pick-back]');
+  if(back){
+   if(!document.getElementById('pickName').hidden){ document.getElementById('pickName').hidden=true; document.getElementById('pickBody').hidden=false; document.getElementById('pickNext').hidden=false; document.getElementById('pickCreate').hidden=true; return; }
+   shut(document.getElementById('pickPeople')); openSheet('newChat', document.querySelector('.chatplus')); return;
+  }
   var openC=e.target.closest&&e.target.closest('[data-open-channel]');
   if(openC){ shut(document.getElementById('newChat')); openSheet('channelSheet', document.querySelector('.chatplus')); return; }
   var bye=e.target.closest&&e.target.closest('[data-sheet-close]');
   if(bye){ shut(bye.closest('dialog')); return; }
-  var person=e.target.closest&&e.target.closest('[data-person]');
-  if(person && document.getElementById('pickPeople') && document.getElementById('pickPeople').open){
-   var id=+person.getAttribute('data-person'), hit=null, people=roster();
-   people.forEach(function(p){ if(p.id===id) hit=p; });
-   if(!hit) return;
-   if(mode==='direct'){ location.href=hit.href; return; }
-   if(picked[id]) delete picked[id]; else picked[id]=1;
-   paintPick();
-   return;
-  }
-  var drop=e.target.closest&&e.target.closest('[data-drop]');
-  if(drop){ delete picked[+drop.getAttribute('data-drop')]; paintPick(); return; }
   if(e.target && e.target.id==='pickNext'){
    document.getElementById('pickBody').hidden=true;
    document.getElementById('pickName').hidden=false;
-   document.getElementById('pickNext').hidden=true;
+   document.getElementById('pickNext').hidden=true; document.getElementById('pickCreate').hidden=false;
    return;
   }
   if(e.target && e.target.id==='pickCreate'){
@@ -4381,7 +4325,7 @@ _CHAT_PLUS_JS = """<script>
    var token=document.querySelector('#pickPeople input[name=csrf]');
    if(token) fd.append('csrf', token.value);
    fd.append('name', (document.getElementById('groupName').value||'').trim());
-   Object.keys(picked).forEach(function(id){ fd.append('with', id); });
+   picks().forEach(function(i){ fd.append('with', i.value); });
    fetch('/chat/dm', {method:'POST', body:fd, credentials:'same-origin'}).then(function(r){ location.href=r.url; });
    return;
   }
@@ -5468,31 +5412,42 @@ def chat_channel_delete():
     flash("Deleted #%s." % slug)
     return redirect("/chat?view=list")
 def _request_dialog(d):
-    topics = "".join('<option value="%s">%s</option>' % (key, escape(label)) for key, label in REQUEST_TOPICS)
-    sports = "".join('<option value="%s">%s</option>' % (escape(sport["slug"]), escape(sport["name"])) for sport in club_sports(d))
-    return ('<dialog id=requestSheet class=botsheet><div class=sheet><div class=grab aria-hidden=true></div>'
-            '<form method=post action=/chat/requests id=requestForm>%s'
-            '<div class=pickhead><button type=button data-sheet-close>Cancel</button><h2>Ask the club.</h2>'
-            '<button class="rg-btn primary" id=requestSend>Send</button></div>'
-            '<div id=toField><p class="rg-day">To</p><select name=audience><option value=coaches>Coaches</option><option value=board>The board</option></select></div>'
-            '<label id=sportField>Which coaches<select name=sport>%s</select></label>'
-            '<p class="rg-day">About</p><select name=topic>%s</select>'
-            '<label>Subject<input name=subject maxlength=80 placeholder="Optional"></label>'
-            '<label>Message<textarea name=message required maxlength=2000 placeholder="What do you need?"></textarea></label>'
-            '<input type=hidden name=practice value="">'
-            '<p class="ty-muted ty-sm" id=requestFoot>Only coaches see this. Replies show up in Chat › Requests, and you\'ll get a notification. It stays open until someone marks it resolved.</p>'
-            '</form></div></dialog>'
+    """Ask the club (A5 · 25): Sheet — To (Coaches · The board), Which coaches, Subject (optional), Message;
+    Cancel · Send. Rows and buttons that open it can lock the audience (data-lock) or pick the sport (data-sport)."""
+    sports = [(sport["slug"], "%s coaches" % sport["name"].capitalize()) for sport in club_sports(d)]
+    body = ('<div id=toField class=rg-fieldset><p class=rg-fieldlabel>To</p>%s</div>'
+            '<div id=sportField>%s</div>%s%s'
+            ) % (
+        components.seg_choice("audience", [("coaches", "Coaches"), ("board", "The board")], "coaches"),
+        components.select_field("sport", "Which coaches", sports, sports[0][0] if sports else ""),
+        components.text_field("subject", "Subject", "", "", "text", "Optional", "maxlength=80"),
+        str(components.text_area("message", "Message", "", "", "What do you need?", 2000, autofocus=False)).replace("<textarea ", "<textarea required ", 1))
+    foot = ('<div class=rg-shacts><button type=button class="rg-btn secondary" onclick="grunionsCloseSheet(this.closest(\'dialog\'))">Cancel</button>'
+            '%s</div>') % components.button("Send", "primary", attrs="id=requestSend")
+    hidden = '%s<input type=hidden name=topic value=other><input type=hidden name=practice value="">' % csrf_field()
+    return (str(components.sheet("requestSheet", "Ask the club", body, foot, form_action="/chat/requests", hidden=hidden, form_id="requestForm")) +
             '<script>window.grunionsPaintRequest=function(){var form=document.getElementById("requestForm");if(!form)return;'
-            'var board={membership:1,waiver:1};if(board[form.topic.value]&&!form.dataset.kept)form.audience.value="board";'
-            'var foot=document.getElementById("requestFoot");'
             'var sportField=document.getElementById("sportField");if(sportField)sportField.hidden=form.audience.value==="board"||form.dataset.lock==="sport";'
-            'var toField=document.getElementById("toField");if(toField)toField.hidden=form.dataset.lock==="board"||form.dataset.lock==="sport";'
-            'foot.textContent=form.audience.value==="board"?"Only board members see this. Replies show up in Chat › Requests.":"Only that sport\'s coaches see this. Replies show up in Chat › Requests, and you\'ll get a notification. It stays open until someone marks it resolved.";};'
-            'var form=document.getElementById("requestForm");if(form){form.topic.addEventListener("change",function(){form.dataset.kept="";window.grunionsPaintRequest()});'
-            'form.audience.addEventListener("change",function(){form.dataset.kept="1";window.grunionsPaintRequest()});window.grunionsPaintRequest();}</script>'
-            ) % (csrf_field(), sports, topics)
+            'var toField=document.getElementById("toField");if(toField)toField.hidden=form.dataset.lock==="board"||form.dataset.lock==="sport";};'
+            'var form=document.getElementById("requestForm");if(form){form.addEventListener("change",function(e){if(e.target.name==="audience"){form.dataset.kept="1";window.grunionsPaintRequest()}});window.grunionsPaintRequest();}</script>'
+            )
 def _request_scope():
     return (request.args.get("sport") or "").strip(), (request.args.get("audience") or "").strip()
+def _day_word(stamp):
+    """Today · Yesterday · Mon D for a stored UTC time (Requests rows, A5 · 24)."""
+    try:
+        moment = dt.datetime.fromisoformat(str(stamp).replace("Z", "+00:00").replace(" ", "T"))
+    except (TypeError, ValueError):
+        return ""
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=dt.timezone.utc)
+    day = moment.astimezone(PT).date()
+    today = today_pt()
+    if day == today:
+        return "Today"
+    if day == today - dt.timedelta(days=1):
+        return "Yesterday"
+    return "%s %d" % (day.strftime("%b"), day.day)
 def requests_list_html(d, m):
     sport, audience = _request_scope()
     q = (request.args.get("q") or "").strip().lower()
@@ -5520,14 +5475,19 @@ def requests_list_html(d, m):
         rows = [row for row in rows if q in _hay(row)]
     open_rows = [row for row in rows if row["status"] != "resolved"]
     done = [row for row in rows if row["status"] == "resolved"]
-    def one(row, featured=False):
+    def one(row):
+        # Requests (A5 · 24): the subject is the title; who it went to (or who asked) and where it stands under it.
+        # Lead: ? while open, ✓ once resolved (your own); the asker's initials for coaches and the board.
         ch = "req:%d" % row["id"]
         n = chat_unread_n(d, m["id"], ch)
         author = d.execute("SELECT first, last, preferred_first FROM members WHERE id=?", (row["member_id"],)).fetchone()
-        letters = initials(author) if author else "?"
-        who = "To coaches" if row["audience"] == "coaches" else "To the board"
+        mine = row["member_id"] == m["id"]
+        dest = "the board" if row["audience"] == "board" else "coaches"
+        first_body = d.execute("SELECT body FROM messages WHERE channel=? ORDER BY id LIMIT 1", (ch,)).fetchone()
+        title = (row["subject"] or "").strip() or ((first_body["body"] or "").strip()[:60] if first_body else "") or "Request"
+        where = ("To %s" % dest) if mine else ("From %s" % (display_first(author) if author else "someone"))
         if row["status"] == "resolved":
-            sub = "%s · %s" % (_resolved_line(d, row), row["subject"]) if row["subject"] else _resolved_line(d, row)
+            status = _resolved_line(d, row).split(" · ")[0]
             meta = ""
             if row["resolved_at"]:
                 try:
@@ -5538,44 +5498,35 @@ def requests_list_html(d, m):
                     meta = "%s %d" % (local.strftime("%b"), local.day)
                 except ValueError:
                     meta = ""
+            lead = "✓" if mine else (initials(author) if author else "?")
         else:
-            sub = "%s · %s" % (who, _request_status(row, m))
-            meta = _opened_ago(row["updated_at"] or row["created_at"]).replace("Opened ", "")
-        # Like the channel list: the person is the title, their latest message is the subtext.
-        if row["member_id"] == m["id"]:   # your own request: name who it went to, not yourself
-            title = "The board" if row["audience"] == "board" else "Coaches"
-        else:
-            title = ("%s %s" % (display_first(author), author["last"] or "")).strip() if author else "Someone"
-        if row["status"] != "resolved":
-            preview, _when = channel_preview(d, ch)
-            first_body = d.execute("SELECT body FROM messages WHERE channel=? ORDER BY id LIMIT 1", (ch,)).fetchone()
-            subject = (row["subject"] or "").strip()
-            # A subject someone typed (not just the start of their message) leads the subtext.
-            if subject and not (first_body and (first_body["body"] or "").strip().startswith(subject)):
-                preview = "%s · %s" % (subject, preview) if preview else subject
-            sub = preview or subject
-        return _history_row("/chat?c=%s" % ch, letters, title, sub, meta, n, featured)
-    empty = '<p class="ty-muted ty-sm">No open requests — nice.</p>'
-    plus = "" if staff_list else '<button type=button class="chatplus rg-plus" data-open-request aria-label="New request"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>'
+            status = _request_status(row, m)
+            if mine and status == "Waiting on them":
+                status = "Waiting on %s" % dest
+            meta = _day_word(row["updated_at"] or row["created_at"])
+            lead = "?" if mine else (initials(author) if author else "?")
+        return str(components.row(title, "%s · %s" % (where, status), "/chat?c=%s" % ch, lead=lead, lead_tone="avatar",
+                                  trail=meta, kind="chat", badge=str(n) if n else ""))
     hidden = ""
     if sport:
         hidden += '<input type=hidden name=sport value="%s">' % escape(sport)
     if audience:
         hidden += '<input type=hidden name=audience value="%s">' % escape(audience)
+    head = ('<div class="chathead rg-tbl"><span class=rg-tbltitles><span class=rg-tbleye>Ask the club</span><h1 class=chatdisplay>Requests</h1></span>%s</div>') % (
+        "" if staff_list else '<button type=button class="chatplus rg-plus rg-tblplus" data-open-request aria-label="New request">%s</button>' % components.icon("plus"))
+    if open_rows:
+        body = str(components.group("Open · %d" % len(open_rows), "".join(one(row) for row in open_rows)))
+    else:
+        body = str(components.empty("No open requests", "Questions you send to the coaches or the board show up here.", icon_name="chat"))
+    if done:
+        body += str(components.group("Resolved", "".join(one(row) for row in done)))
+    if not staff_list:
+        body += '<button type=button class="rg-btn primary rg-wide" data-open-request>%s<span>New request</span></button>' % components.icon("plus")
     staff = bool(m["is_admin"] or (m["role"] or "") == "coach" or is_board(m))
-    blurb = "Questions sent to the coaches or the board. Open ones stay on top until someone marks them resolved — then they move to history." if staff else "Questions you sent. Open ones stay on top until someone marks them resolved."
-    open_html = "".join(one(row, featured=(i == 0 and not q)) for i, row in enumerate(open_rows)) or empty
-    return ('<div class=chathead><h1 class=chatdisplay>Requests</h1>%s</div>'
-            '<p class="ty-muted ty-sm">%s</p>'
-            '<p class="rg-day">Open · %d</p><div class="chatlist histlist">%s</div>'
-            '<p class="rg-day">Resolved</p><div class="chatlist histlist">%s</div>'
-            '%s') % (
-                plus, blurb, len(open_rows), open_html,
-                "".join(one(row) for row in done) or '<p class="ty-muted ty-sm">Nothing resolved yet.</p>',
-                # Search only when there's something to search (or a search is already running).
-                ('<form method=get action=/chat class=searchpill><input type=hidden name=c value=requests>%s'
-                 '<input name=q value="%s" placeholder="Search all requests" aria-label="Search all requests"></form>' % (hidden, escape(q)))
-                if (open_rows or done or q) else "")
+    # Coaches and the board can have many: search sits under the lists once there's something to search.
+    search = ('<form method=get action=/chat class=searchpill><input type=hidden name=c value=requests>%s'
+              '<input name=q value="%s" placeholder="Search all requests" aria-label="Search all requests"></form>' % (hidden, escape(q))) if staff and (open_rows or done or q) else ""
+    return head + '<div class="chatlistpage rg-requests">%s%s</div>' % (body, search)
 def _request_list_href(row):
     if not row:
         return "/chat?c=requests"

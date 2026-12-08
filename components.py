@@ -389,7 +389,7 @@ def avatar(initials, size="xs", photo=""):
 _CLOSE_SHEET = "var d=this.closest('dialog'); if(window.grunionsCloseSheet) grunionsCloseSheet(d); else d.close()"
 
 
-def sheet(dialog_id, title, body, footer="", eyebrow="", form_action="", hidden="", method="post", sub=""):
+def sheet(dialog_id, title, body, footer="", eyebrow="", form_action="", hidden="", method="post", sub="", form_id=""):
     """Sheet (library 13:284): the shell for sheets — _Handle · _Header (caps eyebrow, Heading/M title that wraps,
     Close) · Body · _Footer. Compact = bottom sheet (top radius xl). body/footer/hidden are safe HTML.
     With form_action the whole shell is one form, so the footer's Primary submits it."""
@@ -400,7 +400,8 @@ def sheet(dialog_id, title, body, footer="", eyebrow="", form_action="", hidden=
     # Focus goes to a field that asks for it (Body / Field); otherwise to the sheet itself, never to Close.
     focus = "" if "autofocus" in str(body) else " tabindex=-1 autofocus"
     if form_action:
-        inner = '<form method=%s action="%s" class=sheet%s>%s%s</form>' % ("get" if method == "get" else "post", _e(form_action), focus, hidden, inner)
+        inner = '<form method=%s action="%s" class=sheet%s%s>%s%s</form>' % ("get" if method == "get" else "post", _e(form_action),
+                                                                         (' id="%s"' % _e(form_id)) if form_id else "", focus, hidden, inner)
     else:
         inner = '<div class=sheet%s>%s</div>' % (focus, inner)
     return Markup('<dialog class="botsheet modal rg-shell" id="%s">%s</dialog>' % (_e(dialog_id), inner))
@@ -870,11 +871,16 @@ def color_dots(name, selected="", label="Event color"):
     return Markup('<div class=rg-day>%s</div><div class=rg-colordots role=radiogroup aria-label="%s">%s</div>' % (_e(label), _e(label), dots))
 
 
-def choice(name, value, title, sub="", checked=False, type="radio", attrs=""):
-    """2.0 / Choice row (Figma M5.2 picker, M5.3 checkboxes): title + caption, lime ring when chosen."""
-    return Markup('<label class="rg-choice %s"><input type=%s name="%s" value="%s"%s%s><span class=rg-txt><b>%s</b>%s</span><i aria-hidden=true></i></label>' % (
-        _e(type), "checkbox" if type == "checkbox" else "radio", _e(name), _e(value), " checked" if checked else "", (" " + attrs) if attrs else "",
-        _e(title), ('<small>%s</small>' % _e(sub)) if sub else ""))
+def choice(name, value, title, sub="", checked=False, type="radio", attrs="", lead="", label_attrs=""):
+    """Option row (library 19:457, preset of _Row): title + caption, lime ring when chosen. lead fills the leading
+    slot with an Avatar S (initials, or a photo URL starting with /). label_attrs go on the row itself."""
+    lead_html = ""
+    if lead:
+        face = ('<img src="%s" alt="">' % _e(lead)) if lead.startswith("/") else _e(lead)
+        lead_html = '<span class="rg-lead avatar">%s</span>' % face
+    return Markup('<label class="rg-choice %s"%s><input type=%s name="%s" value="%s"%s%s>%s<span class=rg-txt><b>%s</b>%s</span><i aria-hidden=true></i></label>' % (
+        _e(type), (" " + label_attrs) if label_attrs else "", "checkbox" if type == "checkbox" else "radio", _e(name), _e(value),
+        " checked" if checked else "", (" " + attrs) if attrs else "", lead_html, _e(title), ('<small>%s</small>' % _e(sub)) if sub else ""))
 
 
 def info_block(label, value, icon_name="pin", href=""):

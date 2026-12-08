@@ -80,11 +80,11 @@ Figma App file page A5 · Chat (cleared member row `1:92`, 37 screens; the same 
 | 17 | Polls list | `/chat/polls` · `T["chat_polls"]` | all | Section header · Poll card · New poll | ✅ Dec 7 |
 | 18 / 34 | Chat actions · DM actions | `data-kind` action sheet (`_actions_bundle`) | all | Menu · Sheet | ✅ Dec 7 (Leave channel is hidden where it can't be done, e.g. #everyone, though frame 18 draws it; Mark as read shows only from the Chat list) |
 | 19 | Mute | `/chat/mute` (`#actMutes` pushed in the same sheet) | all | Recipe / Mute | ✅ Dec 7 |
-| 20 / 21 | New chat · New group | `.chatplus` → `chat_sheets` | all | Recipe / New chat · Pick people | ☐ |
+| 20 / 21 | New chat · New group | `.chatplus` → `chat_sheets` | all | Recipe / New chat · Pick people | ✅ Dec 7 (New chat is a Menu · Sheet: New message · New group · New channel for coaches and admins; asking the club moved to Requests. The picker is pushed from it with Option rows, Avatar S, Back · Next · N, then an optional group name) |
 | 22 / 35 | New channel · Edit channel | `/chat/channels` | admin, board, owner | Recipe / New channel · Edit channel | ☐ |
 | 23 | Personal messages (Me › Chat) | `/inbox?place=me` · `_chat_title("direct")` | all | Top bar Large (YOU) · Chat rows | ◐ top bar only |
-| 24 | Your requests | `/chat?c=requests` · `requests_list_html` | members | Chat rows | ☐ |
-| 25 | Ask the club | `_request_dialog` | members | Recipe / New request | ☐ |
+| 24 | Your requests | `/chat?c=requests` · `requests_list_html` | members | Chat rows | ✅ Dec 7 (rows: subject, To/From · status, Today/date; search for coaches and the board) |
+| 25 | Ask the club | `_request_dialog` | members | Recipe / New request | ✅ Dec 7 (To · Which coaches · Subject · Message; the topic list and the privacy footnote are gone, as drawn) |
 | 26 / 36 | Request thread · Assign | `/chat?c=req:<id>` · `/chat/requests/<id>/assign` | all · staff | thread · Recipe / Assign request | ☐ |
 | 27 | Coaches room · not for you | coach channel refusal | members | Empty / refusal | ☐ |
 | 28 | Who reacted | `#whoSheet` (`rg_sheet`) · `/api/messages/<id>/reactors` (all emoji unless `?emoji=`) | all | Recipe / Who reacted | ✅ Dec 7 |
