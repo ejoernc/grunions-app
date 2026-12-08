@@ -4262,17 +4262,20 @@ def _channel_sheet(d, current=None):
     foot = components.sheet_footer("Save" if current else "Create channel", value="save")
     hidden = str(csrf_field()) + (('<input type=hidden name=edit value="%s">' % escape(current["slug"])) if current else "")
     eyebrow = ("#" + current["title"].lstrip("#")) if current else "Grunions · official team chat"
-    return (str(components.sheet("channelSheet", "Edit channel" if current else "New channel", Markup(body), Markup(foot),
-                                 eyebrow=eyebrow, form_action="/chat/channels", hidden=Markup(hidden), form_id="channelForm"))
-            + '<script>(function(){var f=document.getElementById("channelForm");if(!f)return;'
-              'f.addEventListener("change",function(e){if(e.target.name!=="audience")return;'
-              'f.querySelectorAll("[data-panel]").forEach(function(p){p.hidden=p.getAttribute("data-panel")!==e.target.value;});});'
-              'document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("#actChanEdit");'
-              'if(!a||!document.getElementById("channelSheet"))return;e.preventDefault();'
-              'var m=a.closest("dialog");if(m&&window.grunionsCloseSheet)grunionsCloseSheet(m);'
-              'var c=document.getElementById("channelSheet");if(window.grunionsOpenSheet)grunionsOpenSheet(c);else c.showModal();},true);'
-              'if(/[?&]edit=1/.test(location.search)){var c=document.getElementById("channelSheet");'
-              'if(c){if(window.grunionsOpenSheet)grunionsOpenSheet(c);else c.showModal();}}})();</script>')
+    sid, fid = ("channelEditSheet", "channelEditForm") if current else ("channelSheet", "channelForm")
+    return (str(components.sheet(sid, "Edit channel" if current else "New channel", Markup(body), Markup(foot),
+                                 eyebrow=eyebrow, form_action="/chat/channels", hidden=Markup(hidden), form_id=fid))
+            + ('<script>(function(){var f=document.getElementById("%s");if(!f)return;'
+               'f.addEventListener("change",function(e){if(e.target.name!=="audience")return;'
+               'f.querySelectorAll("[data-panel]").forEach(function(p){p.hidden=p.getAttribute("data-panel")!==e.target.value;});});'
+               '})();</script>' % fid)
+            + ('' if not current else
+               '<script>(function(){function open(){var c=document.getElementById("channelEditSheet");if(!c)return;'
+               'if(window.grunionsOpenSheet)grunionsOpenSheet(c);else c.showModal();}'
+               'document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("#actChanEdit");'
+               'if(!a||!document.getElementById("channelEditSheet"))return;e.preventDefault();'
+               'var m=a.closest("dialog");if(m&&window.grunionsCloseSheet)grunionsCloseSheet(m);open();},true);'
+               'if(/[?&]edit=1/.test(location.search))open();})();</script>'))
 _CHAT_PLUS_JS = """<script>
 (function(){
  var mode='direct', picked={};
@@ -4428,8 +4431,9 @@ def _past_practice_summary(d, mid):
         return 0, "Read-only after 7 days"
     chips = " · ".join(_chip_date(r["date"]) for r in rows[:3])
     return len(rows), chips + " — read-only after 7 days"
-def team_chat_html(d, m):
-    """Direct chats, the practice you're going to, channels, and ask-the-club. Members do not create channels."""
+def team_chat_html(d, m, sheets=True):
+    """Direct chats, the practice you're going to, channels, and ask-the-club. Members do not create channels.
+    sheets=False: the list alone, for the list pane beside a thread on tablet and desktop."""
     mid = m["id"]
     dm_n, dm_rows = _dm_unread(d, mid)
     names = []
@@ -4508,7 +4512,8 @@ def team_chat_html(d, m):
         html + _rejoin_form(ch) for html in left for ch in [_row_channel(html)])) if left else ""
     return (_chat_title("team") + '<div class=chatlistpage><div class=chatlist>%s</div>%s'
             '%s%s%s</div>%s') % (
-                personal, practice, components.group("Grunions · team", Markup("".join(channels))), _inbox_role_sections(d, m), left_html, chat_sheets(d, m, "team"))
+                personal, practice, components.group("Grunions · team", Markup("".join(channels))), _inbox_role_sections(d, m), left_html,
+                chat_sheets(d, m, "team") if sheets else "")
 def join_practice_chat(d, pid, mid):
     """Going, or opening that practice's Chat, keeps the session on My practices."""
     if not pid or not mid:
@@ -4666,7 +4671,13 @@ def chat():
         prompt = "Message #%s" % ch.split(":", 1)[1]
     else:
         prompt = "Message"
-    return page(head + extra + T["chat"], tab="chat", ch=ch, chat_label=label, chat_placeholder=prompt, chat_locked=practice_chat_locked(d, ch), chat_seed=chat_page_messages(d, ch, 50))
+    # Tablet and desktop (A5 · Desktop / Tablet): the Chat list sits in a pane beside the thread; its + needs the
+    # new-chat sheets, minus the ones this thread already has.
+    pane = ('<aside class=chatpane aria-label="Chats">%s</aside>' % team_chat_html(d, me(), sheets=False)
+            + _new_chat_sheet(d, me(), True) + _pick_people(d, me(), ask=True)
+            + (_channel_sheet(d) if can_make_channel() else "")
+            + ("" if "id=requestSheet" in head + extra or 'id="requestSheet"' in head + extra else _request_dialog(d)) + _CHAT_PLUS_JS)
+    return page(pane + head + extra + T["chat"], tab="chat", ch=ch, chat_label=label, chat_placeholder=prompt, chat_locked=practice_chat_locked(d, ch), chat_seed=chat_page_messages(d, ch, 50))
 @app.route("/chat/follow", methods=["POST"])
 @login_required
 def chat_follow_leave():

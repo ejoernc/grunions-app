@@ -411,11 +411,11 @@ def test_only_an_admin_can_delete_a_normal_channel():
     assert "Picked people · coaches post" in admin.get("/chat/channels").get_data(as_text=True)
     assert admin.get("/chat/channels?edit=carpool-fv").headers["Location"].endswith("/chat?c=ch:carpool-fv&edit=1")
     thread = admin.get("/chat?c=ch:carpool-fv&edit=1").get_data(as_text=True)
-    edit = thread.split('id="channelSheet"', 1)[1].split("</dialog>", 1)[0]
+    edit = thread.split('id="channelEditSheet"', 1)[1].split("</dialog>", 1)[0]
     assert ">Edit channel<" in edit and "#carpool-fv" in edit and ">Save<" in edit and 'name=edit value="carpool-fv"' in edit
     assert 'name="audience" value="people" checked' in edit and 'name="who_posts" value="staff" checked' in edit
     assert "&lt;input" not in thread
-    assert 'id="channelSheet"' not in coach.get("/chat?c=ch:carpool-fv").get_data(as_text=True)
+    assert 'id="channelEditSheet"' not in coach.get("/chat?c=ch:carpool-fv").get_data(as_text=True)
     assert admin.get("/chat/channels?edit=nope").status_code == 404
     admin_row = admin.get("/chat?view=list").get_data(as_text=True).split('data-ch="ch:social"', 1)[1].split(">", 1)[0]
     assert 'data-manage="1"' in admin_row and 'data-permanent=""' in admin_row

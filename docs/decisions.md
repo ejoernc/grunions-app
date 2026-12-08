@@ -72,13 +72,6 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 - **Blocks:** the exact subtitle words, and reaching the page without typing the address.
 - **Raised:** 2026-12-07 by Claude (A5 · 31)
 
-### Q-031 · New channel: picking the sport, role or people
-- **Context:** A5 · 22/35 draw Who's in as four Option rows with Everyone chosen. By sport, By role and Pick people need a pick (which sport, which role, who), and no frame shows it.
-- **Options:** A) the pick opens under the chosen row (Sport / Role select, or the people list with Avatar S rows) — built now; B) choosing the row pushes a view inside the sheet (push, don't stack) with the sports, roles or people, and the row's subtitle shows the choice.
-- **Recommendation:** B, drawn in the library first; it keeps the sheet short.
-- **Blocks:** exact layout of the three picks.
-- **Raised:** 2026-12-07 by Claude (A5 · 22/35)
-
 ### Q-001 · Short question
 - **Context:** feature / screen, and what's unclear
 - **Options:** A) … B) … C) …
@@ -231,6 +224,10 @@ Eli confirmed the lime ring on the mic while it listens ("sure, draw it"): drawn
 
 ### D-051 · Competition workspace stand-ins (Dec 7, 2026)
 Eli said yes to Q-023's stand-ins: the overview + opens Fit the schedule, a team row opens a sheet of its players, no ⋯ on Teams, Custom points shows Win · Tie · Loss. The team screen, bracket screen and Fit day picker still need design. Eli: the rest of Competitions waits for him.
+
+### D-052 · New channel: the sport, role or people pick is a pushed view
+- **Decision:** Choosing By sport, By role or Pick people in New / Edit channel pushes a view inside the same sheet (push, don't stack) listing the sports, roles or people; Back returns, and the row's subtitle shows what was picked. Draw it in the library first, then build.
+- **Decided:** 2026-12-08 by Eli ("the third makes sense with your suggestion"; was Q-031)
 
 ### D-047 · Chat composer: two states and dictation (Dec 7, 2026)
 Eli, from ChatGPT screenshots: the placeholder ("Message the team") sits left by the +, and "I do want to support voice if possible". He picked Dictation and the screenshot layout. Empty: + · placeholder · mic in one row. With something to send: the text runs full width on top; below it + on the left, mic and lime Send on the right. Radius stays 24 (D-046). The mic (library Icon/Mic 375:2) shows only where the browser offers speech recognition; tapping it fills the field with what you say and tapping again stops. While listening it takes a lime ring (the closest selected pattern; confirm in Figma). No voice messages and no AI. The library Chat composer (256:1465) has Empty, Typing and Listening, and the Reply, Edit and Poll attached states use the same field (Dec 7). Typing is 91 tall in Figma and 92 in code (1px of row gap rounding).

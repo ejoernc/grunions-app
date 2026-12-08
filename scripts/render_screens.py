@@ -231,14 +231,14 @@ async def _api(route):
     await route.fulfill(status=r.status_code, body=r.get_data(), headers={"Content-Type": r.headers.get("Content-Type", "text/plain")})
 
 
-async def shoot(names, selector, wait, full=False, open_id=""):
+async def shoot(names, selector, wait, full=False, open_id="", size=(390, 844)):
     from playwright.async_api import async_playwright
     handler = lambda *a, **k: http.server.SimpleHTTPRequestHandler(*a, directory=str(OUT), **k)
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     async with async_playwright() as pw:
         b = await pw.chromium.launch()
-        pg = await b.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=2)
+        pg = await b.new_page(viewport={"width": size[0], "height": size[1]}, device_scale_factor=1 if size[0] > 600 else 2)
         if CLIENT is not None:
             await pg.route("**/api/**", _api)
         for n in names:
@@ -268,5 +268,6 @@ if __name__ == "__main__":
     ap.add_argument("--as", dest="who", default="", help="render as this seeded member's email (p0@example.com = Ana Kim)")
     ap.add_argument("--guest", action="store_true", help="render signed out")
     ap.add_argument("--poll", action="store_true", help="add a poll to #everyone (7 voted)")
+    ap.add_argument("--size", default="390x844", help="viewport, e.g. 1280x800 (desktop) or 1112x834 (tablet)")
     a = ap.parse_args()
-    asyncio.run(shoot(render(a.paths, a.admin, a.going, a.who, a.guest, a.poll), a.selector, a.wait, a.full, a.open))
+    asyncio.run(shoot(render(a.paths, a.admin, a.going, a.who, a.guest, a.poll), a.selector, a.wait, a.full, a.open, tuple(int(x) for x in a.size.split("x"))))

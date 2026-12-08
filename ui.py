@@ -1383,6 +1383,8 @@ dialog.attachsheet button.attachx{width:32px;height:32px;min-height:32px;padding
 .attachdrop.over .idle{display:none}
 .attachdrop.over .hot{display:flex;flex-direction:column;align-items:center;gap:6px}
 .attachdrop b{font:700 16px/1.2 var(--r2-font-sans);color:var(--r2-paper)}
+.dropcard{position:fixed;z-index:40;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,calc(100vw - 32px));padding:20px;border-radius:28px;background:var(--r2-carbon);box-shadow:0 16px 48px rgba(11, 11, 12,.35);pointer-events:none}
+.dropcard[hidden]{display:none}
 .attachcount{margin:0;color:var(--r2-smoke);font:500 13px/1.2 var(--r2-font-sans)}
 dialog.attachsheet button.attachbrowse{height:auto;min-height:0;display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border:0;border-radius:999px;background:var(--r2-paper);color:var(--r2-carbon);font:600 14px/1 var(--r2-font-sans)}
 .attachnote{margin:0;color:var(--r2-smoke);font:500 12px/1.35 var(--r2-font-sans)}
@@ -1395,8 +1397,6 @@ dialog.attachsheet::backdrop{background:rgba(11,11,12,.6)}
 dialog.attachsheet .sheet{background:var(--r2-carbon);color:var(--r2-paper);border:0;border-radius:28px 28px 0 0;padding:10px 16px calc(28px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
 dialog.attachsheet .grab{height:5px;margin:0 0 0;padding:0;background:transparent}
 dialog.attachsheet .grab::after{top:0;width:40px;height:5px;margin-left:-20px;background:var(--r2-smoke)}
-.dropcard{position:fixed;z-index:40;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,calc(100vw - 32px));padding:20px;border-radius:28px;background:var(--r2-carbon);box-shadow:0 16px 48px rgba(11, 11, 12,.35);pointer-events:none}
-.dropcard[hidden]{display:none}
 .chat{position:relative}
 .msgfoot{display:flex;align-items:center;gap:8px;margin-top:4px}
 .msgtime{color:var(--r2-smoke);font:600 11px/1.2 var(--r2-font-sans)}
@@ -6652,7 +6652,7 @@ T["chat"] = """<template id=chatSeed>{{ chat_seed|tojson }}</template>{% if poll
 </div>
 <p class=attacherr id=attachErr hidden></p>
 </div></dialog>
-<div id=dropveil class=dropcard hidden><div class="attachdrop over"><span class=attachico><img src="/static/nav/attach-upload.svg" width="24" height="24" alt=""></span><b>Drop to add</b><p class=attachcount id=dropCount>1 image</p></div></div>
+<div id=dropveil class=dropveil hidden><svg class=dropedge aria-hidden=true><rect x=1 y=1 rx=19 ry=19 /></svg>{{ rg_icon('image') }}<b>Drop to add</b><p id=dropCount>1 image</p></div>
 <dialog id=actSheet class="botsheet modal rg-shell rg-menu msgactions"><div class=sheet tabindex=-1 role=menu aria-label="Message actions">
 <div class=rg-shhandle aria-hidden=true></div>
 <div class=rg-reacts id=actEmoji>{% for e in QUICK_REACTIONS %}<button type=button data-e="{{e}}" aria-label="React {{e}}">{{e}}</button>{% endfor %}<button type=button class=rg-reactmore data-more=1 aria-label="More emoji">{{ rg_icon('plus') }}</button></div>
