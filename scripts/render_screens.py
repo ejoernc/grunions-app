@@ -7,13 +7,13 @@ Seeds a temporary database (nothing touches real data), signs up a member, adds 
 two months, saves each page's HTML and a PNG to /tmp/screens, and prints the bounding box, font and color
 of every element matching --selector. Needs: pip install playwright && playwright install chromium.
 """
-import argparse, asyncio, datetime as dt, http.server, os, pathlib, re, sqlite3, sys, tempfile, threading
+import argparse, asyncio, datetime as dt, http.server, json, os, pathlib, re, sqlite3, sys, tempfile, threading
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-OUT = pathlib.Path("/tmp/screens")
+OUT = pathlib.Path("/tmp/screens-comp")
 
 
-def render(paths, admin=False, going=False):
+def render(paths, admin=False, going=False, as_email="", guest=False):
     data = tempfile.mkdtemp()
     os.environ.update(DATA_DIR=data, ADMIN_EMAIL="boss@example.com", DEV_SHOW_LINKS="0")
     os.environ.pop("GRUNIONS_DB", None); os.environ.pop("GRUNIONS_UPLOADS", None)
@@ -81,7 +81,13 @@ def render(paths, admin=False, going=False):
         con.execute("UPDATE members SET is_admin=1 WHERE id=?", (cleo,))
     if going:  # --going: Cleo said Going to the first practice
         con.execute("INSERT INTO rsvps(practice_id, member_id, going) VALUES((SELECT MIN(id) FROM practices), ?, 1)", (cleo,))
+    seed_competitions(con, cleo, people, t)
     con.commit(); con.close()
+    if as_email:  # --as EMAIL: the same pages as another seeded member (p0@example.com is Ana Kim)
+        with c.session_transaction() as s_:
+            s_["mid"] = sqlite3.connect(A.DB).execute("SELECT id FROM members WHERE email=?", (as_email,)).fetchone()[0]
+    if guest:  # --guest: signed out
+        c = A.app.test_client()
     OUT.mkdir(exist_ok=True)
     (OUT / "static").unlink(missing_ok=True); (OUT / "static").symlink_to(ROOT / "static")
     names = []
@@ -103,6 +109,65 @@ def render(paths, admin=False, going=False):
 
 
 CLIENT = None
+
+
+def seed_competitions(con, cleo, people, t):
+    """A11 demo (Figma 70:2 … 71:3300): Cleo organizes the Harbor Regulars Invitational (live, Open + Women's) and a
+    Spring league draft; Ana organizes the Bay Club Scrimmage Series, hosted by an organization, where Cleo's team plays."""
+    import competitions as cm
+    cm.ensure(con)
+    day = lambda n: (t + dt.timedelta(days=n)).isoformat()
+    now = t.isoformat() + "T09:00:00"
+    hid = con.execute("""INSERT INTO competitions(name, kind, venue, city, starts, ends, status, step, format, base_fee_cents, created_by, created_at, tone)
+        VALUES('Harbor Regulars Invitational','tournament','Oakland Aquatic Center','Oakland',?,?,'live',5,'both',40000,?,?,'mango')""",
+                      (day(20), day(21), cleo, now)).lastrowid
+    for sp, nm, ev, gd, rl in (("water-polo", "Water polo", "[]", "[]", "[]"), ("swimming", "Swimming", json.dumps(list(cm.SWIM_EVENTS)),
+                                json.dumps(list(cm.SWIM_GENDERS)), json.dumps(["200 free relay", "200 medley relay", "Mixed 200 free relay", "Mixed 200 medley relay"]))):
+        con.execute("INSERT INTO competition_sports(competition_id, sport, name, events, genders, relays) VALUES(?,?,?,?,?,?)", (hid, sp, nm, ev, gd, rl))
+    op = con.execute("INSERT INTO competition_divisions(competition_id, sport, name, spots, ord) VALUES(?,?,?,?,0)", (hid, "water-polo", "Open", 6)).lastrowid
+    wo = con.execute("INSERT INTO competition_divisions(competition_id, sport, name, spots, ord) VALUES(?,?,?,?,1)", (hid, "water-polo", "Women’s", 6)).lastrowid
+    con.execute("INSERT INTO competition_windows(competition_id, name, until, fee_cents) VALUES(?,?,?,35000)", (hid, "Early", day(5)))
+    con.execute("INSERT INTO competition_windows(competition_id, name, until, fee_cents) VALUES(?,?,?,40000)", (hid, "Regular", day(15)))
+    con.execute("INSERT INTO competition_addons(competition_id, name, fee_cents) VALUES(?,?,2500)", (hid, "Team dinner"))
+    ids = {}
+    for name, div, cap, host, status, fee, window, roster in (("Grunions", op, people[3], 0, "paid", 35000, "Early", people[3:8]),
+                                                            ("Squid", op, people[8], 0, "paid", 40000, "", people[8:11]),
+                                                            ("Bay Club", op, people[11], 0, "owed", 40000, "", people[11:13]),
+                                                            ("Harbor Regulars", op, cleo, 1, "", 0, "", [cleo]),
+                                                            ("Riptide", wo, people[13], 0, "paid", 40000, "", people[13:15]),
+                                                            ("Tide Pool", wo, people[15], 0, "paid", 40000, "", people[15:17])):
+        tid = con.execute("INSERT INTO competition_teams(competition_id, division_id, name, captain_id, is_host, fee_cents, window, created_at) VALUES(?,?,?,?,?,?,?,?)",
+                          (hid, div, name, cap, host, fee, window, now)).lastrowid
+        ids[name] = tid
+        for mid in roster:
+            con.execute("INSERT OR IGNORE INTO competition_players(team_id, member_id, joined_at) VALUES(?,?,?)", (tid, mid, now))
+        if fee:
+            con.execute("INSERT INTO charges(member_id, event_ref, amount_cents, reason, label, status, at) VALUES(?,?,?,'competition',?,?,?)",
+                        (cap, "competition:%d:team:%d" % (hid, tid), fee, name + " team fee", status, now))
+    # Cleared players everywhere except two on Squid (Needs you › 2 players not cleared).
+    con.execute("UPDATE members SET usawp_status='verified', usawp_number='1000000', usawp_valid_until=? WHERE id IN (%s)" % ",".join("?" * len(people)),
+                [day(300)] + people)
+    con.execute("UPDATE members SET usawp_status='unknown', usawp_valid_until=NULL WHERE id IN (?,?)", (people[9], people[10]))
+    for home, away, pool, start, hs, as_, fin in (("Harbor Regulars", "Bay Club", "Pool B", "09:00", 8, 6, 1), ("Grunions", "Harbor Regulars", "Pool A", "09:45", 5, 7, 1),
+                                                  ("Squid", "Bay Club", "Pool B", "10:15", None, None, 0), ("Grunions", "Squid", "Pool A", "11:00", None, None, 0),
+                                                  ("Harbor Regulars", "Bay Club", "Pool B", "11:00", None, None, 0)):
+        con.execute("INSERT INTO competition_games(competition_id, division_id, home_id, away_id, pool, day, start, home_score, away_score, final) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                    (hid, op, ids[home], ids[away], pool, day(20), start, hs, as_, fin))
+    con.execute("INSERT INTO competitions(name, kind, status, step, created_by, created_at, tone) VALUES('Spring league','league','draft',3,?,?,'sky')", (cleo, now))
+    bid = con.execute("""INSERT INTO competitions(name, kind, host_mode, host_org, venue, city, starts, ends, status, step, format, base_fee_cents, created_by, created_at, tone)
+        VALUES('Bay Club Scrimmages','tournament','org','Bay Club Water Polo','Bay Club Pool','Oakland',?,?,'live',5,'rr',0,?,?,'aqua')""",
+                      (day(9), day(9), people[0], now)).lastrowid
+    con.execute("INSERT INTO competition_sports(competition_id, sport, name) VALUES(?,?,?)", (bid, "water-polo", "Water polo"))
+    bd = con.execute("INSERT INTO competition_divisions(competition_id, sport, name, spots) VALUES(?,?,?,4)", (bid, "water-polo", "Open")).lastrowid
+    bids = {}
+    for name, cap in (("Bay Club", people[0]), ("Grunions", cleo), ("Squid", people[8]), ("Harbor Regulars", people[2])):
+        bids[name] = con.execute("INSERT INTO competition_teams(competition_id, division_id, name, captain_id, is_host, created_at) VALUES(?,?,?,?,?,?)",
+                                 (bid, bd, name, cap, int(name == "Bay Club"), now)).lastrowid
+        con.execute("INSERT INTO competition_players(team_id, member_id, joined_at) VALUES(?,?,?)", (bids[name], cap, now))
+    con.execute("INSERT INTO competition_games(competition_id, division_id, home_id, away_id, pool, day, start) VALUES(?,?,?,?,'',?,'10:00')",
+                (bid, bd, bids["Bay Club"], bids["Grunions"], day(9)))
+
+
 
 
 async def _api(route):
@@ -148,5 +213,7 @@ if __name__ == "__main__":
     ap.add_argument("--admin", action="store_true", help="sign in as a club admin")
     ap.add_argument("--going", action="store_true", help="answer Going to the first practice")
     ap.add_argument("--open", default="", help="dialog id to open before the screenshot")
+    ap.add_argument("--as", dest="who", default="", help="render as this seeded member's email (p0@example.com = Ana Kim)")
+    ap.add_argument("--guest", action="store_true", help="render signed out")
     a = ap.parse_args()
-    asyncio.run(shoot(render(a.paths, a.admin, a.going), a.selector, a.wait, a.full, a.open))
+    asyncio.run(shoot(render(a.paths, a.admin, a.going, a.who, a.guest), a.selector, a.wait, a.full, a.open))

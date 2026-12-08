@@ -8,7 +8,7 @@ ROUTES[endpoint] = {title, parent, area, kind}
   title   str, or callable(args) -> str   (args = view args + query args)
   parent  endpoint name, or callable(args) -> (endpoint, {state}) | None
   area    schedule | lineup | chat | calendar | profile | manage | public   (which nav tab lights)
-  kind    root | page | sheet | thread | asset | redirect
+  kind    root | page | sheet | thread | asset | redirect | screen (draws its own library top bar: A11 Competitions)
 State the parent should restore (segment / filter) is carried as query args on the parent href.
 """
 
@@ -200,6 +200,15 @@ route("usage_page", "Usage", "tools_usage", "manage", "redirect")
 route("tools_usage", "Usage", ("manage_area", {"area": "tools"}), "manage")
 route("tools_weather", "Weather tracking", ("manage_area", {"area": "tools"}), "manage")
 route("design_system_page", "Design system", ("manage_area", {"area": "tools"}), "manage")
+# Competitions (A11): screens draw their own Top bar (Large · Compact · Task), so kind "screen".
+route("competitions_home", "Competitions", "calendar", "calendar", "screen")
+route("competition_new", "New competition", "competitions_home", "calendar", "screen")
+route("competition_setup", "New competition", "competitions_home", "calendar", "screen")
+route("competition_swimming", "Swimming events", "competition_setup", "calendar", "screen")
+route("competition_page", "Competition", "competitions_home", "competition", "screen")
+for _ep, _t in (("competition_teams", "Teams"), ("competition_schedule", "Schedule"), ("competition_standings", "Standings"),
+                ("competition_fit", "Fit the schedule"), ("competition_game", "Result"), ("competition_registration", "Registration")):
+    route(_ep, _t, "competition_page", "competition", "screen")
 # Public / visitor
 route("discover", "Discover", None, "public", "root")
 route("find_team", "Discover", "discover", "public", "redirect")

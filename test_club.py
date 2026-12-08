@@ -103,7 +103,7 @@ def test_nav_3_lands_on_schedule_and_lists_only_grunions():
         A.SHOW_DISCOVER = A.SHOW_FIND_TEAM = True
     assert ">Member<" in menu and "Surf City" not in menu and "Harbor Seals" not in menu
     discover = member.get("/discover").get_data(as_text=True)
-    assert "Discover</h1>" in discover and "Grunions is your team" in discover and "Surf City" not in discover
+    assert "Discover</h1>" in discover and "Teams near you" in discover and "Surf City" not in discover
     assert 'data-place="everything"' in discover and ">Map<" in discover and ">Chat<" in discover and ">Inbox<" not in discover.split('class="nav3', 1)[1].split("</nav>", 1)[0]
     me = member.get("/calendar").get_data(as_text=True)
     me_tabs = me.split('class="nav3', 1)[1].split("</nav>", 1)[0]
@@ -1084,7 +1084,7 @@ def test_join_needs_an_adult_date_of_birth():
     kid = client()
     r = kid.post("/join", data=dict(birth_date=(A.today_pt().replace(year=A.today_pt().year - 17)).isoformat(), csrf=csrf(kid, "/join"),
                                     first="Kid", last="Young", email="kid.young@example.com", phone="1"), follow_redirects=True)
-    assert "adults club" in r.get_data(as_text=True)
+    assert "You must be 18 or older to join" in r.get_data(as_text=True) and 'value="Kid"' in r.get_data(as_text=True)  # A10 Join · under 18
     with A.app.app_context():
         assert A.db().execute("SELECT 1 FROM members WHERE email='kid.young@example.com'").fetchone() is None
     adult = client()

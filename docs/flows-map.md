@@ -36,14 +36,25 @@ Source of truth: routes in `app.py`, templates in `ui.py`, `clubemail.py`, `publ
 | Tools: export (CSV, Google Sheet, all.zip) | `/export…` | same | — | Yes |
 | Tools: email test | `/admin/email-test` | Admin | — | No |
 
-## Inventory · Access (signed out)
+## Inventory · Access (A10, Dec 7, 2026)
 
-| Feature | Code | States | Built? |
+Figma App A10 (`1:166`) › Guest row. Code: `/login`, `/join`, `T["login"]`, `T["join"]`, `T["auth_notices"]`, `components.auth_head` / `brand_mark` / `crest`. Tests: `test_access.py`.
+
+| Screen (Figma) | Code | States | Built? |
 |---|---|---|---|
-| Sign in (Google, email link) | `/login`, `T["login"]` | default; link expired; Google failed; no account for email | Yes |
-| Check your email | `send_link` | sent, resend, different email | Yes |
-| Join (invite) | `/join`, `T["join"]` | form, under 18 | Yes |
-| Google not verified email | `/auth/google/callback` | notice | No |
+| Sign in `58:2` | `/login` | Google (when configured), email, New here? row | ✅ measured: lockup 32, top bar 92, content 194 |
+| Sign in · check your email `58:387` | `/login?sent=1` after POST | same words for known/unknown addresses; Resend · Use a different email | ✅ (wording keeps "If that email is on the team", Q-027) |
+| Sign in · link expired `138:54343` | `/auth/<tok>` → notice | | ✅ text from the frame |
+| Sign in · Google failed `138:54371` | Google callback → notice | | ✅ title from the frame |
+| Sign in · email not found `138:54399` | Google: callback notice; email link: Check your email | | ◐ by design (Q-027) |
+| Join · create account `58:568` | `/join` | values kept on error | ✅ measured: crest 32, top bar 112, fields 214 … 838, button 978, row 1050 |
+| Join · under 18 `58:818` | POST `/join` | DOB error, nothing stored | ✅ |
+| Unsubscribe / done `144:20562` | `/e/u/<token>` | | not re-measured here |
+| Discover `58:1012` / Discover · competitions `74:7107` | `/discover` | all, Teams, Events, Competitions; signed in or out | ✅ measured (chips 82, sections 138); "Shared with your network" LATER; Explore nav not shown to guests; the Discover tab stays hidden in the nav (`SHOW_DISCOVER = False`, live setting) |
+| Team page · about / schedule `58:1294` · `58:1576` (Visiting nav) | none | | ☐ no public team page route yet |
+| Pending onboarding 1–6 (linked from A2) | `/join` → `/setup/week` … | | ☐ not rebuilt here (Q-027) |
+| Crest menu `81:81770` | `ui.TABS #crestMenu` | Competitions section added (Hosting · Registered) | ◐ Competitions rows only; Leagues and Saved sections not built |
+| Start a team (LATER) | none | | ☐ LATER in Figma |
 
 ## Inventory · Chat (A5, Dec 7, 2026)
 
@@ -83,3 +94,37 @@ Figma App file page A5 · Chat (cleared member row `1:92`, 37 screens; the same 
 | 33 | Photo actions | photo `#actSheet` | all | Menu | ☐ |
 | — | Left channels · Rejoin | `_rejoin_form` in list | all | Chat row + Rejoin | kept, restyled rows |
 | — | Following a practice (not going) | `chat_follows` row + Leave | all | Chat row | kept, restyled rows |
+
+## Inventory · Competitions (A11, Dec 7, 2026)
+
+Figma App file page A11 · Competitions (`1:191`): Organizer `1:192` (17 screens), Org host `1:194` (3), Participant `1:196` (5), Signed out `1:198` (4). Code before this: none (an older first pass sits on the `tournaments` branch, not merged). Code now: `competitions.py` (tables, fees, review, fit, standings) and the `# ---------- Competitions` block in `app.py`; demo seed in `scripts/render_screens.py` (`seed_competitions`); tests `test_competitions.py`. Measured at 390×844 against the frames.
+
+| # | Screen (Figma) | Code | Who | Library parts | States | Built? |
+|---|---|---|---|---|---|---|
+| 1 | My competitions `70:2` / org host `71:788` / playing `71:1600` | `/competitions` `competitions_home` | everyone signed in (01 Roles: Organize = every role) | Top bar Large (+) · Section header · List row (meta) | hosting, draft "setup N of 5", org-hosted (2-line subtitle), playing, open to join ("Join"), empty | ✅ (entry point Q-021; + for players Q-022) |
+| 2 | Setup · 1 basics `70:399` | `/competitions/new`, `/competitions/<id>/setup/basics` | organizer | Top bar Task (✕ · Save) · Input · Segmented control · Option row | default, org host (Organization field) | ✅ (dates show the browser format, Q-025) |
+| 3 | Setup · 1 basics · error `70:658` | same, POST with errors | organizer | Callout Critical · Input Error | name, start date, end before start | ✅ nothing is saved until valid; Save with a name keeps a draft |
+| 4 | Setup · 2 sports `70:867` | `/setup/sports` | organizer | Chip (form) · Section header (Add division) · List row | sports picked by chip (saves on tap), divisions per sport, swimming rows | ✅ Add division / edit / remove are Sheets (no frame; Sheet + Input) |
+| 5 | Setup · 2 sports › Swimming events `111:84007` | `/setup/swimming` | organizer | Top bar Compact · Section header (Select all) · Chip | events, genders, relays, Done count live (D-031) | ✅ |
+| 6 | Setup · 3 format `70:1116` | `/setup/format` | organizer | Segmented control · Input (select) · Option row | simple, custom points | ✅ (custom fields Q-023) |
+| 7 | Setup · 4 registration `70:1351` | `/setup/registration` | organizer | Segmented control · Input · List row · Option row (checkbox) | windows + add-ons add/edit/remove in Sheets | ✅ |
+| 8 | Setup · 5 review · ready `70:1607` | `/setup/review` | organizer | List row · Callout Brand · Button | ready → Publish (status live) | ✅ |
+| 9 | Setup · 5 review · needs attention `70:1841` | same | organizer | Callout Critical · List row (meta Fix) | no name/dates, no sports, swimming no events, division < 2 spots | ✅ Publish refused server-side |
+| 10 | Workspace · overview `70:2049` | `/competitions/<id>` (organizer) | organizer | Top bar Large · Metric ×3 · Event row (Game) · List row · Nav bar Competition | on deck, needs you (not cleared per team, unpaid), no games yet | ✅ (+ destination Q-023; nav has no Chat, Q-020) |
+| 11 | Workspace · overview · org host `71:1137` | same, host_mode org | organizer | + Callout Neutral | | ✅ |
+| 12 | Workspace · teams `70:2328` | `/competitions/<id>/teams` | organizer | Top bar Compact · Chip row (division · count) · List row | players · clearance · paid/unpaid/host | ✅ team row opens a players Sheet (Q-023); ⋯ not shown |
+| 13 | Workspace · schedule `70:2552` | `/competitions/<id>/schedule` (organizer) | organizer | Event row (count = score, "final") | on deck, by day | ✅ rows open Enter result |
+| 14 | Workspace · fit planner `70:2807` | `/competitions/<id>/fit` | organizer | Input (select) · Callout · Button | fits, partly fits, already scheduled, < 2 teams | ✅ round robin; nobody back to back when the window allows (bracket Q-023) |
+| 15 | Workspace · standings `70:3028` | `/competitions/<id>/standings` | everyone | Chip row · List row (no trailing) | per division, empty | ✅ |
+| 16 | Workspace · enter result `70:3291` | `/competitions/<id>/games/<gid>` | organizer | Input ×2 · Option row (Final) · Callout | saves score, Final pushes the score to both teams | ✅ |
+| 17 | Workspace · registration & charges `70:3505` | `/competitions/<id>/registration` | organizer | Metric ×3 · List row (meta Mark paid) · Callout | owed → Mark paid (Confirm dialog) → paid; `charges` ledger | ✅ Confirm dialog added (closest pattern) |
+| 18 | Public page · host view `71:1372` | `/competitions/<id>?view=public` (organizer) | organizer | Top bar Large · Info block ×3 · Button Secondary | | ◐ no link to it yet (Q-021) |
+| 19 | Join · open `71:1799` | `/competitions/<id>` + POST `/join` | signed in, not on a team | Info block · Metric · Option row · Input (select) · Option row (checkbox) · Button | captain (fee by window, owed charge), player (pick team), clearance statement required | ✅ |
+| 20 | Join · already registered `71:2051` | same | captain or player | Callout Brand · Event row | next game, games on Me › Calendar | ✅ (no nav bar as drawn, Q-024) |
+| 21 | Join · closed `71:2242` | same | signed in | Callout · Button Secondary (Message the organizer → DM) | closed by date, full, not live | ✅ |
+| 22 | Workspace · not for players `71:2455` | teams / fit / results / registration as a player | players | Empty state · Button | | ✅ |
+| 23 | Public page · open `71:2636` | `/competitions/<id>` signed out | visitors | Top bar Large · Info block · Metric · Buttons · Nav bar Competition | Sign in to register / Join Regulars come back here | ✅ |
+| 24 | Public page · schedule `71:2872` | `/competitions/<id>/schedule` (not organizer) | everyone | Top bar Large · Event row · Nav bar | | ✅ |
+| 25 | Public page · closed `71:3091` | `/competitions/<id>` signed out, closed | visitors | Callout | | ✅ |
+| 26 | Not found `71:3300` | any unknown or draft id (404) | everyone | Empty state · Button (Discover competitions) | | ✅ |
+| — | Competition chat (nav tab) | — | — | — | | ☐ Q-020 |

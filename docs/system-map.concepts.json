@@ -154,7 +154,7 @@
       "id": "access",
       "name": "Sign-in, join, onboarding, start a team, discover, public team page",
       "keywords": ["login", "join", "auth", "register", "setup", "discover", "find", "widget", "public"],
-      "decisions": [],
+      "decisions": ["Q-026", "Q-027"],
       "skills": [],
       "library": ["08 · Navigation (crest, nav bars)", "08 · Recipe / Crest menu"],
       "app": ["A10 all rows", "A2 Pending (join steps 1–6)", "Refusals"],
@@ -165,12 +165,12 @@
       "id": "competitions",
       "name": "Competitions (tournaments and leagues)",
       "keywords": ["tournament", "league", "competition", "standings"],
-      "decisions": [],
+      "decisions": ["D-013", "Q-020", "Q-021", "Q-022", "Q-023", "Q-024", "Q-025"],
       "skills": [],
-      "library": ["08 · Nav bar (Competition)", "06 · Event row (Game)"],
+      "library": ["08 · Nav bar (Competition)", "08 · Crest (Competition)", "06 · Event row (Game)", "Top bar (Large · Compact · Task)", "Metric", "Chip", "Input", "Option row", "Callout", "Empty state"],
       "app": ["A11 Organizer, Org host, Participant, Signed out", "A10 Guest (Discover · competitions)"],
-      "data": ["(module branch bc-eb28df79; not in main)"],
-      "watch": "Registrations write to the same charges ledger."
+      "data": ["competitions", "competition_sports", "competition_divisions", "competition_windows", "competition_addons", "competition_teams", "competition_players", "competition_games", "charges (reason competition)"],
+      "watch": "Registrations write to the charges ledger (reason competition). Games of your teams show on Me › Calendar. The workspace is organizer-only; players get Organizers only."
     },
     {
       "id": "email",

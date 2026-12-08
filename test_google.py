@@ -15,11 +15,11 @@ def cb(info):
 
 def test_button_shown_above_email_option():
     t = A.app.test_client().get("/login").get_data(as_text=True)
-    assert "Sign in with Google" in t and t.index("Sign in with Google") < t.index("Send login link") and 'href=/auth/google' in t
+    assert "Continue with Google" in t and t.index("Continue with Google") < t.index("Send login link") and 'href="/auth/google"' in t
 def test_button_hidden_without_config():
     saved = A.GOOGLE_CLIENT_SECRET; A.GOOGLE_CLIENT_SECRET = None
     try:
-        c = A.app.test_client(); assert "Sign in with Google" not in c.get("/login").get_data(as_text=True)
+        c = A.app.test_client(); assert "Continue with Google" not in c.get("/login").get_data(as_text=True)
         assert c.get("/auth/google").status_code == 404 and c.get("/auth/google/callback").status_code == 404
     finally: A.GOOGLE_CLIENT_SECRET = saved
 def test_authorize_redirect_has_state_nonce_and_callback():

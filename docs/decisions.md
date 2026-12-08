@@ -22,6 +22,55 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ## Open — needs Eli
 
+### Q-020 · Chat in the Competition nav bar
+- **Context:** A11 · library Nav bar Place=Competition is Schedule · Standings · Chat · About. There's no competition chat yet (no Figma frame, no channel), and Chat is being rebuilt in parallel.
+- **Options:** A) a channel per competition (`comp:<id>`: organizer + captains + players) opened by the Chat tab; B) leave Chat out of the Competition place.
+- **Recommendation:** A, built with the Chat rebuild. Until then the tab is left out rather than pointing at a screen that does nothing.
+- **Blocks:** the fourth tab of the Competition nav.
+- **Raised:** 2026-12-07 by Claude (A11 build)
+
+### Q-021 · Where My competitions opens from
+- **Context:** A11 70:2 "My competitions" has the eyebrow ME, but Me has no Competitions tab or row, and the crest menu doesn't list competitions. Built at `/competitions` with no link in from the app yet.
+- **Options:** A) a "Competitions" row on Me › Profile; B) competitions you play in or run listed in the crest menu as places (the Nav bar description calls Competition a place); C) both.
+- **Recommendation:** C: B for the places you're in, A for the list and New competition.
+- **Blocks:** reaching A11 without a link.
+- **Raised:** 2026-12-07 by Claude (A11 build)
+
+### Q-022 · Who sees + on My competitions
+- **Context:** 01 Roles & permissions says every signed-in role can organize a competition; A11 › Participant › My competitions · playing hides the +.
+- **Options:** A) everyone signed in (the matrix); B) only people already organizing one.
+- **Recommendation:** A (built), and show + on the Participant frame.
+- **Raised:** 2026-12-07 by Claude (A11 build)
+
+### Q-023 · Workspace details Figma leaves open
+- **Context:** A11 workspace: (1) the + on the overview's Large top bar has no destination; (2) team rows have a chevron but no team screen; (3) Teams has ⋯ with no menu; (4) Custom points has no fields; (5) the fit planner's window is one day for a two-day event; (6) Bracket and "Both" have no bracket screen.
+- **Built (closest patterns):** (1) + opens Fit the schedule; (2) a team row opens a Sheet listing its players (Person rows, Cleared / Not cleared); (3) ⋯ not shown; (4) Custom points shows Win · Tie · Loss number fields; (5) times on the first day; (6) Fit places the round robin only.
+- **Recommendation:** confirm (1)–(4); design a team screen, a bracket screen and a day picker in Fit.
+- **Raised:** 2026-12-07 by Claude (A11 build)
+
+### Q-024 · Players' way to Schedule and Standings
+- **Context:** A11 Join · already registered and Join · open have no nav bar, but Workspace · not for players says players see games, results and standings "on the competition page". Today a registered player reaches the schedule through their game row only.
+- **Options:** A) registered players get the Competition nav bar (Schedule · Standings · About) on these screens; B) keep the frames as drawn.
+- **Recommendation:** A.
+- **Raised:** 2026-12-07 by Claude (A11 build)
+
+### Q-025 · Callout icons and date fields in A11
+- **Context:** (1) every A11 Callout shows the component default Icon/Calendar, including "2 things to fix" and "Same charges as club pricing"; built as drawn. (2) Date fields show "Sat, Mar 14" in Figma; the code's date inputs show the browser's date format (mm/dd/yyyy), like every other form in the app. (3) Join's "Every player cleared…" box is drawn checked; built unchecked and required, since it's the captain's statement.
+- **Recommendation:** (1) a per-tone icon (alert for Critical, info for Neutral); (2) one Date field component that shows the formatted date app-wide; (3) keep it unchecked.
+- **Raised:** 2026-12-07 by Claude (A11 build)
+
+### Q-026 · Discover chips
+- **Context:** A10 Guest › Discover (58:1012) shows chips Upcoming · Past · Availability (Calendar's) over Teams near you + Open to visitors; Discover · competitions (74:7107) shows Teams · Events · Competitions with Competitions picked.
+- **Built:** one chip row Teams · Events · Competitions. Nothing picked shows all three sections; a chip shows only its section; tapping the picked chip clears it. "Shared with your network" isn't built (networks are LATER).
+- **Options:** A) as built; B) Teams picked by default.
+- **Recommendation:** A, and fix 58:1012's chips in Figma.
+- **Raised:** 2026-12-07 by Claude (A10 build)
+
+### Q-027 · Sign in and Join details
+- **Context:** (1) Continue with Google is drawn without the Google "G"; Google's branding rules expect the G on Google sign-in buttons. Built as drawn (no G). (2) "Sign in · email not found" says there's no account for that email; the code never confirms whether an address has an account (account enumeration), so the email path shows Check your email either way ("If that email is on the team, we sent a login link to …"). (3) The Join frame has no practice-times-and-price card; the code had one (`_join_card`); built as drawn, so the card is gone from Join. (4) Pending onboarding (A10 Pending) is linked from A2 and wasn't rebuilt here.
+- **Recommendation:** (1) put the G back on the button (Figma + code); (2) keep the privacy wording and change the frame's copy; (3) confirm the card can go; (4) rebuild with A2.
+- **Raised:** 2026-12-07 by Claude (A10 build)
+
 ### Q-001 · Short question
 - **Context:** feature / screen, and what's unclear
 - **Options:** A) … B) … C) …

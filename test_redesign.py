@@ -435,7 +435,7 @@ def test_email_builder_preview_send_and_tracking():
 def test_join_asks_gender_and_usawp_entry_asks_membership_sex():
     c = A.app.test_client()
     page = c.get("/join").get_data(as_text=True)
-    assert "rg-dob" in page and "data-dob=m" in page and "GENDER" in page and 'name="gender_identity"' in page
+    assert 'name="birth_date"' in page and ">Gender<" in page and 'name="gender_identity"' in page  # A10 Join · create account
     c.post("/join", data=dict(birth_date="1991-05-06", csrf=csrf(c, "/join"), first="Gia", last="Join", email="gia.join@example.com", phone="1", gender_identity="nonbinary"))
     assert sql("SELECT gender_identity FROM members WHERE email='gia.join@example.com'")[0][0] == "nonbinary"
     home = c.get("/home").get_data(as_text=True)
