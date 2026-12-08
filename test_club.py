@@ -554,7 +554,10 @@ def test_practice_chat_is_read_only_after_seven_days():
                            (recent, "19:00", "20:30", "Fresh Pool", "Water Polo", "Recent preview")).lastrowid
         d.commit()
     old_page = member.get("/chat?c=practice:%d" % old_id).get_data(as_text=True)
-    assert "read-only" in old_page and "disabled" in old_page.split("id=body", 1)[1].split(">", 1)[0]
+    assert "Read-only" in old_page and "disabled" in old_page.split("id=body", 1)[1].split(">", 1)[0]
+    assert "Old preview" in old_page and " · ended</small>" in old_page  # Top bar · Chat (A5 · 10)
+    # Chat composer · Locked (A5 · 10): the field goes away and one line says why.
+    assert "<span>Read-only · this practice ended.</span>" in old_page and "<form id=f data-nonav hidden>" in old_page
     token = re.search(r'const CSRF="([^"]+)"', member.get("/chat?c=practice:%d" % new_id).get_data(as_text=True)).group(1)
     blocked = member.post("/api/messages?c=practice:%d" % old_id, json={"body": "too late"}, headers={"X-CSRF": token})
     assert blocked.status_code == 403

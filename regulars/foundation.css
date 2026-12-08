@@ -2544,3 +2544,12 @@ html body .composer .qbar .grow b{color:var(--accent-text);font:var(--style-capt
 html body .composer .qbar .grow span{overflow:hidden;color:var(--text-secondary);font:var(--style-small);white-space:nowrap;text-overflow:ellipsis}
 html body .composer .qbar .qbarx{display:grid;flex:none;place-items:center;width:44px;height:44px;min-height:0;margin:0;padding:0;border:0;border-radius:var(--radius-full);background:transparent;color:var(--icon-primary);font-size:0;line-height:0}
 html body .composer .qbar .qbarx svg{width:var(--size-icon-md);height:var(--size-icon-md)}
+/* Chat message · Content=Photo (A5 · 9): no bubble fill or padding; the photo is 220×160, radius 16, cover-cropped
+   (tap opens it full). Tide shows while it loads. */
+html body #chat .m .img{display:block;flex:none;box-sizing:border-box;width:220px;max-width:220px;height:160px;max-height:none;aspect-ratio:auto;margin:0;padding:0;overflow:hidden;border-radius:16px;background:var(--tide)}
+html body #chat .m .img img{display:block;width:100%;height:100%;object-fit:cover;border-radius:0}
+html body #chat .m .txt+.img{margin-top:4px}
+/* Chat composer · Locked (library 19:241): the field goes away; one centred line, info icon + Small secondary */
+html body .composer .chatlock{display:flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;height:auto;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:none;color:var(--text-secondary);font:var(--style-small)}
+html body .composer .chatlock .rg-ic,html body .composer .chatlock svg{flex:none;width:var(--size-icon-md);height:var(--size-icon-md);margin:0}
+html body .composer form[hidden]{display:none}

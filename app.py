@@ -4672,41 +4672,6 @@ def practice_picker_html(d, m, query="", sheet=False):
                  ('<form method=get action=/chat class=searchpill><input type=hidden name=view value=practices>'
                   '<input name=q value="%s" placeholder="Search all practice chats" aria-label="Search all practice chats"></form>' % escape(query or ""))
                  if (early_bits or query) else "")
-def practice_switcher(d, m, current):
-    """Date chip on the one practice chat. It opens the picker instead of listing sessions in the inbox."""
-    if not current.startswith("practice:"):
-        return ""
-    pid = int(current.split(":", 1)[1])
-    row = d.execute("SELECT date, start, title, location, cancelled FROM practices WHERE id=?", (pid,)).fetchone()
-    if not row:
-        return ""
-    locked = practice_chat_locked(d, current)
-    upcoming, _earlier = _practice_sessions(d, m["id"])
-    note = ""
-    if row["cancelled"]:
-        note += '<p class=chatlock>Cancelled.</p>'
-    if locked:
-        note += '<p class=chatlock>read-only · this practice ended %s.</p>' % escape(_chip_date(row["date"]))
-    back = ""
-    if locked and upcoming and upcoming[0]["id"] != pid:
-        back = '<p><a href="/chat?c=practice:%d">Back to tonight</a></p>' % upcoming[0]["id"]
-    live = upcoming[0]["id"] == pid if upcoming else False
-    # Back goes up to Chat (route tree: practice chat's parent is Chat). "Tonight" is a switch, not a back.
-    back_link = '<a class="rg-pcback rg-tbdisc" href="/chat?view=list" aria-label="Back to Chat">%s</a>' % components.icon("chevron_left")
-    if not live and upcoming:
-        back_link += '<a class=rg-pcback href="/chat?c=practice:%d">Jump to tonight</a>' % upcoming[0]["id"]
-    where = (row["location"] or row["title"] or "Practice").strip()
-    when = "Tonight · %s" % where if str(row["date"])[:10] == today_pt().isoformat() else "%s · %s" % (_chip_date(row["date"]), where)
-    going = d.execute("SELECT COUNT(*) FROM rsvps WHERE practice_id=? AND going=1", (pid,)).fetchone()[0]
-    # 2.0 / Practice chat header (06.10): one sun card — back, date switcher, big clock, where + who.
-    coaches = d.execute("""SELECT COUNT(*) FROM rsvps r JOIN members mm ON mm.id=r.member_id
-        WHERE r.practice_id=? AND r.going=1 AND COALESCE(mm.role,'') IN ('coach','admin')""", (pid,)).fetchone()[0]
-    who = "%d going" % going + (" · %d coach%s" % (coaches, "" if coaches == 1 else "es") if coaches else "")
-    tone = "graphite" if row["cancelled"] else "sun"
-    card = ('<div class="rg-pchat tone-%s"><div class=rg-pctop>%s<a class=rg-pcdate href="/chat?view=practices&amp;sheet=1">%s ▾</a></div>'
-            '<div class=rg-pcmain><b class=rg-pcclock>%s</b><span class=rg-pcmeta><b>%s</b><small>%s</small></span></div></div>'
-            % (tone, back_link, escape(_chip_date(row["date"])), escape(_clock_face(row["start"])), escape(when), escape(who)))
-    return card + note + back
 @app.route("/chat")
 @login_required
 def chat():
@@ -4727,7 +4692,7 @@ def chat():
     mark_chat_read(d, me()["id"], ch)
     label = "#everyone" if ch == "team" else ("the coaches" if (ch == "coaches" or ch.startswith("coach:")) else ("the board" if ch == "board" else "this chat"))
     if ch.startswith("practice:"):
-        head = practice_switcher(d, me(), ch) + _request_dialog(d)
+        head = _thread_bar(d, me(), ch) + _request_dialog(d)
     elif ch.startswith("req:"):
         head = _request_thread_head(d, me(), ch)
     else:
@@ -5079,7 +5044,8 @@ def _thread_title(d, m, ch):
     if ch.startswith("dm:"):
         return _other_dm_name(d, ch, m["id"])
     if ch.startswith("practice:"):
-        return "Practice chat"
+        row = d.execute("SELECT title FROM practices WHERE id=?", (int(ch.split(":", 1)[1]),)).fetchone()
+        return (row["title"] if row and row["title"] else "Practice")
     return "Chat"
 def _joined_count(d):
     return d.execute("SELECT COUNT(*) FROM members WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1").fetchone()[0]
@@ -5094,6 +5060,19 @@ def _thread_people(d, ch):
 def _thread_subtitle(d, ch):
     if ch.startswith("dm:"):
         return "Direct"
+    if ch.startswith("practice:"):
+        # Top bar · Chat on a practice chat (A5 · 10): when it is, or that it ended ("Nov 10 · ended").
+        row = d.execute("SELECT date, start, cancelled FROM practices WHERE id=?", (int(ch.split(":", 1)[1]),)).fetchone()
+        if not row:
+            return ""
+        day = dt.date.fromisoformat(row["date"])
+        short = "%s %d" % (day.strftime("%b"), day.day)
+        if row["cancelled"]:
+            return "%s · cancelled" % short
+        if practice_chat_locked(d, ch):
+            return "%s · ended" % short
+        when = "Tonight" if day == today_pt() else ("%s, %s" % (day.strftime("%a"), short))
+        return "%s · %s" % (when, fmt_clock(row["start"])) if row["start"] else when
     if ch == "coaches" or ch.startswith("coach:"):
         n = _thread_people(d, ch)
         return "%d %s · Admins & Board can view" % (n, "coach" if n == 1 else "coaches")

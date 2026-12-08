@@ -70,8 +70,8 @@ Figma App file page A5 · Chat (cleared member row `1:92`, 37 screens; the same 
 | 6 | Typing | composer `.typing` (D-047) | all | Chat composer · Typing | ✅ Dec 7 (ChatGPT layout per D-047, not the 2.0 pill) |
 | 7 | Reply | `#quoteBar` | all | Chat composer · Reply | ✅ Dec 7 |
 | 8 | Edit | `#editBar` | all | Chat composer · Edit | ✅ Dec 7 |
-| 9 | Photo messages | photo bubbles · `/api/messages` | all | photo bubble | ☐ |
-| 10 | Read-only practice chat | `chat_locked` | all | locked composer | ☐ |
+| 9 | Photo messages | photo bubbles · `/api/messages` | all | Chat message · Content=Photo | ✅ Dec 7 (220×160, cover) |
+| 10 | Read-only practice chat | `chat_locked` · `_thread_bar` for practice chats | all | Top bar · Chat + Chat composer · Locked | ✅ Dec 7 (the old yellow practice card and date picker are gone; switching practices is screen 30) |
 | 11 | Add to chat (+) | `#attachSheet` (photo · poll) | all | Recipe / Add to chat | ☐ |
 | 12 / 32 | New poll · Edit poll | `T["poll_new"]` / `T["poll_edit"]` | all | Body / Form | ☐ |
 | 13 | Poll attached | `#pollAttach` | all | composer attachment | ☐ |
