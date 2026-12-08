@@ -1093,9 +1093,10 @@ button.memrowbtn .rg-txt{flex:1;min-width:0}
 /* Option row (library 13:66, _Row 13:556): surface/raised, radius md, min 56; selected = 1.5 lime ring. Radio 20. */
 .rg-choice{position:relative;display:flex;align-items:center;gap:var(--gap-item);box-sizing:border-box;min-height:56px;margin:0 0 8px;padding:10px var(--inset-default);border-radius:var(--radius-md);background:var(--surface-raised);color:var(--text-primary);cursor:pointer}
 .rg-choice input{position:absolute;opacity:0;width:1px;height:1px}
-.rg-choice .rg-txt{display:flex;flex:1 1 0;flex-direction:column;min-width:0}
+.rg-choice .rg-txt{display:flex;flex:1 1 0;flex-direction:column;gap:0;min-width:0}
 .rg-choice .rg-txt b{overflow:hidden;font:var(--style-body-strong);white-space:nowrap;text-overflow:ellipsis}
-.rg-choice .rg-txt small{font:var(--style-small);color:var(--text-secondary)}
+.rg-choice .rg-txt small{display:block;font:var(--style-small);color:var(--text-secondary)}
+.rg-choice .rg-txt b{display:block}
 .rg-choice i{position:relative;flex:none;box-sizing:border-box;width:20px;height:20px;border:1px solid var(--border-control);border-radius:var(--radius-full)}
 .rg-choice.checkbox i{border-radius:var(--radius-sm)}
 .rg-choice:has(input:checked){box-shadow:inset 0 0 0 1.5px var(--action-primary)}
@@ -2727,3 +2728,9 @@ html body .rg-channels{display:flex;flex-direction:column;gap:24px;padding-top:8
 html body .rg-channels>*{margin:0}
 html body .rg-channelsnote{color:var(--text-secondary);font:var(--style-small)}
 html body .rg-channels>.rg-btn{width:100%;max-width:360px}
+/* A5 · 22 / 35 channel sheet: field, then caps-labelled groups 16 apart; rows 8 apart; a pick opens under its row */
+html body .chform{display:flex;flex-direction:column;gap:16px}
+html body .chform .chatsec{display:flex;flex-direction:column;gap:8px;margin:0}
+html body .chform .chatsec>*{margin:0}
+html body .chpanel[hidden]{display:none}
+html body .chpeople{display:flex;flex-direction:column;gap:8px;max-height:40vh;overflow:auto}

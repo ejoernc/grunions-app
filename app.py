@@ -4213,50 +4213,64 @@ def _new_chat_sheet(d, m, team):
     if team and can_make_channel():
         items.append(components.menu_item("New channel", "plus", "", "data-open-channel"))
     return str(components.menu("newChat", items))
-def _channel_sheet(d):
+def _channel_sheet(d, current=None):
+    """New channel (A5 · 22) and Edit channel (35): one Sheet. Name (Input), Who's in (Option rows: Everyone on the
+    team · By sport · By role · Pick people), Who can post (Everyone in it · Coaches and admins only), Settings
+    (Toggle rows), Cancel · Create channel / Save. The pick under By sport, By role and Pick people is Q-031."""
     try:
         sports = d.execute("SELECT slug, public_name, name FROM programs WHERE COALESCE(active,0)=1 ORDER BY name").fetchall()
     except sqlite3.OperationalError:
         sports = []
     if not sports:
         sports = [{"slug": "water-polo", "public_name": "Water polo", "name": "Water polo"},
-                  {"slug": "open-water", "public_name": "Open water", "name": "Open water"},
-                  {"slug": "swimming", "public_name": "Swimming", "name": "Swimming"}]
-    chips = []
-    for i, sport in enumerate(sports):
-        label = sport["public_name"] or sport["name"]
-        chips.append('<button type=button data-sport="%s"%s>%s</button>' % (
-            escape(sport["slug"]), " class=on" if i == 0 else "", escape(label)))
-    roster = d.execute("SELECT COUNT(*) FROM members WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1").fetchone()[0]
-    coaches = d.execute("SELECT COUNT(*) FROM members WHERE role='coach' AND COALESCE(joined,0)=1").fetchone()[0]
-    people = []
-    for person in d.execute("""SELECT id, first, last, preferred_first FROM members
-            WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1 ORDER BY first"""):
-        name = ("%s %s" % (display_first(person), person["last"] or "")).strip()
-        people.append('<label><input type=checkbox name=person value="%d">%s</label>' % (person["id"], escape(name)))
-    return ('<dialog id=channelSheet class=botsheet><div class=sheet><div class=grab aria-hidden=true></div>'
-            '<form method=post action=/chat/channels>%s<p class="rg-day">Manage · chat</p><h2 style="margin:0">New channel</h2>'
-            '<p class="ty-muted ty-sm">Official team chat · only coaches &amp; admins create these</p>'
-            '<p class="rg-day">Name</p><label class=hashfield># <input name=title value="open-water" required maxlength=40 autocomplete=off></label>'
-            '<p class="rg-day">Who\'s in</p><div class=audchips>'
-            '<button type=button data-aud=everyone>Everyone on the team</button>'
-            '<button type=button data-aud=sport class=on>By sport</button>'
-            '<button type=button data-aud=role>By role</button>'
-            '<button type=button data-aud=people>Pick people</button></div>'
-            '<input type=hidden name=audience value=sport><input type=hidden name=sport value="%s">'
-            '<div class=audchips data-panel=sport>%s</div>'
-            '<div class="audchips" data-panel=role hidden><button type=button data-role=coach class=on>Coach</button>'
-            '<button type=button data-role=athlete>Athlete</button></div><input type=hidden name=role value=coach>'
-            '<div class=peoplepick data-panel=people hidden>%s</div>'
-            '<button type=button class=switchrow data-toggle=auto_add><span>Auto-add active people<small>Anyone who went to a session in this sport in the last 60 days, or lists it in their profile.</small></span><span class=onword>On</span></button><input type=hidden name=auto_add value=1>'
-            '<button type=button class=switchrow data-toggle=auto_remove><span>Auto-remove when inactive<small>After 90 days with no sessions in this sport, they can rejoin.</small></span><span class=onword>On</span></button><input type=hidden name=auto_remove value=1>'
-            '<button type=button class=switchrow data-toggle=can_leave><span>Members can leave<small>Off means a required channel. They can only mute it, like #everyone.</small></span><span class=onword>On</span></button><input type=hidden name=can_leave value=1>'
-            '<button type=button class=switchrow data-open-posters><span>Who can post<small>Everyone in it, or coaches and admins only.</small></span><span class=onword id=postLabel>Everyone</span></button>'
-            '<div id=postChoices class=postchoices hidden><button type=button data-post=everyone class=on>Everyone in it</button><button type=button data-post=staff>Coaches and admins only</button></div>'
-            '<input type=hidden name=who_posts value=everyone>'
-            '<p class="ty-muted ty-sm">Practice chats are automatic: everyone going to a session is in its chat. You don\'t set those up here.</p>'
-            '<button class="rg-btn primary full" id=createChannel data-roster="%d" data-coaches="%d">Create #open-water · %d people</button>'
-            '</form></div></dialog>') % (csrf_field(), escape((sports[0]["slug"] if sports else "water-polo")), "".join(chips), "".join(people), roster, coaches, roster)
+                  {"slug": "swimming", "public_name": "Swimming", "name": "Swimming"},
+                  {"slug": "open-water", "public_name": "Open water", "name": "Open water"}]
+    sport_items = [(x["slug"], x["public_name"] or x["name"]) for x in sports]
+    try:
+        rules = json.loads((current["rules"] if current else "") or "{}")
+    except ValueError:
+        rules = {}
+    aud = rules.get("audience") or "everyone"
+    picked = set(str(x) for x in rules.get("people") or [])
+    people = "".join(str(components.choice("person", person["id"], ("%s %s" % (display_first(person), person["last"] or "")).strip(),
+                                           checked=str(person["id"]) in picked, type="checkbox", lead=initials(person)))
+                     for person in d.execute("""SELECT id, first, last, preferred_first FROM members
+                         WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1 ORDER BY first"""))
+    panels = {
+        "sport": components.select_field("sport", "Sport", sport_items, rules.get("sport") or sport_items[0][0]),
+        "role": components.select_field("role", "Role", [("athlete", "Athlete"), ("coach", "Coach")], rules.get("role") or "athlete"),
+        "people": Markup('<div class=chpeople>%s</div>' % people),
+    }
+    def who(value, title, sub=""):
+        panel = panels.get(value)
+        return str(components.choice("audience", value, title, sub, checked=(aud == value))) + (
+            '<div class=chpanel data-panel="%s"%s>%s</div>' % (value, "" if aud == value else " hidden", panel) if panel else "")
+    posts = rules.get("who_posts") or "everyone"
+    body = '<div class=chform>%s%s%s%s</div>' % (
+        components.text_field("title", "Name", (current["title"] if current else ""), "carpool-fv",
+                              helper="Official team chat · only coaches & admins create these", attrs="required maxlength=40 autocomplete=off"),
+        components.group("Who’s in", Markup(who("everyone", "Everyone on the team") + who("sport", "By sport", " · ".join(label for _v, label in sport_items))
+                                            + who("role", "By role", "Athlete · Coach") + who("people", "Pick people")), list_class=""),
+        components.group("Who can post", Markup(str(components.choice("who_posts", "everyone", "Everyone in it", checked=posts != "staff"))
+                                                + str(components.choice("who_posts", "staff", "Coaches and admins only", checked=posts == "staff"))), list_class=""),
+        components.group("Settings", Markup(str(components.toggle("can_leave", "Members can leave", "Off: required, like #everyone", checked=rules.get("can_leave", True)))
+                                            + str(components.toggle("auto_add", "Auto-add active people", checked=rules.get("auto_add", True)))
+                                            + str(components.toggle("auto_remove", "Auto-remove when inactive", "After 90 days without a session",
+                                                                    checked=rules.get("auto_remove", False)))), list_class=""))
+    foot = components.sheet_footer("Save" if current else "Create channel", value="save")
+    hidden = str(csrf_field()) + (('<input type=hidden name=edit value="%s">' % escape(current["slug"])) if current else "")
+    eyebrow = ("#" + current["title"].lstrip("#")) if current else "Grunions · official team chat"
+    return (str(components.sheet("channelSheet", "Edit channel" if current else "New channel", Markup(body), Markup(foot),
+                                 eyebrow=eyebrow, form_action="/chat/channels", hidden=Markup(hidden), form_id="channelForm"))
+            + '<script>(function(){var f=document.getElementById("channelForm");if(!f)return;'
+              'f.addEventListener("change",function(e){if(e.target.name!=="audience")return;'
+              'f.querySelectorAll("[data-panel]").forEach(function(p){p.hidden=p.getAttribute("data-panel")!==e.target.value;});});'
+              'document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("#actChanEdit");'
+              'if(!a||!document.getElementById("channelSheet"))return;e.preventDefault();'
+              'var m=a.closest("dialog");if(m&&window.grunionsCloseSheet)grunionsCloseSheet(m);'
+              'var c=document.getElementById("channelSheet");if(window.grunionsOpenSheet)grunionsOpenSheet(c);else c.showModal();},true);'
+              'if(/[?&]edit=1/.test(location.search)){var c=document.getElementById("channelSheet");'
+              'if(c){if(window.grunionsOpenSheet)grunionsOpenSheet(c);else c.showModal();}}})();</script>')
 _CHAT_PLUS_JS = """<script>
 (function(){
  var mode='direct', picked={};
@@ -4330,65 +4344,7 @@ _CHAT_PLUS_JS = """<script>
    fetch('/chat/dm', {method:'POST', body:fd, credentials:'same-origin'}).then(function(r){ location.href=r.url; });
    return;
   }
-  var tog=e.target.closest&&e.target.closest('[data-toggle]');
-  if(tog){
-   var input=tog.parentNode.querySelector('input[name="'+tog.getAttribute('data-toggle')+'"]');
-   var word=tog.querySelector('.onword');
-   if(input && word){
-    var on=input.value!=='1';
-    input.value=on?'1':'0';
-    word.textContent=on?'On':'Off';
-    word.classList.toggle('off', !on);
-   }
-   return;
-  }
-  var posters=e.target.closest&&e.target.closest('[data-open-posters]');
-  if(posters){
-   var choices=document.getElementById('postChoices');
-   if(choices) choices.hidden=!choices.hidden;
-   return;
-  }
-  var post=e.target.closest&&e.target.closest('[data-post]');
-  if(post){
-   var form=post.closest('form'), hidden=form.querySelector('input[name=who_posts]'), label=document.getElementById('postLabel');
-   if(hidden) hidden.value=post.getAttribute('data-post');
-   if(label) label.textContent=post.getAttribute('data-post')==='staff'?'Coaches & admins':'Everyone';
-   post.parentNode.querySelectorAll('button').forEach(function(b){ b.classList.remove('on'); });
-   post.classList.add('on');
-   return;
-  }
-  var aud=e.target.closest&&e.target.closest('[data-aud]');
-  if(aud){
-   aud.parentNode.querySelectorAll('button').forEach(function(b){ b.classList.remove('on'); });
-   aud.classList.add('on');
-   var form=aud.closest('form'), hidden=form.querySelector('input[name=audience]');
-   if(hidden) hidden.value=aud.getAttribute('data-aud');
-   form.querySelectorAll('[data-panel]').forEach(function(p){ p.hidden=p.getAttribute('data-panel')!==aud.getAttribute('data-aud'); });
-   paintCreate();
-   return;
-  }
-  var sport=e.target.closest&&e.target.closest('[data-sport]');
-  if(sport){
-   sport.parentNode.querySelectorAll('button').forEach(function(b){ b.classList.remove('on'); });
-   sport.classList.add('on');
-   var box=sport.closest('form').querySelector('input[name=sport]');
-   if(box) box.value=sport.getAttribute('data-sport');
-   paintCreate();
-  }
  });
- function paintCreate(){
-  var btn=document.getElementById('createChannel'); if(!btn) return;
-  var form=btn.closest('form'), name=(form.querySelector('input[name=title]').value||'channel').trim().replace(/^#+/, '')||'channel';
-  var aud=form.querySelector('input[name=audience]').value;
-  var n=+btn.getAttribute('data-roster')||0;
-  if(aud==='role' && (form.querySelector('input[name=role]')||{}).value==='coach') n=+btn.getAttribute('data-coaches')||0;
-  if(aud==='people') n=form.querySelectorAll('input[name=person]:checked').length;
-  btn.textContent='Create #'+name+' · '+n+' people';
- }
- var name=document.querySelector('#channelSheet input[name=title]');
- if(name) name.addEventListener('input', paintCreate);
- var channelForm=document.getElementById('channelSheet');
- if(channelForm) channelForm.addEventListener('change', paintCreate);
  var search=document.getElementById('pickSearch');
  if(search) search.addEventListener('input', paintPick);
 })();
@@ -4686,6 +4642,10 @@ def chat():
     extra = _actions_bundle()
     if ch.startswith("req:"):
         extra = _request_resolve_bar(d, me(), ch) + _request_dialog(d) + extra
+    if ch.startswith("ch:") and is_club_admin():
+        chan = d.execute("SELECT title, slug, rules FROM chat_channels WHERE slug=? AND kind='official'", (ch[3:],)).fetchone()
+        if chan:
+            extra = _channel_sheet(d, chan) + extra
     if ch == "team":
         prompt = "Message the team"
     elif ch == "coaches" or ch.startswith("coach:"):
@@ -5198,7 +5158,7 @@ def _actions_bundle():
         'show("actRead", !fromThread);'
         'show("actPolls", /^(team|board|coaches)$|^(ch|practice|coach):/.test(ch));var pl=document.getElementById("actPolls");if(pl)pl.href="/chat/polls?c="+encodeURIComponent(ch);'
         'show("actChanEdit", (manage&&kind==="channel"&&!permanent)||(everyone&&admin));'
-        'var edit=document.getElementById("actChanEdit");if(edit)edit.href="/chat/channels?edit="+encodeURIComponent(ch.split(":").slice(1).join(":"));'
+        'var edit=document.getElementById("actChanEdit");if(edit)edit.href=ch==="team"?"/chat/channels":"/chat/channels?edit="+encodeURIComponent(ch.split(":").slice(1).join(":"));'
         'show("actBlock", kind==="direct");var blockLabel=document.getElementById("actBlockLabel");if(blockLabel) blockLabel.textContent="Block "+title;'
         # Hidden, not dimmed, when it can't be done (#everyone, required and permanent rooms): no row for a dead action.
         'show("actLeave", channel&&!(everyone||required||permanent));'
@@ -5918,10 +5878,10 @@ def chat_channels():
         return redirect("/chat?c=ch:%s" % slug)
     edit = (request.args.get("edit") or "").strip()
     current = d.execute("SELECT title, slug, rules FROM chat_channels WHERE slug=? AND kind='official'", (edit,)).fetchone() if edit else None
-    if current:  # Edit channel (A5 · 35) is next; until then the name form stays.
-        return page("""<p class="rg-day">Team</p><h1>Channels</h1>
-<form method=post>%s<input type=hidden name=edit value="%s"><label>Name<input name=title required value="%s"></label>
-<button class="rg-btn primary">Save channel</button></form>""" % (csrf_field(), escape(current["slug"]), escape(current["title"])), tab="chat")
+    if edit and not current:
+        abort(404)
+    if current:  # Edit channel (A5 · 35) is a sheet over the channel.
+        return redirect("/chat?c=ch:%s&edit=1" % current["slug"])
     return page(channels_html(d) + _channel_sheet(d) + _CHAT_PLUS_JS, tab="chat")
 _CHANNEL_AUDIENCE = {"everyone": "Everyone on the team", "sport": "By sport", "role": "By role", "people": "Picked people"}
 def _channel_line(rules):

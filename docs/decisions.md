@@ -72,6 +72,13 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 - **Blocks:** the exact subtitle words, and reaching the page without typing the address.
 - **Raised:** 2026-12-07 by Claude (A5 · 31)
 
+### Q-031 · New channel: picking the sport, role or people
+- **Context:** A5 · 22/35 draw Who's in as four Option rows with Everyone chosen. By sport, By role and Pick people need a pick (which sport, which role, who), and no frame shows it.
+- **Options:** A) the pick opens under the chosen row (Sport / Role select, or the people list with Avatar S rows) — built now; B) choosing the row pushes a view inside the sheet (push, don't stack) with the sports, roles or people, and the row's subtitle shows the choice.
+- **Recommendation:** B, drawn in the library first; it keeps the sheet short.
+- **Blocks:** exact layout of the three picks.
+- **Raised:** 2026-12-07 by Claude (A5 · 22/35)
+
 ### Q-001 · Short question
 - **Context:** feature / screen, and what's unclear
 - **Options:** A) … B) … C) …

@@ -235,8 +235,8 @@ def test_team_chat_list_keeps_everyone_and_personal_messages():
     assert ">New channel<" in sheet and ">New message<" in sheet and "Board room" not in sheet and "Message the coaches" not in sheet
     team = coach.split("Grunions · team", 1)[1].split(">Ask the club<", 1)[0]
     assert "Board room" not in team and "c=requests" not in team and "c=board" not in team
-    channel = coach.split("id=channelSheet", 1)[1]
-    assert "data-toggle=auto_add" in channel and "type=checkbox name=auto_add" not in channel and "Who can post" in channel and "data-post=everyone" in channel
+    channel = coach.split('id="channelSheet"', 1)[1]
+    assert 'name="auto_add"' in channel and "Who can post" in channel and 'name="who_posts" value="everyone" checked' in channel  # A5 · 22
     assert "text-transform:none" in html and "border-radius:999px" in html.split(".practcard .unread{", 1)[1].split("}", 1)[0]
 
 
@@ -394,9 +394,29 @@ def test_only_an_admin_can_delete_a_normal_channel():
     listing = coach.get("/chat/channels").get_data(as_text=True)
     assert "#everyone is always here." in listing and "Everyone on the team · required" in listing
     assert "Everyone on the team · members can leave" in listing and 'href="/chat?c=ch:social"' in listing
-    assert "data-open-channel" in listing and "id=channelSheet" in listing
+    assert "data-open-channel" in listing and 'id="channelSheet"' in listing
     assert listing.find("#everyone</b>") < listing.find("#social</b>")
     assert 'href="/chat/channels?edit=social"' in admin.get("/chat/channels").get_data(as_text=True)
+    # New channel (A5 · 22) and Edit channel (35): one sheet; edit opens over the channel.
+    sheet = admin.get("/chat?view=list").get_data(as_text=True).split('id="channelSheet"', 1)[1].split("</dialog>", 1)[0]
+    assert "Grunions · official team chat" in sheet and ">New channel<" in sheet and "Who’s in" in sheet and "Who can post" in sheet
+    assert "Members can leave" in sheet and "Off: required, like #everyone" in sheet and "After 90 days without a session" in sheet
+    assert 'name="audience" value="everyone" checked' in sheet and ">Create channel<" in sheet
+    tok = csrf(admin, "/chat?view=list")
+    made = admin.post("/chat/channels", data=dict(csrf=tok, title="carpool-fv", audience="people", person=["1"], who_posts="staff", auto_add="1"))
+    assert made.status_code == 302 and made.headers["Location"].endswith("/chat?c=ch:carpool-fv")
+    with A.app.app_context():
+        rules = __import__("json").loads(A.db().execute("SELECT rules FROM chat_channels WHERE slug='carpool-fv'").fetchone()["rules"])
+    assert rules["audience"] == "people" and rules["who_posts"] == "staff" and rules["can_leave"] is False and rules["auto_remove"] is False
+    assert "Picked people · coaches post" in admin.get("/chat/channels").get_data(as_text=True)
+    assert admin.get("/chat/channels?edit=carpool-fv").headers["Location"].endswith("/chat?c=ch:carpool-fv&edit=1")
+    thread = admin.get("/chat?c=ch:carpool-fv&edit=1").get_data(as_text=True)
+    edit = thread.split('id="channelSheet"', 1)[1].split("</dialog>", 1)[0]
+    assert ">Edit channel<" in edit and "#carpool-fv" in edit and ">Save<" in edit and 'name=edit value="carpool-fv"' in edit
+    assert 'name="audience" value="people" checked' in edit and 'name="who_posts" value="staff" checked' in edit
+    assert "&lt;input" not in thread
+    assert 'id="channelSheet"' not in coach.get("/chat?c=ch:carpool-fv").get_data(as_text=True)
+    assert admin.get("/chat/channels?edit=nope").status_code == 404
     admin_row = admin.get("/chat?view=list").get_data(as_text=True).split('data-ch="ch:social"', 1)[1].split(">", 1)[0]
     assert 'data-manage="1"' in admin_row and 'data-permanent=""' in admin_row
     assert admin.post("/chat/channel-delete", data=dict(csrf=csrf(admin, "/chat?c=team"), c="team", confirm="everyone")).status_code == 400
