@@ -2644,3 +2644,20 @@ html body #chat .m .mstack:has(.rg-poll){max-width:300px}
 html body #chat .m .txt.pollsaid{width:fit-content;max-width:280px;margin:0}
 html body #chat .m.mine .txt.pollsaid{align-self:flex-end}
 html body #chat .m .pollsaid+.rg-poll{margin-top:8px}
+/* Poll page (A5 · 15/16): content gap 24 from 8, side 16. Head gap 4: caps kicker, Title, Small secondary by-line.
+   Option rows gap 8. Results card fills the width. Your poll: caps label, ghost and destructive 48 buttons, gap 8. */
+html body main:has(.rg-pollpage){padding-left:16px;padding-right:16px}
+html body .rg-pollpage{display:flex;flex-direction:column;gap:24px;padding-top:8px}
+html body .rg-pollhead{display:flex;flex-direction:column;gap:4px}
+html body .rg-pollhead .rg-pollkick{margin:0}
+html body .rg-pollhead h1{margin:0;color:var(--text-primary);font:var(--style-title);letter-spacing:var(--style-title-tracking)}
+html body .rg-pollhead p:last-child{margin:0;color:var(--text-secondary);font:var(--style-small)}
+html body .rg-pollvote{display:flex;flex-direction:column;gap:24px;margin:0}
+html body .rg-pollvote .rg-choices{display:flex;flex-direction:column;gap:8px}
+html body .rg-pollvote .rg-choice{margin:0}
+html body .rg-pollvq{margin:0;color:var(--text-primary);font:var(--style-body-strong)}
+html body .rg-pollpage .rg-poll{width:100%}
+html body .rg-pollyours{display:flex;flex-direction:column;gap:8px;margin:0}
+html body .rg-pollyours>*,html body .rg-pollyours form .rg-btn{margin:0;width:100%}
+html body .rg-pollyours form{margin:0}
+html body .rg-pollyours .rg-day,html body .rg-pollsettings .rg-day{margin:0;color:var(--text-secondary);font:var(--style-caps);letter-spacing:var(--style-caps-tracking);text-transform:var(--style-caps-case)}

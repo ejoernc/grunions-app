@@ -20,7 +20,14 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ---
 
-## Open — needs Eli
+## Open
+
+### Q-028 · Poll results: show who voted? (Dec 7, 2026)
+The poll page frame (A5 · 16) shows counts only. The app lists voter names under each bar when a poll isn't anonymous, which is what the New poll "Anonymous · Only counts show, not who voted" setting promises. Options: A) keep names under the bars (built now; the card is 71px taller with 7 voters); B) counts only, with names in a Who voted sheet from each row (like Who reacted). Recommend B.
+
+### Q-029 · Back from a poll goes to Chat, not the thread
+The poll frames show "‹ #everyone". The nav tree's parent for poll pages is Chat (no channel), so Back lands on the Chat list. Fix needs the poll's channel in the route's parent. Recommend fixing when the nav parent can read the poll's channel.
+ — needs Eli
 
 ### Q-020 · Chat in the Competition nav bar
 - **Context:** A11 · library Nav bar Place=Competition is Schedule · Standings · Chat · About. There's no competition chat yet (no Figma frame, no channel), and Chat is being rebuilt in parallel.

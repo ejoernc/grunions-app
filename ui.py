@@ -6594,18 +6594,26 @@ T["poll_new"] = """<div class="rg-screen rg-pollnew">
 </div>"""
 
 T["poll_page"] = """<div class="rg-screen rg-pollpage">
-{{ rg_page_title(p.title, ('By ' ~ by ~ ' · ' if by else '') ~ s.voters ~ ' voted' ~ (' · Anonymous' if s.anonymous else ' · Votes are visible') ~ (' · ' ~ s.ends if s.ends else '') ~ (' · Closed' if closed else '')) }}
+{% set changing = request.args.get('change') and not closed %}
+<div class=rg-pollhead><p class=rg-pollkick>{{ rg_poll_kicker(s) }}</p><h1>{{ p.title }}</h1>
+<p>{{ ('From ' ~ by ~ ' · ') if by }}{% if qs|length > 1 %}{{ qs|length }} questions{% elif qs and qs[0].multi %}several answers{% else %}one answer{% endif %}</p></div>
 {% if error %}<p class=rg-note role=alert>{{ error }}</p>{% endif %}
-{% if not closed %}<form method=post>{{ csrf_field() }}
-{% for q in qs %}<h3 class=rg-pollvq><span>{{ q.text }}</span><small>{{ 'Pick any' if q.multi else 'Pick one' }}</small></h3>
-<div class=rg-stack8>{% for o in q.options %}{{ rg_choice('q' ~ q.id, o.id, o.text, '', ((q.id, o.id) in mine), 'checkbox' if q.multi else 'radio') }}{% endfor %}
-{% if s.allow_add %}<label class="rg-field rg-polladd"><input name="add{{ q.id }}" maxlength=120 placeholder="Add an option" aria-label="Add an option to {{ q.text }}"><small>Counts as your answer.</small></label>{% endif %}</div>
+{% if not closed and (not s.voted or changing) %}<form method=post class=rg-pollvote>{{ csrf_field() }}
+{% for q in qs %}{% if qs|length > 1 or q.text != p.title %}<h3 class=rg-pollvq>{{ q.text }}</h3>{% endif %}
+<div class=rg-choices>{% for o in q.options %}{{ rg_choice('q' ~ q.id, o.id, o.text, '', ((q.id, o.id) in mine), 'checkbox' if q.multi else 'radio') }}{% endfor %}
+{% if s.allow_add %}<button type=button class="rg-btn ghost rg-wide" data-addopt onclick="this.hidden=true;this.nextElementSibling.hidden=false;this.nextElementSibling.querySelector('input').focus()">{{ rg_icon('plus') }}<span>Add an option</span></button>
+<div hidden>{{ rg_text_field('add' ~ q.id, 'Your option', '', '', 'text', '', 'maxlength=120') }}</div>{% endif %}</div>
 {% endfor %}
-<div class=rg-pollsubmit>{{ rg_button('Change vote' if s.voted else 'Vote', 'primary') }}</div>
-</form>{% endif %}
-{% if s.voted or closed %}{{ rg_label('Results') }}{{ rg_poll(s, compact=false, vote=false) }}{% endif %}
-{% if s.can_edit %}<div class=rg-polladmin><a class="rg-btn secondary" href="/polls/{{ p.id }}/edit">Edit poll</a>
-{% if s.can_end %}<form method=post action="/polls/{{ p.id }}/end">{{ csrf_field() }}{{ rg_button('End poll now', 'ghost') }}</form>{% endif %}</div>{% endif %}
+{% if s.allow_add %}<p class=rg-pollintro>Counts as your answer.</p>{% endif %}
+{{ rg_button('Vote', 'primary') }}
+</form>{% else %}
+{% set picks = [] %}{% if qs %}{% for o in qs[0].options %}{% if (qs[0].id, o.id) in mine %}{% set _ = picks.append(o.text) %}{% endif %}{% endfor %}{% endif %}
+{{ rg_poll(s, compact=false, vote=false, kicker=('Results · You voted ' ~ picks|join(', ') if picks else ('Results · Closed' if closed else 'Results'))|upper) }}
+{% if not closed %}<a class="rg-btn secondary rg-wide" href="/polls/{{ p.id }}?change=1">Change vote</a>{% endif %}
+{% endif %}
+{% if s.can_edit %}<section class=rg-pollyours>{{ rg_label('Your poll') }}
+<a class="rg-btn ghost rg-wide" href="/polls/{{ p.id }}/edit">{{ rg_icon('edit') }}<span>Edit poll</span></a>
+{% if s.can_end %}<form method=post action="/polls/{{ p.id }}/end">{{ csrf_field() }}{{ rg_button('End poll now', 'danger') }}</form>{% endif %}</section>{% endif %}
 </div>"""
 
 T["poll_edit"] = """<div class="rg-screen rg-pollnew">

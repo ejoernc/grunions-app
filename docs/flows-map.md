@@ -76,7 +76,7 @@ Figma App file page A5 · Chat (cleared member row `1:92`, 37 screens; the same 
 | 12 / 32 | New poll · Edit poll | `T["poll_new"]` / `T["poll_edit"]` | all | Body / Form | ◐ 12 ✅ Dec 7 (top bar shows the parent, #everyone, per the Top bar rule; the frame shows "New poll" and a ⋯ with nothing behind it). 32 next |
 | 13 | Poll attached | `#pollAttach` | all | Chat composer · Poll attached | ✅ Dec 7 |
 | 14 | Poll in chat · not voted | `components.poll_card` · `poll_bar` | all | Poll card · Poll bar | ✅ Dec 7 (kicker ends as "ENDS FRI" within a week) |
-| 15 / 16 | Poll page · vote / results | `T["poll_page"]` | all | Option rows · results | ☐ |
+| 15 / 16 | Poll page · vote / results | `T["poll_page"]` (`?change=1` reopens the choices) | all | Option rows · Poll card · Your poll | ✅ Dec 7 (differences: the top bar goes back to Chat, not the thread; open polls list who voted under each bar — NEEDS DECISION Q-028) |
 | 17 | Polls list | `/chat/polls` · `T["chat_polls"]` | all | List rows | ☐ |
 | 18 / 34 | Chat actions · DM actions | `data-kind` action sheet (`_actions_bundle`) | all | Menu | ☐ |
 | 19 | Mute | `/chat/mute` | all | Recipe / Mute | ☐ |
