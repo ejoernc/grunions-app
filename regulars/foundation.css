@@ -2661,3 +2661,15 @@ html body .rg-pollyours{display:flex;flex-direction:column;gap:8px;margin:0}
 html body .rg-pollyours>*,html body .rg-pollyours form .rg-btn{margin:0;width:100%}
 html body .rg-pollyours form{margin:0}
 html body .rg-pollyours .rg-day,html body .rg-pollsettings .rg-day{margin:0;color:var(--text-secondary);font:var(--style-caps);letter-spacing:var(--style-caps-tracking);text-transform:var(--style-caps-case)}
+/* Polls list (A5 · 17) and Edit poll (A5 · 32): content gap 24 from 8, side 16; Section headers in Heading/S; cards
+   full width. Edit: Input title, caps label, labelled option Inputs (gap 12), ghost add, primary save. */
+html body main:has(.rg-pollist){padding-left:16px;padding-right:16px}
+html body .rg-pollist{display:flex;flex-direction:column;gap:24px;padding-top:8px}
+html body .rg-pollist .rg-sec{margin:0}
+html body .rg-pollist .rg-poll{width:100%;margin:0}
+html body .rg-pollist>.rg-btn{margin:0}
+html body .rg-polledit form{gap:24px}
+html body .rg-polleditq{display:flex;flex-direction:column;gap:12px;margin:0}
+html body .rg-polleditq .rg-day{margin:0;color:var(--text-secondary);font:var(--style-caps);letter-spacing:var(--style-caps-tracking);text-transform:var(--style-caps-case)}
+html body .rg-polleditq [data-new]{display:flex;flex-direction:column;gap:12px}
+html body .rg-polleditq [data-new]:empty{display:none}

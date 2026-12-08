@@ -6616,29 +6616,27 @@ T["poll_page"] = """<div class="rg-screen rg-pollpage">
 {% if s.can_end %}<form method=post action="/polls/{{ p.id }}/end">{{ csrf_field() }}{{ rg_button('End poll now', 'danger') }}</form>{% endif %}</section>{% endif %}
 </div>"""
 
-T["poll_edit"] = """<div class="rg-screen rg-pollnew">
-{{ rg_page_title('Edit poll', "Rename anything or add options. Answers can't be removed, so every vote stays.") }}
+T["poll_edit"] = """<div class="rg-screen rg-pollnew rg-polledit">
 <form method=post>{{ csrf_field() }}
-<label class=rg-field><span>TITLE</span><input name=title maxlength=140 value="{{ p.title }}"></label>
-{% for q in qs %}<div class="rg-chartcard rg-pollqedit">
-<p class="ty-caps">QUESTION {{ loop.index }} · {{ 'PICK ANY' if q.multi else 'PICK ONE' }}</p>
-<label class=rg-field><input name="qt{{ q.id }}" maxlength=200 value="{{ q.text }}" aria-label="Question"></label>
-<div class=rg-pollopts>{% for o in q.options %}<input name="ot{{ o.id }}" maxlength=120 value="{{ o.text }}" aria-label="Option">{% endfor %}
-<div data-new="{{ q.id }}"></div></div>
-<button type=button class="rg-btn ghost" data-addnew="{{ q.id }}">Add an option</button>
-</div>{% endfor %}
-{{ rg_toggle('allow_add', 'Let people add options', "Voters can add their own answer. It doesn't send the poll again.", p.allow_add) }}
+{{ rg_text_field('title', 'Title', p.title, '', 'text', '', 'maxlength=140') }}
+{% for q in qs %}<section class=rg-polleditq>
+{% if qs|length > 1 or q.text != p.title %}{{ rg_text_field('qt' ~ q.id, 'Question ' ~ loop.index, q.text, '', 'text', '', 'maxlength=200') }}{% endif %}
+{{ rg_label('Options · votes so far stay') }}
+<div class=rg-pollopts>{% for o in q.options %}{{ rg_text_field('ot' ~ o.id, 'Option ' ~ loop.index, o.text, '', 'text', '', 'maxlength=120') }}{% endfor %}
+<div data-new="{{ q.id }}" data-n="{{ q.options|length }}"></div></div>
+<button type=button class="rg-btn ghost rg-wide" data-addnew="{{ q.id }}">{{ rg_icon('plus') }}<span>Add an option</span></button>
+</section>{% endfor %}
+{{ rg_toggle('allow_add', 'Let people add options', '', p.allow_add) }}
 {{ rg_button('Save', 'primary') }}
 </form>
-<script>document.querySelectorAll('[data-addnew]').forEach(function(b){b.onclick=function(){var box=document.querySelector('[data-new="'+b.dataset.addnew+'"]');var i=document.createElement('input');i.name='new'+b.dataset.addnew;i.maxLength=120;i.placeholder='New option';i.setAttribute('aria-label','New option');box.appendChild(i);i.focus()}})</script>
+<script>document.querySelectorAll('[data-addnew]').forEach(function(b){b.onclick=function(){var box=document.querySelector('[data-new="'+b.dataset.addnew+'"]');var n=+box.dataset.n+box.children.length+1;var l=document.createElement('label');l.className='rg-input';l.innerHTML='<span></span><input maxlength=120>';l.firstChild.textContent='Option '+n;var i=l.lastChild;i.name='new'+b.dataset.addnew;box.appendChild(l);i.focus()}})</script>
 </div>"""
 
 T["chat_polls"] = """<div class="rg-screen rg-pollist">
-{{ rg_page_title('Polls', where) }}
-{% if open_polls %}{{ rg_section_count('Open') }}<div class=rg-stack8>{% for s in open_polls %}{{ rg_poll(s, compact=true) }}{% endfor %}</div>{% endif %}
-{% if closed_polls %}{{ rg_section_count('Closed') }}<div class=rg-stack8>{% for s in closed_polls %}{{ rg_poll(s, compact=true) }}{% endfor %}</div>{% endif %}
-{% if not open_polls and not closed_polls %}<p class=rg-note>No polls yet. Start one from the + in the chat.</p>{% endif %}
-<a class="rg-btn primary rg-wide" href="/polls/new?c={{ ch }}" style="margin-top:16px">New poll</a>
+{% if open_polls %}{{ rg_section('Open · ' ~ open_polls|length) }}{% for s in open_polls %}{{ rg_poll(s, compact=true) }}{% endfor %}{% endif %}
+{% if closed_polls %}{{ rg_section('Closed · ' ~ closed_polls|length) }}{% for s in closed_polls %}{{ rg_poll(s, compact=true) }}{% endfor %}{% endif %}
+{% if not open_polls and not closed_polls %}{{ rg_empty('No polls yet', 'Start one from the + in the chat.', '', '', '0') }}{% endif %}
+<a class="rg-btn primary rg-wide" href="/polls/new?c={{ ch }}">{{ rg_icon('poll') }}<span>New poll</span></a>
 </div>"""
 
 T["notifications"] = """<div class=rg-screen>

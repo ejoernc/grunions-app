@@ -73,11 +73,11 @@ Figma App file page A5 · Chat (cleared member row `1:92`, 37 screens; the same 
 | 9 | Photo messages | photo bubbles · `/api/messages` | all | Chat message · Content=Photo | ✅ Dec 7 (220×160, cover) |
 | 10 | Read-only practice chat | `chat_locked` · `_thread_bar` for practice chats | all | Top bar · Chat + Chat composer · Locked | ✅ Dec 7 (the old yellow practice card and date picker are gone; switching practices is screen 30) |
 | 11 | Add to chat (+) | `#attachSheet` (photo · poll) | all | Recipe / Add to chat | ✅ Dec 7 (phone; the desktop drop zone is the Desktop · Drop a photo frame, still to do) |
-| 12 / 32 | New poll · Edit poll | `T["poll_new"]` / `T["poll_edit"]` | all | Body / Form | ◐ 12 ✅ Dec 7 (top bar shows the parent, #everyone, per the Top bar rule; the frame shows "New poll" and a ⋯ with nothing behind it). 32 next |
+| 12 / 32 | New poll · Edit poll | `T["poll_new"]` / `T["poll_edit"]` | all | Input · Option inputs · Toggle rows | ✅ Dec 7 (top bars show the parent per the Top bar rule; the frames show the page name and a ⋯ with nothing behind it. Edit keeps the Let people add options toggle the frame leaves out) |
 | 13 | Poll attached | `#pollAttach` | all | Chat composer · Poll attached | ✅ Dec 7 |
 | 14 | Poll in chat · not voted | `components.poll_card` · `poll_bar` | all | Poll card · Poll bar | ✅ Dec 7 (kicker ends as "ENDS FRI" within a week) |
 | 15 / 16 | Poll page · vote / results | `T["poll_page"]` (`?change=1` reopens the choices) | all | Option rows · Poll card · Your poll | ✅ Dec 7 (differences: the top bar goes back to Chat, not the thread; open polls list who voted under each bar — NEEDS DECISION Q-028) |
-| 17 | Polls list | `/chat/polls` · `T["chat_polls"]` | all | List rows | ☐ |
+| 17 | Polls list | `/chat/polls` · `T["chat_polls"]` | all | Section header · Poll card · New poll | ✅ Dec 7 |
 | 18 / 34 | Chat actions · DM actions | `data-kind` action sheet (`_actions_bundle`) | all | Menu | ☐ |
 | 19 | Mute | `/chat/mute` | all | Recipe / Mute | ☐ |
 | 20 / 21 | New chat · New group | `.chatplus` → `chat_sheets` | all | Recipe / New chat · Pick people | ☐ |
