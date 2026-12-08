@@ -1491,106 +1491,126 @@ def calendar_when_items(kind="all"):
 @app.route("/calendar")
 @login_required
 def calendar():
-    """Me › Calendar (09.03 / 09.04): everything you're going to or went to, across teams, colored by type.
-    Built only from components (rg_head, rg_seg, rg_filters, rg_day, rg_event)."""
+    """Me › Calendar (A6 · 1): one week at a time — Week strip, then each day you have something as a Section header
+    with Event rows, then Your week. Availability (A6 · 2) stays at ?when=availability."""
     d = db()
     m = me()
     today = today_pt().isoformat()
-    show = request.args.get("when") or "upcoming"
-    if show not in ("upcoming", "past", "availability"):
-        show = "upcoming"
-    kind = request.args.get("kind") or "all"
-    if kind not in ("all", "practices", "lineup", "scrimmages", "games", "hosting"):
-        kind = "all"
-    items = []
-    op, order = (">=", "") if show == "upcoming" else ("<", " DESC")
-    want = {"practices": "practice", "scrimmages": "scrimmage", "games": "game"}.get(kind)
-    if show != "availability" and kind != "lineup":
-        rows = d.execute("""SELECT p.id, p.date, p.start, p.title, p.sport, COALESCE(p.activity_type,'practice') AS kind,
-            (SELECT r.going FROM rsvps r WHERE r.practice_id=p.id AND r.member_id=?) AS going,
-            EXISTS(SELECT 1 FROM practice_coaches c WHERE c.practice_id=p.id AND c.member_id=?) AS coaching
-            FROM practices p WHERE COALESCE(p.cancelled,0)=0 AND COALESCE(p.skipped,0)=0 AND p.date%s?
-            ORDER BY p.date%s, p.start""" % (op, order), (m["id"], m["id"], today)).fetchall()
-        for row in rows:
-            k = (row["kind"] or "practice").lower()
-            if want and k != want:
-                continue
-            if not (row["going"] == 1 or row["coaching"]):
-                continue
-            state = "you're coaching" if row["coaching"] else ("went" if show == "past" else "going")
-            clock = fmt_clock(row["start"]) if row["start"] else ""
-            title = (row["title"] or k.capitalize()).strip()
-            items.append((row["date"], row["start"] or "", "/practices/%d" % row["id"], ("%s · %s" % (clock, title)) if clock else title,
-                          "%s · %s" % (org_short(), state), components.event_tone("coaching" if row["coaching"] else k)))
-    if show != "availability" and kind == "hosting":
-        for event in d.execute("""SELECT e.id, e.date, e.title, e.event_type FROM lineup_events e
-                WHERE (e.created_by=? OR e.host_id=?) AND e.date%s? ORDER BY e.date%s""" % (op, order), (m["id"], m["id"], today)).fetchall():
-            items.append((event["date"], "", "/lineup/%d" % event["id"], event["title"] or "Lineup", "Lineup · you're hosting",
-                          components.event_tone(event["event_type"] or "lineup", False, components.row_color(event))))
-    if show != "availability" and kind in ("all", "lineup"):
-        try:
-            events = d.execute("""SELECT e.id, e.date, e.title, e.event_type,
-                (SELECT r.state FROM lineup_rsvps r WHERE r.event_id=e.id AND r.member_id=?) AS state
-                FROM lineup_events e WHERE COALESCE(e.status,'published')='published' AND e.date%s?
-                ORDER BY e.date%s""" % (op, order), (m["id"], today)).fetchall()
-        except sqlite3.OperationalError:
-            events = []
-        for event in events:
-            state = event["state"] or ""
-            if state not in ("going", "registered", "interested"):
-                continue
-            items.append((event["date"], "", "/lineup/%d" % event["id"], event["title"] or "Lineup",
-                          "Lineup · %s" % ("registered" if state == "going" else state), components.event_tone(event["event_type"] or "lineup", False, components.row_color(event))))
-    if show != "availability" and kind == "all":  # A11: games of the competition teams you play on
-        try:
-            import competitions as _cm
-            _cm.ensure(d)
-            for gm in d.execute("""SELECT g.*, c.name AS cname FROM competition_games g JOIN competitions c ON c.id=g.competition_id
-                    WHERE c.status='live' AND g.day%s? AND EXISTS(SELECT 1 FROM competition_teams t WHERE t.id IN (g.home_id, g.away_id)
-                    AND (t.captain_id=? OR EXISTS(SELECT 1 FROM competition_players p WHERE p.team_id=t.id AND p.member_id=?)))""" % op,
-                    (today, m["id"], m["id"])).fetchall():
-                tn = _cm.team_names(d, gm["competition_id"])
-                title = "%s vs. %s" % (tn.get(gm["home_id"], "TBD"), tn.get(gm["away_id"], "TBD"))
-                items.append((gm["day"], gm["start"] or "", "/competitions/%d/schedule" % gm["competition_id"],
-                              ("%s · %s" % (fmt_clock(gm["start"]), title)) if gm["start"] else title, gm["cname"], components.event_tone("game")))
-        except sqlite3.OperationalError:
-            pass
-    items.sort(key=lambda item: (item[0] or "", item[1]), reverse=(show == "past"))
-    when_items = calendar_when_items(kind)
-    kinds = [("all", "All"), ("practices", "Practices"), ("scrimmages", "Scrimmages"), ("games", "Games"), ("lineup", "Lineup")]
-    if kind == "hosting" or d.execute("SELECT 1 FROM lineup_events WHERE created_by=? OR host_id=? LIMIT 1", (m["id"], m["id"])).fetchone():
-        kinds.append(("hosting", "Hosting"))
-    kind_items = [(v, l, "/calendar?when=%s&kind=%s" % (show, v)) for v, l in kinds]
-    out = [components.seg(when_items, show)]
-    if show == "availability":
+    if (request.args.get("when") or "") == "availability":
         wins = flows2.windows(d, m["id"])
         aways = flows2.away(d, m["id"], today_pt().isoformat())
-        return page(flows2.AVAIL_WEEK, tab="calendar", seg=components.seg(calendar_when_items(kind), "availability"), wins=wins,
+        return page(flows2.AVAIL_WEEK, tab="calendar", seg=components.seg(calendar_when_items("all"), "availability"), wins=wins,
                     blocks=_avail_blocks(wins), DAYS=flows2.DAYS, clock_range=flows2.clock_range, away_n=len(aways), aways=aways)
-        picked = [x for x in (m["avail_days"] or "").split(",") if x]
-        out.append(components.info("YOUR USUAL WEEK", ", ".join(picked) if picked else "Not set yet"))
-        out.append(components.callout("Set the days you can usually play", "We mark practices that fit your week", "Edit →", "/setup/week", "lime"))
-    else:
-        out.append(components.filters(kind_items, kind))
-        last = None; last_month = None
-        for day, _start, href, title, sub, tone in items:
-            try:
-                parsed = dt.date.fromisoformat(str(day)[:10])
-                label = "%s %d" % (parsed.strftime("%a").upper(), parsed.day)
-                month = parsed.strftime("%B %Y")
-            except ValueError:
-                parsed = None; label = str(day); month = None
-            if month and month != last_month:
-                out.append(Markup('<div class=lmonth>%s</div>' % escape(month))); last_month = month; last = None
-            key = str(day)[:10]
-            if key != last:
-                out.append(components.day(label)); last = key
-            out.append(components.event_line(href, title, sub, tone))
-        if not items:
-            out.append(components.empty("Nothing here yet." if show == "upcoming" else "Nothing yet.",
-                                        "Tap Going on a practice or Lineup event and it shows up here." if show == "upcoming" else "Practices and events you went to show up here.",
-                                        "Open the schedule" if show == "upcoming" else "", "/practices"))
-    return page('<div class=rg-screen>%s</div>' % "".join(str(x) for x in out), tab="calendar")
+    return page(me_calendar_html(d, m, request.args.get("week") or "", request.args.get("day") or ""), tab="calendar")
+def _me_week_items(d, m, first, last):
+    """What you're in this week (A6 · 1): practices you're Going to or coaching, Lineup events you're Going to or
+    Interested in, games of competition teams you play on. (day, start, href, sport caps, title, meta, count, tone)."""
+    items = []
+    rows = d.execute("""SELECT p.id, p.date, p.start, p.title, p.sport, p.location, COALESCE(p.activity_type,'practice') AS kind,
+        (SELECT r.going FROM rsvps r WHERE r.practice_id=p.id AND r.member_id=?) AS going,
+        EXISTS(SELECT 1 FROM practice_coaches c WHERE c.practice_id=p.id AND c.member_id=?) AS coaching,
+        (SELECT COUNT(*) FROM rsvps r WHERE r.practice_id=p.id AND r.going=1) AS n
+        FROM practices p WHERE COALESCE(p.cancelled,0)=0 AND COALESCE(p.skipped,0)=0 AND p.date BETWEEN ? AND ?
+        ORDER BY p.date, p.start""", (m["id"], m["id"], first, last)).fetchall()
+    past = today_pt().isoformat()
+    for row in rows:
+        if not (row["going"] == 1 or row["coaching"]):
+            continue
+        k = (row["kind"] or "practice").lower()
+        sport = (row["sport"] or (k if k != "practice" else "") or org_short()).upper()
+        state = "Coaching" if row["coaching"] else ("Went" if str(row["date"]) < past else "Going")
+        meta = " · ".join(x for x in (fmt_clock(row["start"]) if row["start"] else "", (row["location"] or "").strip(), state) if x)
+        items.append((str(row["date"])[:10], row["start"] or "", "/practices/%d" % row["id"], sport,
+                      (row["title"] or "%s %s" % (dt.date.fromisoformat(str(row["date"])[:10]).strftime("%A"), k)).strip(),
+                      meta, row["n"], "coaching" if row["coaching"] else k))
+    try:
+        events = d.execute("""SELECT e.id, e.date, e.start, e.title, e.event_type, e.venue, e.city,
+            (SELECT r.state FROM lineup_rsvps r WHERE r.event_id=e.id AND r.member_id=?) AS state,
+            (SELECT COUNT(*) FROM lineup_rsvps r WHERE r.event_id=e.id AND r.state IN ('going','registered')) AS n
+            FROM lineup_events e WHERE COALESCE(e.status,'published')='published' AND e.date BETWEEN ? AND ?
+            ORDER BY e.date, e.start""", (m["id"], first, last)).fetchall()
+    except sqlite3.OperationalError:
+        events = []
+    for e in events:
+        if (e["state"] or "") not in ("going", "registered", "interested"):
+            continue
+        kind = (e["event_type"] or "lineup").lower()
+        meta = " · ".join(x for x in (fmt_clock(e["start"]) if e["start"] else "", (e["venue"] or e["city"] or "").strip(),
+                                      "Interested" if e["state"] == "interested" else "Going") if x)
+        items.append((str(e["date"])[:10], e["start"] or "", "/lineup/%d" % e["id"], kind.upper() if kind != "lineup" else "LINEUP",
+                      e["title"] or "Lineup", meta, e["n"], kind))
+    try:
+        import competitions as _cm
+        _cm.ensure(d)
+        for gm in d.execute("""SELECT g.*, c.name AS cname FROM competition_games g JOIN competitions c ON c.id=g.competition_id
+                WHERE c.status='live' AND g.day BETWEEN ? AND ? AND EXISTS(SELECT 1 FROM competition_teams t WHERE t.id IN (g.home_id, g.away_id)
+                AND (t.captain_id=? OR EXISTS(SELECT 1 FROM competition_players p WHERE p.team_id=t.id AND p.member_id=?)))""",
+                (first, last, m["id"], m["id"])).fetchall():
+            tn = _cm.team_names(d, gm["competition_id"])
+            items.append((str(gm["day"])[:10], gm["start"] or "", "/competitions/%d/schedule" % gm["competition_id"], "GAME",
+                          "%s vs. %s" % (tn.get(gm["home_id"], "TBD"), tn.get(gm["away_id"], "TBD")),
+                          " · ".join(x for x in (fmt_clock(gm["start"]) if gm["start"] else "", gm["cname"]) if x), None, "game"))
+    except sqlite3.OperationalError:
+        pass
+    items.sort(key=lambda item: (item[0], item[1]))
+    return items
+def your_week_line(d, m):
+    """Your week in one line (A6 · 1 row, A6 · 6 Settings): the days you usually come, "evenings" when every window
+    starts at 5 PM or later; the next away dates under it."""
+    wins = flows2.windows(d, m["id"])
+    days = [flows2.DAYS[i] for i in sorted({w["weekday"] for w in wins})] or [x for x in (m["avail_days"] or "").split(",") if x]
+    title = " · ".join(days)
+    if title and wins and all(flows2._hm(w["start"]) >= 17 * 60 for w in wins):
+        title += " evenings"
+    aways = flows2.away(d, m["id"], today_pt().isoformat())
+    away = ""
+    if aways:
+        s0, e0 = dt.date.fromisoformat(aways[0]["start_date"]), dt.date.fromisoformat(aways[0]["end_date"])
+        away = "Away " + (s0.strftime("%b %-d") if s0 == e0 else "%s – %s" % (s0.strftime("%b %-d"), e0.strftime("%b %-d") if e0.month != s0.month else e0.strftime("%-d")))
+    return title, away
+def me_calendar_html(d, m, week="", day=""):
+    """Me › Calendar (A6 · 1, Figma 81:9617)."""
+    today = today_pt()
+    try:
+        anchor = dt.date.fromisoformat(week) if week else today
+    except ValueError:
+        anchor = today
+    first = anchor - dt.timedelta(days=anchor.weekday())
+    last = first + dt.timedelta(days=6)
+    try:
+        chosen = dt.date.fromisoformat(day) if day else None  # Today is an outline; a day is Selected once tapped
+    except ValueError:
+        chosen = None
+    items = _me_week_items(d, m, first.isoformat(), last.isoformat())
+    by_day = {}
+    for it in items:
+        by_day.setdefault(it[0], []).append(it)
+    def wk(dd):
+        return "/calendar?week=%s" % dd.isoformat()
+    strip_days = []
+    for i in range(7):
+        dd = first + dt.timedelta(days=i)
+        state = "selected" if dd == chosen else ("today" if dd == today else "")
+        strip_days.append((dd.strftime("%a").upper(), str(dd.day), "%s&day=%s#d%s" % (wk(first), dd.isoformat(), dd.isoformat()),
+                           "sun" if dd.isoformat() in by_day else "", state))
+    out = [components.week_strip(strip_days, wk(first - dt.timedelta(days=7)), wk(first + dt.timedelta(days=7)), "This week")]
+    if not by_day:
+        out.append(components.empty("Nothing scheduled this week", "Coaches add practices from Manage. You can suggest an event for the Lineup."))
+    for key in sorted(by_day):
+        dd = dt.date.fromisoformat(key)
+        rows = "".join(str(components.event_row(href, sport, title, meta, n, "Went" if key < today.isoformat() else "going", components.event_tone(kind)))
+                       for _d, _s, href, sport, title, meta, n, kind in by_day[key])
+        out.append(Markup('<section class=rg-calday id=d%s>%s<div class=rg-calrows>%s</div></section>' % (
+            key, components.section(dd.strftime("%a, %b %-d")), rows)))
+    title, away = your_week_line(d, m)
+    out.append(Markup('<section class=rg-calday>%s%s</section>' % (
+        components.section("Your week", "Edit", "/calendar?when=availability"),
+        components.row(title or "Set the days you can usually play", away, "/calendar?when=availability", chevron="always"))))
+    script = ('<script>(function(){var s=document.querySelector(".rg-weekstrip");if(!s)return;var x0=null,y0=0;'
+              's.addEventListener("touchstart",function(e){x0=e.touches[0].clientX;y0=e.touches[0].clientY},{passive:true});'
+              's.addEventListener("touchend",function(e){if(x0===null)return;var dx=e.changedTouches[0].clientX-x0,dy=e.changedTouches[0].clientY-y0;x0=null;'
+              'if(Math.abs(dx)>48&&Math.abs(dx)>Math.abs(dy)*1.5)location.href=s.getAttribute(dx<0?"data-next":"data-prev");});})();</script>')
+    return '<div class="rg-screen rg-mecal">%s</div>%s' % ("".join(str(x) for x in out), script)
 def org_short():
     return (org_name() or "Team").split()[0]
 app.jinja_env.globals.update(org_short=org_short)

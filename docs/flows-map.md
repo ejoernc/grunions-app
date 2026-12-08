@@ -96,6 +96,26 @@ Figma App file page A5 · Chat (cleared member row `1:92`, 37 screens; the same 
 | — | Left channels · Rejoin | `_rejoin_form` in list | all | Chat row + Rejoin | kept, restyled rows |
 | — | Following a practice (not going) | `chat_follows` row + Leave | all | Chat row | kept, restyled rows |
 
+## Inventory · Me (A6, Dec 8, 2026)
+
+Figma App file page A6 · Me (Cleared member row `1:115`, 13 screens; other rows are linked copies with role overrides: Profile/Settings say the role per club, Calendar marks Coaching; Pending/Uncleared/Trial/Expired change clearance lines). Code: `/calendar` (app.py ~1491, `when=upcoming|past|availability`), `flows2.AVAIL_WEEK`, `/availability*`, `/profile` (`T["profile"]`), `/settings` (`T["settings"]`), `/notifications`, `/privacy`, `/appearance` (`ui.APPEARANCE_PAGE`), `/rides/settings`, `/leave-by/settings`, `/profile/delete`.
+
+| # | Screen (Figma) | Code | Who | v3 component / recipe | Built? |
+|---|---|---|---|---|---|
+| 1 | Me · Calendar | `/calendar?week=&day=` · `me_calendar_html` · `_me_week_items` · `your_week_line` | all | Top bar Large (ME) · Week strip (`components.week_strip`, new) · Empty · Section header + Event rows · Your week (Section header Edit + List row) | ✅ Dec 8 (one week at a time; swipe the strip for the next/previous week, which replaces Upcoming/Past and the type filters; the Hosting filter is gone, hosted events stay on Lineup; every row says Going/Coaching/Interested — the frame leaves it off one Thursday row; Figma has no Your week empty line, so it reuses "Set the days you can usually play") |
+| 2 | Me · Your week | `/calendar?when=availability` · `flows2.AVAIL_WEEK` | all | Day toggles · Toggle row (Mark me Going on my days) · Away list | ☐ |
+| 3 | Me · Away dates | `/availability/away` sheet | all | Sheet · range calendar (Body / Calendar · Range) | ☐ |
+| 4 | Me · Profile | `/profile` | all, role line per club | Top bar Large (ME) · identity · sport chips · settings rows · stats · Cleared sports · Compliance | ☐ |
+| 5 | Me · Edit profile | `/profile` form | all | Inputs (legal, personal, contact, sex per sport) · Save | ☐ |
+| 6 | Me · Settings | `/settings` | all | Settings rows (Notifications · Privacy · Appearance · Your week · Rides · Leave-by alerts · Delete account) | ☐ |
+| 7 | Settings · Notifications | `/notifications` | all | Toggle rows | ☐ |
+| 8 | Settings · Privacy | `/privacy` | all | Toggle rows · settings row | ☐ |
+| 9 | Settings · Appearance | `/appearance` | all | Option rows | ☐ |
+| 10 | Settings · Rides | `/rides/settings` | all | Toggle row · stepper · Input | ☐ |
+| 11 | Settings · Leave-by | `/leave-by/settings` | all | Toggle row · seg (Drive / Transit) · select | ☐ |
+| 12 | Settings · Delete account | `/profile/delete` confirm | all | Dialog confirm (type DELETE) | ☐ |
+| 13 | Me · What you owe | — | members on end-of-period billing | Sheet (pricing) | ☐ waits for the pricing build (`charges`, Track charges off by default) |
+
 ## Inventory · Competitions (A11, Dec 7, 2026)
 
 Figma App file page A11 · Competitions (`1:191`): Organizer `1:192` (17 screens), Org host `1:194` (3), Participant `1:196` (5), Signed out `1:198` (4). Code before this: none (an older first pass sits on the `tournaments` branch, not merged). Code now: `competitions.py` (tables, fees, review, fit, standings) and the `# ---------- Competitions` block in `app.py`; demo seed in `scripts/render_screens.py` (`seed_competitions`); tests `test_competitions.py`. Measured at 390×844 against the frames.

@@ -2256,9 +2256,9 @@ dialog.rg-shell .rg-shacts .rg-btn{width:auto;min-width:88px;max-width:360px;mar
 
 .lnlist{display:flex;flex-direction:column;gap:8px}.lnlist>*{margin:0}
 /* Lineup page: Top bar Large (Figma A4 50:3): padding 12/16/8, no full stop; content inset 16 */
-body.lineuppage main{padding-left:16px;padding-right:16px;padding-top:0}
-body.lineuppage header.homehead:has(.displayhead){height:auto;min-height:0;padding:calc(12px + env(safe-area-inset-top)) 16px 8px}
-body.lineuppage header.homehead .displayhead h1::after{content:none}
+body.lineuppage main,body:has(.rg-mecal) main{padding-left:16px;padding-right:16px;padding-top:0}
+body.lineuppage header.homehead:has(.displayhead),body:has(.rg-mecal) header.homehead:has(.displayhead){height:auto;min-height:0;padding:calc(12px + env(safe-area-inset-top)) 16px 8px}
+body.lineuppage header.homehead .displayhead h1::after,body:has(.rg-mecal) header.homehead .displayhead h1::after{content:none}
 .rg-metric.tone-surface b{color:var(--text-primary)}
 /* Filter chip (library Chip 14:265 at the end of a chip row): opens a sheet; picked = brand fill, check, Remove */
 .rg-chipf{display:inline-flex;align-items:center;gap:var(--gap-hairline);box-sizing:border-box;max-width:240px;min-height:32px;padding:4px var(--inset-compact);border-radius:var(--radius-full);background:var(--surface-raised);color:var(--text-primary);font:var(--style-small-strong);white-space:nowrap}
@@ -2772,3 +2772,19 @@ html body form.sheet.pushed>.rg-shhandle,html body form.sheet.pushed>.rg-shhead,
 html body .chopts{display:flex;flex-direction:column;gap:8px}
 /* Input (library 42:204) keeps its surface/raised field inside sheets too, with a leading or trailing icon */
 html body .rg-input .rg-field :is(input,select,textarea){background:var(--surface-raised)}
+/* Week strip (library 57:152) and Day (57:151): seven 44-wide pills spaced to fill */
+.rg-weekstrip{display:flex;justify-content:space-between;margin:0}
+.rg-wday{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:44px;height:72px;border-radius:var(--radius-full);color:var(--text-primary);text-decoration:none;box-sizing:border-box}
+.rg-wday small{color:var(--text-secondary);font:var(--style-caps);letter-spacing:var(--style-caps-tracking);text-transform:var(--style-caps-case)}
+.rg-wday b{font:var(--style-body-strong)}
+.rg-wday i{width:6px;height:6px;border-radius:var(--radius-full);background:var(--tone)}
+.rg-wday.today{box-shadow:inset 0 0 0 1.5px var(--border-control)}
+.rg-wday.selected{background:var(--action-primary);color:var(--text-on-color)}
+.rg-wday.selected small{color:var(--text-on-color)}
+.rg-wday.selected i{background:var(--text-on-color)}
+/* A6 · 1 calendar: strip, day sections and Your week 24 apart; a day's header then its rows 24 apart, rows 8 apart */
+html body .rg-mecal{display:flex;flex-direction:column;gap:24px;padding-top:4px}
+html body .rg-mecal>*{margin:0}
+html body .rg-calday{display:flex;flex-direction:column;gap:24px;scroll-margin-top:16px}
+html body .rg-calday>*{margin:0}
+html body .rg-calrows{display:flex;flex-direction:column;gap:8px}

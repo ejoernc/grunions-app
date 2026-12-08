@@ -107,7 +107,8 @@ def test_publish_join_charge_and_mark_paid():
     sql("INSERT INTO competition_teams(competition_id, division_id, name, captain_id) VALUES(?,NULL,'Squid',?)", (cid, CAP))
     other = sql("SELECT id FROM competition_teams WHERE competition_id=? AND name='Squid'", (cid,))[0][0]
     sql("INSERT INTO competition_games(competition_id, home_id, away_id, pool, day, start) VALUES(?,?,?,?,?,?)", (cid, tid, other, "Pool A", day(20), "11:00"))
-    assert "11:00 AM · Grunions vs. Squid" in cap.get("/calendar").get_data(as_text=True)  # "Your games show on your Calendar"
+    week = cap.get("/calendar?week=%s" % day(20)).get_data(as_text=True)  # "Your games show on your Calendar" (A6 · 1, a week at a time)
+    assert "Grunions vs. Squid" in week and "11:00 AM · Harbor Invitational" in week
     # A player joins that team; the captain's team fee covers them (team fee mode).
     ply.post("/competitions/%d/join" % cid, data=dict(csrf=csrf(ply, "/competitions/new"), team_id=str(tid), cleared="1", **{"as": "player"}))
     assert sql("SELECT COUNT(*) FROM competition_players WHERE team_id=?", (tid,))[0][0] == 2

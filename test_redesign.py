@@ -973,3 +973,21 @@ def test_me_chat_is_direct_messages_under_the_me_eyebrow():
     # Personal messages (A5 · 23): the ME eyebrow, Direct (then Board room for board members), no team section.
     page = member.get("/inbox?place=me").get_data(as_text=True)
     assert "<span class=rg-tbleye>Me</span>" in page and "Your teams · unread" not in page
+
+
+def test_me_calendar_is_a_week_strip_with_day_groups_and_your_week():
+    """A6 · 1: Week strip (today outlined, a tapped day selected, dots on days with something), each day you have
+    something as a Section header with Event rows, then Your week."""
+    pid = _practice("Calendar Week", days=1)
+    _going(member, pid)
+    day = sql("SELECT date FROM practices WHERE id=?", (pid,))[0][0]
+    sql("DELETE FROM away_dates")
+    page = member.get("/calendar?week=%s" % day).get_data(as_text=True)
+    assert "<p class=displayeye>Me</p><h1>Calendar</h1>" in page and "class=rg-weekstrip" in page and page.count("class=\"rg-wday") == 7
+    d = dt.date.fromisoformat(day)
+    assert ("id=d%s" % day) in page and d.strftime("%a, %b %-d") in page and "Calendar Week" in page and "Ride Pool Calendar Week · Going" in page
+    assert "Your week" in page and 'href="/calendar?when=availability"' in page
+    picked = member.get("/calendar?week=%s&day=%s" % (day, day)).get_data(as_text=True)
+    assert 'class="rg-wday selected"' in picked and "aria-current=date" in picked
+    far = (A.today_pt() + dt.timedelta(days=700)).isoformat()
+    assert "Nothing scheduled this week" in member.get("/calendar?week=%s" % far).get_data(as_text=True)
