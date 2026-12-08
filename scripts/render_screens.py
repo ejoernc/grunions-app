@@ -98,8 +98,9 @@ def render(paths, admin=False, going=False, as_email="", guest=False, poll=False
         con.execute("INSERT INTO messages(member_id, body, channel, at) VALUES(?,?,?,?)", (other_, body_, "dm:%d:%d" % (lo_, hi_), t.isoformat() + " " + hm_ + ":00"))
     # Requests (A5 · 24): Cleo's open question to the coaches and a resolved one to the board.
     try:
-        con.execute("""INSERT INTO club_requests(member_id, audience, topic, subject, status, created_at, updated_at, last_side, staff_replied)
-            VALUES(?,?,?,?,?,?,?,?,?)""", (cleo, "coaches", "other", "Spare cap for Tuesday?", "open", t.isoformat() + " 16:00:00", t.isoformat() + " 16:00:00", "member", 0))
+        rq_ = con.execute("""INSERT INTO club_requests(member_id, audience, topic, subject, status, created_at, updated_at, last_side, staff_replied, sport)
+            VALUES(?,?,?,?,?,?,?,?,?,?)""", (cleo, "coaches", "other", "Spare cap for Tuesday?", "open", t.isoformat() + " 16:00:00", t.isoformat() + " 16:00:00", "member", 0, "water-polo")).lastrowid
+        con.execute("INSERT INTO messages(member_id, body, channel, at) VALUES(?,?,?,?)", (cleo, "Do we have a spare dark cap? Mine split.", "req:%d" % rq_, t.isoformat() + " 17:02:00"))
         rid_ = con.execute("""INSERT INTO club_requests(member_id, audience, topic, subject, status, created_at, updated_at, last_side, staff_replied, resolved_by, resolved_at)
             VALUES(?,?,?,?,?,?,?,?,?,?,?)""", (cleo, "board", "other", "Locker room code", "resolved", "2026-11-01 16:00:00", "2026-11-02 16:00:00", "staff", 1, people[0], "2026-11-02T18:00:00")).lastrowid
     except Exception as exc_:

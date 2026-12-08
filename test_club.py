@@ -421,7 +421,7 @@ def test_a_request_replaces_messaging_the_coaches():
     made = member.post("/chat/requests", data=dict(
         csrf=token, audience="coaches", topic="equipment", sport="water-polo", subject="Lane key", message="The key box is empty."), follow_redirects=True)
     page = made.get_data(as_text=True)
-    assert made.status_code == 200 and "The key box is empty." in page and "Waiting on coaches" in page and "Mute for a week" not in page and "Your request" in page
+    assert made.status_code == 200 and "The key box is empty." in page and "To coaches · waiting" in page and "Mute for a week" not in page and ">Mark resolved<" in page
     listed = member.get("/chat?c=requests").get_data(as_text=True)
     assert "Lane key" in listed and "No open requests" not in listed.split("Open", 1)[1].split("Resolved", 1)[0]
     staff = coach.get("/chat?c=requests").get_data(as_text=True)
@@ -429,7 +429,7 @@ def test_a_request_replaces_messaging_the_coaches():
     rid = A.db().execute("SELECT id FROM club_requests WHERE subject='Lane key'").fetchone()[0] if False else None
     with A.app.app_context():
         rid = A.db().execute("SELECT id FROM club_requests WHERE subject='Lane key'").fetchone()[0]
-    assert 'class="reqpill">Open<' in coach.get("/chat?c=req:%d" % rid).get_data(as_text=True)
+    assert " · resolved</small>" not in coach.get("/chat?c=req:%d" % rid).get_data(as_text=True)  # top bar says where it stands (A5 · 26)
     sent = []
     real_send, real_ready, real_thread = A.send_email, A.smtp_ready, A.threading.Thread
     A.send_email = lambda to, subject, text, html=None, ics=None: sent.append((to, subject, text, html))
@@ -443,7 +443,7 @@ def test_a_request_replaces_messaging_the_coaches():
     finally:
         A.send_email, A.smtp_ready, A.threading.Thread = real_send, real_ready, real_thread
     body = resolved.get_data(as_text=True)
-    assert "Resolved by Nia" in body and 'class="reqpill is-resolved">Resolved<' in body
+    assert "Resolved by Nia" in body and " · resolved</small>" in body
     mail = [x for x in sent if x[0] == "ada.ask@example.com"]
     assert len(mail) == 1 and mail[0][1].startswith("Your request was resolved")
     assert "The key box is empty." in mail[0][3] and "tap Reopen" in mail[0][3] and "/chat?c=req:%d" % rid in mail[0][3]
@@ -467,14 +467,14 @@ def test_a_request_replaces_messaging_the_coaches():
         row = A.db().execute("SELECT status, last_side FROM club_requests WHERE id=?", (rid,)).fetchone()
         assert row["status"] == "resolved" and row["last_side"] == "member"
     page = member.get("/chat?c=req:%d" % rid).get_data(as_text=True)
-    assert 'class="reqpill is-resolved">Resolved<' in page and "Still need help? Reopen" in page and "Mark resolved" not in page
+    assert " · resolved</small>" in page and "Still need help? Reopen" in page and "Mark resolved" not in page
     staff_page = coach.get("/chat?c=req:%d" % rid).get_data(as_text=True)
     assert "Ada replied after it was resolved" in staff_page and ">Reopen<" in staff_page and "Mark resolved" not in staff_page
     member.post("/api/messages?c=req:%d" % rid, json={"body": "Wait, is the key back tomorrow"}, headers={"X-CSRF": token})
     assert "Ada asked something after it was resolved" in coach.get("/chat?c=req:%d" % rid).get_data(as_text=True)
     # Reopening is a choice: the person who asked taps Reopen, and coaches hear about it.
     reopened = member.post("/chat/requests/%d/reopen" % rid, data=dict(csrf=csrf(member, "/chat?c=req:%d" % rid)), follow_redirects=True)
-    assert 'class="reqpill">Open<' in reopened.get_data(as_text=True)
+    assert " · resolved</small>" not in reopened.get_data(as_text=True)
     with A.app.app_context():
         row = A.db().execute("SELECT status, resolved_at FROM club_requests WHERE id=?", (rid,)).fetchone()
         assert row["status"] == "open" and row["resolved_at"] is None
@@ -1318,3 +1318,12 @@ def test_signups_in_one_go_are_one_email():
     (to, subject, text), extra = sent[0][0][:3], sent[0][1]
     assert to == "cam.batch@example.com" and subject == "You're signed up for 2 Water Polo practices"   # the third was undone
     assert extra["ics"].count("BEGIN:VEVENT") == 2 and "See you at practice." in extra["html"]
+
+
+def test_coaches_room_says_whose_room_it_is_instead_of_a_bare_403():
+    # Coaches room · not for you (A5 · 27): still 403, but with the Chat top bar and where to ask instead.
+    member = client()
+    join(member, "Rio", "Room", "rio.room@example.com")
+    r = member.get("/chat?c=coaches")
+    body = r.get_data(as_text=True)
+    assert r.status_code == 403 and "This room is for coaches and admins" in body and "Ask the coaches from Ask the club instead." in body

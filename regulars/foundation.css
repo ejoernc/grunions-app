@@ -2706,3 +2706,8 @@ html body #requestSheet .rg-fieldlabel{margin:0;color:var(--text-primary);font:v
 html body .rg-input .rg-field select,html body .rg-input select{border:0;border-radius:var(--radius-md);background:var(--surface-raised);box-shadow:inset 0 0 0 1px var(--border-control);color:var(--text-primary)}
 html body #toField .rg-seg{margin:0}
 html body main:has(.rg-personal){padding-left:16px;padding-right:16px}
+/* Request thread (A5 · 26): the resolve action is a full-width Secondary button 8 above the composer, no pill */
+html body .resolvebar.rg-resolve{padding:0;border-radius:0;background:transparent;min-height:0}
+html body .resolvebar.rg-resolve form{flex:1 1 auto}
+html body .resolvebar.rg-resolve .rg-btn{width:100%;height:48px;padding:0 24px;border-radius:var(--radius-full);font:var(--style-body-strong)}
+html body .rg-roomrefusal{display:flex;flex:1;align-items:center;justify-content:center;min-height:60dvh}

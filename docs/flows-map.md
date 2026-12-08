@@ -85,8 +85,8 @@ Figma App file page A5 · Chat (cleared member row `1:92`, 37 screens; the same 
 | 23 | Personal messages (Me › Chat) | `/inbox?place=me` · `_chat_title("direct")` | all | Top bar Large (YOU) · Chat rows | ✅ Dec 7 (ME eyebrow; Direct, then Board room for board members; Your teams shows only in Explore) |
 | 24 | Your requests | `/chat?c=requests` · `requests_list_html` | members | Chat rows | ✅ Dec 7 (rows: subject, To/From · status, Today/date; search for coaches and the board) |
 | 25 | Ask the club | `_request_dialog` | members | Recipe / New request | ✅ Dec 7 (To · Which coaches · Subject · Message; the topic list and the privacy footnote are gone, as drawn) |
-| 26 / 36 | Request thread · Assign | `/chat?c=req:<id>` · `/chat/requests/<id>/assign` | all · staff | thread · Recipe / Assign request | ☐ |
-| 27 | Coaches room · not for you | coach channel refusal | members | Empty / refusal | ☐ |
+| 26 / 36 | Request thread · Assign | `/chat?c=req:<id>` · `/chat/requests/<id>/assign` | all · staff | thread · Recipe / Assign request | ◐ 26 ✅ Dec 7, 36 next (Chat top bar: the subject over To/From · status; Mark resolved for the person who asked. Coach view with Assign is 36) |
+| 27 | Coaches room · not for you | coach channel refusal | members | Empty / refusal | ✅ Dec 7 (403 with the Chat top bar and an Empty state; icon is the frame's calendar default) |
 | 28 | Who reacted | `#whoSheet` (`rg_sheet`) · `/api/messages/<id>/reactors` (all emoji unless `?emoji=`) | all | Recipe / Who reacted | ✅ Dec 7 |
 | 29 | Delete message | `#delConfirm` (`rg_confirm`) | sender, admin | Confirm dialog | ✅ Dec 7 |
 | 30 | Practice chats | `/chat?view=practices` · `practice_picker_html` | all | Chat rows | ☐ |

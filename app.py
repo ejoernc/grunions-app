@@ -3545,7 +3545,8 @@ def latest_seen(d, channel):
     latest = d.execute("""SELECT id, member_id FROM messages WHERE COALESCE(NULLIF(channel,''),'team')=? AND COALESCE(deleted,0)=0
         AND member_id=? ORDER BY id DESC LIMIT 1""", (channel, who["id"])).fetchone()
     if not latest: return None
-    return seen_summary(d, channel, latest["id"], latest["member_id"])
+    seen = seen_summary(d, channel, latest["id"], latest["member_id"])
+    return seen if seen and seen["n"] else None  # nobody yet: no "Seen by 0" line
 def reactions_for_ids(d, ids):
     """Reaction pills for these messages, so the thread can paint them with the bubble."""
     out = {}
@@ -4655,7 +4656,14 @@ def chat():
         d = db()
         return page(requests_list_html(d, me()) + _request_dialog(d) + _actions_bundle(), tab="chat")
     ch = parse_channel(raw)
-    if not can_read(ch): abort(403)
+    if not can_read(ch):
+        if ch == "coaches" or ch.startswith("coach:"):
+            # Coaches room · not for you (A5 · 27): say whose room it is and where to ask instead, not a bare 403.
+            d = db()
+            bar = _thread_bar(d, me(), ch).replace('id=threadMore', 'id=threadMore hidden', 1)
+            return page(bar + '<div class="chatlistpage rg-roomrefusal">%s</div>' % components.empty(
+                "This room is for coaches and admins", "Ask the coaches from Ask the club instead."), tab="chat"), 403
+        abort(403)
     d = db()
     if ch.startswith("practice:"):
         join_practice_chat(d, int(ch.split(":", 1)[1]), me()["id"])
@@ -4665,7 +4673,8 @@ def chat():
     if ch.startswith("practice:"):
         head = _thread_bar(d, me(), ch) + _request_dialog(d)
     elif ch.startswith("req:"):
-        head = _request_thread_head(d, me(), ch)
+        row_ = d.execute("SELECT * FROM club_requests WHERE id=?", (int(ch.split(":", 1)[1]),)).fetchone()
+        head = _thread_bar(d, me(), ch) + _weather_actions(d, me(), row_)
     else:
         head = _thread_bar(d, me(), ch)
     extra = _actions_bundle()
@@ -5000,12 +5009,6 @@ def _thread_title(d, m, ch):
         return _coach_chat_title(d, "coach:" + legacy_coach_slug(d))
     if ch.startswith("coach:"):
         return _coach_chat_title(d, ch)
-    if ch.startswith("req:"):
-        row = d.execute("SELECT * FROM club_requests WHERE id=?", (int(ch.split(":", 1)[1]),)).fetchone()
-        if row:
-            who = d.execute("SELECT first, last, preferred_first FROM members WHERE id=?", (row["member_id"],)).fetchone()
-            name = display_first(who) if who else "Someone"
-            return "%s → %s" % (name, "Coaches" if row["audience"] == "coaches" else "The board")
     if ch.startswith("ch:"):
         return "#" + ch.split(":", 1)[1]
     if ch.startswith("grp:"):
@@ -5017,6 +5020,9 @@ def _thread_title(d, m, ch):
     if ch.startswith("practice:"):
         row = d.execute("SELECT title FROM practices WHERE id=?", (int(ch.split(":", 1)[1]),)).fetchone()
         return (row["title"] if row and row["title"] else "Practice")
+    if ch.startswith("req:"):
+        row = d.execute("SELECT subject FROM club_requests WHERE id=?", (int(ch.split(":", 1)[1]),)).fetchone()
+        return ((row["subject"] or "").strip() if row else "") or "Request"
     return "Chat"
 def _joined_count(d):
     return d.execute("SELECT COUNT(*) FROM members WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1").fetchone()[0]
@@ -5031,6 +5037,21 @@ def _thread_people(d, ch):
 def _thread_subtitle(d, ch):
     if ch.startswith("dm:"):
         return "Direct message"
+    if ch.startswith("req:"):
+        # Top bar · Chat on a request (A5 · 26): who it went to (or who asked) and where it stands.
+        row = d.execute("SELECT * FROM club_requests WHERE id=?", (int(ch.split(":", 1)[1]),)).fetchone()
+        if not row:
+            return ""
+        m = me()
+        if row["member_id"] == m["id"]:
+            where = "To the board" if row["audience"] == "board" else "To coaches"
+        else:
+            asker = d.execute("SELECT first, last, preferred_first FROM members WHERE id=?", (row["member_id"],)).fetchone()
+            where = "From %s" % (display_first(asker) if asker else "someone")
+        if row["status"] == "resolved":
+            return "%s · resolved" % where
+        status = _request_status(row, m).lower()
+        return "%s · %s" % (where, "waiting" if status.startswith("waiting on them") else status)
     if ch.startswith("practice:"):
         # Top bar · Chat on a practice chat (A5 · 10): when it is, or that it ended ("Nov 10 · ended").
         row = d.execute("SELECT date, start, cancelled FROM practices WHERE id=?", (int(ch.split(":", 1)[1]),)).fetchone()
@@ -5548,31 +5569,6 @@ def _request_list_href(row):
     if row["sport"]:
         return "/chat?c=requests&sport=%s" % row["sport"]
     return "/chat?c=requests"
-def _request_thread_head(d, m, ch):
-    row = d.execute("SELECT * FROM club_requests WHERE id=?", (int(ch.split(":", 1)[1]),)).fetchone()
-    subject = (row["subject"] if row else "Request") or "Request"
-    who = "Someone"
-    if row:
-        person = d.execute("SELECT first, last, preferred_first FROM members WHERE id=?", (row["member_id"],)).fetchone()
-        if person:
-            who = ("%s %s" % (display_first(person), person["last"] or "")).strip()
-    dest = "The board" if row and row["audience"] == "board" else "Coaches"
-    back = _request_list_href(row)
-    kind, required, manage, profile, _permanent = _action_meta(ch)
-    attrs = 'data-ch="%s" data-kind="%s" data-required="%d" data-manage="%d" data-title="%s" data-profile="%s"' % (
-        escape(ch), kind, required, manage, escape(subject), escape(profile))
-    first = who.split(" ")[0]
-    mine = bool(row and row["member_id"] == m["id"])
-    resolved = bool(row and row["status"] == "resolved")
-    status_chip = '<span class="reqpill%s">%s</span>' % (" is-resolved" if resolved else "", "Resolved" if resolved else "Open")
-    opened = _opened_ago(row["created_at"]) if row else "Request"
-    return ('<div class=reqbar>'
-            '<div class=reqtop><a class=reqback href="%s">' + str(components.icon("chevron_left", "sm")) + 'Requests</a>%s</div>'
-            '<div class=reqmain><button type=button id=threadName class=reqsubject %s><span>%s</span></button>'
-            '<div class=reqwho><b>%s</b><span>%s</span></div></div>'
-            '</div>'
-            ) % (escape(back), status_chip, attrs, escape(dest if mine else who),
-                 ("Your request" if mine else "To " + ("the board" if dest == "The board" else dest)), escape(opened)) + _weather_actions(d, m, row)
 def _request_resolve_bar(d, m, ch):
     row = d.execute("SELECT * FROM club_requests WHERE id=?", (int(ch.split(":", 1)[1]),)).fetchone()
     if not row:
@@ -5607,9 +5603,9 @@ def _request_resolve_bar(d, m, ch):
                 '<form method=post action="/chat/requests/%d/assign">%s<select name=assignee aria-label="Assign" onchange="this.form.submit()">%s</select></form>'
                 '<form method=post action="/chat/requests/%d/resolve">%s<button>%sMark resolved</button></form></div>'
                 ) % (escape(status), row["id"], csrf_field(), options, row["id"], csrf_field(), components.icon("check", "sm"))
-    waiting = "Coaches replied" if row["staff_replied"] else ("Waiting on the board" if row["audience"] == "board" else "Waiting on coaches")
-    return ('<div class=resolvebar><span>%s</span><form method=post action="/chat/requests/%d/resolve">%s<button>%sThis is solved</button></form></div>'
-            ) % (escape(waiting), row["id"], csrf_field(), components.icon("check", "sm"))
+    # The person who asked (A5 · 26): one Secondary button over the composer; where it stands is in the top bar.
+    return ('<div class="resolvebar rg-resolve"><form method=post action="/chat/requests/%d/resolve">%s%s</form></div>'
+            ) % (row["id"], csrf_field(), components.button("Mark resolved", "secondary"))
 _QUESTION_START = re.compile(r"^(can|could|would|will|is|are|do|does|did|how|what|when|where|who|why|which|should|any)\b", re.I)
 def _looks_like_question(text):
     """A hint for coaches only. It never changes a request's status: the person who asked decides that with Reopen."""
