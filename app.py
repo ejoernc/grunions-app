@@ -151,6 +151,7 @@ CREATE TABLE IF NOT EXISTS sent_notices(member_id INTEGER, kind TEXT, sent_at TE
 CREATE TABLE IF NOT EXISTS job_locks(name TEXT PRIMARY KEY, locked_at TEXT);
 CREATE TABLE IF NOT EXISTS sheet_sync(id INTEGER PRIMARY KEY, at TEXT, ok INTEGER, detail TEXT);
 CREATE TABLE IF NOT EXISTS chat_reads(member_id INTEGER NOT NULL, channel TEXT NOT NULL, last_read INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(member_id, channel));
+CREATE TABLE IF NOT EXISTS chat_read_marks(member_id INTEGER NOT NULL, channel TEXT NOT NULL, upto INTEGER NOT NULL, at TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(member_id, channel, upto));
 CREATE TABLE IF NOT EXISTS practice_notices(practice_id INTEGER NOT NULL, member_id INTEGER NOT NULL, kind TEXT NOT NULL, seen_at TEXT, PRIMARY KEY(practice_id, member_id, kind));
 CREATE TABLE IF NOT EXISTS route_budget(day TEXT PRIMARY KEY, calls INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS search_sessions(token TEXT PRIMARY KEY, day TEXT NOT NULL);
@@ -3054,6 +3055,10 @@ def seed_chat_reads(d):
             SELECT id, ?, ? FROM members WHERE COALESCE(role,'')!='system'""", (ch, mx))
 def mark_chat_read(d, mid, channel):
     mx = d.execute("SELECT COALESCE(MAX(id),0) FROM messages WHERE COALESCE(NULLIF(channel,''),'team')=?", (channel,)).fetchone()[0]
+    had = d.execute("SELECT last_read FROM chat_reads WHERE member_id=? AND channel=?", (mid, channel)).fetchone()
+    if mx and (not had or mx > int(had["last_read"] or 0)):
+        # When the reader got this far: Seen by shows the time each person first saw your message.
+        d.execute("INSERT OR IGNORE INTO chat_read_marks(member_id, channel, upto) VALUES(?,?,?)", (mid, channel, mx))
     d.execute("""INSERT INTO chat_reads(member_id, channel, last_read) VALUES(?,?,?)
         ON CONFLICT(member_id, channel) DO UPDATE SET last_read=MAX(chat_reads.last_read, excluded.last_read)""",
         (mid, channel, mx))
@@ -3514,6 +3519,11 @@ def seen_summary(d, channel, message_id, sender_id):
     others.sort(key=lambda m: (display_first(m).casefold(), (m["last"] or "").casefold(), m["id"]))
     mid = int(message_id)
     seen = [member_brief(m) for m in others if int(m["last_read"] or 0) >= mid]
+    # Seen by (library Body / People · Mode=Seen): each person with the time they first saw it, newest last.
+    when = {r["member_id"]: r["at"] for r in d.execute("""SELECT member_id, MIN(at) AS at FROM chat_read_marks
+        WHERE channel=? AND upto>=? GROUP BY member_id""", (channel, mid))}
+    for p in seen: p["at"] = _utc_iso(when[p["id"]]) if when.get(p["id"]) else ""
+    seen.sort(key=lambda p: p["at"] or "")
     n, total = len(seen), len(others)
     label = "Seen by everyone" if n == total else "Seen by %d" % n
     return {"id": mid, "n": n, "total": total, "label": label, "seen": seen}

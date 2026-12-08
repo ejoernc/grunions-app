@@ -938,3 +938,6 @@ def test_seen_by_sits_under_my_last_message_even_after_others_reply():
     items = data["messages"] if isinstance(data, dict) and "messages" in data else data
     seen = [m for m in items if m.get("seen")]
     assert seen and seen[-1]["id"] == mine_id and theirs_id not in [m["id"] for m in seen]
+    # Seen by (A5 · 5): the person who read it is listed with the time they first saw it.
+    people = seen[-1]["seen"]["seen"]
+    assert people and people[-1].get("at"), people

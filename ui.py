@@ -6671,12 +6671,7 @@ T["chat"] = """<template id=chatSeed>{{ chat_seed|tojson }}</template>{% if poll
 <h2 id=whoTitle style="margin:0 0 8px;font-size:20px"></h2>
 <div class=seenlist id=whoList></div>
 </div></dialog>
-<dialog id=seenSheet class=botsheet><div class=sheet>
-<div class=grab aria-hidden=true></div>
-<h2 style="margin:0 0 8px">Seen by</h2>
-<div class=seenlist id=seenPeople></div>
-<button type=button class="rg-btn secondary full" id=seenClose style="margin-top:12px">Close</button>
-</div></dialog>
+{{ rg_sheet('seenSheet', 'Seen by', '<div class="rg-list seenlist" id=seenPeople></div>'|safe) }}<template id=seenChev>{{ rg_icon('chevron_right') }}</template>
 <script>
 const CSRF="{{csrf_token()}}",CH="{{ch}}",EMO={{REACTIONS|tojson}},PAGE=50;
 window.grunionsNoteMatch=function(u){return location.pathname==='/chat'&&u==='/chat?c='+CH};
@@ -6920,9 +6915,13 @@ function paintSeen(list){
  box.style.overflowAnchor='';
  requestAnimationFrame(function(){ anchoring=false; if(!follow) stick=nearBottom(); });
 }
+function seenRow(p){
+ const av=p.photo?`<img src="${esc(p.photo)}" alt="" width="32" height="32">`:esc(p.initials||'');
+ return `<a class="rg-row rg-settings" href="/chat/person/${+p.id}?back=${encodeURIComponent(location.pathname+location.search)}"><span class="rg-lead avatar">${av}</span><span class=rg-txt><b>${esc(p.name||'')}</b></span>${p.at?`<span class=rg-side><span class=rg-trail>${esc(t(p.at))}</span></span>`:''}<span class=rg-chev aria-hidden=true>${document.getElementById('seenChev').innerHTML}</span></a>`}
 function openSeen(info){
- document.getElementById('seenPeople').innerHTML=(info.seen||[]).map(personRow).join('')||'<p class="ty-muted ty-sm sm">No one has seen this yet.</p>';
- grunionsOpenSheet(document.getElementById('seenSheet'))}
+ const d=document.getElementById('seenSheet');d.querySelector('.rg-shtitles h2').textContent=info.label||'Seen by';
+ document.getElementById('seenPeople').innerHTML=(info.seen||[]).map(seenRow).join('')||'<p class="ty-muted ty-sm sm">No one has seen this yet.</p>';
+ grunionsOpenSheet(d)}
 const sheet=document.getElementById('actSheet'),actEdit=document.getElementById('actEdit'),actDelete=document.getElementById('actDelete'),actOwn=document.getElementById('actOwn'),actCopyGroup=document.getElementById('actCopyGroup'),emojiMore=document.getElementById('emojiMore'),quoteBar=document.getElementById('quoteBar'),editBar=document.getElementById('editBar');
 const MORE=["😀","😁","😊","😉","😍","😘","😎","🤔","😭","😡","🤯","🤗","🫡","🤝","👏","🙌","💪","✌️","👋","✅","⭐","💧","🏊","🤽","🏆","📣","📸","🧡","💛","💚","💙","💜","🖤","🤍","💔","🤣","😅","😴","🎉"];
 emojiMore.innerHTML=MORE.map(e=>`<button type=button data-e="${e}">${e}</button>`).join('');
@@ -7015,7 +7014,7 @@ box.addEventListener('pointerdown',e=>{if(e.button)return;
  const cancel=ev=>{if(ev.type==='pointermove'&&Math.hypot(ev.clientX-x,ev.clientY-y)<10)return;clearTimeout(timer);row.removeEventListener('pointerup',cancel);row.removeEventListener('pointercancel',cancel);row.removeEventListener('pointermove',cancel)};
  row.addEventListener('pointerup',cancel);row.addEventListener('pointercancel',cancel);row.addEventListener('pointermove',cancel)});
 box.addEventListener('contextmenu',e=>{const pill=e.target.closest('.rx button');if(pill){e.preventDefault();showWho(pill);return}const row=e.target.closest('.m');if(!row||e.target.closest('textarea'))return;e.preventDefault();openSheet(+row.id.slice(3))});
-document.getElementById('seenClose').onclick=()=>grunionsCloseSheet(document.getElementById('seenSheet'));
+
 box.addEventListener('click',function(e){
  var map=e.target.closest&&e.target.closest('a.maplink'); if(!map) return;
  if(map.dataset.suppress){ e.preventDefault(); delete map.dataset.suppress; return; }

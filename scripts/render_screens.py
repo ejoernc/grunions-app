@@ -55,6 +55,11 @@ def render(paths, admin=False, going=False, as_email="", guest=False):
         mid_ = con.execute("INSERT INTO messages(member_id, body, channel, at) VALUES(?,?,'team',?)", (who, body, today_iso + " " + hm + ":00")).lastrowid
         if body.startswith("See you"):
             for r_ in people[5:7]: con.execute("INSERT INTO reactions(message_id, member_id, emoji) VALUES(?,?,?)", (mid_, r_, "👍"))
+    # Seen by (A5 · 5): when each teammate read up to the end of the thread, a few minutes apart.
+    top_ = con.execute("SELECT MAX(id) FROM messages WHERE channel='team'").fetchone()[0]
+    for i_, who in enumerate(people):
+        con.execute("INSERT OR IGNORE INTO chat_read_marks(member_id, channel, upto, at) VALUES(?,?,?,?)",
+                    (who, "team", top_, "%s 16:%02d:00" % (today_iso, 40 + 3 * i_ if 40 + 3 * i_ < 60 else 59)))
     # Lineup (Figma A4 81:1606): pinned interest-check tournament, then a social, a tournament and a volunteer day.
     for days, title, etype, sport, start, venue, city, intent, featured, going_n, int_n in [
             (12, "Long Beach Masters Water Polo Classic", "Tournament", "Water Polo", "08:00", "Belmont Plaza", "Long Beach", "considering", 1, 3, 9),
