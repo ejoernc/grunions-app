@@ -5059,7 +5059,7 @@ def _thread_people(d, ch):
     return _joined_count(d)
 def _thread_subtitle(d, ch):
     if ch.startswith("dm:"):
-        return "Direct"
+        return "Direct message"
     if ch.startswith("practice:"):
         # Top bar · Chat on a practice chat (A5 · 10): when it is, or that it ended ("Nov 10 · ended").
         row = d.execute("SELECT date, start, cancelled FROM practices WHERE id=?", (int(ch.split(":", 1)[1]),)).fetchone()
@@ -5134,37 +5134,45 @@ def _actions_bundle():
     trash = ico("M5 7h14M9 7V5h6v2M8 7l1 13h6l1-13")
     user = ico("M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M5 20c1.5-3 4-4.5 7-4.5S17.5 17 19 20")
     block = ico("M6 6l12 12M18 6 6 18")
+    def item(tag, ident, label, icon_name, attrs="", destructive=False, sub_id=""):
+        """Menu item (library 108:1050) inside the chat actions sheet; forms post with the chat in their hidden c."""
+        cls = "rg-mitem destructive" if destructive else "rg-mitem"
+        lab = '<span class=rg-mlabel%s>%s</span>' % ((' id=%s' % sub_id) if sub_id else "", label)
+        return '<%s class="%s" id=%s %s>%s%s</%s>' % (tag, cls, ident, attrs, str(components.icon(icon_name)), lab, tag)
+    def posted(action, button):
+        return '<form method=post action=%s>%s<input type=hidden name=c>%s</form>' % (action, token, button)
+    # Chat actions (A5 · 18, 34): Menu · Sheet — grabber, items, divider, the destructive item last. Items show by chat
+    # kind (openActions). Mute pushes its choices into the same sheet (A5 · 19).
     html = (
-        '<dialog id=chatActions class=botsheet><div class=sheet><div class=grab aria-hidden=true></div>'
-        '<div class=acthead><span class=actmark id=actMark>#</span><span class=grow><b id=actTitle>Chat</b><small id=actSub></small></span></div>'
-        '<div id=actMain class=actcards>'
-        '<div class="newcard actcard">'
-        '<button type=button class=newrow id=actMuteOpen>' + bell + '<span class=grow><b>Mute</b></span><span class=actstatus id=actMuteStatus>Off</span><span class=chatgo>›</span></button>'
-        '<form method=post action=/chat/pin>' + token + '<input type=hidden name=c>'
-        '<button class=newrow name=pin value=on id=actPin>' + pin + '<span class=grow><b id=actPinLabel>Pin to top</b></span></button></form>'
-        '<form method=post action=/chat/read>' + token + '<input type=hidden name=c>'
-        '<button class=newrow name=read value=1>' + check + '<span class=grow><b>Mark as read</b></span></button></form>'
-        '<a class=newrow id=actPolls href="/chat/polls" hidden>' + ico("M5 7h9M5 12h14M5 17h5") + '<span class=grow><b>Polls</b><small>Open and past polls in this chat</small></span><span class=chatgo>›</span></a>'
-        '<a class=newrow id=actInfo href="/chat/info">' + info + '<span class=grow><b>Channel info</b><small>Members, notifications, who can post</small></span><span class=chatgo>›</span></a>'
-        '<a class=newrow id=actProfile href="/" hidden>' + user + '<span class=grow><b>View profile</b></span></a>'
-        '</div>'
-        '<div class="newcard actcard" id=actMore>'
-        '<a class=newrow id=actChanEdit href="/chat/channels" hidden>' + pencil + '<span class=grow><b>Edit channel</b><small>Name, who\'s in, who can post</small></span><span class=chatgo>›</span></a>'
-        '<form method=post action=/chat/leave>' + token + '<input type=hidden name=c>'
-        '<button class=newrow id=actLeave>' + leave + '<span class=grow><b>Leave channel</b><small id=actLeaveSub>You can rejoin from Browse channels.</small></span></button></form>'
-        '<form method=post action=/chat/block>' + token + '<input type=hidden name=c>'
-        '<button class=newrow id=actBlock hidden>' + block + '<span class=grow><b id=actBlockLabel>Block</b><small>They can\'t message you. They aren\'t told.</small></span></button></form>'
-        '<form method=post action=/chat/hide>' + token + '<input type=hidden name=c>'
-        '<button class="newrow actdanger" id=actDeleteChat hidden>' + trash + '<span class=grow><b>Delete chat</b><small>Removes it for you only</small></span></button></form>'
-        '<button type=button class="newrow actdanger" id=actChanDelete hidden>' + trash + '<span class=grow><b>Delete channel</b><small id=actDeleteSub>Deletes it and its history for all.</small></span></button>'
-        '</div></div>'
-        '<p class=actfoot id=actFoot hidden>#everyone is created with the team. No one can delete or leave it — admins can mute it or limit who can post.</p>'
-        '<form method=post action=/chat/mute id=actMutes class="newcard actcard" hidden>' + token + '<input type=hidden name=c>'
-        '<button class=newrow name=mute value=1h><b>1 hour</b></button>'
-        '<button class=newrow name=mute value=8h><b>8 hours</b></button>'
-        '<button class=newrow name=mute value=tomorrow><b>Until tomorrow</b></button>'
-        '<button class=newrow name=mute value=on><b>Until I turn it back on</b></button>'
-        '<button class=newrow name=mute value=off id=actUnmute hidden><b>Unmute</b></button></form>'
+        '<dialog id=chatActions class="botsheet modal rg-shell rg-menu"><div class=sheet tabindex=-1>'
+        '<div id=actMain role=menu aria-label="Chat actions"><div class=rg-shhandle aria-hidden=true></div>'
+        '<span hidden><b id=actTitle>Chat</b><small id=actSub></small><span id=actMark></span></span>'
+        + item("a", "actInfo", "Channel info", "info", 'href="/chat/info"')
+        + item("a", "actProfile", "View profile", "person", 'href="/" hidden')
+        + item("button", "actMuteOpen", "Mute", "bell_off", "type=button", sub_id="actMuteLabel")
+        + posted("/chat/pin", item("button", "actPin", "Pin to top", "pin_top", "name=pin value=on", sub_id="actPinLabel"))
+        + posted("/chat/read", item("button", "actRead", "Mark as read", "check", "name=read value=1"))
+        + item("a", "actPolls", "Polls", "poll", 'href="/chat/polls" hidden')
+        + item("a", "actChanEdit", "Edit channel", "edit", 'href="/chat/channels" hidden')
+        + posted("/chat/block", item("button", "actBlock", "Block", "close", "hidden", sub_id="actBlockLabel"))
+        + '<span class=rg-mdivider role=separator id=actDivider></span>'
+        + posted("/chat/leave", item("button", "actLeave", "Leave channel", "close", "", True))
+        + posted("/chat/hide", item("button", "actDeleteChat", "Delete chat", "trash", "hidden", True))
+        + item("button", "actChanDelete", "Delete channel", "trash", "type=button hidden", True)
+        + '</div>'
+        '<form method=post action=/chat/mute id=actMutes class=rg-view hidden>' + token + '<input type=hidden name=c>'
+        '<div class=rg-shhandle aria-hidden=true></div><div class=rg-shhead>'
+        '<button type=button class=rg-shback id=actMuteBack aria-label="Back">' + str(components.icon("chevron_left")) + '</button>'
+        '<div class=rg-shtitles><h2 id=actMuteTitle>Mute</h2></div>'
+        '<button type=button class=rg-shclose aria-label="Close" onclick="grunionsCloseSheet(this.closest(\'dialog\'))">' + str(components.icon("close")) + '</button></div>'
+        '<div class="rg-shbody rg-choices">'
+        + str(components.choice("mute", "1h", "1 hour"))
+        + str(components.choice("mute", "8h", "8 hours", checked=True))
+        + str(components.choice("mute", "tomorrow", "Until tomorrow", "8 AM"))
+        + str(components.choice("mute", "on", "Until I turn it back on"))
+        + '<span id=actUnmuteWrap hidden>' + str(components.choice("mute", "off", "Unmute")) + '</span>'
+        '</div><div class=rg-shfoot><div class=rg-shacts><button type=button class="rg-btn secondary" id=actMuteCancel>Back</button>'
+        '<button class="rg-btn primary">Mute</button></div></div></form>'
         '<form method=post action=/chat/channel-delete id=actDeleteForm class="newcard actcard" hidden>' + token + '<input type=hidden name=c>'
         '<p id=actDeleteCopy></p><label>Type the channel name<input name=confirm autocomplete=off></label>'
         '<p class="ty-muted ty-sm" id=actDeleteHelp></p><button class="rg-btn primary full">Delete channel</button></form>'
@@ -5177,7 +5185,6 @@ def _actions_bundle():
         'if(window.innerWidth>=768&&anchor){el.classList.add("popover");var r=anchor.getBoundingClientRect(),w=340;'
         'el.style.left=Math.max(16,Math.min(r.left,window.innerWidth-w-16))+"px";el.style.top=(r.bottom+8)+"px";}}'
         'function show(id,on){var n=document.getElementById(id);if(n)n.hidden=!on;}'
-        'function dim(id,on){var n=document.getElementById(id);if(!n)return;n.classList.toggle("actrowdim",!!on);n.disabled=!!on;}'
         'function openActions(src){var box=document.getElementById("chatActions");if(!box||!src)return;'
         'var ch=src.getAttribute("data-ch")||"",kind=src.getAttribute("data-kind")||"",title=src.getAttribute("data-title")||"Chat";'
         'var people=src.getAttribute("data-people")||"",muted=src.getAttribute("data-muted")==="1";'
@@ -5194,43 +5201,39 @@ def _actions_bundle():
         'var mark=document.getElementById("actMark");'
         'mark.textContent=kind==="direct"?((title.match(/[A-Za-z]/g)||["?"]).slice(0,2).join("").toUpperCase()):"#";'
         'document.getElementById("actMutes").hidden=true;document.getElementById("actMain").hidden=false;document.getElementById("actDeleteForm").hidden=true;'
-        'var channel=kind==="channel"||kind==="everyone"||kind==="group";'
+        'var channel=kind==="channel"||kind==="everyone"||kind==="group",everyone=kind==="everyone";'
+        'var fromThread=src.id==="threadName"||src.id==="threadMore";'
         'show("actInfo", channel);'
-        'show("actPolls", permanent==="coaches");var pl=document.getElementById("actPolls");if(pl)pl.href="/chat/polls?c="+encodeURIComponent(ch);'
-        'var info=document.getElementById("actInfo");if(info)info.href="/chat/info?c="+encodeURIComponent(ch)+(document.getElementById("threadName")?"&from=thread":"&from=list");'
+        'var info=document.getElementById("actInfo");if(info)info.href="/chat/info?c="+encodeURIComponent(ch)+(fromThread?"&from=thread":"&from=list");'
         'show("actProfile", kind==="direct"&&!!profile);var prof=document.getElementById("actProfile");if(prof)prof.href=profile||"#";'
-        'var everyone=kind==="everyone";'
+        'show("actRead", !fromThread);'
+        'show("actPolls", /^(team|board|coaches)$|^(ch|practice|coach):/.test(ch));var pl=document.getElementById("actPolls");if(pl)pl.href="/chat/polls?c="+encodeURIComponent(ch);'
         'show("actChanEdit", (manage&&kind==="channel"&&!permanent)||(everyone&&admin));'
         'var edit=document.getElementById("actChanEdit");if(edit)edit.href="/chat/channels?edit="+encodeURIComponent(ch.split(":").slice(1).join(":"));'
-        'show("actLeave", channel);'
-        'var leaveDim=everyone||required||!!permanent;'
-        'dim("actLeave", leaveDim);'
-        'var leaveSub=document.getElementById("actLeaveSub");'
-        'if(leaveSub) leaveSub.textContent=leaveDim?"Required channel — you can only mute":"You can rejoin from Browse channels.";'
-        'show("actBlock", kind==="direct");show("actDeleteChat", kind==="direct");'
-        'var blockLabel=document.getElementById("actBlockLabel");if(blockLabel) blockLabel.textContent="Block "+title;'
-        'var canDelete=(manage&&kind==="channel"&&!permanent)||(everyone&&admin);'
-        'show("actChanDelete", canDelete);'
-        'dim("actChanDelete", everyone||!!permanent);'
-        'var deleteSub=document.getElementById("actDeleteSub");'
-        'if(deleteSub) deleteSub.textContent=everyone?"#everyone can\'t be deleted — it\'s the whole team":"Deletes it and its history for all "+(people||"")+" people.";'
-        'show("actFoot", everyone);'
-        'var status=document.getElementById("actMuteStatus");if(status) status.textContent=src.getAttribute("data-mute")||(muted?"Until tomorrow":"Off");'
-        'var moreCard=document.getElementById("actMore");'
-        'if(moreCard) moreCard.hidden=["actChanEdit","actLeave","actBlock","actDeleteChat","actChanDelete"].every(function(id){var n=document.getElementById(id);return !n||n.hidden;});'
-        'var unmute=document.getElementById("actUnmute");if(unmute) unmute.hidden=!muted;'
+        'show("actBlock", kind==="direct");var blockLabel=document.getElementById("actBlockLabel");if(blockLabel) blockLabel.textContent="Block "+title;'
+        # Hidden, not dimmed, when it can't be done (#everyone, required and permanent rooms): no row for a dead action.
+        'show("actLeave", channel&&!(everyone||required||permanent));'
+        'show("actDeleteChat", kind==="direct");'
+        'show("actChanDelete", manage&&kind==="channel"&&!permanent);'
+        'show("actDivider", ["actLeave","actDeleteChat","actChanDelete"].some(function(id){var n=document.getElementById(id);return n&&!n.hidden;}));'
+        'var status=src.getAttribute("data-mute")||(muted?"Until tomorrow":"");'
+        'var ml=document.getElementById("actMuteLabel");if(ml) ml.textContent=muted?("Muted · "+status):"Mute";'
+        'document.getElementById("actMuteTitle").textContent="Mute "+title;'
+        'show("actUnmuteWrap", muted);'
         'var pinned=src.getAttribute("data-pinned")==="1";'
         'var pin=document.getElementById("actPin");if(pin) pin.value=pinned?"off":"on";'
         'var pinLabel=document.getElementById("actPinLabel");if(pinLabel) pinLabel.textContent=pinned?"Unpin":"Pin to top";'
         'openBox(box, src);}'
-        'function openMuteList(){document.getElementById("actMain").hidden=true;document.getElementById("actFoot").hidden=true;document.getElementById("actMutes").hidden=false;}'
+        'function openMuteList(){document.getElementById("actMain").hidden=true;document.getElementById("actMutes").hidden=false;}'
+        'function closeMuteList(){document.getElementById("actMutes").hidden=true;document.getElementById("actMain").hidden=false;}'
         'function openDeleteConfirm(){var btn=document.getElementById("actChanDelete");if(btn&&btn.classList.contains("actrowdim"))return;'
         'var title=(document.getElementById("actTitle").textContent||"").replace(/^#/,"");'
         'var people=(document.getElementById("chatActions").getAttribute("data-people")||"");'
-        'document.getElementById("actMain").hidden=true;document.getElementById("actFoot").hidden=true;document.getElementById("actDeleteForm").hidden=false;'
+        'document.getElementById("actMain").hidden=true;document.getElementById("actDeleteForm").hidden=false;'
         'document.getElementById("actDeleteCopy").textContent="Delete #"+title+" for "+people+" people? Messages can\'t be recovered.";'
         'document.getElementById("actDeleteHelp").textContent="Deletes it and its history for all "+people+" people.";}'
         'document.addEventListener("click",function(e){var mute=e.target.closest&&e.target.closest("#actMuteOpen");if(mute){e.preventDefault();openMuteList();return;}'
+        'if(e.target.closest&&e.target.closest("#actMuteBack,#actMuteCancel")){e.preventDefault();closeMuteList();return;}'
         'var del=e.target.closest&&e.target.closest("#actChanDelete");if(del){e.preventDefault();openDeleteConfirm();return;}'
         'var t=e.target.closest&&e.target.closest("#threadName,#threadMore,[data-open-request]");'
         'if(t&&(t.id==="threadName"||t.id==="threadMore")){e.preventDefault();openActions(t);return;}'

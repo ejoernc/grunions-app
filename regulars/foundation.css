@@ -2673,3 +2673,8 @@ html body .rg-polleditq{display:flex;flex-direction:column;gap:12px;margin:0}
 html body .rg-polleditq .rg-day{margin:0;color:var(--text-secondary);font:var(--style-caps);letter-spacing:var(--style-caps-tracking);text-transform:var(--style-caps-case)}
 html body .rg-polleditq [data-new]{display:flex;flex-direction:column;gap:12px}
 html body .rg-polleditq [data-new]:empty{display:none}
+/* Chat actions and mute choices (A5 · 18, 19, 34): Menu · Sheet; forms are invisible wrappers around their item */
+html body #chatActions form{display:contents;margin:0}
+html body #chatActions .rg-mitem[hidden],html body #chatActions .rg-mdivider[hidden],html body #chatActions [hidden]{display:none}
+html body #chatActions #actMutes .rg-shbody{gap:8px}
+html body #chatActions #actMutes .rg-choice{margin:0}

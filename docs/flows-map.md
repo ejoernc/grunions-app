@@ -78,8 +78,8 @@ Figma App file page A5 · Chat (cleared member row `1:92`, 37 screens; the same 
 | 14 | Poll in chat · not voted | `components.poll_card` · `poll_bar` | all | Poll card · Poll bar | ✅ Dec 7 (kicker ends as "ENDS FRI" within a week) |
 | 15 / 16 | Poll page · vote / results | `T["poll_page"]` (`?change=1` reopens the choices) | all | Option rows · Poll card · Your poll | ✅ Dec 7 (differences: the top bar goes back to Chat, not the thread; open polls list who voted under each bar — NEEDS DECISION Q-028) |
 | 17 | Polls list | `/chat/polls` · `T["chat_polls"]` | all | Section header · Poll card · New poll | ✅ Dec 7 |
-| 18 / 34 | Chat actions · DM actions | `data-kind` action sheet (`_actions_bundle`) | all | Menu | ☐ |
-| 19 | Mute | `/chat/mute` | all | Recipe / Mute | ☐ |
+| 18 / 34 | Chat actions · DM actions | `data-kind` action sheet (`_actions_bundle`) | all | Menu · Sheet | ✅ Dec 7 (Leave channel is hidden where it can't be done, e.g. #everyone, though frame 18 draws it; Mark as read shows only from the Chat list) |
+| 19 | Mute | `/chat/mute` (`#actMutes` pushed in the same sheet) | all | Recipe / Mute | ✅ Dec 7 |
 | 20 / 21 | New chat · New group | `.chatplus` → `chat_sheets` | all | Recipe / New chat · Pick people | ☐ |
 | 22 / 35 | New channel · Edit channel | `/chat/channels` | admin, board, owner | Recipe / New channel · Edit channel | ☐ |
 | 23 | Personal messages (Me › Chat) | `/inbox?place=me` · `_chat_title("direct")` | all | Top bar Large (YOU) · Chat rows | ◐ top bar only |
