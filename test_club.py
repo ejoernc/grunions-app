@@ -260,6 +260,9 @@ def test_coaches_thread_mutes_from_the_name_not_a_week_chip():
     assert 'id=micBtn aria-label="Dictate" aria-pressed=false hidden' in form and "SpeechRecognition" in page and "classList.toggle('typing'" in page
     # Reply / Edit (A5 · 7, 8): a quote bar with the reply or edit icon and an icon ✕, above the field.
     assert 'id=quoteBar hidden><span class="rg-ic' in page and 'class=qbarx id=quoteX aria-label="Cancel reply"' in page and "'Replying to '+m.who" in page
+    # Add to chat (A5 · 11): the library Sheet with Take photo · Choose photos · Poll and the photo limit.
+    sheet = page.split("<dialog id=attachSheet", 1)[1].split("</dialog>", 1)[0]
+    assert "<h2>Add to chat</h2>" in sheet and "Up to 10 photos · JPG, PNG, HEIC" in sheet and "attach-camera.svg" not in sheet
     # Delete asks in a Confirm dialog (A5 · 29), not inline in the message menu.
     assert 'id="delConfirm"' in page and "Delete this message?" in page and "removes it for everyone in the chat" in page and "id=actConfirm" not in page
     token = csrf(member, "/chat?c=team")

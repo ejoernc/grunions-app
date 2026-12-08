@@ -2769,6 +2769,8 @@ _NAV3_GLYPHS = {
     "bell": ("M6 13.5V9C6 6.79 7.79 5 10 5C12.21 5 14 6.79 14 9V13.5L15.5 15H4.5L6 13.5Z", "M10 5V3M8.5 15.5C8.5 16.33 9.17 17 10 17C10.83 17 11.5 16.33 11.5 15.5"),  # library Icon/Bell
     "arrow_up_right": ("M6 14L14 6M14 6H7.5M14 6V12.5",),  # library Icon/Arrow Up Right: open / go deeper
     "poll": ("M4 6H11", "M4 10H16", "M4 14H8"),
+    "camera": ("M3 7.5C3 6.95 3.45 6.5 4 6.5H6.5L8 4.5H12L13.5 6.5H16C16.55 6.5 17 6.95 17 7.5V15C17 15.55 16.55 16 16 16H4C3.45 16 3 15.55 3 15V7.5Z", "M12.75 11C12.75 12.52 11.52 13.75 10 13.75C8.48 13.75 7.25 12.52 7.25 11C7.25 9.48 8.48 8.25 10 8.25C11.52 8.25 12.75 9.48 12.75 11Z"),  # library Icon/Camera
+    "image": ("M5 4H15C16.1 4 17 4.9 17 6V14C17 15.1 16.1 16 15 16H5C3.9 16 3 15.1 3 14V6C3 4.9 3.9 4 5 4Z", "M3 13L7 9L11 13L13 11L17 15M13 7.5H13.01"),  # library Icon/Image
     "check": ("M4.5 10.5L8.25 14.25L15.5 6.5",),
     "edit": ("M4 16L4.5 13L13.5 4L16 6.5L7 15.5L4 16Z", "M12 5.5L14.5 8"),
     "more": ("M5 10H5.01M10 10H10.01M15 10H15.01",),
@@ -6658,13 +6660,16 @@ T["chat"] = """<template id=chatSeed>{{ chat_seed|tojson }}</template>{% if poll
 <dialog id=attachSheet class="botsheet attachsheet"><div class=sheet>
 <div class=grab aria-hidden=true></div>
 <div class=attachphone>
-<div class=attachhead>{% if polls_enabled(ch) %}<h2>Add to chat</h2><p class=attachsub>A photo or a poll</p>{% else %}<h2>Add an image</h2><p class=attachsub>Up to 10 · JPG, PNG, HEIC</p>{% endif %}</div>
+<div class=rg-shhead><div class=rg-shtitles>{% if polls_enabled(ch) and not chat_locked %}<p>A photo or a poll</p>{% endif %}<h2>Add to chat</h2></div><button type=button class=rg-shclose aria-label="Close" onclick="grunionsCloseSheet(this.closest('dialog'))">{{ rg_icon('close') }}</button></div>
+<div class="rg-shbody attachbody">
 <div class=attachtiles>
-<button type=button class=attachtile id=takePhoto><span class=attachico><img src="/static/nav/attach-camera.svg" width="24" height="24" alt=""></span>Take photo</button>
-<button type=button class=attachtile id=choosePhotos><span class=attachico><img src="/static/nav/attach-image.svg" width="24" height="24" alt=""></span>Choose photos</button>
-{% if polls_enabled(ch) and not chat_locked %}<a class=attachtile href="/polls/new?c={{ ch }}"><span class=attachico><img src="/static/nav/attach-poll.svg" width="24" height="24" alt=""></span>Poll</a>{% endif %}
+<button type=button class=attachtile id=takePhoto><span class=attachico>{{ rg_icon('camera', 'lg') }}</span>Take photo</button>
+<button type=button class=attachtile id=choosePhotos><span class=attachico>{{ rg_icon('image', 'lg') }}</span>Choose photos</button>
+{% if polls_enabled(ch) and not chat_locked %}<a class=attachtile href="/polls/new?c={{ ch }}"><span class=attachico>{{ rg_icon('poll', 'lg') }}</span>Poll</a>{% endif %}
 </div>
-<button type=button class=attachcancel id=attachCancel>Cancel</button>
+<p class=attachlimit>Up to 10 photos · JPG, PNG, HEIC</p>
+<button type=button class="rg-btn secondary attachcancel" id=attachCancel>Cancel</button>
+</div>
 </div>
 <div class=attachwide>
 <div class=attachwidehead><h2>Add an image</h2><button type=button class=attachx id=attachWideX aria-label="Close">✕</button></div>

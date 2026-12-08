@@ -2553,3 +2553,20 @@ html body #chat .m .txt+.img{margin-top:4px}
 html body .composer .chatlock{display:flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;height:auto;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:none;color:var(--text-secondary);font:var(--style-small)}
 html body .composer .chatlock .rg-ic,html body .composer .chatlock svg{flex:none;width:var(--size-icon-md);height:var(--size-icon-md);margin:0}
 html body .composer form[hidden]{display:none}
+/* Recipe / Add to chat (19:785 · Body / Attach, A5 · 11), phone: the library Sheet — _Handle, _Header (caps "A photo
+   or a poll" over Heading/M, Close), Body gap 16: Attach tiles (96 wide, 64 circle surface/raised with a 24 icon in
+   text/primary, Small/Strong label, gap 8, spread across the row) · Small secondary limit · Secondary Cancel. */
+@media (max-width:767px){
+html body dialog#attachSheet{left:0;right:0;width:100%;max-width:none;margin:0 auto;padding:0}
+html body #attachSheet .sheet{box-sizing:border-box;width:100%;max-width:none;margin:0;gap:0;padding:0 0 env(safe-area-inset-bottom);border:0;border-radius:var(--radius-xl) var(--radius-xl) 0 0;background:var(--surface-default);color:var(--text-primary)}
+html body #attachSheet .sheet>.grab{display:flex;align-items:center;justify-content:center;height:20px;margin:0;padding:0;background:transparent}
+html body #attachSheet .sheet>.grab::after{content:"";position:static;width:36px;height:4px;margin:0;border-radius:var(--radius-full);background:var(--border-control)}
+html body #attachSheet .attachphone{gap:0}
+html body #attachSheet .attachbody{gap:16px;padding:4px var(--inset-default) 8px}
+html body #attachSheet .attachtiles{display:flex;justify-content:space-between;gap:0}
+html body #attachSheet .attachtile{display:flex;flex:none;flex-direction:column;align-items:center;gap:8px;width:96px;min-height:0;height:auto;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--text-primary);font:var(--style-small-strong);text-align:center;white-space:nowrap}
+html body #attachSheet .attachico{display:grid;place-items:center;width:64px;height:64px;border-radius:var(--radius-full);background:var(--surface-raised);color:var(--text-primary)}
+html body #attachSheet .attachico .rg-ic,html body #attachSheet .attachico svg{width:24px;height:24px}
+html body #attachSheet .attachlimit{margin:0;color:var(--text-secondary);font:var(--style-small)}
+html body #attachSheet button.attachcancel{width:100%;max-width:none;height:48px;min-height:48px;margin:0;border-radius:var(--radius-full);background:transparent;box-shadow:inset 0 0 0 1px var(--border-control);color:var(--text-primary);font:var(--style-body-strong)}
+}
