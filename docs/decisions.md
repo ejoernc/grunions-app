@@ -65,12 +65,12 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 - **Recommendation:** (1) put the G back on the button (Figma + code); (2) keep the privacy wording and change the frame's copy; (3) confirm the card can go; (4) rebuild with A2.
 - **Raised:** 2026-12-07 by Claude (A10 build)
 
-### Q-032 · Away dates: how to remove a range
-- **Context:** A6 · 2/3 show Away rows and the Away dates sheet (Cancel · Save) but nothing removes a range. The old page had Remove.
-- **Options:** A) a ghost "Remove these dates" under the calendar when editing (built now); B) Remove as the sheet's secondary button when editing (Cancel moves to ✕); C) swipe the row.
-- **Recommendation:** B: one row of actions, matches Delete message (A5 · 29).
-- **Blocks:** the remove control's place and words.
-- **Raised:** 2026-12-08 by Claude (A6 · 3)
+### Q-033 · Profile: when does "This season" start?
+- **Context:** A6 · 4 shows THIS MONTH and THIS SEASON practice counts. Nothing defines a season.
+- **Options:** A) Sep 1; B) Jan 1; C) a season start each club (or sport) sets in Manage.
+- **Recommendation:** C, defaulting to Sep 1 until a club sets it.
+- **Blocks:** the second metric's number.
+- **Raised:** 2026-12-08 by Claude (A6 · 4)
 
 ### Q-001 · Short question
 - **Context:** feature / screen, and what's unclear
@@ -233,6 +233,23 @@ Eli said yes to Q-023's stand-ins: the overview + opens Fit the schedule, a team
 - **Decision:** A channel row's second line is the chat itself, like every Chat row: the last message or poll, or "You're a member" before the first message. Who's in and its rules don't go there. Coaches and admins reach Channels from the chat ⋯ menu (Channels). Rows open the channel; admins edit from its ⋯.
 - **Later (not built):** following a channel. Some channels add people by rule (sport, role); admins can make a channel required (can't leave); a channel you follow gets notifications and pins to the top.
 - **Decided:** 2026-12-08 by Eli (was Q-030)
+
+### D-054 · Clearance is per sport, built from requirements each sport defines
+- **Decision:** Every sport has its own clearance fields and requirements. SafeSport and background screening are part of USA Water Polo's reporting requirements (they come with the USAWP record), not club-wide. Swimming, Open water and any other sport define their own. A requirement can be a choice from a list, a short answer, a membership number, or a date (with or without an expiry).
+- **Build:** additive fields on requirements (type, options) and member answers; the builder lives in Manage › Sports (A9) and needs a Figma design first. Profile shows each sport's status from these.
+- **Decided:** 2026-12-08 by Eli
+
+### D-055 · The Membership badge on Profile is the club membership
+- **Decision:** The Member badge on the Profile credential is the club's membership and fees (an active club membership plan). A separate Regulars membership with perks comes later.
+- **Decided:** 2026-12-08 by Eli
+
+### D-056 · Away dates: Remove is the secondary button when editing
+- **Decision:** Editing an away range, the sheet's secondary button is Remove and Cancel moves to ✕ (like Delete message). Adding shows Cancel · Save. (Was Q-032.)
+- **Decided:** 2026-12-08 by Eli
+
+### D-057 · Profile rows open where the fix is
+- **Decision:** A Cleared sports row opens that sport's requirements; the governing-body row (e.g. USA Water Polo) opens a sheet to enter or renew the number; a missing item (e.g. SafeSport) opens the way to add it.
+- **Decided:** 2026-12-08 by Eli
 
 ### D-047 · Chat composer: two states and dictation (Dec 7, 2026)
 Eli, from ChatGPT screenshots: the placeholder ("Message the team") sits left by the +, and "I do want to support voice if possible". He picked Dictation and the screenshot layout. Empty: + · placeholder · mic in one row. With something to send: the text runs full width on top; below it + on the left, mic and lime Send on the right. Radius stays 24 (D-046). The mic (library Icon/Mic 375:2) shows only where the browser offers speech recognition; tapping it fills the field with what you say and tapping again stops. While listening it takes a lime ring (the closest selected pattern; confirm in Figma). No voice messages and no AI. The library Chat composer (256:1465) has Empty, Typing and Listening, and the Reply, Edit and Poll attached states use the same field (Dec 7). Typing is 91 tall in Figma and 92 in code (1px of row gap rounding).

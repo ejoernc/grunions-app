@@ -525,7 +525,7 @@ def sheet_view(view_id, title, body, footer="", back_id="", form_action="", hidd
     return Markup('<div id=%s class=rg-view hidden>%s</div>' % (_e(view_id), inner))
 
 
-def sheet_footer(primary, value="", name="action", cancel="Cancel", tone="primary", pushed=False):
+def sheet_footer(primary, value="", name="action", cancel="Cancel", tone="primary", pushed=False, swap=""):
     """_Footer (library 13:651): Secondary (Cancel on the first view, Back on a pushed one) hugs its label;
     Primary fills the rest and carries the result. tone=danger for Delete/Remove.
     pushed=True: a view pushed inside a form sheet — Back (data-view-back) returns, Primary (data-view-done) keeps the pick."""
@@ -533,6 +533,7 @@ def sheet_footer(primary, value="", name="action", cancel="Cancel", tone="primar
         return Markup('<div class=rg-shacts><button type=button class="rg-btn secondary" data-view-back>Back</button>'
                       '<button type=button class="rg-btn primary" data-view-done>%s</button></div>' % _e(primary))
     sec = ('<button type=button class="rg-btn secondary" onclick="%s">%s</button>' % (_CLOSE_SHEET, _e(cancel))) if cancel else ""
+    sec = str(swap) + sec  # swap: a hidden secondary (e.g. Remove when editing) the page shows in Cancel's place
     return Markup('<div class=rg-shacts>%s<button class="rg-btn %s" name="%s" value="%s">%s</button></div>' % (
         sec, "danger" if tone == "danger" else "primary", _e(name), _e(value), _e(primary)))
 

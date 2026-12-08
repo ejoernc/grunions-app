@@ -1585,10 +1585,12 @@ def me_week_html(d, m, open_away=False):
         note = (a["note"] or "").strip()
         rows += str(components.row(_range_text(a["start_date"], a["end_date"]), (note + " · no reminders") if note else "No reminders", "#",
                                    chevron="always", extra='data-away="%d" data-start="%s" data-end="%s"' % (a["id"], a["start_date"], a["end_date"])))
-    body = ('<div class=mwsheet>%s<p class=mwnote id=awayNote>Tap the first day, then the last.</p>'
-            '<button class="rg-btn ghost" name=action value=delete formnovalidate data-away-remove hidden>Remove these dates</button></div>' %
-            components.calendar_range("start_date", "end_date", "", "", today_pt().isoformat(), "awayNote"))  # Remove: Q-032
-    sheet = str(components.sheet("awaySheet", "Away dates", Markup(body), components.sheet_footer("Save", value="save"),
+    body = ('<div class=mwsheet>%s<p class=mwnote id=awayNote>Tap the first day, then the last.</p></div>' %
+            components.calendar_range("start_date", "end_date", "", "", today_pt().isoformat(), "awayNote"))
+    # Editing a range, Remove takes the secondary place and Cancel moves to ✕ (D-056, was Q-032).
+    foot = components.sheet_footer("Save", value="save", swap=components.button(
+        "Remove", "secondary", attrs="name=action value=delete formnovalidate data-away-remove hidden"))
+    sheet = str(components.sheet("awaySheet", "Away dates", Markup(body), Markup(foot),
                                  eyebrow="Away dates", form_action="/availability/away",
                                  hidden=Markup(tok + "<input type=hidden name=id value=''>"), form_id="awayForm"))
     script = ("""<script>(function(){var dlg=document.getElementById("awaySheet");if(!dlg)return;var f=dlg.querySelector("form"),
@@ -1599,7 +1601,8 @@ function txt(a,b){var x=a.split("-"),y=b.split("-");if(a===b)return M[+x[1]-1]+"
 function title(){var ins=box.querySelectorAll("input[type=hidden]"),a=ins[0].value,b=ins[1].value;
  h.textContent=a?txt(a,b||a):"Away dates";if(eye)eye.hidden=!a;f.querySelector(".rg-shacts .primary").disabled=!a;}
 box.addEventListener("calchange",title);
-function open(id,a,b){f.elements.id.value=id||"";f.querySelector("[data-away-remove]").hidden=!id;var ins=box.querySelectorAll("input[type=hidden]");ins[0].value=a||"";ins[1].value=b||"";
+function open(id,a,b){f.elements.id.value=id||"";f.querySelector("[data-away-remove]").hidden=!id;
+ f.querySelector(".rg-shacts .secondary:not([data-away-remove])").hidden=!!id;var ins=box.querySelectorAll("input[type=hidden]");ins[0].value=a||"";ins[1].value=b||"";
  box.dataset.start=a||"";box.removeAttribute("data-ready");var g=box.cloneNode(true);box.replaceWith(g);box=g;box.addEventListener("calchange",title);
  if(window.grunionsCal)grunionsCal();title();if(window.grunionsOpenSheet)grunionsOpenSheet(dlg);else dlg.showModal();}
 document.addEventListener("click",function(e){var r=e.target.closest("[data-away]");if(r){e.preventDefault();open(r.dataset.away,r.dataset.start,r.dataset.end);return}
