@@ -2256,7 +2256,7 @@ dialog.rg-shell .rg-shacts .rg-btn{width:auto;min-width:88px;max-width:360px;mar
 
 .lnlist{display:flex;flex-direction:column;gap:8px}.lnlist>*{margin:0}
 /* Lineup page: Top bar Large (Figma A4 50:3): padding 12/16/8, no full stop; content inset 16 */
-body.lineuppage main,body:has(.rg-mecal) main{padding-left:16px;padding-right:16px;padding-top:0}
+body.lineuppage main,body:has(.rg-mecal) main,body:has(.rg-mweek) main{padding-left:16px;padding-right:16px;padding-top:0}
 body.lineuppage header.homehead:has(.displayhead),body:has(.rg-mecal) header.homehead:has(.displayhead){height:auto;min-height:0;padding:calc(12px + env(safe-area-inset-top)) 16px 8px}
 body.lineuppage header.homehead .displayhead h1::after,body:has(.rg-mecal) header.homehead .displayhead h1::after{content:none}
 .rg-metric.tone-surface b{color:var(--text-primary)}
@@ -2788,3 +2788,36 @@ html body .rg-mecal>*{margin:0}
 html body .rg-calday{display:flex;flex-direction:column;gap:24px;scroll-margin-top:16px}
 html body .rg-calday>*{margin:0}
 html body .rg-calrows{display:flex;flex-direction:column;gap:8px}
+/* Body / Calendar · Range: Month ▾ / Year ▾ pills and ‹ ›, then a 7-column grid of 40 days in 44 cells */
+.rg-calpick{display:flex;flex-direction:column;gap:12px}
+.rg-calnav{display:flex;align-items:center;gap:8px}
+.rg-calspace{flex:1}
+.rg-calpill{display:inline-flex;align-items:center;gap:4px;height:36px;padding:6px 8px 6px 12px;border:0;border-radius:var(--radius-full);background:var(--surface-raised);color:var(--text-primary);font:var(--style-body-strong);box-sizing:border-box}
+.rg-calpill .rg-ic{width:16px;height:16px}
+.rg-calstep{display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:var(--radius-full);background:var(--surface-raised);color:var(--icon-primary)}
+.rg-calgrid{display:grid;grid-template-columns:repeat(7,40px);justify-content:space-between;row-gap:4px}
+.rg-calgrid .rg-cday,.rg-calgrid .rg-calempty{position:relative;width:40px;height:40px;padding:0;border:0;background:none;color:var(--text-primary);font:var(--style-small-strong);isolation:isolate}
+.rg-calgrid .rg-cday::before{content:"";position:absolute;inset:0;border-radius:var(--radius-full);z-index:-1}
+.rg-calgrid .rg-cday::after{content:none;position:absolute;top:0;bottom:0;background:var(--surface-raised);z-index:-2}
+.rg-calgrid .rg-cday.inrange::after{content:"";left:-8px;right:-8px}
+.rg-calgrid .rg-cday.from::after{content:"";left:50%;right:-8px;border-radius:0}
+.rg-calgrid .rg-cday.to::after{content:"";left:-8px;right:50%}
+.rg-calgrid .rg-cday.today::before{box-shadow:inset 0 0 0 1.5px var(--border-control)}
+.rg-calgrid .rg-cday.selected::before{background:var(--action-primary)}
+.rg-calgrid .rg-cday.selected{color:var(--text-on-color)}
+.rg-calgrid .rg-cday.inrange:nth-child(7n+1)::after,.rg-calgrid .rg-cday.to:nth-child(7n+1)::after{left:0;border-radius:20px 0 0 20px}
+.rg-calgrid .rg-cday.inrange:nth-child(7n)::after,.rg-calgrid .rg-cday.from:nth-child(7n)::after{right:0;border-radius:0 20px 20px 0}
+.rg-calgrid.month,.rg-calgrid.year{grid-template-columns:repeat(3,1fr);gap:8px}
+.rg-calgrid.month button,.rg-calgrid.year button{height:44px;border:0;border-radius:var(--radius-full);background:var(--surface-raised);color:var(--text-primary);font:var(--style-body-strong)}
+.rg-calgrid.month button.on,.rg-calgrid.year button.on{background:var(--action-primary);color:var(--text-on-color)}
+/* A6 · 2 week page: sections 24 apart, a header then its content 12 apart; A6 · 3 sheet note */
+html body .rg-mweek{display:flex;flex-direction:column;gap:24px;padding-top:4px}
+html body .rg-mweek>*,html body .rg-mweek form{margin:0}
+html body .rg-mweek>.rg-sec+.mwdays{margin-top:-12px}
+html body .rg-mweek .rg-sec:has(.rg-secact){height:24px;align-items:center}
+html body .rg-mweek .mwaway{display:flex;flex-direction:column;gap:8px}
+html body .rg-mweek form>*{margin:0}
+html body .rg-mweek .mwaway:empty{display:none}
+html body .mwsheet{display:flex;flex-direction:column;gap:12px}
+html body .mwsheet .mwnote{margin:0;color:var(--text-secondary);font:var(--style-small)}
+html body main:has(.rg-mweek)>.rg-topbar.compact{margin:0 -16px}

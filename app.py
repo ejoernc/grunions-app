@@ -1484,10 +1484,6 @@ def discover():
 def inbox():
     """Personal chat: your teams, then direct messages. Me and Everything share this list."""
     return page(personal_chat_html(db(), me()), tab="chat")
-def calendar_when_items(kind="all"):
-    """Calendar segmented control. Availability is its own page (09.06) but keeps the same control."""
-    return [("upcoming", "Upcoming", "/calendar?when=upcoming&kind=%s" % kind), ("past", "Past", "/calendar?when=past&kind=%s" % kind),
-            ("availability", "Availability", "/calendar?when=availability&kind=%s" % kind)]
 @app.route("/calendar")
 @login_required
 def calendar():
@@ -1497,10 +1493,7 @@ def calendar():
     m = me()
     today = today_pt().isoformat()
     if (request.args.get("when") or "") == "availability":
-        wins = flows2.windows(d, m["id"])
-        aways = flows2.away(d, m["id"], today_pt().isoformat())
-        return page(flows2.AVAIL_WEEK, tab="calendar", seg=components.seg(calendar_when_items("all"), "availability"), wins=wins,
-                    blocks=_avail_blocks(wins), DAYS=flows2.DAYS, clock_range=flows2.clock_range, away_n=len(aways), aways=aways)
+        return page(me_week_html(d, m, request.args.get("sheet") == "away"), tab="me_screen")
     return page(me_calendar_html(d, m, request.args.get("week") or "", request.args.get("day") or ""), tab="calendar")
 def _me_week_items(d, m, first, last):
     """What you're in this week (A6 · 1): practices you're Going to or coaching, Lineup events you're Going to or
@@ -1568,6 +1561,55 @@ def your_week_line(d, m):
         s0, e0 = dt.date.fromisoformat(aways[0]["start_date"]), dt.date.fromisoformat(aways[0]["end_date"])
         away = "Away " + (s0.strftime("%b %-d") if s0 == e0 else "%s – %s" % (s0.strftime("%b %-d"), e0.strftime("%b %-d") if e0.month != s0.month else e0.strftime("%-d")))
     return title, away
+def _range_text(a, b):
+    """Dec 18 – 23 · Dec 20 – Jan 2 · Dec 18 (one day)."""
+    s0, e0 = dt.date.fromisoformat(a), dt.date.fromisoformat(b)
+    if s0 == e0:
+        return s0.strftime("%b %-d")
+    return "%s – %s" % (s0.strftime("%b %-d"), e0.strftime("%-d") if (e0.month, e0.year) == (s0.month, s0.year) else e0.strftime("%b %-d"))
+def me_week_html(d, m, open_away=False):
+    """Me › Your week (A6 · 2, Figma 81:9618): ‹ Calendar; Days you usually come (Chips, save as you tap); Mark me
+    Going on my days (Option row · Checkbox, auto_rsvp); Away (Section header + Add) with a List row per away
+    range. Add or a row opens Away dates (A6 · 3, 81:9619): a Sheet with the range calendar, Cancel · Save."""
+    picked = [x for x in (m["avail_days"] or "").split(",") if x]
+    keys = m.keys() if hasattr(m, "keys") else []
+    auto = bool(m["auto_rsvp"]) if "auto_rsvp" in keys else False
+    tok = str(csrf_field())
+    days = ('<form method=post action=/availability/days class=mwdays>%s%s</form>' % (
+        tok, components.chip_picks("day", [(x, x) for x in flows2.DAYS], picked, attrs='onchange="this.form.requestSubmit()"')))
+    going = ('<form method=post action=/availability/auto class=mwauto>%s<input type=hidden name=back value="/calendar?when=availability">%s</form>' % (
+        tok, components.choice("auto_rsvp", "1", "Mark me Going on my days", "You can still Pass on any practice", checked=auto,
+                               type="checkbox", attrs='onchange="this.form.requestSubmit()"')))
+    rows = ""
+    for a in flows2.away(d, m["id"], today_pt().isoformat()):
+        note = (a["note"] or "").strip()
+        rows += str(components.row(_range_text(a["start_date"], a["end_date"]), (note + " · no reminders") if note else "No reminders", "#",
+                                   chevron="always", extra='data-away="%d" data-start="%s" data-end="%s"' % (a["id"], a["start_date"], a["end_date"])))
+    body = ('<div class=mwsheet>%s<p class=mwnote id=awayNote>Tap the first day, then the last.</p>'
+            '<button class="rg-btn ghost" name=action value=delete formnovalidate data-away-remove hidden>Remove these dates</button></div>' %
+            components.calendar_range("start_date", "end_date", "", "", today_pt().isoformat(), "awayNote"))  # Remove: Q-032
+    sheet = str(components.sheet("awaySheet", "Away dates", Markup(body), components.sheet_footer("Save", value="save"),
+                                 eyebrow="Away dates", form_action="/availability/away",
+                                 hidden=Markup(tok + "<input type=hidden name=id value=''>"), form_id="awayForm"))
+    script = ("""<script>(function(){var dlg=document.getElementById("awaySheet");if(!dlg)return;var f=dlg.querySelector("form"),
+ box=f.querySelector(".rg-calpick"),h=f.querySelector(".rg-shtitles h2"),eye=f.querySelector(".rg-shtitles p"),
+ M=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function txt(a,b){var x=a.split("-"),y=b.split("-");if(a===b)return M[+x[1]-1]+" "+(+x[2]);
+ return M[+x[1]-1]+" "+(+x[2])+" – "+(x[1]===y[1]&&x[0]===y[0]?(+y[2]):M[+y[1]-1]+" "+(+y[2]));}
+function title(){var ins=box.querySelectorAll("input[type=hidden]"),a=ins[0].value,b=ins[1].value;
+ h.textContent=a?txt(a,b||a):"Away dates";if(eye)eye.hidden=!a;f.querySelector(".rg-shacts .primary").disabled=!a;}
+box.addEventListener("calchange",title);
+function open(id,a,b){f.elements.id.value=id||"";f.querySelector("[data-away-remove]").hidden=!id;var ins=box.querySelectorAll("input[type=hidden]");ins[0].value=a||"";ins[1].value=b||"";
+ box.dataset.start=a||"";box.removeAttribute("data-ready");var g=box.cloneNode(true);box.replaceWith(g);box=g;box.addEventListener("calchange",title);
+ if(window.grunionsCal)grunionsCal();title();if(window.grunionsOpenSheet)grunionsOpenSheet(dlg);else dlg.showModal();}
+document.addEventListener("click",function(e){var r=e.target.closest("[data-away]");if(r){e.preventDefault();open(r.dataset.away,r.dataset.start,r.dataset.end);return}
+ if(e.target.closest("[data-away-add]")){e.preventDefault();open("","","")}});
+if(%s)open("","","");})();</script>""" % ("true" if open_away else "false"))
+    return ('%s<div class="rg-screen rg-mweek">%s%s%s%s<div class=mwaway>%s</div></div>%s%s%s' % (
+        components.top_bar("compact", "Calendar", back_href="/calendar", back_label="Calendar"),
+        components.section("Days you usually come"), days, going,
+        components.section_count("Away", action_label="Add", action_attrs="data-away-add"), rows,
+        sheet, components.CALENDAR_JS, script))
 def me_calendar_html(d, m, week="", day=""):
     """Me › Calendar (A6 · 1, Figma 81:9617)."""
     today = today_pt()
@@ -15716,6 +15758,18 @@ def availability_travel():
     d = db(); d.execute("UPDATE members SET max_travel=? WHERE id=?", (n if n in flows2.TRAVEL_CHOICES else 0, me()["id"])); d.commit()
     return redirect("/availability/fit")
 
+@app.route("/availability/days", methods=["POST"])
+@login_required
+def availability_days():
+    """Your week (A6 · 2): the days you usually come. Windows on days you unpick go too, so Your week stays one truth."""
+    d = db(); m = me()
+    picked = [x for x in flows2.DAYS if x in request.form.getlist("day")]
+    for w in flows2.windows(d, m["id"]):
+        if flows2.DAYS[w["weekday"]] not in picked:
+            d.execute("DELETE FROM avail_windows WHERE id=? AND member_id=?", (w["id"], m["id"]))
+    d.execute("UPDATE members SET avail_days=? WHERE id=?", (",".join(picked), m["id"]))
+    d.commit(); flash("Saved", "toast")
+    return redirect("/calendar?when=availability")
 @app.route("/availability/away", methods=["GET", "POST"])
 @login_required
 def availability_away():
@@ -15730,15 +15784,20 @@ def availability_away():
             s0, e0 = parse_date(request.form.get("start_date")), parse_date(request.form.get("end_date")) or parse_date(request.form.get("start_date"))
             if not s0 or not e0 or e0 < s0:
                 flash("Pick a start date, and an end on or after it."); return redirect("/calendar?when=availability&sheet=away")
-            d.execute("INSERT INTO away_dates(member_id, start_date, end_date, note) VALUES(?,?,?,?)",
-                      (m["id"], s0.isoformat(), e0.isoformat(), " ".join((request.form.get("note") or "").split())[:60]))
+            eid = request.form.get("id", type=int)
+            if eid:  # Away dates (A6 · 3) edits a range in place and keeps its note
+                d.execute("UPDATE away_dates SET start_date=?, end_date=? WHERE id=? AND member_id=?", (s0.isoformat(), e0.isoformat(), eid, m["id"]))
+            else:
+                d.execute("INSERT INTO away_dates(member_id, start_date, end_date, note) VALUES(?,?,?,?)",
+                          (m["id"], s0.isoformat(), e0.isoformat(), " ".join((request.form.get("note") or "").split())[:60]))
         d.commit(); flash("Saved", "toast"); return redirect("/calendar?when=availability")
 
 @app.route("/availability/auto", methods=["POST"])
 @login_required
 def availability_auto():
     d = db(); d.execute("UPDATE members SET auto_rsvp=? WHERE id=?", (1 if request.form.get("auto_rsvp") else 0, me()["id"])); d.commit()
-    return redirect("/availability/fit")
+    back = request.form.get("back") or ""
+    return redirect(back if back.startswith("/calendar") and safe_return_path(urllib.parse.urlparse(back).path) else "/availability/fit")
 
 def run_leave_alerts(d, now=None, recheck_min=14, nudge_min=5):
     """04.09 + 04.10 nudge. For going members with a recent saved location: when a practice enters its last 3 hours,

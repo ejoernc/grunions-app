@@ -189,6 +189,53 @@ def week_strip(days, prev_href="", next_href="", label="Week"):
         _e(label), _e(prev_href), _e(next_href), cells))
 
 
+def calendar_range(start_name, end_name, start="", end="", today="", note_id=""):
+    """Body / Calendar · View=Range (library): Month ▾ and Year ▾ pills (open the month and year views) with ‹ ›,
+    then a month grid of Calendar day (40 in a 44 hit area; today = outline, the picked ends = lime, the days
+    between on a surface/raised band). Tap the first day, then the last. Two hidden inputs carry the dates; the
+    script fills the grid and, with note_id, writes "N days away." into that element."""
+    return Markup('<div class=rg-calpick data-start="%s" data-end="%s" data-today="%s" data-note="%s">'
+                  '<input type=hidden name="%s" value="%s"><input type=hidden name="%s" value="%s">'
+                  '<div class=rg-calnav><button type=button class=rg-calpill data-cal-view=month><b></b>%s</button>'
+                  '<button type=button class=rg-calpill data-cal-view=year><b></b>%s</button><span class=rg-calspace></span>'
+                  '<button type=button class=rg-calstep data-cal-step=-1 aria-label="Previous month">%s</button>'
+                  '<button type=button class=rg-calstep data-cal-step=1 aria-label="Next month">%s</button></div>'
+                  '<div class=rg-calgrid role=grid></div></div>' % (
+                      _e(start), _e(end), _e(today), _e(note_id), _e(start_name), _e(start), _e(end_name), _e(end),
+                      icon("chevron_down", "sm"), icon("chevron_down", "sm"), icon("chevron_left"), icon("chevron_right")))
+
+
+CALENDAR_JS = """<script>(function(){if(window.grunionsCal){window.grunionsCal();return}
+var MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
+function iso(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function parse(s){if(!s)return null;var p=s.split("-");return new Date(+p[0],+p[1]-1,+p[2])}
+function init(box){var ins=box.querySelectorAll("input[type=hidden]"),a=ins[0],b=ins[1],today=box.dataset.today||iso(new Date()),
+ view="days",shown=parse(a.value)||parse(today);shown=new Date(shown.getFullYear(),shown.getMonth(),1);var page0=Math.floor(shown.getFullYear()/12)*12;
+ var grid=box.querySelector(".rg-calgrid"),pills=box.querySelectorAll(".rg-calpill b");
+ function note(){var n=box.dataset.note&&document.getElementById(box.dataset.note);if(!n)return;
+  if(a.value&&b.value){var k=Math.round((parse(b.value)-parse(a.value))/864e5)+1;n.textContent="Tap the first day, then the last. "+k+(k===1?" day":" days")+" away.";}
+  else n.textContent="Tap the first day, then the last.";box.dispatchEvent(new CustomEvent("calchange",{bubbles:true}));}
+ function draw(){pills[0].textContent=MONTHS[shown.getMonth()];pills[1].textContent=shown.getFullYear();grid.innerHTML="";grid.className="rg-calgrid "+view;
+  if(view==="month"){MONTHS.forEach(function(m,i){var t=document.createElement("button");t.type="button";t.textContent=m.slice(0,3);
+    if(i===shown.getMonth())t.className="on";t.onclick=function(){shown=new Date(shown.getFullYear(),i,1);view="days";draw()};grid.appendChild(t)});return}
+  if(view==="year"){for(var y=page0;y<page0+12;y++){(function(y){var t=document.createElement("button");t.type="button";t.textContent=y;
+    if(y===shown.getFullYear())t.className="on";t.onclick=function(){shown=new Date(y,shown.getMonth(),1);view="days";draw()};grid.appendChild(t)})(y)}return}
+  var lead=(shown.getDay()+6)%7,n=new Date(shown.getFullYear(),shown.getMonth()+1,0).getDate(),s=a.value,e=b.value;
+  for(var i=0;i<lead;i++){var x=document.createElement("span");x.className="rg-calempty";grid.appendChild(x)}
+  for(var dnum=1;dnum<=n;dnum++){var d=iso(new Date(shown.getFullYear(),shown.getMonth(),dnum)),c=document.createElement("button");c.type="button";c.textContent=dnum;c.dataset.day=d;
+   var cls=["rg-cday"];if(d===today)cls.push("today");if(d===s||d===e)cls.push("selected");if(s&&e&&d>s&&d<e)cls.push("inrange");
+   if(s&&e&&s!==e&&d===s)cls.push("from");if(s&&e&&s!==e&&d===e)cls.push("to");c.className=cls.join(" ");
+   if(d===s||d===e)c.setAttribute("aria-pressed","true");grid.appendChild(c)}}
+ grid.addEventListener("click",function(ev){var c=ev.target.closest(".rg-cday");if(!c)return;var d=c.dataset.day;
+  if(!a.value||b.value){a.value=d;b.value=""}else if(d<a.value){b.value=a.value;a.value=d}else b.value=d;draw();note()});
+ box.addEventListener("click",function(ev){var st=ev.target.closest("[data-cal-step]"),vw=ev.target.closest("[data-cal-view]");
+  if(st){var k=+st.dataset.calStep;if(view==="year")page0+=12*k;else if(view==="month")shown=new Date(shown.getFullYear()+k,shown.getMonth(),1);else shown=new Date(shown.getFullYear(),shown.getMonth()+k,1);draw()}
+  if(vw){view=view===vw.dataset.calView?"days":vw.dataset.calView;page0=Math.floor(shown.getFullYear()/12)*12;draw()}});
+ draw();note()}
+function all(){document.querySelectorAll(".rg-calpick:not([data-ready])").forEach(function(b){b.dataset.ready=1;init(b)})}
+window.grunionsCal=all;if(document.readyState!=="loading")all();else document.addEventListener("DOMContentLoaded",all);})();</script>"""
+
+
 def group(label, inner, list_class="chatlist"):
     """A labelled group (Figma A5 Chat list): caps label (text/secondary) then its rows, gap 8. inner is safe HTML."""
     body = ('<div class=%s>%s</div>' % (list_class, inner)) if list_class else str(inner)
@@ -1126,7 +1173,7 @@ def drive_card(minutes, note="", leave="", kicker="ESTIMATED DRIVE TO PRACTICE",
 def jinja_globals():
     return dict(rg_icon=icon, rg_chip=chip, rg_head=head, rg_section=section, rg_seg=seg, rg_seg_choice=seg_choice, rg_map_unavailable=map_unavailable, rg_month=month_divider, rg_callout_card=callout_card, rg_usawp_card=usawp_card, rg_ride_row=ride_row, rg_ride_pick=ride_pick, rg_week_grid=week_grid, rg_filters=filters, rg_filter_chip=filter_chip, rg_day=day, rg_label=label,
                 rg_event=event_line, rg_event_line=event_line, rg_event_row=event_row, rg_date_tile=date_tile, rg_event_tile=event_tile, rg_attendance=attendance, rg_sport_dot=sport_dot, rg_announcement=announcement, rg_sheet=sheet, rg_sheet_footer=sheet_footer, rg_menu=menu, rg_sheet_view=sheet_view, rg_menu_item=menu_item, rg_person_sheet=person_sheet, rg_text_field=text_field, rg_confirm=confirm, rg_text_area=text_area, rg_avatar=avatar, rg_rsvp_bar=rsvp_bar, rg_rsvp_bar_lineup=rsvp_bar_lineup, rg_event_card=event_card, rg_row=row, rg_callout=callout, rg_metric=metric, rg_metric_row=metric_row,
-                rg_info=info, rg_empty=empty, rg_manage_tile=manage_tile, rg_social_card=social_card, rg_practice_actions=practice_actions, rg_search=search_field, rg_stat=stat_card, rg_chart_switch=chart_switch, rg_top_bar=top_bar, rg_chip_picks=chip_picks, rg_select_field=select_field, rg_qr_card=qr_card, rg_sheet_head=sheet_head, rg_page_title=page_title, rg_button=button, rg_settings_row=settings_row, rg_hub=hub_tile, rg_stack_tile=stack_tile, rg_counts=count_chips, rg_checklist=checklist, rg_checkin_hero=checkin_hero, rg_checkin_row=checkin_row, rg_plus=plus_button, rg_event_hero=event_hero, rg_back=back_button, rg_toggle=toggle, rg_choice=choice, rg_section_count=section_count, rg_status_toggle=status_toggle, rg_choice_chips=choice_chips, rg_code=code_block, rg_steps=steps, rg_block_row=block_row, rg_auth_head=auth_head, rg_crest=crest, rg_brand=brand_mark, rg_notice=notice, rg_divider=divider, rg_dob=dob_field, rg_membership_sex=membership_sex, rg_info_block=info_block, rg_person=person_row, rg_group_card=group_card, rg_detail_group=detail_group, rg_doc_card=doc_card, rg_notif=notif_preview, rg_person_status=person_status, rg_status_list=status_list, rg_pass=pass_card, rg_kv=kv_rows, rg_progress=progress_card, rg_drive=drive_card, rg_color_dots=color_dots, rg_poll=poll_card, rg_poll_kicker=poll_kicker, rg_poll_bar=poll_bar, rg_week_strip=week_strip, event_tone=event_tone, row_color=row_color, EVENT_COLORS=EVENT_COLORS)
+                rg_info=info, rg_empty=empty, rg_manage_tile=manage_tile, rg_social_card=social_card, rg_practice_actions=practice_actions, rg_search=search_field, rg_stat=stat_card, rg_chart_switch=chart_switch, rg_top_bar=top_bar, rg_chip_picks=chip_picks, rg_select_field=select_field, rg_qr_card=qr_card, rg_sheet_head=sheet_head, rg_page_title=page_title, rg_button=button, rg_settings_row=settings_row, rg_hub=hub_tile, rg_stack_tile=stack_tile, rg_counts=count_chips, rg_checklist=checklist, rg_checkin_hero=checkin_hero, rg_checkin_row=checkin_row, rg_plus=plus_button, rg_event_hero=event_hero, rg_back=back_button, rg_toggle=toggle, rg_choice=choice, rg_section_count=section_count, rg_status_toggle=status_toggle, rg_choice_chips=choice_chips, rg_code=code_block, rg_steps=steps, rg_block_row=block_row, rg_auth_head=auth_head, rg_crest=crest, rg_brand=brand_mark, rg_notice=notice, rg_divider=divider, rg_dob=dob_field, rg_membership_sex=membership_sex, rg_info_block=info_block, rg_person=person_row, rg_group_card=group_card, rg_detail_group=detail_group, rg_doc_card=doc_card, rg_notif=notif_preview, rg_person_status=person_status, rg_status_list=status_list, rg_pass=pass_card, rg_kv=kv_rows, rg_progress=progress_card, rg_drive=drive_card, rg_color_dots=color_dots, rg_poll=poll_card, rg_poll_kicker=poll_kicker, rg_poll_bar=poll_bar, rg_week_strip=week_strip, rg_calendar_range=calendar_range, CALENDAR_JS=CALENDAR_JS, event_tone=event_tone, row_color=row_color, EVENT_COLORS=EVENT_COLORS)
 
 
 def poll_kicker(s):

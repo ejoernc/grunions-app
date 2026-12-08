@@ -95,6 +95,15 @@ def render(paths, admin=False, going=False, as_email="", guest=False, poll=False
                         ("womens-open", '{"audience": "role", "role": "athlete", "can_leave": true}'),
                         ("carpool-fv", '{"audience": "people", "can_leave": true, "who_posts": "staff"}')]:
         con.execute("INSERT OR IGNORE INTO chat_channels(slug,title,kind,rules) VALUES(?,?,'official',?)", (slug, slug, rules))
+    # Your week (A6 · 2): Ana comes Tue and Thu evenings and is away over the holidays.
+    ana_ = con.execute("SELECT id FROM members WHERE first='Ana' AND last='Kim'").fetchone()
+    if ana_:
+        con.execute("UPDATE members SET avail_days='Tue,Thu' WHERE id=?", (ana_[0],))
+        for wd_ in (1, 3):
+            con.execute("INSERT INTO avail_windows(member_id, weekday, start, end) VALUES(?,?,?,?)", (ana_[0], wd_, "18:00", "21:00"))
+        y_ = dt.date.today().year
+        con.execute("INSERT INTO away_dates(member_id, start_date, end_date, note) VALUES(?,?,?,?)",
+                    (ana_[0], "%d-12-20" % y_, "%d-01-02" % (y_ + 1), "Holidays"))
     if admin:  # --admin: Cleo is a club admin (coach and admin tools)
         con.execute("UPDATE members SET is_admin=1 WHERE id=?", (cleo,))
     if going:  # --going: Cleo said Going to the first practice

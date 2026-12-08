@@ -361,9 +361,8 @@ def test_manage_chart_card_two_views_real_data():
 def test_availability_lives_on_calendar_with_day_and_away_sheets():
     assert member.get("/availability").headers["Location"].endswith("/calendar?when=availability")
     assert member.get("/availability/away").headers["Location"].endswith("/calendar?when=availability&sheet=away")
-    page = member.get("/calendar?when=availability").get_data(as_text=True)
-    assert "Upcoming" in page and "Past" in page and "When can you play?" in page
-    assert 'data-sheet-name=day' in page and 'data-sheet-name=away' in page and "data-day-sheet" in page
+    page = member.get("/calendar?when=availability").get_data(as_text=True)  # Your week (A6 · 2) with the Away dates sheet
+    assert "Days you usually come" in page and 'id="awaySheet"' in page and 'href="/calendar"' in page
 
 
 def test_members_get_chat_plus_with_ask_coaches_and_board_and_export_has_legal_gender():
@@ -991,3 +990,28 @@ def test_me_calendar_is_a_week_strip_with_day_groups_and_your_week():
     assert 'class="rg-wday selected"' in picked and "aria-current=date" in picked
     far = (A.today_pt() + dt.timedelta(days=700)).isoformat()
     assert "Nothing scheduled this week" in member.get("/calendar?week=%s" % far).get_data(as_text=True)
+
+
+def test_your_week_days_going_and_away_dates():
+    """A6 · 2 / 3: Days you usually come (chips save as you tap), Mark me Going on my days, Away rows that open the
+    Away dates sheet (range calendar); editing keeps the note."""
+    yw = join("Yuki", "Week", "yuki@example.com")
+    uid = sql("SELECT id FROM members WHERE email='yuki@example.com'")[0][0]
+    page = yw.get("/calendar?when=availability").get_data(as_text=True)
+    assert "Days you usually come" in page and "Mark me Going on my days" in page and "You can still Pass on any practice" in page
+    assert 'id="awaySheet"' in page and "class=rg-calpick" in page and "Tap the first day, then the last." in page and "data-away-add" in page
+    t = csrf(yw, "/calendar?when=availability")
+    yw.post("/availability/days", data=dict(csrf=t, day=["Tue", "Thu", "Nope"]))
+    assert sql("SELECT avail_days FROM members WHERE id=?", (uid,))[0][0] == "Tue,Thu"
+    assert 'value="Tue" checked' in yw.get("/calendar?when=availability").get_data(as_text=True)
+    yw.post("/availability/auto", data=dict(csrf=t, auto_rsvp="1", back="/calendar?when=availability"))
+    assert sql("SELECT auto_rsvp FROM members WHERE id=?", (uid,))[0][0] == 1
+    a, b = (A.today_pt() + dt.timedelta(days=12)), (A.today_pt() + dt.timedelta(days=17))
+    sql("INSERT INTO away_dates(member_id, start_date, end_date, note) VALUES(?,?,?,?)", (uid, a.isoformat(), b.isoformat(), "Holidays"))
+    aid = sql("SELECT id FROM away_dates WHERE member_id=?", (uid,))[0][0]
+    page = yw.get("/calendar?when=availability").get_data(as_text=True)
+    assert "Holidays · no reminders" in page and ('data-away="%d"' % aid) in page
+    yw.post("/availability/away", data=dict(csrf=t, id=str(aid), start_date=a.isoformat(), end_date=(b + dt.timedelta(days=2)).isoformat()))
+    assert sql("SELECT end_date, note FROM away_dates WHERE id=?", (aid,)) == [((b + dt.timedelta(days=2)).isoformat(), "Holidays")]
+    yw.post("/availability/away", data=dict(csrf=t, id=str(aid), action="delete"))
+    assert not sql("SELECT 1 FROM away_dates WHERE id=?", (aid,))

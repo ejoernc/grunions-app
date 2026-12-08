@@ -65,6 +65,13 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 - **Recommendation:** (1) put the G back on the button (Figma + code); (2) keep the privacy wording and change the frame's copy; (3) confirm the card can go; (4) rebuild with A2.
 - **Raised:** 2026-12-07 by Claude (A10 build)
 
+### Q-032 · Away dates: how to remove a range
+- **Context:** A6 · 2/3 show Away rows and the Away dates sheet (Cancel · Save) but nothing removes a range. The old page had Remove.
+- **Options:** A) a ghost "Remove these dates" under the calendar when editing (built now); B) Remove as the sheet's secondary button when editing (Cancel moves to ✕); C) swipe the row.
+- **Recommendation:** B: one row of actions, matches Delete message (A5 · 29).
+- **Blocks:** the remove control's place and words.
+- **Raised:** 2026-12-08 by Claude (A6 · 3)
+
 ### Q-001 · Short question
 - **Context:** feature / screen, and what's unclear
 - **Options:** A) … B) … C) …
