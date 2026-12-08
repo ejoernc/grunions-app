@@ -3918,6 +3918,33 @@ window.grunionsCloseSheet=function(d){
  if(panel){panel.style.transition='transform .25s ease-out';panel.style.transform='translateY(110%)'}
  setTimeout(function(){d.classList.remove('closing');if(panel){panel.style.transition='';panel.style.transform=''}if(d.open)d.close()},250);
 };
+/* Push, don't stack (library Sheet 13:284): a link with data-push loads its ?sheet=1 view into the sheet it sits in.
+   The view underneath is only hidden (its listeners stay); the pushed header's Back removes the top view; closing
+   the sheet drops every pushed view. With no sheet around the link, the view opens in its own sheet. */
+if(!window.grunionsPush){window.grunionsPush=1;
+ function pushHost(){var d=document.getElementById('pushSheet');if(!d){d=document.createElement('dialog');d.id='pushSheet';d.className='botsheet modal rg-shell';d.innerHTML='<div class=sheet tabindex=-1></div>';document.body.appendChild(d);d.addEventListener('click',function(e){if(e.target===d)grunionsCloseSheet(d)})}return d}
+ function views(panel){return [].filter.call(panel.children,function(x){return x.classList.contains('rg-view')})}
+ document.addEventListener('click',async function(e){
+  var a=e.target.closest&&e.target.closest('a[data-push]');if(!a||e.metaKey||e.ctrlKey||e.shiftKey)return;
+  e.preventDefault();
+  var u=new URL(a.href,location.href);u.searchParams.set('sheet','1');
+  var r=await fetch(u.pathname+u.search,{credentials:'same-origin'});if(!r.ok){location.href=a.href;return}
+  var html=await r.text(),d=a.closest('dialog.rg-shell'),own=!d;if(own)d=pushHost();
+  var panel=d.querySelector('.sheet'),under=views(panel);
+  if(!under.length&&!own){var base=document.createElement('div');base.className='rg-view rg-viewbase';while(panel.firstChild)base.appendChild(panel.firstChild);panel.appendChild(base);under=[base]}
+  if(own)under.forEach(function(v){v.remove()}),under=[];
+  under.forEach(function(v){v.hidden=true});
+  var view=document.createElement('div');view.className='rg-view';view.innerHTML=html;panel.appendChild(view);panel.scrollTop=0;
+  var back=view.querySelector('[data-sheet-back]');if(back)back.hidden=!under.length;
+  if(!d._pushReset){d._pushReset=1;d.addEventListener('close',function(){var vs=views(panel);if(!vs.length)return;vs.slice(1).forEach(function(v){v.remove()});var b0=vs[0];if(b0.classList.contains('rg-viewbase')){b0.hidden=false;while(b0.firstChild)panel.insertBefore(b0.firstChild,b0);b0.remove()}})}
+  if(!d.open)grunionsOpenSheet(d);
+ },true);
+ document.addEventListener('click',function(e){
+  var b=e.target.closest&&e.target.closest('[data-sheet-back]');if(!b)return;
+  var view=b.closest('.rg-view'),panel=view&&view.parentNode;if(!view)return;
+  view.remove();var vs=views(panel);if(vs.length)vs[vs.length-1].hidden=false;
+ });
+}
 if(!window.grunionsSheetDrag){window.grunionsSheetDrag=1;
  document.addEventListener('pointerdown',function(e){
   var grab=e.target.closest&&e.target.closest('dialog.botsheet .grab'); if(!grab||e.button) return;
@@ -6917,7 +6944,7 @@ function paintSeen(list){
 }
 function seenRow(p){
  const av=p.photo?`<img src="${esc(p.photo)}" alt="" width="32" height="32">`:esc(p.initials||'');
- return `<a class="rg-row rg-settings" href="/chat/person/${+p.id}?back=${encodeURIComponent(location.pathname+location.search)}"><span class="rg-lead avatar">${av}</span><span class=rg-txt><b>${esc(p.name||'')}</b></span>${p.at?`<span class=rg-side><span class=rg-trail>${esc(t(p.at))}</span></span>`:''}<span class=rg-chev aria-hidden=true>${document.getElementById('seenChev').innerHTML}</span></a>`}
+ return `<a class="rg-row rg-settings" data-push href="/chat/person/${+p.id}?back=${encodeURIComponent(location.pathname+location.search)}"><span class="rg-lead avatar">${av}</span><span class=rg-txt><b>${esc(p.name||'')}</b></span>${p.at?`<span class=rg-side><span class=rg-trail>${esc(t(p.at))}</span></span>`:''}<span class=rg-chev aria-hidden=true>${document.getElementById('seenChev').innerHTML}</span></a>`}
 function openSeen(info){
  const d=document.getElementById('seenSheet');d.querySelector('.rg-shtitles h2').textContent=info.label||'Seen by';
  document.getElementById('seenPeople').innerHTML=(info.seen||[]).map(seenRow).join('')||'<p class="ty-muted ty-sm sm">No one has seen this yet.</p>';

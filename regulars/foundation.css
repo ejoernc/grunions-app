@@ -2508,3 +2508,29 @@ html body #seenSheet .seenlist .rg-txt{flex:1 1 0;min-width:0}
 html body #seenSheet .seenlist .rg-txt b{display:block;overflow:hidden;font:var(--style-body-strong);white-space:nowrap;text-overflow:ellipsis}
 html body #seenSheet .seenlist .rg-trail{color:var(--text-secondary);font:var(--style-small);white-space:nowrap}
 html body #seenSheet .seenlist .rg-chev{display:flex;flex:none;color:var(--icon-primary)}
+/* Pushed views inside one sheet (library Sheet: push, don't stack); _Header Back = ghost 44 */
+.rg-view{display:flex;flex-direction:column;min-height:0}
+.rg-view[hidden]{display:none}
+.rg-shback{display:grid;flex:none;place-items:center;width:44px;height:44px;min-height:0;padding:0;border:0;border-radius:var(--radius-full);background:transparent;color:var(--icon-primary);cursor:pointer}
+.rg-shback[hidden]{display:none}
+.rg-shback .rg-ic,.rg-shback svg{width:var(--size-icon-md);height:var(--size-icon-md)}
+/* Recipe / Person · Teammate (161:7468): body gap 24. Identity: Avatar 64 · gap 16 · Title name, Small secondary
+   lines (gap 4). Actions: 48 pills sharing the row, gap 8. Metrics hug, gap 8. Groups: caps label, raised _Rows
+   (min 56, 10/16, radius md, Body/Strong over Small secondary), gap 8 */
+html body .rg-person-sheet{gap:24px}
+html body .rg-pswho{display:flex;align-items:center;gap:16px}
+html body .rg-psav{display:grid;flex:none;place-items:center;width:64px;height:64px;overflow:hidden;border-radius:var(--radius-full);background:var(--surface-raised);color:var(--text-primary);font:var(--style-heading-s);letter-spacing:var(--style-heading-s-tracking)}
+html body .rg-psav img{width:100%;height:100%;object-fit:cover}
+html body .rg-pswho>div{display:flex;flex:1 1 0;flex-direction:column;gap:4px;min-width:0}
+html body .rg-pswho h3{margin:0;color:var(--text-primary);font:var(--style-title);letter-spacing:var(--style-title-tracking);overflow-wrap:anywhere}
+html body .rg-pswho p{margin:0;color:var(--text-secondary);font:var(--style-small)}
+html body .rg-psacts{display:flex;gap:8px}
+html body .rg-psacts>*{flex:1 1 0;min-width:0;max-width:360px}
+html body .rg-psmetrics{display:flex;flex-wrap:wrap;gap:8px}
+html body .rg-psmetrics .rg-metric{flex:0 0 auto;container-type:normal}
+html body .rg-person-sheet .rg-day{color:var(--text-secondary);font:var(--style-caps);letter-spacing:var(--style-caps-tracking);text-transform:var(--style-caps-case)}
+html body .rg-psgroup{display:flex;flex-direction:column;gap:8px;margin:0}
+html body .rg-psgroup .rg-day{margin:0}
+html body .rg-psrow{display:flex;flex-direction:column;justify-content:center;box-sizing:border-box;min-height:56px;padding:10px 16px;border-radius:var(--radius-md);background:var(--surface-raised)}
+html body .rg-psrow b{overflow:hidden;color:var(--text-primary);font:var(--style-body-strong);white-space:nowrap;text-overflow:ellipsis}
+html body .rg-psrow small{color:var(--text-secondary);font:var(--style-small)}

@@ -941,3 +941,13 @@ def test_seen_by_sits_under_my_last_message_even_after_others_reply():
     # Seen by (A5 · 5): the person who read it is listed with the time they first saw it.
     people = seen[-1]["seen"]["seen"]
     assert people and people[-1].get("at"), people
+
+
+def test_tapping_a_person_in_seen_by_pushes_their_profile_into_the_sheet():
+    # Recipe / Person · Teammate (A5 · 5b): the person route answers ?sheet=1 with the sheet view, not a page.
+    other = sql("SELECT id FROM members WHERE COALESCE(role,'')!='system' ORDER BY id DESC LIMIT 1")[0][0]
+    frag = member.get("/chat/person/%d?sheet=1" % other).get_data(as_text=True)
+    assert "<html" not in frag and "data-sheet-back" in frag and "<h2>Profile</h2>" in frag and "rg-person-sheet" in frag
+    assert "Teams &amp; groups" in frag or "Teams & groups" in frag
+    page = member.get("/chat?c=team").get_data(as_text=True)
+    assert "a[data-push]" in page and 'rg-settings" data-push href="/chat/person/' in page

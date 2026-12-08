@@ -5399,6 +5399,24 @@ def chat_person(mid):
         JOIN rsvps b ON b.practice_id=p.id AND b.member_id=? AND b.going=1
         WHERE p.date>=? AND COALESCE(p.cancelled,0)=0 ORDER BY p.date LIMIT 2""", (mid, viewer["id"], today.isoformat()))]
     drives = d.execute("SELECT area, seats FROM ride_offers WHERE driver_id=? ORDER BY id DESC LIMIT 1", (mid,)).fetchone() if mid != viewer["id"] else None
+    if request.args.get("sheet"):
+        # Recipe / Person · Teammate (A5 · 5b): the same person, pushed into the sheet that was tapped from.
+        sports = [r["s"] for r in d.execute("""SELECT p.sport AS s, COUNT(*) n FROM checkins c JOIN practices p ON p.date=c.practice_date
+            WHERE c.member_id=? AND COALESCE(p.sport,'')!='' GROUP BY p.sport ORDER BY n DESC LIMIT 2""", (mid,))]
+        who_line = " · ".join(x for x in ((person["pronouns"] or "").strip() if person["show_pronouns"] else "", *sports) if x)
+        acts = ""
+        if mid != viewer["id"]:
+            acts = components.button("Message", "primary", href="/chat?c=%s" % dm_channel(viewer["id"], mid))
+        teams = [(org_name(), " · ".join(x for x in (" · ".join(sports), ("since %s" % since) if since else "") if x))]
+        teams += [(x.strip(), "") for x in (person["other_clubs"] or "").split(",") if x.strip()]
+        together_rows = []
+        if together: together_rows.append(("Going together", " · ".join(together)))
+        if drives and drives["area"]: together_rows.append(("Drives to practice", "%s area · %d seat%s" % (drives["area"], drives["seats"] or 0, "" if (drives["seats"] or 0) == 1 else "s")))
+        return str(components.person_sheet(
+            role, name, initials(person), ("/avatar/%d?v=%s" % (mid, person["photo"])) if person["photo"] else "",
+            (who_line, ("%s since %s" % (org_name(), since)) if since else ""), acts,
+            ((practices, "Practices"), (month, "This month"), (events, "Events")) if show_stats else (),
+            (("Teams & groups", teams), ("", together_rows))))
     ref = request.args.get("back") or ""
     if not ref.startswith("/"):
         r = request.referrer or ""

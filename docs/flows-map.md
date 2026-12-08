@@ -66,7 +66,7 @@ Figma App file page A5 · Chat (cleared member row `1:92`, 37 screens; the same 
 | 2 | chat/team · #everyone | `/chat?c=team` · `T["chat"]` | all | Top bar Chat · message bubbles · composer | ✅ Dec 7 (Seen by under your last message) |
 | 3 | Message actions · theirs | `#actSheet` (react, reply, copy, report) | all | Menu · Show reactions | ✅ Dec 7 |
 | 4 | Message actions · mine | `#actSheet` (edit, delete) | all | Menu · Show reactions | ✅ Dec 7 |
-| 5 / 5b | Seen by › Person | `#seenSheet` → `/chat/person/<id>` | all | Recipe / Seen by · Person | ☐ |
+| 5 / 5b | Seen by › Person | `#seenSheet` (`rg_sheet`, times from `chat_read_marks`) → `data-push` `/chat/person/<id>?sheet=1` (`components.person_sheet`) | all | Recipe / Seen by · Recipe / Person · Teammate | ✅ Dec 7 (About text and sport chips wait for an About field in Me › Profile; Ask for a ride waits for a ride ask outside a practice) |
 | 6 | Typing | thread JS | all | typing row | ☐ |
 | 7 | Reply | `#quoteBar` | all | composer reply bar | ☐ |
 | 8 | Edit | `#editBar` | all | composer edit bar | ☐ |
