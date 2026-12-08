@@ -6615,8 +6615,9 @@ T["notifications"] = """<div class=rg-screen>
 T["chat"] = """<template id=chatSeed>{{ chat_seed|tojson }}</template>{% if polls_enabled(ch) %}<div class=rg-pollstickies id=pollSticky hidden></div>{% endif %}<div class=chat id=chat><div class=chatin><button type=button id=earlier class=earlier hidden>Load earlier messages</button></div></div><div class=chatpad></div>
 {% if chat_locked %}<p class=chatlock>read-only · this practice ended.</p>{% endif %}<div class="composer noprint">{% if polls_enabled(ch) %}<div class=pollattach id=pollAttach hidden></div>{% endif %}<div class=qbar id=quoteBar hidden><div class=grow><b id=quoteWho></b><span id=quoteTxt></span></div><button type=button id=quoteX aria-label="Cancel reply">✕</button></div><div class=qbar id=editBar hidden><div class=grow><b>Editing</b><span id=editHint></span></div><button type=button id=editX aria-label="Cancel edit">✕</button></div><div class=thumbs id=prev hidden></div>
 <form id=f data-nonav><input class=fileclip type=file id=file accept="image/*,image/heic,image/heif,image/heic-sequence,image/heif-sequence,.heic,.heif,.gif,.png,.jpg,.jpeg,.webp" multiple>
-<textarea id=body rows=1 maxlength=2000 placeholder="{{ chat_placeholder or 'Message' }}" {% if chat_locked %}disabled{% endif %}></textarea>
 <button type=button class="iconbtn send" id=attach aria-label="Add to chat">{{ rg_icon('plus') }}</button>
+<textarea id=body rows=1 maxlength=2000 placeholder="{{ chat_placeholder or 'Message' }}" aria-label="Message" {% if chat_locked %}disabled{% endif %}></textarea>
+<button type=button class="iconbtn sendbtn" id=sendBtn aria-label="Send" hidden>{{ rg_icon('arrow_right') }}</button>
 </form></div>
 <dialog id=attachSheet class="botsheet attachsheet"><div class=sheet>
 <div class=grab aria-hidden=true></div>
@@ -7035,9 +7036,9 @@ box.addEventListener('load',function(e){if(e.target&&e.target.tagName==='IMG'&&s
 function syncComposer(){var c=document.querySelector('.composer');if(!c)return;var cf=c.querySelector('form');if(cf)cf.classList.toggle('multi',cf.offsetHeight>64);var h=c.offsetHeight+'px';if(document.documentElement.style.getPropertyValue('--composer-h')===h)return;document.documentElement.style.setProperty('--composer-h',h);if(stick)pinBottom()}
 function filesNow(){return [].slice.call(file.files||[])}
 function composeReady(){return !ta.disabled && (!!ta.value.trim() || filesNow().length || !!pollDraft);}
-var IC_PLUS={{ rg_icon('plus')|string|tojson }}, IC_SEND={{ rg_icon('arrow_right')|string|tojson }};
 // Chat composer (library 19:210): Empty = "+" (Secondary) opens Add to chat; Typing = Send (Primary, Arrow Right).
-function paintCompose(){var act=document.getElementById('attach');if(!act)return;if(ta.disabled){act.disabled=true;act.innerHTML=IC_SEND;act.classList.add('ready');act.setAttribute('aria-label','Read only');return}act.disabled=false;if(composeReady()){act.innerHTML=IC_SEND;act.classList.add('ready');act.setAttribute('aria-label','Send')}else{act.innerHTML=IC_PLUS;act.classList.remove('ready');act.setAttribute('aria-label','Add to chat')}}
+// Composer (Eli, Dec 7): + on the left inside the field opens Add to chat; Send (Primary, arrow) appears on the right once there's something to send.
+function paintCompose(){var act=document.getElementById('attach'),snd=document.getElementById('sendBtn');if(!act)return;if(ta.disabled){act.disabled=true;if(snd)snd.hidden=true;return}act.disabled=false;if(snd)snd.hidden=!composeReady()}
 function paintThumbs(){
  var files=filesNow();
  prev.hidden=!files.length;
@@ -7063,7 +7064,8 @@ function grow(){if(!ta.value){ta.style.height='44px';syncComposer();paintCompose
 function placeAttach(){var sheet=document.getElementById('attachSheet'), anchor=document.getElementById('attach'); if(!sheet||window.innerWidth<768){if(sheet){sheet.style.left='';sheet.style.top=''}return} var panel=sheet.querySelector('.sheet'); var w=420, h=(panel&&panel.offsetHeight)||324; var r=anchor.getBoundingClientRect(); var left=Math.max(16, Math.min(window.innerWidth-16-w, r.right-w)); var top=r.top-12-h; if(top<16) top=Math.min(window.innerHeight-16-h, r.bottom+12); if(top<16) top=16; sheet.style.left=left+'px'; sheet.style.top=top+'px'; sheet.style.margin='0'; }
 function openAttach(){var sheet=document.getElementById('attachSheet');attachError('');if(window.grunionsOpenSheet)grunionsOpenSheet(sheet);else sheet.showModal();requestAnimationFrame(function(){requestAnimationFrame(function(){placeAttach();sheet.tabIndex=-1;sheet.focus()})})}
 function shutAttach(){var sheet=document.getElementById('attachSheet');if(window.grunionsCloseSheet)grunionsCloseSheet(sheet);else sheet.close()}
-document.getElementById('attach').onclick=function(){if(composeReady()) document.getElementById('f').requestSubmit(); else openAttach();};
+document.getElementById('attach').onclick=function(){openAttach();};
+document.getElementById('sendBtn').onclick=function(){document.getElementById('f').requestSubmit();};
 document.getElementById('attachCancel').onclick=shutAttach;
 document.getElementById('attachWideX').onclick=shutAttach;
 document.getElementById('takePhoto').onclick=function(){file.setAttribute('capture','environment');file.click()};

@@ -254,7 +254,8 @@ def test_coaches_thread_mutes_from_the_name_not_a_week_chip():
     assert 'class=cheadback' in page and 'cheadmark lime' in page and "<a class=brand" not in page.split("<main>", 1)[0]
     assert "daydiv" in page
     # Chat composer (library 19:210): the field is its own pill and + is a separate 44 button next to it.
-    assert 'class="iconbtn send" id=attach aria-label="Add to chat"' in page and 'id=body' in page
+    form = page.split("<form id=f", 1)[1].split("</form>", 1)[0]
+    assert form.index("id=attach") < form.index("id=body") < form.index("id=sendBtn") and 'id=sendBtn aria-label="Send" hidden' in form
     token = csrf(member, "/chat?c=team")
     assert member.post("/chat/mute", data=dict(csrf=token, c="team", mute="week")).status_code == 400
     muted = member.post("/chat/mute", data=dict(csrf=token, c="team", mute="1h"), follow_redirects=True)

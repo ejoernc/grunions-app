@@ -163,6 +163,9 @@ Eli picked coaches and admins (was Q-007): "coaches should be able to see if the
 ### D-044 · Prorating: charge the full price (Dec 7, 2026)
 Eli picked A (was Q-004). A membership or club fee that starts mid-period is charged in full.
 
+### D-046 · Chat composer: + and Send inside the field (Dec 7, 2026)
+Eli: "the upload button and send button should go inside the message the team. With the plus on the left". The composer is one field (surface/raised, border/control, radius 24) holding + on the left (ghost 40, opens Add to chat), the text, and Send on the right (Primary 40, arrow) only once there's something to send. The field's corner radius stays 24 as it grows to more lines; chat bubbles keep radius lg at every height (announcements too). Overrides the library Chat composer (19:210), which puts + outside the field; the library needs the same change.
+
 ### D-045 · Two plans at once: the cheaper one pays (Dec 7, 2026)
 Eli picked A (was Q-005). When someone has a membership and a session pack, the session is paid by the one that costs them least; if both are free, the membership goes first.
 
