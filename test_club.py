@@ -389,6 +389,14 @@ def test_only_an_admin_can_delete_a_normal_channel():
     assert 'data-ch="ch:social"' in coach_list and 'data-manage="0"' in coach_list.split('data-ch="ch:social"', 1)[1].split(">", 1)[0]
     assert coach.post("/chat/channel-delete", data=dict(csrf=csrf(coach, "/chat?view=list"), c="ch:social", confirm="social")).status_code == 403
     assert coach.get("/chat/channels?edit=social").status_code == 403
+    # Channels (A5 · 31): #everyone first, then each channel as a Chat row with who's in · its rule; Create channel opens
+    # the New channel sheet. A coach opens the channel; an admin opens it to edit.
+    listing = coach.get("/chat/channels").get_data(as_text=True)
+    assert "#everyone is always here." in listing and "Everyone on the team · required" in listing
+    assert "Everyone on the team · members can leave" in listing and 'href="/chat?c=ch:social"' in listing
+    assert "data-open-channel" in listing and "id=channelSheet" in listing
+    assert listing.find("#everyone</b>") < listing.find("#social</b>")
+    assert 'href="/chat/channels?edit=social"' in admin.get("/chat/channels").get_data(as_text=True)
     admin_row = admin.get("/chat?view=list").get_data(as_text=True).split('data-ch="ch:social"', 1)[1].split(">", 1)[0]
     assert 'data-manage="1"' in admin_row and 'data-permanent=""' in admin_row
     assert admin.post("/chat/channel-delete", data=dict(csrf=csrf(admin, "/chat?c=team"), c="team", confirm="everyone")).status_code == 400

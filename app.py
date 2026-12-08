@@ -5918,17 +5918,32 @@ def chat_channels():
         return redirect("/chat?c=ch:%s" % slug)
     edit = (request.args.get("edit") or "").strip()
     current = d.execute("SELECT title, slug, rules FROM chat_channels WHERE slug=? AND kind='official'", (edit,)).fetchone() if edit else None
-    rows = d.execute("SELECT title, slug FROM chat_channels WHERE kind='official' ORDER BY title").fetchall()
-    listed = "".join("<li>%s</li>" % escape(r["title"]) for r in rows) or "<li>#everyone is always here.</li>"
-    return page("""<p class="rg-day">Team</p><h1>Channels</h1>
-<p class="ty-muted ty-sm">Official channels stay in the team. Members cannot create them.</p>
-<ul>%s</ul>
-<form method=post>%s%s<label>Name<input name=title required value="%s" placeholder="water-polo"></label>
-<button class="rg-btn primary">%s</button></form>""" % (
-        listed, csrf_field(),
-        '<input type=hidden name=edit value="%s">' % escape(current["slug"]) if current else "",
-        escape(current["title"]) if current else "",
-        "Save channel" if current else "Create channel"), tab="chat")
+    if current:  # Edit channel (A5 · 35) is next; until then the name form stays.
+        return page("""<p class="rg-day">Team</p><h1>Channels</h1>
+<form method=post>%s<input type=hidden name=edit value="%s"><label>Name<input name=title required value="%s"></label>
+<button class="rg-btn primary">Save channel</button></form>""" % (csrf_field(), escape(current["slug"]), escape(current["title"])), tab="chat")
+    return page(channels_html(d) + _channel_sheet(d) + _CHAT_PLUS_JS, tab="chat")
+_CHANNEL_AUDIENCE = {"everyone": "Everyone on the team", "sport": "By sport", "role": "By role", "people": "Picked people"}
+def _channel_line(rules):
+    """Channels (A5 · 31) subtitle: who's in · how it behaves, from the channel's rules."""
+    try:
+        r = json.loads(rules or "{}")
+    except ValueError:
+        r = {}
+    rule = "coaches post" if r.get("who_posts") in ("staff", "coaches") else ("members can leave" if r.get("can_leave", True) else "required")
+    return "%s · %s" % (_CHANNEL_AUDIENCE.get(r.get("audience") or "everyone", "Everyone on the team"), rule)
+def channels_html(d):
+    """Channels (A5 · 31), coaches and admins (the ‹ Chat bar comes from nav): a line on what channels are, #everyone then each official channel
+    as a Chat row (team crest, #name, who's in · rule), and Create channel. Admins open a row to edit it."""
+    rows = [str(components.row("#everyone", "Everyone on the team · required", "/chat?c=team", lead="G",
+                               lead_tone=_ROW_TONE.get("sun", "sun"), kind="chat"))]
+    for r in d.execute("SELECT title, slug, rules FROM chat_channels WHERE kind='official' ORDER BY title"):
+        href = ("/chat/channels?edit=%s" % r["slug"]) if is_club_admin() else ("/chat?c=ch:%s" % r["slug"])
+        rows.append(str(components.row("#" + (r["title"] or r["slug"]).lstrip("#"), _channel_line(r["rules"]), href, lead="G",
+                                       lead_tone=_ROW_TONE.get("sun", "sun"), kind="chat")))
+    return ('<div class="chatlistpage rg-channels"><p class=rg-channelsnote>#everyone is always here. Official channels stay in the team; '
+              'members can\u2019t create them.</p>%s%s</div>' % ("".join(rows), str(components.button(
+                  "Create channel", "primary", icon_name="plus", submit=False, attrs="data-open-channel"))))
 def _own_board(rows, ch):
     """A member's note to the board stays private. The board still sees every note."""
     if ch != "ask:board" or is_board():

@@ -88,6 +88,13 @@ def render(paths, admin=False, going=False, as_email="", guest=False, poll=False
     con.execute("UPDATE lineup_events SET banner='bannerpool0000000000000.webp' WHERE id=?", (champ,))
     for st, en, ttl, cap in [("08:00", "11:00", "Timing table", 4), ("11:00", "14:00", "Hospitality", 3)]:
         con.execute("INSERT INTO lineup_shifts(event_id,start,end,title,capacity) VALUES(?,?,?,?,?)", (champ, st, en, ttl, cap))
+    # Official channels for Channels (A5 · 31): by sport, by role (members can leave), picked people (coaches post).
+    con.execute("""CREATE TABLE IF NOT EXISTS chat_channels(slug TEXT PRIMARY KEY, title TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'official',
+        created_by INTEGER, created_at TEXT, rules TEXT)""")
+    for slug, rules in [("water-polo", '{"audience": "sport", "sport": "water-polo", "can_leave": false}'),
+                        ("womens-open", '{"audience": "role", "role": "athlete", "can_leave": true}'),
+                        ("carpool-fv", '{"audience": "people", "can_leave": true, "who_posts": "staff"}')]:
+        con.execute("INSERT OR IGNORE INTO chat_channels(slug,title,kind,rules) VALUES(?,?,'official',?)", (slug, slug, rules))
     if admin:  # --admin: Cleo is a club admin (coach and admin tools)
         con.execute("UPDATE members SET is_admin=1 WHERE id=?", (cleo,))
     if going:  # --going: Cleo said Going to the first practice

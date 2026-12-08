@@ -65,6 +65,13 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 - **Recommendation:** (1) put the G back on the button (Figma + code); (2) keep the privacy wording and change the frame's copy; (3) confirm the card can go; (4) rebuild with A2.
 - **Raised:** 2026-12-07 by Claude (A10 build)
 
+### Q-030 · Channels: second fact on each row, and the way in
+- **Context:** A5 · 31 rows read "By sport · you follow it", "By role · Leave", "Picked people · coaches post". Channels have rules (who's in, members can leave, who posts) but no per-person follow, and nothing in Chat or Manage links to the Channels page.
+- **Options:** A) the rule: "required" (can't leave), "members can leave", "coaches post"; B) your own state: "you're in it" / "Leave" as a button; C) both. Way in: from New chat › New channel's sheet header, from Manage › Chat, or the Chat list ⋯.
+- **Recommendation:** A (built now, from data that exists); way in from Manage › Chat.
+- **Blocks:** the exact subtitle words, and reaching the page without typing the address.
+- **Raised:** 2026-12-07 by Claude (A5 · 31)
+
 ### Q-001 · Short question
 - **Context:** feature / screen, and what's unclear
 - **Options:** A) … B) … C) …
