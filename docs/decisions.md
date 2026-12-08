@@ -219,7 +219,7 @@ Eli confirmed the lime ring on the mic while it listens ("sure, draw it"): drawn
 Eli said yes to Q-023's stand-ins: the overview + opens Fit the schedule, a team row opens a sheet of its players, no ⋯ on Teams, Custom points shows Win · Tie · Loss. The team screen, bracket screen and Fit day picker still need design. Eli: the rest of Competitions waits for him.
 
 ### D-052 · New channel: the sport, role or people pick is a pushed view
-- **Decision:** Choosing By sport, By role or Pick people in New / Edit channel pushes a view inside the same sheet (push, don't stack) listing the sports, roles or people; Back returns, and the row's subtitle shows what was picked. Drawn Dec 8 in the library (07 · Overlays & pickers › Recipes): Recipe / New channel · By sport `381:13413`, · By role `381:13497`, · Pick people `381:13576`. Build after Eli publishes.
+- **Decision:** Choosing By sport, By role or Pick people in New / Edit channel pushes a view inside the same sheet (push, don't stack) listing the sports, roles or people; Back returns, and the row's subtitle shows what was picked. Drawn Dec 8 in the library (07 · Overlays & pickers › Recipes): Recipe / New channel · By sport `381:13413`, · By role `381:13497`, · Pick people `381:13576`. Published and built Dec 8 (`_CHANNEL_VIEWS_JS`, `sheet(views=)`, `sheet_footer(pushed=True)`).
 - **Decided:** 2026-12-08 by Eli ("the third makes sense with your suggestion"; was Q-031)
 
 ### D-053 · Channels: second line is the chat, the way in is ⋯, following comes later

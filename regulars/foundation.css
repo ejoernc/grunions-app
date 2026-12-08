@@ -2732,15 +2732,13 @@ html body .rg-channels>.rg-btn{width:100%;max-width:360px}
 html body .chform{display:flex;flex-direction:column;gap:16px}
 html body .chform .chatsec{display:flex;flex-direction:column;gap:8px;margin:0}
 html body .chform .chatsec>*{margin:0}
-html body .chpanel[hidden]{display:none}
-html body .chpeople{display:flex;flex-direction:column;gap:8px;max-height:40vh;overflow:auto}
-/* A5 · 36 assign sheet: field, then labelled person groups, 12 apart */
-html body .assignpick{display:flex;flex-direction:column;gap:12px}
-html body .assignpick .chatsec{display:flex;flex-direction:column;gap:12px;margin:0}
-html body .assignpick .chatsec>*{margin:0}
-html body .assignpick .chatsec[hidden],html body .assignpick .rg-choice[hidden]{display:none}
-html body .assignnone{margin:0;color:var(--text-secondary);font:var(--style-small)}
-html body .assignpick .rg-input>span:empty{display:block;min-height:20px}
+/* Body / People pick (A5 · 36, D-052): field, then labelled person groups, 12 apart */
+html body .peoplepick{display:flex;flex-direction:column;gap:12px}
+html body .peoplepick .chatsec{display:flex;flex-direction:column;gap:12px;margin:0}
+html body .peoplepick .chatsec>*{margin:0}
+html body .peoplepick .chatsec[hidden],html body .peoplepick .rg-choice[hidden]{display:none}
+html body .peoplenone{margin:0;color:var(--text-secondary);font:var(--style-small)}
+html body .peoplepick .rg-input>span:empty{display:block;min-height:20px}
 /* A5 · Desktop / Tablet: the chat list pane beside the thread (340 on tablet, 360 from 1280), list padding 16 */
 .chatpane{display:none}
 @media (min-width:768px){
@@ -2769,3 +2767,8 @@ html body .assignpick .rg-input>span:empty{display:block;min-height:20px}
 .dropveil>.rg-ic svg *{vector-effect:non-scaling-stroke}
 .dropveil>b{color:var(--text-primary);font:var(--style-heading-s)}
 .dropveil>p{margin:0;color:var(--text-secondary);font:var(--style-small)}
+/* D-052: a view pushed inside a form sheet hides the first view's parts while it shows */
+html body form.sheet.pushed>.rg-shhandle,html body form.sheet.pushed>.rg-shhead,html body form.sheet.pushed>.rg-shbody,html body form.sheet.pushed>.rg-shfoot{display:none}
+html body .chopts{display:flex;flex-direction:column;gap:8px}
+/* Input (library 42:204) keeps its surface/raised field inside sheets too, with a leading or trailing icon */
+html body .rg-input .rg-field :is(input,select,textarea){background:var(--surface-raised)}

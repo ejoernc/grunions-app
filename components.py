@@ -389,14 +389,15 @@ def avatar(initials, size="xs", photo=""):
 _CLOSE_SHEET = "var d=this.closest('dialog'); if(window.grunionsCloseSheet) grunionsCloseSheet(d); else d.close()"
 
 
-def sheet(dialog_id, title, body, footer="", eyebrow="", form_action="", hidden="", method="post", sub="", form_id=""):
+def sheet(dialog_id, title, body, footer="", eyebrow="", form_action="", hidden="", method="post", sub="", form_id="", views=""):
     """Sheet (library 13:284): the shell for sheets — _Handle · _Header (caps eyebrow, Heading/M title that wraps,
     Close) · Body · _Footer. Compact = bottom sheet (top radius xl). body/footer/hidden are safe HTML.
-    With form_action the whole shell is one form, so the footer's Primary submits it."""
+    With form_action the whole shell is one form, so the footer's Primary submits it. views: sheet_view()s that push
+    over the first view inside the same form (the form gets class pushed while one shows), so their fields submit too."""
     head = ('<div class=rg-shhandle aria-hidden=true></div><div class=rg-shhead><div class=rg-shtitles>%s<h2>%s</h2>%s</div>'
             '<button type=button class=rg-shclose aria-label="Close" onclick="%s">%s</button></div>') % (
         ('<p>%s</p>' % _e(eyebrow)) if eyebrow else "", _e(title), ('<small>%s</small>' % _e(sub)) if sub else "", _CLOSE_SHEET, icon("close"))
-    inner = '%s<div class=rg-shbody>%s</div>%s' % (head, body, ('<div class=rg-shfoot>%s</div>' % footer) if footer else "")
+    inner = '%s<div class=rg-shbody>%s</div>%s%s' % (head, body, ('<div class=rg-shfoot>%s</div>' % footer) if footer else "", views)
     # Focus goes to a field that asks for it (Body / Field); otherwise to the sheet itself, never to Close.
     focus = "" if "autofocus" in str(body) else " tabindex=-1 autofocus"
     if form_action:
@@ -452,22 +453,27 @@ def menu(dialog_id, items, destructive="", main_id="", divider_id="", views=""):
     return Markup('<dialog class="botsheet modal rg-shell rg-menu" id="%s"><div class=sheet tabindex=-1 autofocus role=menu>%s</div></dialog>' % (_e(dialog_id), body))
 
 
-def sheet_view(view_id, title, body, footer="", back_id="", form_action="", hidden="", title_id=""):
-    """A view pushed into an open Sheet (push, don't stack): _Handle · _Header (Back · title · Close) · Body · _Footer.
-    Hidden until shown; with form_action the view is the form. body, footer and hidden are safe HTML."""
+def sheet_view(view_id, title, body, footer="", back_id="", form_action="", hidden="", title_id="", eyebrow=""):
+    """A view pushed into an open Sheet (push, don't stack): _Handle · _Header (Back · caps eyebrow over title · Close)
+    · Body · _Footer. Hidden until shown; with form_action the view is the form. body, footer and hidden are safe HTML."""
     head = ('<div class=rg-shhandle aria-hidden=true></div><div class=rg-shhead>'
-            '<button type=button class=rg-shback%s aria-label="Back">%s</button><div class=rg-shtitles><h2%s>%s</h2></div>'
+            '<button type=button class=rg-shback%s aria-label="Back">%s</button><div class=rg-shtitles>%s<h2%s>%s</h2></div>'
             '<button type=button class=rg-shclose aria-label="Close" onclick="%s">%s</button></div>') % (
-        (' id=%s' % _e(back_id)) if back_id else "", icon("chevron_left"), (' id=%s' % _e(title_id)) if title_id else "", _e(title), _CLOSE_SHEET, icon("close"))
+        (' id=%s' % _e(back_id)) if back_id else "", icon("chevron_left"), ('<p>%s</p>' % _e(eyebrow)) if eyebrow else "",
+        (' id=%s' % _e(title_id)) if title_id else "", _e(title), _CLOSE_SHEET, icon("close"))
     inner = '%s<div class=rg-shbody>%s</div>%s' % (head, body, ('<div class=rg-shfoot>%s</div>' % footer) if footer else "")
     if form_action:
         return Markup('<form method=post action="%s" id=%s class=rg-view hidden>%s%s</form>' % (_e(form_action), _e(view_id), hidden, inner))
     return Markup('<div id=%s class=rg-view hidden>%s</div>' % (_e(view_id), inner))
 
 
-def sheet_footer(primary, value="", name="action", cancel="Cancel", tone="primary"):
+def sheet_footer(primary, value="", name="action", cancel="Cancel", tone="primary", pushed=False):
     """_Footer (library 13:651): Secondary (Cancel on the first view, Back on a pushed one) hugs its label;
-    Primary fills the rest and carries the result. tone=danger for Delete/Remove."""
+    Primary fills the rest and carries the result. tone=danger for Delete/Remove.
+    pushed=True: a view pushed inside a form sheet — Back (data-view-back) returns, Primary (data-view-done) keeps the pick."""
+    if pushed:
+        return Markup('<div class=rg-shacts><button type=button class="rg-btn secondary" data-view-back>Back</button>'
+                      '<button type=button class="rg-btn primary" data-view-done>%s</button></div>' % _e(primary))
     sec = ('<button type=button class="rg-btn secondary" onclick="%s">%s</button>' % (_CLOSE_SHEET, _e(cancel))) if cancel else ""
     return Markup('<div class=rg-shacts>%s<button class="rg-btn %s" name="%s" value="%s">%s</button></div>' % (
         sec, "danger" if tone == "danger" else "primary", _e(name), _e(value), _e(primary)))

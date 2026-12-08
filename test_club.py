@@ -407,6 +407,11 @@ def test_only_an_admin_can_delete_a_normal_channel():
     assert "Grunions · official team chat" in sheet and ">New channel<" in sheet and "Who’s in" in sheet and "Who can post" in sheet
     assert "Members can leave" in sheet and "Off: required, like #everyone" in sheet and "After 90 days without a session" in sheet
     assert 'name="audience" value="everyone" checked' in sheet and ">Create channel<" in sheet
+    # D-052: By sport, By role and Pick people push their pick inside the sheet; Back returns, Done keeps it.
+    for view, heading in (("sport", "By sport"), ("role", "By role"), ("people", "Pick people")):
+        part = sheet.split("id=chview-%s" % view, 1)[1].split("</div></div>", 1)[0]
+        assert "class=rg-view hidden" in sheet and ">%s<" % heading in part and "<p>New channel</p>" in part
+    assert 'data-push-view="sport"' in sheet and "data-view-back" in sheet and "data-view-done" in sheet and "Search people" in sheet
     tok = csrf(admin, "/chat?view=list")
     made = admin.post("/chat/channels", data=dict(csrf=tok, title="carpool-fv", audience="people", person=["1"], who_posts="staff", auto_add="1"))
     assert made.status_code == 302 and made.headers["Location"].endswith("/chat?c=ch:carpool-fv")

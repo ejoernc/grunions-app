@@ -4218,7 +4218,8 @@ def _new_chat_sheet(d, m, team):
 def _channel_sheet(d, current=None):
     """New channel (A5 · 22) and Edit channel (35): one Sheet. Name (Input), Who's in (Option rows: Everyone on the
     team · By sport · By role · Pick people), Who can post (Everyone in it · Coaches and admins only), Settings
-    (Toggle rows), Cancel · Create channel / Save. The pick under By sport, By role and Pick people is Q-031."""
+    (Toggle rows), Cancel · Create channel / Save. Choosing By sport, By role or Pick people pushes its pick inside
+    the sheet (D-052, library Recipe / New channel · By sport / By role / Pick people); the row's subtitle shows it."""
     try:
         sports = d.execute("SELECT slug, public_name, name FROM programs WHERE COALESCE(active,0)=1 ORDER BY name").fetchall()
     except sqlite3.OperationalError:
@@ -4228,31 +4229,45 @@ def _channel_sheet(d, current=None):
                   {"slug": "swimming", "public_name": "Swimming", "name": "Swimming"},
                   {"slug": "open-water", "public_name": "Open water", "name": "Open water"}]
     sport_items = [(x["slug"], x["public_name"] or x["name"]) for x in sports]
+    roles = [("athlete", "Athlete"), ("coach", "Coach")]
     try:
         rules = json.loads((current["rules"] if current else "") or "{}")
     except ValueError:
         rules = {}
     aud = rules.get("audience") or "everyone"
-    picked = set(str(x) for x in rules.get("people") or [])
-    people = "".join(str(components.choice("person", person["id"], ("%s %s" % (display_first(person), person["last"] or "")).strip(),
-                                           checked=str(person["id"]) in picked, type="checkbox", lead=initials(person)))
-                     for person in d.execute("""SELECT id, first, last, preferred_first FROM members
-                         WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1 ORDER BY first"""))
-    panels = {
-        "sport": components.select_field("sport", "Sport", sport_items, rules.get("sport") or sport_items[0][0]),
-        "role": components.select_field("role", "Role", [("athlete", "Athlete"), ("coach", "Coach")], rules.get("role") or "athlete"),
-        "people": Markup('<div class=chpeople>%s</div>' % people),
-    }
-    def who(value, title, sub=""):
-        panel = panels.get(value)
-        return str(components.choice("audience", value, title, sub, checked=(aud == value))) + (
-            '<div class=chpanel data-panel="%s"%s>%s</div>' % (value, "" if aud == value else " hidden", panel) if panel else "")
+    picked = {int(x) for x in rules.get("people") or [] if str(x).isdigit()}
+    sport = rules.get("sport") or sport_items[0][0]
+    role = rules.get("role") or "athlete"
+    title = "Edit channel" if current else "New channel"
+    leads = {r[0] for r in d.execute("SELECT DISTINCT member_id FROM series_coaches WHERE is_lead=1")}
+    staff, members = [], []
+    for r in d.execute("""SELECT id, first, last, preferred_first, photo, role, is_admin FROM members
+            WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1 ORDER BY first, last"""):
+        if r["role"] == "coach" or r["is_admin"]:
+            staff.append((r, "Head coach" if r["id"] in leads else ("Coach" if r["role"] == "coach" else "Admin")))
+        else:
+            members.append((r, "Member"))
+    def label(items, value):
+        return dict(items).get(value, "")
+    subs = {"sport": label(sport_items, sport) if aud == "sport" else " · ".join(l for _v, l in sport_items),
+            "role": label(roles, role) if aud == "role" else "Athlete · Coach",
+            "people": ("%d people" % len(picked) if len(picked) != 1 else "1 person") if aud == "people" else ""}
+    def who(value, text):
+        return str(components.choice("audience", value, text, subs.get(value, ""), checked=(aud == value),
+                                     label_attrs=('data-push-view="%s"' % value) if value != "everyone" else ""))
+    def options(name, items, value):
+        return '<div class=chopts>%s</div>' % "".join(str(components.choice(name, v, l, checked=(v == value))) for v, l in items)
+    views = "".join(str(components.sheet_view("chview-%s" % key, heading, Markup(body), components.sheet_footer("Done", pushed=True),
+                                              eyebrow=title)) for key, heading, body in [
+        ("sport", "By sport", options("sport", sport_items, sport)),
+        ("role", "By role", options("role", roles, role)),
+        ("people", "Pick people", _people_pick("person", [("Coaches", staff), ("Members", members)], picked))])
     posts = rules.get("who_posts") or "everyone"
     body = '<div class=chform>%s%s%s%s</div>' % (
         components.text_field("title", "Name", (current["title"] if current else ""), "carpool-fv",
                               helper="Official team chat · only coaches & admins create these", attrs="required maxlength=40 autocomplete=off"),
-        components.group("Who’s in", Markup(who("everyone", "Everyone on the team") + who("sport", "By sport", " · ".join(label for _v, label in sport_items))
-                                            + who("role", "By role", "Athlete · Coach") + who("people", "Pick people")), list_class=""),
+        components.group("Who’s in", Markup(who("everyone", "Everyone on the team") + who("sport", "By sport")
+                                            + who("role", "By role") + who("people", "Pick people")), list_class=""),
         components.group("Who can post", Markup(str(components.choice("who_posts", "everyone", "Everyone in it", checked=posts != "staff"))
                                                 + str(components.choice("who_posts", "staff", "Coaches and admins only", checked=posts == "staff"))), list_class=""),
         components.group("Settings", Markup(str(components.toggle("can_leave", "Members can leave", "Off: required, like #everyone", checked=rules.get("can_leave", True)))
@@ -4263,12 +4278,9 @@ def _channel_sheet(d, current=None):
     hidden = str(csrf_field()) + (('<input type=hidden name=edit value="%s">' % escape(current["slug"])) if current else "")
     eyebrow = ("#" + current["title"].lstrip("#")) if current else "Grunions · official team chat"
     sid, fid = ("channelEditSheet", "channelEditForm") if current else ("channelSheet", "channelForm")
-    return (str(components.sheet(sid, "Edit channel" if current else "New channel", Markup(body), Markup(foot),
-                                 eyebrow=eyebrow, form_action="/chat/channels", hidden=Markup(hidden), form_id=fid))
-            + ('<script>(function(){var f=document.getElementById("%s");if(!f)return;'
-               'f.addEventListener("change",function(e){if(e.target.name!=="audience")return;'
-               'f.querySelectorAll("[data-panel]").forEach(function(p){p.hidden=p.getAttribute("data-panel")!==e.target.value;});});'
-               '})();</script>' % fid)
+    return (str(components.sheet(sid, title, Markup(body), Markup(foot), eyebrow=eyebrow, form_action="/chat/channels",
+                                 hidden=Markup(hidden), form_id=fid, views=Markup(views)))
+            + _CHANNEL_VIEWS_JS.replace("__FORM__", fid) + _PEOPLE_PICK_JS
             + ('' if not current else
                '<script>(function(){function open(){var c=document.getElementById("channelEditSheet");if(!c)return;'
                'if(window.grunionsOpenSheet)grunionsOpenSheet(c);else c.showModal();}'
@@ -4276,6 +4288,27 @@ def _channel_sheet(d, current=None):
                'if(!a||!document.getElementById("channelEditSheet"))return;e.preventDefault();'
                'var m=a.closest("dialog");if(m&&window.grunionsCloseSheet)grunionsCloseSheet(m);open();},true);'
                'if(/[?&]edit=1/.test(location.search))open();})();</script>'))
+# D-052: a Who's in row pushes its pick inside the form. Back puts everything back as it was (the audience too);
+# Done keeps the pick and writes it into the row's subtitle. Closing the sheet returns to the first view.
+_CHANNEL_VIEWS_JS = """<script>(function(){var f=document.getElementById("__FORM__");if(!f)return;var snap=null,open=null;
+function fields(){return [].slice.call(f.querySelectorAll("input[name=sport],input[name=role],input[name=person]"));}
+function aud(){var c=f.querySelector("input[name=audience]:checked");return c?c.value:"everyone";}
+var kept=aud();f.addEventListener("change",function(e){if(e.target.name==="audience"&&e.target.value==="everyone")kept="everyone";});
+function show(key){snap=fields().map(function(i){return i.checked});open=f.querySelector("#chview-"+key);if(!open)return;
+ f.classList.add("pushed");open.hidden=false;f.scrollTop=0;}
+function back(keep){if(!open)return;
+ if(!keep){if(snap)fields().forEach(function(i,n){i.checked=snap[n]});var k=f.querySelector('input[name=audience][value="'+kept+'"]');if(k)k.checked=true;}
+ else kept=open.id.slice(7);
+ if(keep){var key=open.id.slice(7),sub=f.querySelector('[data-push-view="'+key+'"] small'),txt="";
+  if(key==="people"){var n=open.querySelectorAll("input[name=person]:checked").length;txt=n===1?"1 person":n+" people";}
+  else{var c=open.querySelector("input:checked");txt=c?c.closest("label").querySelector("b").textContent:"";}
+  if(sub)sub.textContent=txt;var r=f.querySelector('input[name=audience][value="'+key+'"]');if(r)r.checked=true;}
+ open.hidden=true;f.classList.remove("pushed");open=null;snap=null;}
+f.addEventListener("click",function(e){var row=e.target.closest("[data-push-view]");
+ if(row&&f.contains(row)&&!open){setTimeout(function(){show(row.getAttribute("data-push-view"))},0);return;}
+ if(e.target.closest("[data-view-back]")||(open&&e.target.closest(".rg-view .rg-shback"))){e.preventDefault();back(false);return;}
+ if(e.target.closest("[data-view-done]")){e.preventDefault();back(true);}});
+var dlg=f.closest("dialog");if(dlg)dlg.addEventListener("close",function(){if(open)back(false)});})();</script>"""
 _CHAT_PLUS_JS = """<script>
 (function(){
  var mode='direct', picked={};
@@ -5603,29 +5636,32 @@ def _assignable(d):
         else:
             board.append((r, "Board"))
     return coaches, board
-def _assign_sheet(d, row):
-    """Assign (A5 · 36): Sheet over the request, eyebrow = the request. Search, then Coaches and Board as person rows
-    with checkboxes (several can pick it up), Cancel · Assign."""
-    chosen = set(_request_assignees(row))
-    coaches, board = _assignable(d)
+_PEOPLE_PICK_JS = ('<script>(function(){if(window.grunionsPeoplePick)return;window.grunionsPeoplePick=1;'
+    'document.addEventListener("input",function(e){var q=e.target;if(!q.matches||!q.matches("[data-people-search]"))return;'
+    'var box=q.closest(".peoplepick"),t=q.value.trim().toLowerCase(),n=0;'
+    'box.querySelectorAll(".rg-choice").forEach(function(r){var on=!t||(r.dataset.name||"").indexOf(t)>=0;r.hidden=!on;if(on)n++;});'
+    'box.querySelectorAll(".chatsec").forEach(function(s){s.hidden=!s.querySelector(".rg-choice:not([hidden])");});'
+    'box.querySelector(".peoplenone").hidden=n>0;});})();</script>')
+def _people_pick(name, groups, chosen):
+    """Body / People · Mode=Pick (library 119:2335): Search, then caps groups of person rows (Avatar S · name · role)
+    with checkboxes, chosen first. groups = [(label, [(member row, line)])]; rows filter as you type."""
     def rows(people):
-        return "".join(str(components.choice("assignee", r["id"], ("%s %s" % (display_first(r), r["last"] or "")).strip(), line,
+        return "".join(str(components.choice(name, r["id"], ("%s %s" % (display_first(r), r["last"] or "")).strip(), line,
                                              checked=r["id"] in chosen, type="checkbox", lead=("/avatar/%d?v=%s" % (r["id"], r["photo"])) if r["photo"] else initials(r),
                                              label_attrs='data-name="%s"' % escape(("%s %s" % (display_first(r), r["last"] or "")).lower())))
                        for r, line in sorted(people, key=lambda item: item[0]["id"] not in chosen))
-    body = '<div class=assignpick>%s%s%s<p class=assignnone hidden>No one by that name.</p></div>' % (
+    return '<div class=peoplepick>%s%s<p class=peoplenone hidden>No one by that name.</p></div>' % (
         components.text_field("q", "", "", "Search people", type="search", lead_icon="search",
-                              attrs='aria-label="Search people" autocomplete=off data-assign-search'),
-        components.group("Coaches", Markup(rows(coaches)), list_class="") if coaches else "",
-        components.group("Board", Markup(rows(board)), list_class="") if board else "")
-    script = ('<script>(function(){var q=document.querySelector("[data-assign-search]");if(!q)return;'
-              'q.addEventListener("input",function(){var t=q.value.trim().toLowerCase(),n=0;'
-              'document.querySelectorAll(".assignpick .rg-choice").forEach(function(r){var on=!t||(r.dataset.name||"").indexOf(t)>=0;r.hidden=!on;if(on)n++;});'
-              'document.querySelectorAll(".assignpick .chatsec").forEach(function(s){s.hidden=!s.querySelector(".rg-choice:not([hidden])");});'
-              'document.querySelector(".assignnone").hidden=n>0;});})();</script>')
+                              attrs='aria-label="Search people" autocomplete=off data-people-search'),
+        "".join(str(components.group(label, Markup(rows(people)), list_class="")) for label, people in groups if people))
+def _assign_sheet(d, row):
+    """Assign (A5 · 36): Sheet over the request, eyebrow = the request. Body / People (Coaches, Board) with checkboxes
+    (several can pick it up), Cancel · Assign."""
+    coaches, board = _assignable(d)
+    body = _people_pick("assignee", [("Coaches", coaches), ("Board", board)], set(_request_assignees(row)))
     return str(components.sheet("assignSheet", "Assign", Markup(body), components.sheet_footer("Assign", value="assign"),
                                 eyebrow=row["subject"] or "Request", form_action="/chat/requests/%d/assign" % row["id"],
-                                hidden=Markup(str(csrf_field())), form_id="assignForm")) + script
+                                hidden=Markup(str(csrf_field())), form_id="assignForm")) + _PEOPLE_PICK_JS
 _QUESTION_START = re.compile(r"^(can|could|would|will|is|are|do|does|did|how|what|when|where|who|why|which|should|any)\b", re.I)
 def _looks_like_question(text):
     """A hint for coaches only. It never changes a request's status: the person who asked decides that with Reopen."""
