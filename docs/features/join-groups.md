@@ -1,6 +1,6 @@
 # Feature: Join one or more groups
 
-**Status:** Needs decision (Q-045 – Q-049), then Figma
+**Status:** Needs decision (Q-051), then Figma
 **Branch / PR:** `v3-app` · #244 (preview #247)
 
 ## Eli's request (his words)
