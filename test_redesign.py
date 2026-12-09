@@ -683,7 +683,7 @@ def test_event_color_saves_for_schedule_and_lineup_events():
     assert "tone-cobalt" in boss.get("/lineup/%d" % eid[0]).get_data(as_text=True)
     page = boss.get("/lineup/%d/edit" % eid[0]).get_data(as_text=True)
     assert 'name="event_color_line" value="cobalt" checked' in page and "Event color" in page
-    new = boss.get("/events/new?classic=1").get_data(as_text=True)  # the v3 create (A8) has no event color in Figma
+    new = boss.get("/events/new").get_data(as_text=True)  # A8 step 1 has the color dots (D-066)
     assert "Event color" in new and "Team color" not in new and 'name="event_color_schedule"' in new
 
 
@@ -1089,3 +1089,19 @@ def test_a8_create_publishes_with_price_season_and_skips():
     sid = sql("SELECT series_id FROM practices WHERE location='A8 Series Pool' LIMIT 1")[0][0]
     assert sql("SELECT date FROM series_skips WHERE series_id=?", (sid,)) == [(skip.isoformat(),)]
     assert all(skipped == 1 for d, _, skipped in rows if d == skip.isoformat())  # the skipped date isn't on the schedule
+
+
+def test_emergency_contact_and_who_owes():
+    """D-064: members enter an emergency contact in Edit profile; admins see it. D-065: the plan list opens People who owe."""
+    em = join("Eve", "Emergency", "eve.emergency@example.com")
+    em.post("/profile", data=dict(csrf=csrf(em, "/profile/edit"), action="identity", first="Eve", last="Emergency", email="eve.emergency@example.com",
+                                  phone="714-555-0100", emergency_name="Sam Doe", emergency_phone="(714) 555-0142"))
+    eid = sql("SELECT id, emergency_name, emergency_phone FROM members WHERE email='eve.emergency@example.com'")[0]
+    assert eid[1:] == ("Sam Doe", "(714) 555-0142")
+    assert "Sam Doe · (714) 555-0142" in boss.get("/chat/person/%d?sheet=1" % eid[0]).get_data(as_text=True)
+    sql("INSERT INTO charges(member_id, amount_cents, reason, label, status) VALUES(?, 2000, 'session', 'Drop-in', 'owed')", (eid[0],))
+    plans = boss.get("/manage/club/plans").get_data(as_text=True)
+    assert "Charges" in plans and "/members?filt=owes" in plans
+    owes = boss.get("/members?filt=owes").get_data(as_text=True)
+    assert "Eve" in owes and "Rae" not in owes
+    assert "What you owe" in em.get("/profile").get_data(as_text=True)

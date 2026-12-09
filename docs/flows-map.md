@@ -29,7 +29,7 @@ Source of truth: routes in `app.py`, templates in `ui.py`, `clubemail.py`, `publ
 | Club: leadership (board, per sport), coach pages | `/manage/club/leadership`, `/leaders`, `/coaches/<slug>` | same | — | Partly (merged into Club · Staff; public coach pages not drawn) |
 | Club: compliance requirements list and editor | `/manage/club/compliance`, `/requirements` | same | — | Partly (per-sport editor; club-wide definition editor not drawn) |
 | Club: integrations | `/manage/club/integrations` | same | — | No |
-| Pricing: plans, fee, drop-in, pack, trial, approval, hidden | `/manage/club/plans` (`pricing_list_html`, `plan_editor_html`, `save_plan_v3`), `/manage/club/plans/<id>/questions/<qid>`, `/manage/club/plans/tracking`; data `pricing.py` | Admin, Board, Owner (never Admin lite) | empty, plans, each type, approval, hidden, question | Yes · code ✅ Dec 8 (editor is a full page on phones per the spec; Sports is a chip set; Track charges Q-040; old detail at `?detail=1`) |
+| Pricing: plans, fee, drop-in, pack, trial, approval, hidden | `/manage/club/plans` (`pricing_list_html`, `plan_editor_html`, `save_plan_v3`), `/manage/club/plans/<id>/questions/<qid>`, `/manage/club/plans/tracking`; data `pricing.py` | Admin, Board, Owner (never Admin lite) | empty, plans, each type, approval, hidden, question | Yes · code ✅ Dec 8 (editor is a full page on phones per the spec; Sports is a chip set; Track charges under the list and a Charges row to People › Owes, D-065; old detail at `?detail=1`) |
 | Pricing: payment providers (temporary Club Assistant link) | `/manage/pricing/providers` | same | — | Yes (Stripe off · coming later) |
 | Tools: QR, transfer, usage, weather | `/manage/tools/…` | Admin, Board, Owner, Admin lite | — | Yes |
 | Tools: import members | `/import` | same | upload, done | Yes (upload + result on Data transfer) |
@@ -102,9 +102,9 @@ Figma App file page A8 · Create (`1:140`): Coach `1:145` (8 screens; Board, Adm
 
 | # | Screen (Figma) | Code | Who | v3 component / recipe | Built? |
 |---|---|---|---|---|---|
-| 1 | New event · 1 what | `create_html` step 1 | coaches, Admin lite, Board, Admin, Owner | Top bar Task · Option rows (Team schedule · Lineup event → A4) · Segmented control · Sport chips · Input · Text area · Button | ✅ Dec 8 (no event color, Q-041) |
+| 1 | New event · 1 what | `create_html` step 1 | coaches, Admin lite, Board, Admin, Owner | Top bar Task · Option rows (Team schedule · Lineup event → A4) · Segmented control · Sport chips · Input · Text area · Button | ✅ Dec 8 (color dots after Sport, D-066) |
 | 2 | New event · 2 when & where | step 2 | same | Segmented Exact dates · Recurring · Date / Day chips, Starts, Ends · Start · End · Location · Skip dates · Callout | ✅ Dec 8 (Month only stays a Lineup option; Verified address not shown) |
-| 3 | New event · 3 coaches & details | step 3 · `apply_create_extras` | same | Section header Assign · rows · Details (Skill level chips, Division, Season Q-042) · Pricing option rows · Notify toggle · Publish | ✅ Dec 8 |
+| 3 | New event · 3 coaches & details | step 3 · `apply_create_extras` | same | Section header Assign · rows · Details (Skill level chips, Division, Season, D-066) · Pricing option rows · Notify toggle · Publish | ✅ Dec 8 |
 | 4 | New event · 3 custom price | step 3 reveal | same | Price · Memberships still cover it · Charged | ✅ Dec 8 (practices.price_mode/price_cents/members_covered/charge_on) |
 | 5 | New event · assign coaches | `#assignSheet` inside the form | same | Sheet · People pick · Head coach | ✅ Dec 8 (head coach is a radio list under the people) |
 | 6 | New event · when & where sheet | — | same | Sheet with Apply to (This · Following · All) | ☐ editing an existing event: A1 event page edit, not rebuilt here |
@@ -117,11 +117,11 @@ Figma App file page A7 · Check-in (`1:129`): Coach `1:130` (6 screens), Board /
 
 | # | Screen (Figma) | Code | Who | v3 component / recipe | Built? |
 |---|---|---|---|---|---|
-| 1 | Check-in · going | `/admin` · `checkin_html` · `checkin_card` / `checkin_line` · POST `/admin` (check in, undo) | coaches, admins | Chips (Today · next session · Pick a date) · Metrics Going/Here/Pass · Segmented control · Input (Search) · List rows (`components.checkin_row`, new) | ✅ Dec 8 (measures 60/116/228/292/416, rows 72, gap 8; bar shows the parent page; event chips only when a day has more than one event, Q-037) |
+| 1 | Check-in · going | `/admin` · `checkin_html` · `checkin_card` / `checkin_line` · POST `/admin` (check in, undo) | coaches, admins | Chips (Today · next session · Pick a date) · Metrics Going/Here/Pass · Segmented control · Input (Search) · List rows (`components.checkin_row`, new) | ✅ Dec 8 (measures 60/116/228/292/416, rows 72, gap 8; bar shows the parent page; event chips only when a day has more than one event, D-063) |
 | 2 | Check-in · here | `/admin?filt=here` | coaches, admins | same, checked-in rows raised with a border/control edge, Undo | ✅ Dec 8 |
 | 3 | Check-in · walk-in search | `/admin?q=` | coaches, admins | Input · List rows (Didn’t say Going · New · first visit) · Callout | ✅ Dec 8 (checking in marks them Going) |
-| 4 | Check-in · person | `/chat/person/<id>?sheet=1&ck=&ev=` (data-push) · `components.person_sheet(manage=…)` | coaches, admins (admins: Edit, Change payment; emergency contact) | Recipe / Person · Admin: About · Manage tabs, event row (Check in / Undo, time · by whom), Membership, Season, Status pill (`components.status_pill`, new) | ✅ Dec 8 (Attendance counts all practices until seasons exist, D-061; staff notes and emergency contact are new columns; Edit opens the member page) |
-| 5 | Check-in sheet (not in Figma) | `#ckSheet` | coaches, admins | Sheet · Option rows (Drop-in / Guest) · flag rows | ✅ kept from v2: flagged or non-member check-in, Q-038 |
+| 4 | Check-in · person | `/chat/person/<id>?sheet=1&ck=&ev=` (data-push) · `components.person_sheet(manage=…)` | coaches, admins (admins: Edit, Change payment; emergency contact) | Recipe / Person · Admin: About · Manage tabs, event row (Check in / Undo, time · by whom), Membership, Season, Status pill (`components.status_pill`, new) | ✅ Dec 8 (Attendance counts all practices until seasons exist, D-061; staff notes and emergency contact are new columns, the contact entered in Edit profile (D-064); Edit opens the member page) |
+| 5 | Check-in sheet (not in Figma) | `#ckSheet` | coaches, admins | Sheet · Option rows (Drop-in / Guest) · flag rows | ✅ kept from v2: flagged or non-member check-in, D-064 |
 | 6 | Expiring | `/expiring?days=` · `expiring_html` | admins | Segmented 30/60/90 · List rows (item · days left, Check) · Callout | ✅ Dec 8 |
 | 7 | Requirements | `/requirements` → club programs | admins | List rows · Add a rule form | ☐ moves to A9 with the requirements builder (D-054) |
 | 8 | Check-in · pending request | `checkin_html` (pending `plan_applications`) | coaches (plans coaches approve), Board/Admin/Owner | List row “Pending · plan · Review” → review | ✅ Dec 8 |

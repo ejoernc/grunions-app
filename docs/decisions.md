@@ -65,48 +65,6 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 - **Recommendation:** (1) put the G back on the button (Figma + code); (2) keep the privacy wording and change the frame's copy; (3) confirm the card can go; (4) rebuild with A2.
 - **Raised:** 2026-12-07 by Claude (A10 build)
 
-### Q-037 · Check-in: a day with more than one event
-- **Context:** A7 shows one event per day. The code supports several (a practice and a Lineup event the same day), and check-in, Going and Pass are per event.
-- **Options:** A) a second chip row with each event (time · title), only when a day has more than one (built now); B) a select in the metrics area; C) one list for the whole day.
-- **Recommendation:** A. Same Chip pattern as the dates, invisible on normal days.
-- **Blocks:** nothing; confirms the pattern.
-- **Raised:** 2026-12-08 by Claude (A7)
-
-### Q-038 · Check-in: someone not cleared, or not a member
-- **Context:** A7 has no sheet between tapping Check in and checking in. v2 asked first when someone wasn't cleared (listing what's missing) or wasn't a member (Drop-in or Guest). Not cleared rows now say Fix and open the person instead.
-- **Options:** A) keep the short Check in? sheet for non-members (Drop-in · Guest) until plans replace it (built now); B) check everyone in directly and let the plan at check-in decide (needs the pricing build).
-- **Recommendation:** A now, B with pricing.
-- **Blocks:** nothing.
-- **Raised:** 2026-12-08 by Claude (A7)
-
-### Q-039 · Where does a member enter an emergency contact?
-- **Context:** A7 · person shows Emergency contact to admins. Nothing stored one, so I added the columns; no screen asks for it yet.
-- **Options:** A) a section in Edit profile (A6 · 5); B) a step in joining; C) admins enter it on the member page.
-- **Recommendation:** A.
-- **Blocks:** the row shows only once a contact exists.
-- **Raised:** 2026-12-08 by Claude (A7)
-
-### Q-040 · Where does Track charges live?
-- **Context:** The pricing spec adds a club setting, Track charges (off by default), but no Figma screen shows it.
-- **Options:** A) a status toggle under the plan list on Pricing (built now); B) on Payment providers; C) in Club settings.
-- **Recommendation:** A. It's the one switch that makes the plans above it charge.
-- **Blocks:** nothing.
-- **Raised:** 2026-12-08 by Claude (A9 Pricing)
-
-### Q-041 · Create: event color
-- **Context:** The old create let you pick an event color; A8 · 1 (Figma 81:23584) has none. The v3 create follows Figma; the color still saves from the old form (`/events/new?classic=1`) and the event's edit page.
-- **Options:** A) add the color dots to step 1 (after Sport); B) leave color to the edit page; C) drop custom colors (tone from the activity only).
-- **Recommendation:** B. Fewer fields at create; the color is a finishing touch.
-- **Blocks:** nothing.
-- **Raised:** 2026-12-08 by Claude (A8)
-
-### Q-042 · Create: where does the season go?
-- **Context:** D-058 says events can be added to a season when they're made; A8 has no season field. Built: a Season select in Details (No season · existing seasons · New season… with name and dates).
-- **Options:** A) keep it in Details (built); B) a Season row that pushes a picker; C) only from a league or a sport's page.
-- **Recommendation:** A until A10 Leagues designs seasons.
-- **Blocks:** nothing.
-- **Raised:** 2026-12-08 by Claude (A8)
-
 ### Q-001 · Short question
 - **Context:** feature / screen, and what's unclear
 - **Options:** A) … B) … C) …
@@ -281,6 +239,22 @@ Eli said yes to Q-023's stand-ins: the overview + opens Fit the schedule, a team
 ### D-056 · Away dates: Remove is the secondary button when editing
 - **Decision:** Editing an away range, the sheet's secondary button is Remove and Cancel moves to ✕ (like Delete message). Adding shows Cancel · Save. (Was Q-032.)
 - **Decided:** 2026-12-08 by Eli
+
+### D-063 · Check-in: a second chip row when a day has more than one event
+- **Decision:** Event chips (time · title) show under the date chips only when a day has more than one event.
+- **Eli:** "keep it" · **Decided:** 2026-12-08 (answers Q-037)
+
+### D-064 · Check-in sheet for non-members; emergency contact in Edit profile
+- **Decision:** The short Check in? sheet (Drop-in · Guest, plus what's missing) stays until plans replace it. Members enter an emergency contact (name, phone) in Edit profile; only admins see it, on the person sheet.
+- **Eli:** "38 - ok · 39 - edit profile" · **Decided:** 2026-12-08 (answers Q-038, Q-039)
+
+### D-065 · What people owe shows on their Profile and on the plan list
+- **Decision:** Track charges is the club switch that makes Going and check-in add charges; it stays under the plan list. What someone owes shows to them on Profile (What you owe: due now and at the end of the period) and to admins on the plan list (Charges · total owed · people, opening People filtered to Owes, D-041) and on the person sheet.
+- **Eli:** "If that is the tracker of what they owe. That should be in their profile and the plan list" · **Decided:** 2026-12-08 (answers Q-040)
+
+### D-066 · Create has the event color; the season stays in Details
+- **Decision:** Step 1 of New event has the color dots after Sport. The season picker stays in Details until A10 Leagues designs seasons.
+- **Eli:** "41 - it should have the color picker · 42 - okay" · **Decided:** 2026-12-08 (answers Q-041, Q-042)
 
 ### D-062 · Coaches follow their sport onto the schedule
 - **Decision:** Adding a coach to a sport puts them on every upcoming practice and series of that sport; removing them takes them off those. Past practices keep who coached. Existing gaps were filled once on deploy (inserts only). Live hotfix: PR #246 to main; same code on v3-app.

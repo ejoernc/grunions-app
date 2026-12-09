@@ -2832,6 +2832,9 @@ def profile():
                   (first, last, clean_preferred(request.form.get("preferred_first")), (request.form.get("pronouns") or "").strip()[:40], email, phone, m["id"]))
         gid = flows2.clean_choice(request.form.get("gender_identity"), flows2.GENDER_IDENTITIES)
         gself = " ".join((request.form.get("gender_self") or "").split())[:40] if gid == "self" else None
+        if "emergency_name" in request.form:  # A6 · 5 Emergency contact (D-064)
+            d.execute("UPDATE members SET emergency_name=?, emergency_phone=? WHERE id=?",
+                      (" ".join((request.form.get("emergency_name") or "").split())[:80], (request.form.get("emergency_phone") or "").strip()[:30], m["id"]))
         d.execute("UPDATE members SET gender_identity=?, gender_self=?, legal_gender=? WHERE id=?",
                   (gid, gself, flows2.clean_choice(request.form.get("legal_gender"), membership_sexes()), m["id"]))
         if gid not in ("woman", "nonbinary", "self"): d.execute("UPDATE members SET ride_wnb=0 WHERE id=?", (m["id"],))
@@ -3049,9 +3052,11 @@ def me_profile_html(d, m):
             components.text_field("background_expires", "Background screening expires", (bg or {}).get("date", ""), "", type="date") if coach else "")
         sheets.append(str(components.sheet("usawpSheet", "USA Water Polo", Markup(body), components.sheet_footer("Send for a check", value="usawp"),
                                            eyebrow="Compliance", form_action="/profile", hidden=Markup(str(csrf_field())))))
-    owe = pricing.balance(d, m["id"])["upcoming"]
+    bal = pricing.balance(d, m["id"])
+    owe_line = " · ".join(x for x in (("%s due" % pricing.money(bal["owed"])) if bal["owed"] else "",
+                                       ("%s at the end of the period" % pricing.money(bal["upcoming"])) if bal["upcoming"] else "") if x)
     out = [cred, components.row("Edit profile", "Photo, name, email, phone", "/profile/edit", chevron="always"),
-           *([components.row("What you owe", "%s at the end of the period" % pricing.money(owe), "/me/owe", chevron="always", extra=" data-push")] if owe else []),
+           *([components.row("What you owe", owe_line, "/me/owe", chevron="always", extra=" data-push")] if owe_line else []),
            components.metric_row(components.metric(n_month, "This month", tone="surface"),
                                     *([components.metric(n_season, "This season", tone="surface")] if n_season is not None else []))]
     if sport_rows:
@@ -3085,6 +3090,10 @@ def me_edit_profile_html(d, m):
         components.text_field("gender_self", "In your words", (m["gender_self"] if "gender_self" in keys else "") or "", attrs="maxlength=40 data-gender-self" + ("" if gid == "self" else " hidden")),
         components.select_field("legal_gender", "Sex on your sport membership", [("", "Choose")] + list(membership_sexes()), m["legal_gender"] or "",
                                 helper="As on USA Water Polo; asked per sport"),
+        components.section("Emergency contact"),
+        components.text_field("emergency_name", "Name", (m["emergency_name"] if "emergency_name" in keys else "") or "", attrs="maxlength=80 autocomplete=off"),
+        components.text_field("emergency_phone", "Phone", (m["emergency_phone"] if "emergency_phone" in keys else "") or "", type="tel",
+                              helper="Only admins see it", attrs="inputmode=tel autocomplete=off"),
         components.button("Save", "primary")))
     script = ('<script>(function(){var s=document.querySelector("select[name=gender_identity]"),t=document.querySelector("[data-gender-self]");'
               'if(!s||!t)return;var box=t.closest(".rg-input")||t;function f(){box.hidden=s.value!=="self"}s.addEventListener("change",f);f();})();</script>')
@@ -11213,6 +11222,7 @@ def create_html(d, activity="practice", dup=None):
           components.seg_choice("activity_type", [("practice", "Practice"), ("scrimmage", "Scrimmage"), ("game", "Game")], activity),
           components.section("Sport"),
           components.choice_chips("sport", [(p["name"], p["name"]) for p in progs] or [("Water Polo", "Water Polo")], sp),
+          components.color_dots("event_color_schedule", (dup["color"] if dup and "color" in dup.keys() else "") or ""),
           components.text_field("title", "Display name", (dup["title"] if dup and dup["title"] else "%s %s" % (sp, sports.ACTIVITY_NAME.get(activity, "Practice"))),
                                 helper="Automatic · type to customize"),
           components.text_area("note", "Short description", dup["note"] if dup else "", autofocus=False),
@@ -12602,6 +12612,10 @@ def pricing_list_html(d):
     else:
         rows = [components.row(p["name"], pricing.plan_summary(d, p, today), "/manage/club/plans/%d" % p["id"]) for p in plans]
         body = [components.row_stack(rows), add]
+        owed = d.execute("SELECT COUNT(DISTINCT member_id), COALESCE(SUM(amount_cents),0) FROM charges WHERE status='owed'").fetchone()
+        if owed[0]:  # D-041: Charges is People filtered to Owes
+            body.insert(0, components.row("Charges", "%s owed · %d %s" % (pricing.money(owed[1]), owed[0], "person" if owed[0] == 1 else "people"),
+                                          "/members?filt=owes", chevron="always"))
     on = pricing.tracking(d)
     body.append('<form method=post action=/manage/club/plans/tracking class=mesform>%s%s</form>' % (csrf_field(), components.status_toggle(
         "track", on, "Track charges", "Going and check-in add charges to each person’s balance" if on else "Off: nothing is charged; plans only show what people hold",
@@ -14434,7 +14448,11 @@ def members():
     if view == "expiring": view, filt = "members", "expiring"
     elif view == "uncleared": view, filt = "members", "uncleared"
     if view not in ("members", "coaches", "admins", "referees", "all", "compliance", "membership"): view = "members"
-    if filt not in ("", "expiring", "uncleared", "ready", "unpaid", "unpaid_only", "uncleared_only", "both"): filt = ""
+    if filt not in ("", "expiring", "uncleared", "ready", "unpaid", "unpaid_only", "uncleared_only", "both", "owes"): filt = ""
+    if filt == "owes":  # D-041: Charges = People who owe something
+        owing = {r[0] for r in d.execute("SELECT DISTINCT member_id FROM charges WHERE status='owed'")}
+        rows = [r for r in rows if r["id"] in owing]
+        filt = ""
     if view == "members" and request.args.get("classic") != "1":
         return _participants_page(d, rows, q, filt)
     card_view = view in ("coaches", "admins", "referees", "compliance") and request.args.get("classic") != "1"
