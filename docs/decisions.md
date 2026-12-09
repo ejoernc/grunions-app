@@ -72,30 +72,6 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 - **Blocks:** nothing.
 - **Raised:** 2026-12-08 by Claude (A9 Manage)
 
-### Q-045 · "Group" everywhere a club is meant
-- **Context:** Eli chose "Join a group". The app and Figma say "team" for a club in several places: Crest menu "Your teams", Discover "Teams near you", Sign in "If that email is on the team", Join copy.
-- **Options:** A) "group" everywhere a club is meant (teams inside a club, like a lineup team, stay "team"); B) only on Join.
-- **Recommendation:** A, one word per concept.
-- **Raised:** 2026-12-09 by Claude (Join groups)
-
-### Q-046 · Join questions: where and what kinds
-- **Context:** Each group's custom questions get their own page after the account step. Nothing like this exists yet; plan applications already have questions (`plan_questions`: short answer, choice, yes/no, required).
-- **Options:** A) Manage › Club › Join questions, the same builder and kinds as plan questions; B) a new builder.
-- **Recommendation:** A.
-- **Raised:** 2026-12-09 by Claude (Join groups)
-
-### Q-047 · One profile across groups
-- **Context:** Name, preferred name, email, phone, birth date and gender identity are asked once. Each group keeps its own members row.
-- **Options:** A) one profile: editing it in any group updates every group; B) each group's copy is separate after joining.
-- **Recommendation:** A. Group-specific things (memberships, requirements, answers to join questions) stay per group.
-- **Raised:** 2026-12-09 by Claude (Join groups)
-
-### Q-048 · Already signed in, joining one more group
-- **Context:** A member finds another group in Explore or scans its QR.
-- **Options:** A) "Join <group>" shows only that group's questions (or one Join button when it has none), then switches to it; B) the full Join form again.
-- **Recommendation:** A.
-- **Raised:** 2026-12-09 by Claude (Join groups)
-
 ### Q-049 · Open joining or Ask to join
 - **Context:** Grunions lets anyone join today. Some groups may want to approve people first.
 - **Options:** A) open for now, Ask to join later; B) a per-group setting now (open / ask to join, with a request admins approve).
@@ -288,6 +264,16 @@ Eli said yes to Q-023's stand-ins: the overview + opens Fit the schedule, a team
 ### D-065 · What people owe shows on their Profile and on the plan list
 - **Decision:** Track charges is the club switch that makes Going and check-in add charges; it stays under the plan list. What someone owes shows to them on Profile (What you owe: due now and at the end of the period) and to admins on the plan list (Charges · total owed · people, opening People filtered to Owes, D-041) and on the person sheet.
 - **Eli:** "If that is the tracker of what they owe. That should be in their profile and the plan list" · **Decided:** 2026-12-08 (answers Q-040)
+
+### D-070 · A player owns their data; their groups read it
+- **Decision:** (1) "Group" everywhere a club is meant (crest menu Your groups, Discover Groups near you, Sign in and Join copy); teams inside a group, like lineup teams, stay "team". (2) A person's profile and records belong to them, not to a group: name, contact, birth date, gender identity, governing-body memberships (e.g. USA Water Polo with its number and expiry), SafeSport, background screening and insurance. Every group they join reads them, so a USAWP membership approved once shows a new group that they're clear to play. Editing the profile updates every group. Group things stay per group: memberships and charges, attendance, roles, answers to that group's join questions. (3) Join questions are written in Manage › Club with the same builder and kinds as plan questions (assumed; Eli didn't pick). (4) A signed-in member who scans another group's QR sees only that group's questions, or one Join button when it has none, then lands in that group (assumed; Eli didn't pick).
+- **Eli:** "it's meant to be cross data in a way that a player owns their data and groups can read it. Like if I have an approved USAWP membership and I go to another group to practice with them. Then it displays to them that I am good to play with them" · **Decided:** 2026-12-09
+
+### Q-050 · Whose check counts when a record moves between groups
+- **Context:** Today a Grunions coach or admin marks a record (e.g. USAWP number) as checked. Under D-070 the record belongs to the player and other groups read it.
+- **Options:** A) a record checked by any group counts everywhere and shows who checked it and when ("Checked by Grunions · Dec 3"); B) each group checks again; C) A, plus a group setting to re-check records from other groups.
+- **Recommendation:** A for governing-body memberships and insurance (the number and expiry are the same everywhere); groups always see who checked it.
+- **Raised:** 2026-12-09 by Claude (Join groups)
 
 ### D-069 · Private groups use a 6-digit code; listed is the default
 - **Decision:** Every group is listed in search by default. Turning listing off makes the group private: it gets a 6-digit join code that people type on Pick groups (as well as its QR and link). The listing setting encourages staying listed: only the group's name, sport and city are public; members, schedules and chat stay private and secure.

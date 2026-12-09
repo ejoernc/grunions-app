@@ -42,15 +42,14 @@ Answers (Dec 9): a group is a club like Grunions · build it into v3 now · sear
 | 12 | Switch groups from the crest menu (Your teams → Your groups, Q-045) | Figma `81:81770` |
 | 13 | Discover lists groups near you | Figma `58:1012` |
 | 14 | A private group has a 6-digit code; typing it on Pick groups finds and picks that group | Eli, Dec 9 (D-069) |
+| 16 | "Group" everywhere a club is meant; lineup teams stay "team" | D-070 |
+| 17 | The player owns their profile and records (governing-body memberships, SafeSport, screening, insurance); every group they join reads them and sees they're clear to play | Eli, Dec 9 (D-070) |
 | 15 | Groups are listed by default; the setting explains that only the group's name, sport and city are public, and members, schedules and chat stay private | Eli, Dec 9 (D-069) |
 
 ## Open questions (also in docs/decisions.md › Open)
 
-- Q-045: "group" everywhere a club is meant
-- Q-046: where join questions are written, and what kinds
-- Q-047: one shared profile across groups
-- Q-048: a signed-in person joining one more group
 - Q-049: open joining or Ask to join
+- Q-050: whose check counts when a record moves between groups
 
 ## Workflow
 
@@ -87,7 +86,8 @@ Answers (Dec 9): a group is a club like Grunions · build it into v3 now · sear
 - **One database per group, plus one small platform database.** Grunions keeps its own database file exactly as it is, which is what keeps live data safe. Each new group gets its own file with the same tables. The platform database (`regulars.db`) holds `groups` (slug, name, sport line, city, crest, listed, its database file) and `group_people` (email → group, member id, role), so sign-in knows which groups an email belongs to.
 - **Current group:** stored in the session. `db()` opens the current group's file, so nearly all existing code runs unchanged. The crest menu switches it.
 - **Sign-in:** one link per email. After it, the person lands in their last group; the crest menu lists the rest.
-- **Join several:** one account form; a members row is created in each picked group's database. Profile edits copy to each group (Q-047).
+- **What the player owns (D-070):** the platform database also holds the person (`people`: name, preferred name, email, phone, birth date, gender identity, photo) and their records (`person_records`: kind, body, number, expiry, file, checked by group and when). Each group's members row links to the person; reads of profile fields and records go through the person, so one edit shows in every group and a USAWP membership checked once shows each group they're clear to play (Q-050).
+- **Join several:** one account form creates the person once and a members row in each picked group.
 - **Private groups:** `groups.listed` (default 1) and `groups.join_code` (6 digits, unique, made when a group goes private; New code replaces it). A wrong-code limit (e.g. 10 tries per hour per address) so codes can't be guessed.
 - **Join questions:** a `join_questions` / `join_answers` pair in each group's database, built like `plan_questions`.
 - **Migration:** additive only. On first boot the platform database is created and Grunions is registered as the first group pointing at the existing file; members are indexed into `group_people` by email. Nothing in Grunions' file changes.
