@@ -72,6 +72,36 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 - **Blocks:** nothing.
 - **Raised:** 2026-12-08 by Claude (A9 Manage)
 
+### Q-045 · "Group" everywhere a club is meant
+- **Context:** Eli chose "Join a group". The app and Figma say "team" for a club in several places: Crest menu "Your teams", Discover "Teams near you", Sign in "If that email is on the team", Join copy.
+- **Options:** A) "group" everywhere a club is meant (teams inside a club, like a lineup team, stay "team"); B) only on Join.
+- **Recommendation:** A, one word per concept.
+- **Raised:** 2026-12-09 by Claude (Join groups)
+
+### Q-046 · Join questions: where and what kinds
+- **Context:** Each group's custom questions get their own page after the account step. Nothing like this exists yet; plan applications already have questions (`plan_questions`: short answer, choice, yes/no, required).
+- **Options:** A) Manage › Club › Join questions, the same builder and kinds as plan questions; B) a new builder.
+- **Recommendation:** A.
+- **Raised:** 2026-12-09 by Claude (Join groups)
+
+### Q-047 · One profile across groups
+- **Context:** Name, preferred name, email, phone, birth date and gender identity are asked once. Each group keeps its own members row.
+- **Options:** A) one profile: editing it in any group updates every group; B) each group's copy is separate after joining.
+- **Recommendation:** A. Group-specific things (memberships, requirements, answers to join questions) stay per group.
+- **Raised:** 2026-12-09 by Claude (Join groups)
+
+### Q-048 · Already signed in, joining one more group
+- **Context:** A member finds another group in Explore or scans its QR.
+- **Options:** A) "Join <group>" shows only that group's questions (or one Join button when it has none), then switches to it; B) the full Join form again.
+- **Recommendation:** A.
+- **Raised:** 2026-12-09 by Claude (Join groups)
+
+### Q-049 · Open joining or Ask to join
+- **Context:** Grunions lets anyone join today. Some groups may want to approve people first.
+- **Options:** A) open for now, Ask to join later; B) a per-group setting now (open / ask to join, with a request admins approve).
+- **Recommendation:** A, to keep this first version small.
+- **Raised:** 2026-12-09 by Claude (Join groups)
+
 ### Q-001 · Short question
 - **Context:** feature / screen, and what's unclear
 - **Options:** A) … B) … C) …
@@ -258,6 +288,10 @@ Eli said yes to Q-023's stand-ins: the overview + opens Fit the schedule, a team
 ### D-065 · What people owe shows on their Profile and on the plan list
 - **Decision:** Track charges is the club switch that makes Going and check-in add charges; it stays under the plan list. What someone owes shows to them on Profile (What you owe: due now and at the end of the period) and to admins on the plan list (Charges · total owed · people, opening People filtered to Owes, D-041) and on the person sheet.
 - **Eli:** "If that is the tracker of what they owe. That should be in their profile and the plan list" · **Decided:** 2026-12-08 (answers Q-040)
+
+### D-068 · Regulars hosts many groups; Join picks one or more
+- **Decision:** A group is a club like Grunions. One account can join several groups at once: Sign in says "New here? · Join a group"; step 1 searches groups and picks one or more; step 2 is today's Join screen for one group, or one account form for several ("Join N groups"); each group's own questions get their own page; a group's QR or link opens step 2 with it picked. Search lists only groups that choose to be listed. Built into v3 now. Spec: `docs/features/join-groups.md`.
+- **Eli:** Dec 9 message and answers (group = a club like Grunions · build into v3 now · only listed groups in search) · **Decided:** 2026-12-09
 
 ### D-067 · Club: membership sex options, evening reminders, Staff links to Permissions
 - **Decision:** (1) The sport hub has a row "Sex on a membership" that opens a sheet with the choices, one per line. (2) Reminders adds "The evening before at 7 PM": tomorrow's practices go out from 7 PM, and the subject says "tomorrow" whenever the practice isn't today. (3) The Staff callout links to Permissions.

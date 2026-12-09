@@ -1,0 +1,99 @@
+# Feature: Join one or more groups
+
+**Status:** Needs decision (Q-045 – Q-049), then Figma
+**Branch / PR:** `v3-app` · #244 (preview #247)
+
+## Eli's request (his words)
+
+> Sooo I am thinking about scale.. I think New here should say Join a group instead of team and then if I head to sign up. We should rethink this screen to be able to search for teams and select multiple screens and then the next step is join grunions or join multiple groups.. which custom questions from teams get added to another page. But if it's one team then it's display like it is currently as that second step. The other thing is... The qr code of the teams would skip to the second step of the page with their team already selected
+
+Answers (Dec 9): a group is a club like Grunions · build it into v3 now · search lists only groups that choose to be listed.
+
+## Goal and scope
+
+- **Goal:** one Regulars account can join several groups (clubs) in one sign-up. Each group keeps its own admins, pricing, schedule and members.
+- **Roles:** Visitor (signing up), Member (already signed in, joining another group), Admin (lists the group, writes its join questions, prints its QR).
+- **In scope:**
+  - The platform: many groups on one app, one account across them, switching groups from the crest menu.
+  - Join step 1, Pick groups: search the listed groups and pick one or more.
+  - Join step 2: one group → today's create-account screen with that group's name; several → create account once, "Join N groups".
+  - Step 3, Questions: each group's own join questions, one page per group, only when a group has some.
+  - QR and group links open step 2 with that group already picked.
+  - Admin: "List this group in search" (Website & sharing) and Join questions (Manage › Club).
+- **Out of scope:** Stripe; groups approving new members (Q-049); start-a-group self-serve (Figma A10 LATER).
+
+## Requirements and their sources
+
+| # | Requirement | Source |
+|---|---|---|
+| 1 | "New here? · Join a group" on Sign in | Eli, Dec 9 |
+| 2 | A group is a club like Grunions; one person can belong to several | Eli, Dec 9 · Figma Crest menu `81:81770` (Your teams: Member / Coach / Admin in three clubs) |
+| 3 | Step 1 searches groups and picks several | Eli, Dec 9 |
+| 4 | Search lists only groups that opt in; others are reachable by QR or link | Eli, Dec 9 |
+| 5 | One group picked → step 2 looks like today's Join (`58:568`) for that group | Eli, Dec 9 · Figma `58:568` |
+| 6 | Several picked → create the account once, then "Join N groups" | Eli, Dec 9 |
+| 7 | Each group's custom questions get their own page after the account step | Eli, Dec 9 |
+| 8 | A group's QR or link skips step 1 with that group picked | Eli, Dec 9 |
+| 9 | Under 18 stops sign-up and stores nothing | Figma `58:818` · current `/join` |
+| 10 | Check your email never confirms an address exists | Q-027 |
+| 11 | Live Grunions data is never rewritten | AGENTS.md |
+| 12 | Switch groups from the crest menu (Your teams → Your groups, Q-045) | Figma `81:81770` |
+| 13 | Discover lists groups near you | Figma `58:1012` |
+
+## Open questions (also in docs/decisions.md › Open)
+
+- Q-045: "group" everywhere a club is meant
+- Q-046: where join questions are written, and what kinds
+- Q-047: one shared profile across groups
+- Q-048: a signed-in person joining one more group
+- Q-049: open joining or Ask to join
+
+## Workflow
+
+**Visitor, several groups:** Sign in › New here? · Join a group → **Pick groups** (search field, listed groups as Option rows with crest, sport · city; picks show as chips; Next · 2) → **Create account** (name, preferred name, email, phone, birth date, gender identity; button "Join 2 groups") → **Questions · Grunions** (only if Grunions has questions) → **Questions · Surf City Masters** → week setup for the first group → Schedule. The crest menu lists both groups.
+
+**Visitor, one group:** Pick groups with one picked → Create account titled "Join Grunions" (today's screen) → that group's questions if any → as today.
+
+**Visitor from a QR or link (`/join/<group>`):** opens Create account for that group; a "Change" or "Add groups" link returns to Pick groups with it picked.
+
+**Member already signed in:** Explore or a group's QR → Join <group> asks only that group's questions (no account form; Q-048) → the group is added to the crest menu and becomes the current group.
+
+**Admin:** Website & sharing › "List in group search" (on/off) and the group's QR code. Manage › Club › Join questions: add, edit, reorder, required.
+
+**States:** no listed groups match ("No groups by that name · Ask the group for its QR code"); a group has no questions (skip the page); email already has an account (Check your email, same as today); under 18 (stop, store nothing); a group closes joining (Q-049).
+
+## Impact list
+
+| Screen / component | Figma node | Code | Change |
+|---|---|---|---|
+| Sign in | `58:2` | `T["login"]` | New here? · Join a group |
+| Join · create account | `58:568` | `/join`, `T["join"]` | Becomes step 2; title per group or "Join N groups" |
+| Join · under 18 | `58:818` | POST `/join` | Unchanged rules |
+| Crest menu | `81:81770` | `ui.TABS #crestMenu` | Lists your groups from the platform; switching changes the current group |
+| Discover | `58:1012` | `/discover` | Groups near you come from listed groups |
+| Website & sharing | `81:33217` | `/manage/club/website` | List in group search; QR code |
+| Tools · QR codes | `81:33219` | `/manage/club/qr` | Join QR points to `/join/<group>` |
+| Every email | Email page | `send_email`, `org_name()` | Group name per group, not one ORG_NAME |
+| Check your email wording | `58:387` | `T["login"]` | "If that email is on the team" → group (Q-045) |
+
+## Platform (technical design)
+
+- **One database per group, plus one small platform database.** Grunions keeps its own database file exactly as it is, which is what keeps live data safe. Each new group gets its own file with the same tables. The platform database (`regulars.db`) holds `groups` (slug, name, sport line, city, crest, listed, its database file) and `group_people` (email → group, member id, role), so sign-in knows which groups an email belongs to.
+- **Current group:** stored in the session. `db()` opens the current group's file, so nearly all existing code runs unchanged. The crest menu switches it.
+- **Sign-in:** one link per email. After it, the person lands in their last group; the crest menu lists the rest.
+- **Join several:** one account form; a members row is created in each picked group's database. Profile edits copy to each group (Q-047).
+- **Join questions:** a `join_questions` / `join_answers` pair in each group's database, built like `plan_questions`.
+- **Migration:** additive only. On first boot the platform database is created and Grunions is registered as the first group pointing at the existing file; members are indexed into `group_people` by email. Nothing in Grunions' file changes.
+- **Per-group settings that are global today:** `ORG_NAME`, `ADMIN_EMAIL`, the Google Sheet, `PUBLIC_URL` paths. These move into each group's `club_meta`, with today's values as Grunions' defaults.
+
+## Figma
+
+- Frames: A10 · Join a group (Pick groups: empty, searching, two picked; Create account: one group, several; Questions; From a QR), Sign in with the new row, Crest menu with groups, Website & sharing listing toggle, Join questions builder.
+- Eli approved on:
+
+## Verification
+
+- [ ] `check_design.py --changed` clean
+- [ ] Tests: join one, join several, QR entry, questions, under 18, existing email, switching groups, Grunions data unchanged
+- [ ] Measured against Figma at 390×844
+- [ ] Accessibility basics
