@@ -2,6 +2,8 @@
 
 ## Inventory · Manage (Dec 6, 2026)
 
+Top bar rule for Regulars · App screens (Dec 8): the compact bar names the page itself (‹ Staff), with no large heading in the body; `page(..., bar_self=True)`, ⋯ menus via `bar_action=components.more_button(...)` and `components.menu(...)`.
+
 Source of truth: routes in `app.py`, templates in `ui.py`, `clubemail.py`, `publicfeed.py`. Built? = a v3 screen exists in Regulars · App A9 (Admin row; Board and Owner get linked copies; Admin lite and coaches per D-025).
 
 | Feature | Lives in code | Who | States | Built? |
@@ -24,9 +26,9 @@ Source of truth: routes in `app.py`, templates in `ui.py`, `clubemail.py`, `publ
 | Website widget (message, weekly, accent, embed code, platform steps, share link) | `/manage/widget` | Admin, Board, Owner (`admin_required`; not Admin lite) | — | Yes (main screen + sheets Message · Tabs · Opens on · Color · Embed) |
 | Public widget preview | `/widget` | visitors | schedule, empty | No |
 | Public team page (D-030 “Use Regulars for our website”) | new | visitors | — | Yes (A10 Guest › Team page · about / schedule) |
-| Club: Sports, Sport, divisions, requirements | `/manage/club/programs…` | Admin, Board, Owner | — | Yes |
+| Club: Sports, Sport, divisions, requirements | `/manage/club/programs…` (`sports_list_html`, `sport_hub_html`) | Admin, Board, Owner | on, Off section, Not on yet | Yes · code ✅ Dec 8 (sports that are on, then Off; Add sport in the ⋯ menu; v2 at `?classic=1`; Sex on a membership not on the hub, Q-044) |
 | Club: per-sport rules, usual schedule day | `…/rules`, `…/schedule` | same | — | Yes (Requirement · edit, Weekly schedule · day) |
-| Club: venues, documents, staff, permissions, reminders | `/manage/club/…` | same | — | Yes |
+| Club: venues, documents, staff, permissions, reminders | `/manage/club/…` (`club_venues`, `club_documents`, `staff_html`, `club_reminders`) | same | reminders off/on, Send now when on with a practice today | Yes · code ✅ Dec 8 (Venues: Add venue in ⋯; Documents: Add a document sheet; Staff: Board + each sport with Coaches, callout not linked as drawn; Reminders: each control saves itself; v2 at `?classic=1`; permissions not rebuilt yet) |
 | Club: leadership (board, per sport), coach pages | `/manage/club/leadership`, `/leaders`, `/coaches/<slug>` | same | — | Partly (merged into Club · Staff; public coach pages not drawn) |
 | Club: compliance requirements list and editor | `/manage/club/compliance`, `/requirements` | same | — | Partly (per-sport editor; club-wide definition editor not drawn) |
 | Club: integrations | `/manage/club/integrations` | same | — | No |

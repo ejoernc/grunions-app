@@ -11978,12 +11978,66 @@ def club_program_new():
             flash(str(exc))
     return page(ui.ADMIN_NAV + "{{ admin_page('Add sport', 'Starts off. Saving does not add sessions.') }}{{ club_body|safe }}",
         tab="admin", admin_back="/manage/club/programs", club_body=clubadmin.add_program_html(d, csrf_field()))
+def sports_list_html(d):
+    """A9 · Club · Sports (Figma 81:33212): the sports that are on (governing body · activities, the first one marked
+    Default), then an Off section; Add sport is in the ⋯ menu (sports_menu)."""
+    import clubadmin
+    progs = d.execute("SELECT * FROM programs ORDER BY COALESCE(active,0) DESC, id").fetchall()
+    first_on = next((p["id"] for p in progs if p["active"]), None)
+    on, off = [], []
+    for p in progs:
+        acts = [sports.ACTIVITY_NAME.get(a, a).lower() + "s" for a in (p["activities"] or "practice").split(",") if a]
+        body = clubadmin.body_label(d, p["governing_body"] or "none", "")
+        used = d.execute("SELECT 1 FROM practices WHERE sport=? LIMIT 1", (p["name"],)).fetchone()
+        sub = " · ".join(x for x in (body, ", ".join(acts)) if x) if (p["active"] or used) else "Not on yet"
+        (on if p["active"] else off).append(components.row(p["name"], sub, "/manage/club/programs/%s" % p["slug"],
+                                                           trail="Default" if p["id"] == first_on else ""))
+    out = [components.row_stack(on, "No sports on yet.")]
+    if off:
+        out += [components.section("Off"), components.row_stack(off)]
+    menu = components.menu("sportsMore", [components.menu_item("Add sport", "plus", href="/manage/club/programs/new")])
+    return components.screen("rg-ck", "".join(str(x) for x in out)) + str(menu)
+def sport_hub_html(d, program):
+    """A9 · Club · Sport (Figma 81:33213): rows for governing body, insurance free trial, requirements, weekly
+    schedule, divisions & levels, leads and venues (each opens its page), then Sport is on."""
+    import clubadmin
+    slug = program["slug"]
+    body = clubadmin.body_label(d, program["governing_body"] or "none", "None")
+    trial = d.execute("SELECT * FROM payment_plans WHERE kind='trial' AND COALESCE(archived,0)=0 AND active=1 ORDER BY id LIMIT 1").fetchone()
+    trial_line = ("%s · %s" % (trial["name"], ("%d sessions" % trial["length_sessions"]) if trial["length_mode"] == "sessions" else
+                               ("%d days" % trial["length_days"]) if trial["length_days"] else "the insurance trial’s length")) if trial else "Off"
+    reqs = [r["name"] for r in d.execute("""SELECT r.name FROM requirement_programs rp JOIN requirements r ON r.id=rp.requirement_id
+        WHERE rp.program_id=? ORDER BY r.name""", (program["id"],))]
+    weekly = publicfeed.regular_for(publicfeed.load(d), slug)
+    divs = [r[0] for r in d.execute("SELECT name FROM program_divisions WHERE program_id=? AND COALESCE(archived,0)=0 ORDER BY sort, id", (program["id"],))] if _has_table(d, "program_divisions") else []
+    leads = d.execute("""SELECT m.first, m.preferred_first, m.last, c.is_lead FROM program_coaches c JOIN members m ON m.id=c.member_id
+        WHERE c.program_id=? ORDER BY c.is_lead DESC, lower(m.first)""", (program["id"],)).fetchall() if _has_col(d, "program_coaches", "is_lead") else \
+        d.execute("SELECT m.first, m.preferred_first, m.last, 0 AS is_lead FROM program_coaches c JOIN members m ON m.id=c.member_id WHERE c.program_id=?", (program["id"],)).fetchall()
+    venue = program["venue"] or ""
+    rows = [components.row("Governing body", "", "/manage/club/programs/%s?classic=1#body" % slug, trail=body),
+            components.row("Insurance free trial", trial_line, "/manage/club/plans/%d" % trial["id"] if trial else "/manage/club/plans/new?kind=trial"),
+            components.row("Requirements", ", ".join(reqs) or "None yet", "/manage/club/programs/%s/roles/athlete" % slug, trail=str(len(reqs)) if reqs else ""),
+            components.row("Weekly schedule", _weekly_line(weekly), "/manage/usual-schedule/%s" % slug),
+            components.row("Divisions & levels", ", ".join(divs) or "Not set", "/manage/club/programs/%s/divisions" % slug),
+            components.row("Leads", " · ".join("%s %s%s" % (display_first(r), r["last"] or "", " · head coach" if r["is_lead"] else "") for r in leads[:2]) or "No coaches yet",
+                           "/manage/club/coaches/%s" % slug),
+            components.row("Venues", venue or "Not set", "/manage/club/venues")]
+    toggle = '<form method=post action="/manage/club/programs/%s" class=mesform>%s<input type=hidden name=action value=active><input type=hidden name=active value=0>%s</form>' % (
+        slug, csrf_field(), components.status_toggle("active", bool(program["active"]), "Sport is on", "Shows on Schedule, the website and sign-up",
+                                                     attrs="onchange=this.form.requestSubmit()"))
+    return components.screen("rg-ck", "%s%s" % (components.row_stack(rows), toggle))
+def _has_table(d, name):
+    return bool(d.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (name,)).fetchone())
+def _has_col(d, table, col):
+    return col in [r[1] for r in d.execute("PRAGMA table_info(%s)" % table)]
 @app.route("/manage/club/programs", methods=["GET"])
 @admin_required
 def club_programs():
     import clubadmin
     d = db()
     clubadmin.ensure(d)
+    if request.args.get("classic") != "1":
+        return page(sports_list_html(d), tab="admin", bar_self=True, bar_action=components.more_button("sportsMore", "Sports menu"))
     body = clubadmin.programs_html(d) + '<p style="margin-top:16px"><a class="rg-btn primary full" href="/manage/club/programs/new">Add sport</a></p>'
     # The Compliance page is retired into here: shared requirement definitions, defined once, applied per sport.
     # Club requirements hidden on Sports for now (Nov 13).
@@ -12036,6 +12090,8 @@ def club_program(slug):
         except ValueError as exc:
             flash(str(exc))
         return redirect("/manage/club/programs/" + slug)
+    if request.args.get("classic") != "1":
+        return page(sport_hub_html(d, program), tab="admin", bar_self=True)
     return page(ui.ADMIN_NAV + "{{ admin_page(title, 'Who needs what, and skill divisions.') }}{{ club_body|safe }}",
         tab="admin", admin_back="/manage/club/programs", title=program["name"], club_body=clubadmin.program_detail_html(d, program, csrf_field()))
 @app.route("/manage/club/programs/<slug>/requirements/new", methods=["GET", "POST"])
@@ -12173,8 +12229,14 @@ def club_venues():
     import clubadmin
     d = db()
     clubadmin.ensure(d)
-    return page(ui.ADMIN_NAV + "{{ admin_page('Venues', 'Places used when a session or event is created.') }}<div style=\"padding-bottom:120px\">{{ club_body|safe }}</div>",
-        tab="admin", admin_back="/manage/area/club", club_body=clubadmin.venues_html(d))
+    # A9 · Club · Venues (Figma 81:33214): one List row per venue (address · sports); Add venue is in the ⋯ menu
+    rows = []
+    for v in d.execute("SELECT * FROM venues ORDER BY name").fetchall():
+        names = [x[0] for x in d.execute("SELECT p.name FROM venue_programs vp JOIN programs p ON p.id=vp.program_id WHERE vp.venue_id=? ORDER BY p.name", (v["id"],))]
+        rows.append(components.row(v["name"], " · ".join(x for x in (v["address"] or "No address", ", ".join(names)) if x), "/manage/club/venues/%d" % v["id"]))
+    menu = components.menu("venuesMore", [components.menu_item("Add venue", "plus", href="/manage/club/venues/new")])
+    return page(components.screen("rg-ck", str(components.row_stack(rows, "No venues yet."))) + str(menu), tab="admin", bar_self=True,
+                bar_action=components.more_button("venuesMore", "Venues menu"))
 @app.route("/manage/club/venues/new", methods=["GET", "POST"])
 @admin_required
 def club_venue_new():
@@ -12210,6 +12272,20 @@ def _venue_form(venue_id):
             return redirect("/manage/club/venues/%d" % saved)
         except ValueError as exc:
             flash(str(exc))
+    # A9 · Club · Venue (Figma 81:33240): Name, Address, Notes for visitors, the sports that use it, Save, Remove venue
+    linked = {r[0] for r in d.execute("SELECT program_id FROM venue_programs WHERE venue_id=?", (row["id"],))} if row else set()
+    body = [components.text_field("name", "Name", row["name"] if row else "", "Foss Pool", attrs="required maxlength=80"),
+            components.text_field("address", "Address", row["address"] if row else "", "Street, city", attrs="maxlength=200 autocomplete=off"),
+            components.text_area("instructions", "Notes for visitors", (row["instructions"] if row and "instructions" in row.keys() else "") or "",
+                                 helper="Parking, entrance, lanes", autofocus=False),
+            components.day("Sports"),
+            components.choice_chips("program", [(str(p["id"]), p["name"]) for p in clubadmin.programs(d)], [str(x) for x in linked], multi=True),
+            components.button("Save", "primary", name="action", value="save")]
+    form = '<form method=post class=mesform>%s%s</form>' % (csrf_field(), "".join(str(x) for x in body))
+    if row:
+        form += '<form method=post class=mesform>%s%s</form>' % (csrf_field(), components.button("Remove venue", "danger", name="action", value="remove"))
+    if request.args.get("classic") != "1":
+        return page(components.screen("rg-meset", str(components.page_title(row["name"] if row else "Add venue", "Venue")) + form), tab="admin")
     title = row["name"] if row else "Add venue"
     return page(ui.ADMIN_NAV + "{{ admin_page(title, 'Name, address, and which sports use it.') }}{{ club_body|safe }}",
         tab="admin", admin_back="/manage/club/venues", title=title, club_body=clubadmin.venue_edit_html(d, row, csrf_field()))
@@ -12228,6 +12304,13 @@ def club_reminders():
                 return jsonify({"ok": False, "toast": str(exc)})
             s = clubadmin.reminder_settings(d)
             return jsonify({"ok": True, "toast": ("Reminders on" if s["enabled"] else "Reminders off") if field == "enabled" else "Saved", "reload": field == "enabled"})
+        if request.form.get("field"):  # A9 · Reminders: each control saves itself
+            try:
+                f = request.form["field"]
+                clubadmin.save_reminder_choice(d, f, request.form.get(f) or "0"); d.commit(); flash("Saved", "toast")
+            except ValueError as exc:
+                flash(str(exc), "toast")
+            return redirect("/manage/club/reminders")
         try:
             clubadmin.save_reminder_settings(d, request.form)
             d.commit()
@@ -12244,6 +12327,22 @@ def club_reminders():
         sample = ("%s, %s" % (lead, fmt_clock(nxt["start"] or "19:00")), "%s · You're going" % (nxt["location"] or place or "The pool"))
     else:
         sample = ("Practice tonight, 7:00 PM", "The pool · You're going")
+    if request.args.get("classic") != "1":
+        # A9 · Club · Reminders (Figma 81:33218): the switch, When, Who gets it, how it's sent, Send tonight's reminder now
+        def one(field, inner):
+            return '<form method=post class=mesform>%s<input type=hidden name=field value=%s>%s</form>' % (csrf_field(), field, inner)
+        body = [one("enabled", components.choice("enabled", "1", "Practice reminders",
+                                                  "On · %s" % dict(clubadmin.REMINDER_WHEN).get(s["when"], "") if s["enabled"] else "Off until you turn them on",
+                                                  checked=s["enabled"], type="checkbox", attrs="onchange=this.form.requestSubmit()")),
+                one("when", components.select_field("when", "When", list(clubadmin.REMINDER_WHEN), s["when"], attrs="onchange=this.form.requestSubmit()")),
+                one("who", components.select_field("who", "Who gets it", list(clubadmin.REMINDER_WHO), s["who"], attrs="onchange=this.form.requestSubmit()")),
+                components.notice("Sent once per practice", "By email or notification, the way each member chose. Skips cancelled practices. Never changes an RSVP.",
+                                  tone="neutral", icon_name="calendar", dismiss=False)]
+        tonight = d.execute("SELECT id FROM practices WHERE date=? AND COALESCE(cancelled,0)=0 ORDER BY start LIMIT 1", (today_pt().isoformat(),)).fetchone()
+        if s["enabled"] and tonight:
+            body.append('<form method=post action="/manage/club/reminders/send/%d" class=mesform>%s%s</form>' % (
+                tonight["id"], csrf_field(), components.button("Send tonight’s reminder now", "secondary")))
+        return page(components.screen("rg-ck", "".join(str(x) for x in body)), tab="admin", bar_self=True)
     return page(T["reminders"], tab="admin", s=s, when=clubadmin.REMINDER_WHEN, who=clubadmin.REMINDER_WHO, sample=sample)
 def next_practice_today(d, now=None):
     """The next practice today that has not started. Cancelled and month-only sessions are skipped."""
@@ -12323,7 +12422,40 @@ def club_leaders():
         n_ref = len(sport_ref_list(d, p))
         sub = " · ".join(["%d lead%s" % (n_lead, "" if n_lead == 1 else "s"), "%d coach%s" % (n_coach, "" if n_coach == 1 else "es"), "%d referee%s" % (n_ref, "" if n_ref == 1 else "s")])
         sport_cards.append({"slug": p["slug"], "name": p["public_name"] or p["name"], "sub": sub, "chat": bool(n_coach) and leaders.chat_on(d, "coach:" + p["slug"]), "requests": leaders.leads_requests_on(d, p["slug"]) and bool(n_coach)})
+    if request.args.get("classic") != "1":
+        return page(staff_html(d, progs), tab="admin", bar_self=True)
     return page(T["leaders"], tab="admin", ov=leaders.overview(d, progs), access=leaders.access_counts(d), sport_cards=sport_cards)
+def staff_html(d, progs):
+    """A9 · Club · Staff (Figma 81:33216): Board (Add) with one row per title and who holds it; each sport (Add)
+    with its titled roles, Coaches and Referees; then the note that a title alone doesn't give access."""
+    import leaders
+    def group(rows):
+        seen, out = {}, []
+        for r in rows:
+            k = r["role_id"]
+            if k not in seen:
+                seen[k] = {"role": r["role"], "names": [], "href": r["role_id"]}
+                out.append(seen[k])
+            if not r["open"]: seen[k]["names"].append(r["name"])
+        return out
+    body = [components.section_count("Board", action_label="Add", action_href="/manage/club/leadership/new"),
+            components.row_stack([components.row(g["role"] or "On the board", ", ".join(g["names"]) or "Not filled",
+                                                 ("/manage/club/leadership/%d" % g["href"]) if g["href"] else "/manage/club/leaders/board")
+                                  for g in group(leaders.roles(d))], "No board titles yet.")]
+    for p in progs:
+        rows = [components.row(g["role"], ", ".join(g["names"]) or "Not filled", "/manage/club/programs/%s/leadership/%d" % (p["slug"], g["href"]))
+                for g in group(leaders.roles(d, p["id"])) if g["href"]]
+        coaches = sport_coach_list(d, p)
+        refs = sport_ref_list(d, p)
+        rows.append(components.row("Coaches", ", ".join(c["name"] for c in coaches[:3]) or "None yet", "/manage/club/coaches/%s" % p["slug"],
+                                   trail=str(len(coaches)) if coaches else ""))
+        if refs:
+            rows.append(components.row("Referees", ", ".join(r["name"] for r in refs[:3]), "/manage/club/coaches/%s?tab=refs" % p["slug"], trail=str(len(refs))))
+        body += [components.section_count(p["public_name"] or p["name"], action_label="Add", action_href="/manage/club/programs/%s/leadership/new" % p["slug"]),
+                 components.row_stack(rows)]
+    body.append(components.notice("A title alone doesn’t give access", "Access is what someone can change in Manage. Set it in Permissions.",
+                                  tone="neutral", icon_name="calendar", dismiss=False))
+    return components.screen("rg-ck", "".join(str(x) for x in body))
 def sport_coach_list(d, program):
     """A sport's coaches: assigned to the sport here, or coaching it on the schedule (series or practice).
     Only program assignments can be removed from this list; schedule ones follow the schedule."""
@@ -12828,7 +12960,7 @@ def club_plans():
     d = db()
     clubadmin.ensure(d)
     # "How members pay" (payment providers) is hidden for now (Nov 13). clubadmin.integrations_html still exists.
-    return page(pricing_list_html(d), tab="admin")
+    return page(pricing_list_html(d), tab="admin", bar_self=True)
 @app.route("/manage/club/plans/new", methods=["GET", "POST"])
 @admin_required
 def club_plan_new():
@@ -13027,7 +13159,7 @@ def manage_area(area):
     rows = [row for row in _manage_catalog(db()) if row["area"] == area]
     if not rows: abort(403)
     # A9 · Activities / Club / Tools (Figma 81:33203 · 81:33206 · 81:33207): List rows, a meta (count, On or Off) and a chevron
-    return page(components.screen("rg-ck", components.row_stack([components.row(r["title"], r["desc"], r["href"], trail=r["meta"]) for r in rows])), tab="admin")
+    return page(components.screen("rg-ck", components.row_stack([components.row(r["title"], r["desc"], r["href"], trail=r["meta"]) for r in rows])), tab="admin", bar_self=True)
 @app.route("/manage/usual-schedule")
 @admin_required
 def manage_usual_schedule():
@@ -13042,7 +13174,7 @@ def manage_usual_schedule():
                                  "Turn a sport on to give it weekly times."),
             components.notice("General info for visitors", "Shown on your website. It doesn’t add practices; only sports that are on are listed.",
                               tone="neutral", icon_name="calendar", dismiss=False)]
-    return page(components.screen("rg-ck", "".join(str(x) for x in body)), tab="admin")
+    return page(components.screen("rg-ck", "".join(str(x) for x in body)), tab="admin", bar_self=True)
 @app.route("/manage/usual-schedule/<slug>", methods=["GET", "POST"])
 @admin_required
 def manage_usual_sport(slug):
@@ -13066,7 +13198,7 @@ def manage_usual_sport(slug):
                 '<form method=post action="/manage/usual-schedule/%s/day" class=mesform>%s<input type=hidden name=key value=public>%s</form>' % (
                     slug, csrf_field(), components.status_toggle("public", reg["public"], "Show on the website", "On the website and the widget" if reg["public"] else "Hidden from visitors",
                                                                  attrs="onchange=this.form.requestSubmit()"))]
-        return page(components.screen("rg-ck", "".join(str(x) for x in body)), tab="admin")
+        return page(components.screen("rg-ck", "".join(str(x) for x in body)), tab="admin", bar_self=True)
     rows = reg["slots"] or [{"days": [], "start": "", "end": "", "venue": ""}]
     return page(T["manage_usual_sport"], tab="admin", admin_back="/manage/usual-schedule", admin_back_title="Weekly schedule",
                 sp={"slug": slug, "name": r["public_name"] or r["name"], "reg": reg, "rows": [dict(x, i=i) for i, x in enumerate(rows)]},
@@ -13151,7 +13283,7 @@ def manage_schedule_html(d):
 @login_required
 def manage_schedule():
     if not can_host_practice(): abort(403)
-    return page(manage_schedule_html(db()), tab="admin")
+    return page(manage_schedule_html(db()), tab="admin", bar_self=True)
 @app.route("/manage/lineup")
 @login_required
 def manage_lineup():
@@ -13168,7 +13300,7 @@ def manage_requests():
             components.row_stack([components.row(e["title"], " · ".join(x for x in (("From %s" % e["submitter"]) if e["submitter"] else "", e["when"] or "", e["type_name"] or "") if x),
                                                  "/manage/requests/%d" % e["id"]) for e in rows],
                                  {"pending": "No requests waiting.", "approved": "Nothing approved yet.", "declined": "Nothing declined."}[view])]
-    return page(components.screen("rg-ck", "".join(str(x) for x in body)), tab="admin")
+    return page(components.screen("rg-ck", "".join(str(x) for x in body)), tab="admin", bar_self=True)
 @app.route("/manage/requests/<int:eid>")
 @login_required
 def manage_request(eid):
@@ -14610,7 +14742,7 @@ def members():
         rows = [r for r in rows if r["id"] in owing]
         filt = ""
     if view == "members" and request.args.get("classic") != "1" and not filt and not request.args.get("old"):
-        return page(people_html(d, rows, q, request.args), tab="admin")
+        return page(people_html(d, rows, q, request.args), tab="admin", bar_self=True)
     if view == "members" and request.args.get("classic") != "1":
         return _participants_page(d, rows, q, filt)
     card_view = view in ("coaches", "admins", "referees", "compliance") and request.args.get("classic") != "1"
@@ -17375,6 +17507,22 @@ def club_documents():
         d.commit()
         return redirect("/manage/club/documents/%d?sheet=edit" % did)
     live, rest, missing = clubdocs.overview(d)
+    if request.args.get("classic") != "1":
+        # A9 · Club · Documents (Figma 81:33215): one List row per document (version · accepted, or Off), Add a document
+        # opens a sheet with the kinds not added yet, then the note on when members accept.
+        team = clubdocs.team_size(d)
+        def line(x):
+            if not x["published"]: return "Draft · not published"
+            if not x["enabled"]: return "Off · v%d" % x["version"]
+            return "v%d · %d of %d accepted" % (x["version"], x["signed"], team)
+        rows = [components.row(x["title"], line(x), "/manage/club/documents/%s" % x["key"]) for x in live + rest]
+        kinds = list(missing) + [("custom", "Something else")]
+        add = components.sheet("docAdd", "Add a document", "".join(str(components.choice("kind", k, lab, "", i == 0)) for i, (k, lab) in enumerate(kinds)),
+                               components.sheet_footer("Add", cancel="Cancel"), eyebrow="Documents", form_action="/manage/club/documents", hidden=str(csrf_field()))
+        body = [components.row_stack(rows), components.button("Add a document", "secondary", submit=False, attrs="data-open-dialog=docAdd"),
+                components.notice("Members accept documents once", "In the same sheet as their insurance number, at their first Going.",
+                                  tone="neutral", icon_name="calendar", dismiss=False)]
+        return page(components.screen("rg-ck", "".join(str(x) for x in body)) + str(add), tab="admin", bar_self=True)
     return page(T["documents"], tab="admin", live=live, rest=rest, missing=missing, team=clubdocs.team_size(d))
 @app.route("/manage/club/documents/<key>", methods=["GET", "POST"])
 @admin_required

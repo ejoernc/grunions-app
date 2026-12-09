@@ -1019,7 +1019,7 @@ body.profilepage:not(.profile-edit) .infogrid .prow .v{max-width:100%;overflow:h
 .rg-tbspace{flex:1}
 .rg-tbdisc{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:var(--radius-full);background:transparent;color:var(--icon-primary);text-decoration:none;border:0;cursor:pointer}
 .rg-tbdisc:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
-.rg-topbar.compact .rg-tbtitle{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--style-body-strong);color:var(--text-primary);text-decoration:none}
+.rg-topbar.compact .rg-tbtitle{margin:0;flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--style-body-strong);color:var(--text-primary);text-decoration:none}
 .rg-tbavatar{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:999px;background:var(--team-sun);color:var(--fixed-ink);font:700 14px/1 var(--font-display);overflow:hidden}
 .rg-tbhead{display:grid;gap:4px;padding-left:4px}
 .rg-tbeyebrow{margin:0;font:700 11px/1.2 var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--smoke)}

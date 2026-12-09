@@ -446,7 +446,7 @@ def test_join_asks_gender_and_usawp_entry_asks_membership_sex():
     assert sql("SELECT legal_gender FROM members WHERE email='gia.join@example.com'")[0][0] == "female"
     assert ">Prefer not to say<" in home and ">Intersex<" not in home
     tok = csrf(boss, "/manage/club/programs/water-polo")
-    assert "Sex on a membership" in boss.get("/manage/club/programs/water-polo").get_data(as_text=True)
+    assert "Sex on a membership" in boss.get("/manage/club/programs/water-polo?classic=1").get_data(as_text=True)
     boss.post("/manage/club/programs/water-polo", data={"csrf": tok, "action": "sex_options", "sex_options": "Male\nFemale\nX\nPrefer not to say"})
     gid = sql("SELECT id FROM members WHERE email='gia.join@example.com'")[0][0]
     assert ">X<" in boss.get("/admin/member/%d" % gid).get_data(as_text=True)
@@ -497,7 +497,8 @@ def test_practice_page_level_and_division_sheets_save():
 
 
 def test_leaders_board_roles_assign_replace_and_requests_switch():
-    page = boss.get("/manage/club/leaders").get_data(as_text=True)
+    assert "<h1 class=rg-tbtitle>Staff</h1>" in boss.get("/manage/club/leaders").get_data(as_text=True)
+    page = boss.get("/manage/club/leaders?classic=1").get_data(as_text=True)
     assert "<h1 class=rg-pt>Staff</h1>" in page and "/manage/club/leaders/board" in page
     tok = csrf(boss, "/manage/club/leaders/board")
     boss.post("/manage/club/leaders/board", data=dict(csrf=tok, action="add_role", name="Treasurer"))
@@ -526,7 +527,7 @@ def test_leaders_board_roles_assign_replace_and_requests_switch():
 
 def test_documents_publish_gate_going_and_new_version_resigns():
     page = boss.get("/manage/club/documents").get_data(as_text=True)
-    assert "<h1 class=rg-pt>Documents</h1>" in page and "Code of conduct" in page
+    assert "<h1 class=rg-tbtitle>Documents</h1>" in page and "Code of conduct" in page
     r = boss.post("/manage/club/documents", data=dict(csrf=csrf(boss, "/manage/club/documents"), kind="conduct"))
     key = r.headers["Location"].split("/manage/club/documents/")[1].split("?")[0]
     tok = csrf(boss, "/manage/club/documents/" + key)
@@ -563,7 +564,8 @@ def test_reminders_choices_save_and_going_only_filter():
     con = sqlite3.connect(A.DB); con.row_factory = sqlite3.Row
     s = clubadmin.reminder_settings(con); con.close()
     assert s["when"] == "morning" and s["who"] == "going" and not s["enabled"]
-    page = boss.get("/manage/club/reminders").get_data(as_text=True)
+    assert "<h1 class=rg-tbtitle>Reminders</h1>" in boss.get("/manage/club/reminders").get_data(as_text=True)
+    page = boss.get("/manage/club/reminders?classic=1").get_data(as_text=True)
     assert "<h1 class=rg-pt>Reminders</h1>" in page and "Morning of" in page and "data-off" in page
 
 
@@ -1121,3 +1123,20 @@ def test_a9_activities_schedule_requests_and_weekly_days():
     boss.post("/manage/usual-schedule/water-polo/day", data=dict(csrf=tok, key="0-1", action="remove"))
     page = boss.get("/manage/usual-schedule/water-polo").get_data(as_text=True)
     assert "Tuesday" not in page and "Thursday" in page
+
+
+def test_a9_club_sports_venues_documents_staff_and_reminders():
+    """A9 · Club: Sports list and sport hub, Venues, Documents, Staff (Board and each sport with Coaches, plus the
+    access note) and Reminders, whose controls each save on their own."""
+    for url in ("/manage/club/programs", "/manage/club/programs/water-polo", "/manage/club/venues", "/manage/club/documents"):
+        assert "rg-ck" in boss.get(url).get_data(as_text=True), url
+    staff = boss.get("/manage/club/leaders").get_data(as_text=True)
+    assert "Board" in staff and "Coaches" in staff and "A title alone doesn’t give access" in staff
+    tok = csrf(boss, "/profile/edit")
+    boss.post("/manage/club/reminders", data=dict(csrf=tok, field="when", when="day"))
+    page = boss.get("/manage/club/reminders").get_data(as_text=True)
+    assert "Sent once per practice" in page and "<h1 class=rg-tbtitle>Reminders</h1>" in page
+    import clubadmin
+    con = sqlite3.connect(A.DB); con.row_factory = sqlite3.Row
+    assert clubadmin.reminder_settings(con)["when"] == "day"; con.close()
+    boss.post("/manage/club/reminders", data=dict(csrf=tok, field="when", when="3h"))

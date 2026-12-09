@@ -527,6 +527,11 @@ def person_sheet(role, name, initials_, photo="", lines=(), actions="", metrics=
     return Markup('%s<div class="rg-shbody rg-person-sheet">%s%s%s</div>' % (head, who, acts, body))
 
 
+def more_button(dialog_id, label="More"):
+    """The ⋯ disc in a compact Top bar; opens a Menu · Sheet (menu())."""
+    return Markup('<button type=button class=rg-tbdisc data-open-dialog="%s" aria-label="%s">%s</button>' % (_e(dialog_id), _e(label), icon("more")))
+
+
 def menu_item(label, icon_name, href="", attrs="", destructive=False, label_id=""):
     """Menu item (library 108:1050): 20 icon + verb label (Body), 44 tall. href = a link; otherwise a button with attrs
     (data-open-dialog=…, data-copy=…). Destructive (Cancel, Delete) uses the not-cleared text color and goes last."""
@@ -941,7 +946,7 @@ def plus_button(href, label="Add", dialog=""):
 
 
 def top_bar(type="compact", title="", eyebrow="", back_href="", back_label="", action_href="", action_icon="plus",
-            action_label="", avatar_html="", action_html="", back_button=False):
+            action_label="", avatar_html="", action_html="", back_button=False, own_title=False):
     """2.0 / Top bar (02, 353:648). Props mirror Figma: Type (large | compact), Title, Eyebrow, Show back, Show action,
     Show avatar. Back is always a link to the canonical parent (nav.parent_url), never history.
     Compact: ‹ disc + the parent's title (the page's own large heading follows in the body).
@@ -962,7 +967,9 @@ def top_bar(type="compact", title="", eyebrow="", back_href="", back_label="", a
         close = '<a class=rg-tbdisc href="%s" aria-label="Close">%s</a>' % (_e(back_href), icon("close"))
         return Markup('<header class="rg-topbar compact rg-tbtask"><div class=rg-tbrow>%s<span class=rg-tbtitle>%s</span>%s</div></header>' % (
             close, _e(title), action_html))
-    label = '<a class=rg-tbtitle href="%s">%s</a>' % (_e(back_href), _e(title)) if back_href else '<span class=rg-tbtitle>%s</span>' % _e(title)
+    # own_title: Regulars · App screens name the page itself in the compact bar (‹ Staff), with no large heading below.
+    label = ('<h1 class=rg-tbtitle>%s</h1>' % _e(title)) if own_title else \
+        ('<a class=rg-tbtitle href="%s">%s</a>' % (_e(back_href), _e(title)) if back_href else '<span class=rg-tbtitle>%s</span>' % _e(title))
     return Markup('<header class="rg-topbar compact"><div class=rg-tbrow>%s%s<span class=rg-tbspace></span>%s%s</div></header>' % (back, label, act, avatar))
 
 

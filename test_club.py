@@ -650,15 +650,17 @@ def test_programs_start_with_water_polo_on_and_swimming_off():
         assert "Swimming drop-in" not in shown
     page = admin.get("/manage/area/club").get_data(as_text=True)
     assert 'href="/manage/club/programs"' in page and "<b>Sports</b>" in page
-    sports = admin.get("/manage/club/programs").get_data(as_text=True)
+    v3 = admin.get("/manage/club/programs").get_data(as_text=True)
+    assert "Water Polo" in v3 and "Open Water Swimming" in v3 and "Pool Swimming" not in v3
+    sports = admin.get("/manage/club/programs?classic=1").get_data(as_text=True)
     assert "Water Polo" in sports and "<b>Swimming</b>" in sports and "Open Water Swimming" in sports and "Pool Swimming" not in sports
     assert "Inactive" in sports and "USA Water Polo" in sports and "Add sport" in sports
     assert 'href="/manage/area/club"' in sports
-    detail = admin.get("/manage/club/programs/pool-swimming").get_data(as_text=True)
+    detail = admin.get("/manage/club/programs/pool-swimming?classic=1").get_data(as_text=True)
     assert "Who needs what" in detail and "Regular schedule" not in detail and 'href="/manage/club/programs"' in detail
     assert "Active" in detail and "does not add sessions" not in detail
     assert "Needs a sport" not in sports
-    polo = admin.get("/manage/club/programs/water-polo").get_data(as_text=True)
+    polo = admin.get("/manage/club/programs/water-polo?classic=1").get_data(as_text=True)
     assert "SafeSport" in polo and "Coaches" in polo and "Referees" in polo
     assert "Background screening" in polo and "Referee certification" in polo
     assert "Divisions" in polo and "Beginner, Developing" in polo
@@ -845,7 +847,7 @@ def test_regular_schedule_stores_each_day_with_its_own_times():
         copied = [(item["weekday"], item["start"], item["end"]) for item in clubadmin.schedule_days(d, open_water["id"])]
         assert copied == [("tue", "09:00", "11:00"), ("sun", "09:00", "11:00")]
         assert clubadmin.schedule_phrase(clubadmin.schedule_days(d, open_water["id"])) == "Tue & Sun 9 to 11 AM"
-    page = admin.get("/manage/club/programs/water-polo").get_data(as_text=True)
+    page = admin.get("/manage/club/programs/water-polo?classic=1").get_data(as_text=True)
     assert "Add day" not in page and "Regular schedule" not in page and "Schedule venue" not in page
     assert "Who needs what" in page
     editor = admin.get("/manage/club/programs/water-polo/schedule/new").get_data(as_text=True)
@@ -861,7 +863,7 @@ def test_regular_schedule_stores_each_day_with_its_own_times():
             "weekday": weekday, "start": start, "end": end,
         })
         assert saved.status_code == 302
-    detail = admin.get("/manage/club/programs/water-polo").get_data(as_text=True)
+    detail = admin.get("/manage/club/programs/water-polo?classic=1").get_data(as_text=True)
     assert "Tue · 7:00 to 9:00 PM" not in detail and "Add day" not in detail
     sports = admin.get("/manage/club/programs").get_data(as_text=True)
     assert "Tue &amp; Thu 7 to 9 PM" not in sports
@@ -902,7 +904,9 @@ def test_practice_reminders_stay_off_and_use_the_branded_mail():
         d.execute("INSERT INTO rsvps(practice_id, member_id, going) VALUES(?,?,0)", (pid, ids["cam.remind@example.com"]))
         before = d.execute("SELECT COUNT(*) FROM rsvps").fetchone()[0]
         d.commit()
-    page = admin.get("/manage/club/reminders").get_data(as_text=True)
+    v3 = admin.get("/manage/club/reminders").get_data(as_text=True)
+    assert "Practice reminders" in v3 and "Off until you turn them on" in v3 and "3 hours before" in v3 and "Sent once per practice" in v3
+    page = admin.get("/manage/club/reminders?classic=1").get_data(as_text=True)
     assert "Practice reminders" in page and "3 hours before" in page and "Off — nothing is sent" in page and "data-off" in page
     settings = admin.get("/notifications").get_data(as_text=True)
     assert "Practice reminders" in settings and 'value="practice_reminder" checked' in settings  # A6 · 7
@@ -1249,7 +1253,7 @@ def test_sport_page_governing_body_picker_toggle_and_add_body():
     with A.app.app_context():
         d = A.db(); d.execute("UPDATE members SET is_admin=1 WHERE email='gia.body@example.com'"); d.commit()
     url = "/manage/club/programs/pool-swimming"
-    html = admin.get(url).get_data(as_text=True)
+    html = admin.get(url + "?classic=1").get_data(as_text=True)
     assert "Who needs what" in html and "Skill levels" in html and "id=bodySheet" in html and "id=bodyAdd" in html
     assert "<label>Governing body<select" not in html and ">Save</button>" not in html.split("id=bodySheet")[0]
     tok = csrf(admin, url)
@@ -1260,9 +1264,9 @@ def test_sport_page_governing_body_picker_toggle_and_add_body():
     with A.app.app_context():
         p = clubadmin.program_by_slug(A.db(), "pool-swimming")
         assert p["governing_body"] == "self" and p["active"] == 1
-    assert "Club covers it" in admin.get(url).get_data(as_text=True)
+    assert "Club covers it" in admin.get(url + "?classic=1").get_data(as_text=True)
     admin.post(url, data={"csrf": tok, "action": "body", "governing_body": "none"})
-    assert "Nothing checked unless you add it." in admin.get(url).get_data(as_text=True)
+    assert "Nothing checked unless you add it." in admin.get(url + "?classic=1").get_data(as_text=True)
     r = admin.post(url, data={"csrf": tok, "action": "add_body", "name": "International Gay & Lesbian Aquatics", "short": "IGLA",
                               "gives_number": "1", "gives_insurance": "1", "gives_expiry": "1"})
     assert r.status_code == 302 and "/roles/athlete" in r.headers["Location"]
