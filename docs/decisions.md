@@ -288,7 +288,7 @@ Eli said yes to Q-023's stand-ins: the overview + opens Fit the schedule, a team
 - **Decided:** 2026-12-08 by Eli
 
 ### D-061 · Profile hides "This season" when no season is running
-- **Decision:** Profile shows "This season" only while the member has a current season (D-058); otherwise just "This month", full width. Seasons don't exist yet, so it's hidden for now. Leave-by times on practices, Home and the push are unchanged by D-060.
+- **Decision:** Profile shows "This season" only while the member has a current season (D-058); otherwise just "This month", full width. Seasons exist since A8 (Dec 8): it shows while a season the member is going to or checked in for is running. Leave-by times on practices, Home and the push are unchanged by D-060.
 - **Eli:** "Yes I'd hide this season"
 - **Decided:** 2026-12-08 by Eli (answers Q-036)
 

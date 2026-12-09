@@ -3015,6 +3015,14 @@ def me_profile_html(d, m):
     today = today_pt()
     month = today.strftime("%Y-%m")
     n_month = d.execute("SELECT COUNT(*) FROM checkins WHERE member_id=? AND substr(practice_date,1,7)=?", (m["id"], month)).fetchone()[0]
+    running = [r[0] for r in d.execute("SELECT id FROM seasons WHERE start_date<=? AND (end_date='' OR end_date>=?)", (today.isoformat(), today.isoformat()))]
+    n_season = None  # D-061: shown only while a season the member takes part in is running
+    if running:
+        n_season = d.execute("""SELECT COUNT(*) FROM checkins c JOIN practices p ON p.date=c.practice_date
+            WHERE c.member_id=? AND p.season_id IN (%s)""" % ",".join("?" * len(running)), (m["id"], *running)).fetchone()[0]
+        if not n_season and not d.execute("SELECT 1 FROM rsvps r JOIN practices p ON p.id=r.practice_id WHERE r.member_id=? AND p.season_id IN (%s) LIMIT 1"
+                                          % ",".join("?" * len(running)), (m["id"], *running)).fetchone():
+            n_season = None
     asked = [sp for sp in sports if sp["asked"]]
     sport_rows, sheets, compliance = [], [], []
     for sp in asked:
@@ -3044,7 +3052,8 @@ def me_profile_html(d, m):
     owe = pricing.balance(d, m["id"])["upcoming"]
     out = [cred, components.row("Edit profile", "Photo, name, email, phone", "/profile/edit", chevron="always"),
            *([components.row("What you owe", "%s at the end of the period" % pricing.money(owe), "/me/owe", chevron="always", extra=" data-push")] if owe else []),
-           components.metric_row(components.metric(n_month, "This month", tone="surface"))]
+           components.metric_row(components.metric(n_month, "This month", tone="surface"),
+                                    *([components.metric(n_season, "This season", tone="surface")] if n_season is not None else []))]
     if sport_rows:
         out += [components.section("Cleared sports"), Markup('<div class=mprows>%s</div>' % "".join(sport_rows))]
     if compliance:
