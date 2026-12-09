@@ -11612,42 +11612,50 @@ def first_seen_days(d):
             except ValueError: continue
             if r["member_id"] in first and (first[r["member_id"]] is None or day < first[r["member_id"]]): first[r["member_id"]] = day
     return {mid: day for mid, day in first.items() if day}
+def pending_requests_count(d):
+    try: return d.execute("SELECT COUNT(*) FROM lineup_events WHERE status='pending'").fetchone()[0]
+    except sqlite3.OperationalError: return 0
+def _reminders_meta(d):
+    import clubadmin
+    try: return "On" if clubadmin.reminder_settings(d)["enabled"] else "Off"
+    except Exception: return ""
 def _manage_catalog(d):
     """Destinations the signed-in person may open. Counts stay off when they are zero."""
     host, staff, admin = can_host_practice(), is_staff(), is_club_admin()
     board = is_board()
     rows = []
-    def add(area, title, desc, href, icon, keywords, count=0, tone="info"):
+    def add(area, title, desc, href, icon, keywords, count=0, tone="info", meta=""):
         rows.append({"area": area, "title": title, "desc": desc, "href": href, "icon": icon,
-                     "keywords": keywords, "count": count or 0, "tone": tone})
+                     "keywords": keywords, "count": count or 0, "tone": tone, "meta": meta or (str(count) if count else "")})
     if board:
-        add("activities", "Board chat", "Private to the board. It can't be deleted.", "/chat?c=board", "tray", "board chat room")
+        add("activities", "Board chat", "Private to the board", "/chat?c=board", "tray", "board chat room")
     if staff or admin:
-        add("activities", "Schedule", "Practices, scrimmages, and games", "/admin", "cal", "practice scrimmage game schedule")
+        add("activities", "Schedule", "Practices, scrimmages and games", "/admin", "cal", "practice scrimmage game schedule")
     if admin:
-        add("activities", "Weekly schedule", "Each sport's regular weekly times, for your website", "/manage/usual-schedule", "cal", "usual regular weekly hours times general schedule website embed")
+        add("activities", "Weekly schedule", "Each sport’s regular times, for your website", "/manage/usual-schedule", "cal", "usual regular weekly hours times general schedule website embed")
     if host:
-        add("activities", "Lineup", "Events, tournaments, camps, and socials", "/manage/lineup", "people", "event tournament camp trip lineup")
+        add("activities", "Lineup", "Events, tournaments, camps and socials", "/manage/lineup", "people", "event tournament camp trip lineup")
         # Bulletin hidden for now (Nov 13).
-        add("activities", "Requests", "Member-submitted events", "/manage/requests", "tray", "approval pending request")
+        add("activities", "Requests", "Member-submitted events", "/manage/requests", "tray", "approval pending request", pending_requests_count(d))
     if admin:
         add("activities", "Email", "Send news to members. See what went out.", "/manage/email", "tray", "email newsletter news announcement send")
         add("people", "People", "Participants, members, coaches, admins, and referees", "/manage/area/people", "people", "participant member coach admin referee roster compliance membership certification expiring", expiring_people_count(d), "warn")
         # Nov 13: Compliance is covered per sport, so it's folded into Sports (its route stays for old links).
-        add("club", "Sports", "Club supported sports, sports insurance and requirements", "/manage/club/programs", "cal",
-            "sport program water polo swimming requirement safesport usawp usms eligibility division compliance insurance credentials background screening certification")
+        add("club", "Sports", "Club sports, insurance and requirements", "/manage/club/programs", "cal",
+            "sport program water polo swimming requirement safesport usawp usms eligibility division compliance insurance credentials background screening certification",
+            d.execute("SELECT COUNT(*) FROM programs WHERE COALESCE(active,0)=1").fetchone()[0])
         # Club list (Figma 61 · M3): Sports, Plans & payments, Venues, Documents, Roles & permissions, Website & sharing, Reminders.
         add("club", "Plans & payments", "Memberships, drop-ins, pricing and how members pay", "/manage/club/plans", "seal", "pricing payment trial free trial drop-in drop in plan pass integration club assistant provider payment link")
-        add("club", "Venues", "Manage locations and assign them to sports", "/manage/club/venues", "pin", "venue pool location address marina westminster")
-        add("club", "Documents", "Waiver and agreements members sign on their first Going", "/manage/club/documents", "shield", "waiver liability agreement sign version document code of conduct")
-        add("club", "Staff", "The board, sport leads, coaches, and referees", "/manage/club/leaders", "key", "staff coaches coach leaders leadership board president treasurer secretary sport leads head coach captain permission admin admin lite sport admin who can manage role")
+        add("club", "Venues", "Locations, assigned to sports", "/manage/club/venues", "pin", "venue pool location address marina westminster")
+        add("club", "Documents", "Waiver and agreements, signed at first Going", "/manage/club/documents", "shield", "waiver liability agreement sign version document code of conduct")
+        add("club", "Staff", "The board, sport leads, coaches and referees", "/manage/club/leaders", "key", "staff coaches coach leaders leadership board president treasurer secretary sport leads head coach captain permission admin admin lite sport admin who can manage role")
         add("club", "Website & sharing", "Public schedule and the website widget", "/manage/widget", "widget", "embed website widget preview")
-        add("club", "Reminders", "Emails and notifications before a practice. Off until you turn them on.", "/manage/club/reminders", "tray", "practice reminder email hours before")
+        add("club", "Reminders", "Before a practice. Off until you turn them on.", "/manage/club/reminders", "tray", "practice reminder email hours before", meta=_reminders_meta(d))
         add("tools", "QR codes", "Join the club", "/manage/tools/qr", "qr", "qr code join check-in")
         add("tools", "Data transfer", "Import and export", "/manage/tools/transfer", "swap", "csv import export export csv")
         add("tools", "Usage", "Mapbox calls today", "/manage/tools/usage", "rules", "mapbox usage", mapbox_calls_today())
-        add("tools", "Weather tracking", "On · severe weather near practices goes to coaches" if weather_tracking_on(d) else "Off · turn on to warn coaches about severe weather",
-            "/manage/tools/weather", "flag", "weather storm lightning thunder heat wind alert forecast")
+        add("tools", "Weather tracking", "Severe weather near practices goes to coaches",
+            "/manage/tools/weather", "flag", "weather storm lightning thunder heat wind alert forecast", meta="On" if weather_tracking_on(d) else "Off")
     return rows
 _AREA_COPY = {
     "activities": ("Activities", "Schedule, Lineup, requests and email"),
@@ -11720,11 +11728,48 @@ def _manage_people_preview(d):
         })
     people.sort(key=lambda row: (row["rank"], row["name"]))
     return people[:8], needs, len(rows)
+def manage_hub_html(d):
+    """A9 · Manage (Figma 81:33202; coach 57:7414, Admin lite 57:7860): Top bar Large, Search, Reviews needed (people
+    not cleared), one Stat tile per area this person can open (count of what's inside), and Check-in (Wide: going to
+    the next session)."""
+    catalog = _manage_catalog(d)
+    admin = is_club_admin()
+    out = [components.top_bar("large", "Manage", eyebrow="Manage"),
+           '<form method=get action=/manage/search class=cksearch>%s</form>' % components.text_field(
+               "q", "Search", "", "Search settings, people, tools…", type="search", attrs="autocomplete=off enterkeyhint=search")]
+    if admin:
+        _, needs, people_n = _manage_people_preview(d)
+        if needs:
+            out.append(components.notice("Reviews needed", "%d not cleared" % needs, tone="neutral", icon_name="calendar", href="/members?clear=notcleared"))
+    else:
+        people_n = 0
+    caps = {"activities": "Schedule, Lineup, requests & email", "people": "Members, coaches, admins & refs",
+            "club": "Sports, plans & sharing", "tools": "QR, data, usage & weather"}
+    tones = {"activities": "sun", "people": "sky", "club": "tangerine", "tools": "lavender"}
+    tiles = []
+    for area in ("activities", "people", "club", "tools"):
+        n = people_n if area == "people" else sum(1 for r in catalog if r["area"] == area and area != "people")
+        if area == "people" and not admin: continue
+        if area != "people" and not n: continue
+        tiles.append(components.stat_tile("/members" if area == "people" else "/manage/area/%s" % area, _AREA_COPY[area][0], str(n), caps[area], tones[area]))
+    if can_host_practice():
+        days = schedule_days(d)
+        date = default_checkin_date(days) if days else ""
+        events = admin_day_events(d, date) if date else []
+        if events:
+            e = events[0]
+            going, _ = checkin_counts(d, date, e)
+            when = "%s · %s" % (e["title"], e["pill"]) if date == today_pt().isoformat() else "%s · %s, %s" % (e["title"], _ck_date_label(date), e["pill"])
+            tiles.append(components.stat_tile(admin_href(date, e["key"]), "Check-in", str(going), when, unit="going", wide=True))
+    out.append(components.stat_tiles(tiles))
+    return components.screen("rg-ck", "".join(str(x) for x in out))
 @app.route("/manage")
 @login_required
 def manage_home():
     if not can_open_manage(): abort(403)
     d = db()
+    if request.args.get("classic") != "1":
+        return page(manage_hub_html(d), tab="manage_hub")
     catalog = _manage_catalog(d)
     admin = is_club_admin()
     club_rows = [_manage_row(row["title"], row["desc"], row["href"], row["icon"], row["count"], row["tone"]) for row in catalog if row["area"] == "club"]
@@ -12959,8 +13004,7 @@ def manage_area(area):
     if not can_host_practice(): abort(403)
     if area == "people":
         if not is_club_admin(): abort(403)
-        if request.args.get("view"):
-            return redirect("/members?" + request.query_string.decode())
+        return redirect("/members" + (("?" + request.query_string.decode()) if request.query_string else ""))  # A9: People is the list
         d = db()
         sets = roster_sets(d)
         def _n(count, one, many):
@@ -12982,11 +13026,8 @@ def manage_area(area):
             subtitle="Participants, members, coaches, admins, and referees", rows=[], tiles=tiles)
     rows = [row for row in _manage_catalog(db()) if row["area"] == area]
     if not rows: abort(403)
-    title, subtitle = _AREA_COPY[area]
-    # 08 · Activities / Club / Tools lists: the same tile deck as People. A count when there is one, else an arrow.
-    tiles = [(row["href"], row["title"], row["desc"], (row["count"] or None), components.DECK_TONES[i % len(components.DECK_TONES)])
-             for i, row in enumerate(rows)]
-    return page(T["manage_area"], tab="admin", admin_back="/manage", title=title, subtitle=subtitle, rows=[], tiles=tiles)
+    # A9 · Activities / Club / Tools (Figma 81:33203 · 81:33206 · 81:33207): List rows, a meta (count, On or Off) and a chevron
+    return page(components.screen("rg-ck", components.row_stack([components.row(r["title"], r["desc"], r["href"], trail=r["meta"]) for r in rows])), tab="admin")
 @app.route("/manage/usual-schedule")
 @admin_required
 def manage_usual_schedule():
@@ -14453,6 +14494,8 @@ def members():
         owing = {r[0] for r in d.execute("SELECT DISTINCT member_id FROM charges WHERE status='owed'")}
         rows = [r for r in rows if r["id"] in owing]
         filt = ""
+    if view == "members" and request.args.get("classic") != "1" and not filt and not request.args.get("old"):
+        return page(people_html(d, rows, q, request.args), tab="admin")
     if view == "members" and request.args.get("classic") != "1":
         return _participants_page(d, rows, q, filt)
     card_view = view in ("coaches", "admins", "referees", "compliance") and request.args.get("classic") != "1"
@@ -14526,6 +14569,69 @@ def _participant_card(d, r, sport_name, today, view="members"):
             "chips": [(word, tone), ("Paid" if paid else "Unpaid", "paid" if paid else "neutral")],
             "note": "" if good else note, "ok": st["ok"] and not pending, "paid": paid, "expiring": tone == "expiring", "good": good,
             "search": " ".join(x for x in (r["first"], r["preferred_first"], r["last"]) if x).casefold()}
+PEOPLE_FILTERS = (("role", "Role", (("", "Everyone"), ("members", "Members"), ("coaches", "Coaches"), ("admins", "Admins"), ("referees", "Referees"))),
+                  ("clear", "Clearance", (("", "Any"), ("cleared", "Cleared"), ("expiring", "Expiring"), ("notcleared", "Not cleared"))))
+def people_html(d, rows, q, args):
+    """A9 · Manage · People (Figma 81:33204, 121:471 Filter, 111:15053 Filtered): Search, "N people" with Filter,
+    the active filters as removable chips, one List row per person (status · plan · role) that opens the person
+    sheet, and Export CSV (of the filtered people). Filter sheet: Role · Sport · Clearance · Membership."""
+    import clubadmin
+    clubadmin.ensure(d)
+    today = today_pt().isoformat()
+    sets = roster_sets(d, rows)
+    progs = clubadmin.programs(d)
+    plans = [p for p in clubadmin.visible_plans(d)]
+    pick = {k: (args.get(k) or "") for k in ("role", "sport", "clear", "plan")}
+    people = []
+    for r in rows:
+        st = view_list_status(r, "members")
+        word = {"Expiring soon": "Expiring", "Check pending": "Pending"}.get(st.get("word") or "", st.get("word") or "")
+        clear = {"Cleared": "cleared", "Expiring": "expiring", "Not cleared": "notcleared"}.get(word, "")
+        try: pay = clubadmin.payment_view(d, r["id"], today)
+        except Exception: pay = {"label": "Unpaid", "plan": "", "paying": False}
+        plan_word = pay.get("plan") or ({"Drop-in": "Drop-in", "Trial": "Free trial"}.get(pay.get("label"), "") if pay.get("paying") else "No plan")
+        role = "Coach" if r["id"] in sets["coaches"] else ("Admin" if r["id"] in sets["admins"] else ("Referee" if r["id"] in sets["refs"] else ""))
+        if clear == "expiring" and st.get("date"):
+            left = days_left(st["date"]) or 0
+            word = "Expires in %d day%s" % (left, "" if left == 1 else "s") if left > 0 else "Expires today"
+        if pick["role"] == "members" and not pay.get("paying"): continue
+        if pick["role"] == "coaches" and r["id"] not in sets["coaches"]: continue
+        if pick["role"] == "admins" and r["id"] not in sets["admins"]: continue
+        if pick["role"] == "referees" and r["id"] not in sets["refs"]: continue
+        if pick["clear"] and pick["clear"] != clear: continue
+        if pick["plan"] == "none" and pay.get("paying"): continue
+        if pick["plan"] == "any" and not pay.get("paying"): continue
+        if pick["plan"].isdigit() and not d.execute("SELECT 1 FROM access_entitlements WHERE member_id=? AND plan_id=? AND status='active'", (r["id"], int(pick["plan"]))).fetchone(): continue
+        if pick["sport"] and pick["sport"] not in {sp["code"] for sp in profile_sports(d, r) if sp["status"] != "none"} | (
+                {pr["slug"] for pr in progs if r["id"] in {x[0] for x in d.execute("SELECT member_id FROM program_coaches WHERE program_id=?", (pr["id"],))}}): continue
+        people.append((r, " · ".join(x for x in (word, plan_word, role) if x)))
+    n_on = sum(1 for v in pick.values() if v)
+    def without(key):
+        keep = [(k, v) for k, v in pick.items() if v and k != key] + ([("q", q)] if q else [])
+        return "/members?" + urllib.parse.urlencode(keep)
+    labels = {"role": dict(PEOPLE_FILTERS[0][2]), "clear": dict(PEOPLE_FILTERS[1][2]),
+              "sport": {p["slug"]: p["name"] for p in progs}, "plan": dict([("any", "Has a plan"), ("none", "No plan")] + [(str(p["id"]), p["name"]) for p in plans])}
+    chips = [(k, "%s ×" % labels[k].get(v, v), without(k)) for k, v in pick.items() if v]
+    search = '<form method=get action=/members class=cksearch>%s%s</form>' % (
+        "".join('<input type=hidden name="%s" value="%s">' % (k, escape(v)) for k, v in pick.items() if v),
+        components.text_field("q", "Search", q, "Search people", type="search", attrs="autocomplete=off enterkeyhint=search"))
+    rows_html = [components.row(("%s %s" % (display_first(r), r["last"] or "")).strip(), line, "/chat/person/%d" % r["id"], extra=" data-push") for r, line in people]
+    n = len(people)
+    body = [search, components.section_count("%d %s" % (n, "person" if n == 1 else "people"), action_label="Filter · %d" % n_on if n_on else "Filter",
+                                              action_attrs="data-open-dialog=peopleFilter")]
+    if chips: body.append(components.filters(chips, "", label="Filters"))
+    body.append(components.row_stack(rows_html, "No one matches." if (q or n_on) else "No one has joined yet."))
+    ids = ",".join(str(r["id"]) for r, _ in people)
+    if n: body.append(components.button("Export these %d" % n if (q or n_on) else "Export CSV", "secondary", href="/members.csv" + (("?ids=" + ids) if (q or n_on) and ids else "")))
+    sheet_body = [components.day("Role"), components.choice_chips("role", PEOPLE_FILTERS[0][2], pick["role"]),
+                  components.day("Sport"), components.choice_chips("sport", [("", "All")] + [(p["slug"], p["name"]) for p in progs], pick["sport"]),
+                  components.day("Clearance"), components.choice_chips("clear", PEOPLE_FILTERS[1][2], pick["clear"]),
+                  components.day("Membership"), components.choice_chips("plan", [("", "Any"), ("any", "Has a plan"), ("none", "No plan")] + [(str(p["id"]), p["name"]) for p in plans], pick["plan"])]
+    foot = '<div class=rg-shacts>%s%s</div>' % (components.button("Clear all", "secondary", href="/members" + (("?q=" + urllib.parse.quote(q)) if q else "")),
+                                                 components.button("Show people", "primary"))
+    sheet = components.sheet("peopleFilter", "Filter", "".join(str(x) for x in sheet_body), foot, form_action="/members", method="get",
+                             hidden=('<input type=hidden name=q value="%s">' % escape(q)) if q else "")
+    return "%s%s" % (components.screen("rg-ck", "".join(str(x) for x in body)), sheet)
 def _participants_page(d, rows, q, filt, view="members"):
     import clubadmin
     clubadmin.ensure(d)
@@ -14742,7 +14848,8 @@ MEMBERS_CSV_HEADER = ["Legal first", "Legal last", "Preferred first", "Email", "
 @app.route("/members.csv")
 @admin_required
 def members_csv():
-    rows = member_sheet_rows(db())
+    ids = {int(x) for x in (request.args.get("ids") or "").split(",") if x.isdigit()} or None  # A9 People: "Export these N"
+    rows = member_sheet_rows(db(), ids)
     return csv_attachment("grunions-members-%s.csv" % today_pt().isoformat(), rows[0], rows[1:])
 def export_default_range():
     today = today_pt(); return today - dt.timedelta(days=28), today + dt.timedelta(days=28)
@@ -14810,13 +14917,14 @@ def attendance_rows(d, practices):
                          m["usawp_number"] or "", rsvp, "yes" if (m["id"], p["date"]) in checkins else "no",
                          utc_to_pt(at, with_time=True) if at else ""])
     return rows
-def member_sheet_rows(d):
+def member_sheet_rows(d, ids=None):
     """Same columns as the members CSV, including the background screening line."""
     pending = {r[0] for r in d.execute("SELECT DISTINCT member_id FROM verify_requests WHERE status='pending'")}
     expiries = requirement_expiries(d)
     rows = [MEMBERS_CSV_HEADER]
     for m in d.execute("""SELECT m.*, (SELECT COUNT(*) FROM checkins WHERE member_id=m.id) AS visits FROM members m
             WHERE COALESCE(role,'')!='system' ORDER BY last, first, id"""):
+        if ids is not None and m["id"] not in ids: continue
         trial_start, trial_end = trial_dates(m)
         verified = str(m["usawp_verified_at"] or "")[:10]
         rows.append([m["first"], m["last"], m["preferred_first"] or "", m["email"], (m["phone"] or "").strip(),

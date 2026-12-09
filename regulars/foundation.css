@@ -2934,3 +2934,30 @@ html body .skipchip{display:inline-flex;align-items:center;min-height:32px;paddi
 html body .skipchip input{display:none}
 html body .createform .rg-reveal{display:flex;flex-direction:column;gap:16px}
 html body .createform .rg-reveal[hidden]{display:none}
+/* A9 area rows: the meta is Small secondary (Figma List row meta) */
+html body .rg-ck .rg-row .rg-trail{color:var(--text-secondary);font:var(--style-small);white-space:nowrap}
+/* Stat tile (56:4419): 168 square, radius lg, 16 inset, top and bottom pushed apart; ↗ 32 ink disc */
+html body .rg-stattiles{display:flex;flex-wrap:wrap;gap:12px}
+html body .rg-stattiles>.rg-stattile{flex:0 0 168px;width:168px}
+html body .rg-stattiles>.rg-stattile.wide{flex:0 0 348px;width:348px}
+html body .rg-stattile{display:flex;flex-direction:column;justify-content:space-between;gap:12px;box-sizing:border-box;min-width:0;height:168px;padding:16px;border-radius:var(--radius-lg);color:var(--fixed-ink);text-decoration:none}
+html body .rg-stattile.sun{background:var(--color-accent-sun)}html body .rg-stattile.sky{background:var(--color-accent-sky)}
+html body .rg-stattile.tangerine{background:var(--color-accent-tangerine)}html body .rg-stattile.lavender{background:var(--color-accent-lavender)}
+html body .rg-stattile.wide{background:var(--surface-default);color:var(--text-primary)}
+html body .rg-sttop{display:flex;align-items:flex-start;gap:8px}
+html body .rg-sttop b{flex:1 1 0;min-width:0;overflow:hidden;font:var(--style-caps);letter-spacing:var(--style-caps-tracking);text-transform:uppercase;white-space:nowrap;text-overflow:ellipsis}
+html body .rg-stattile.wide .rg-sttop b{color:var(--text-secondary)}
+html body .rg-sttop i{display:grid;flex:none;place-items:center;width:32px;height:32px;border-radius:var(--radius-full);background:var(--fixed-ink);color:var(--fixed-paper)}
+html body .rg-stattile.wide .rg-sttop i{background:var(--text-primary);color:var(--surface-bg)}
+html body .rg-stbot{display:flex;flex-direction:column;gap:4px;min-width:0}
+html body .rg-stattile.wide .rg-stbot{gap:8px}
+html body .rg-streading{display:flex;align-items:baseline;gap:4px;white-space:nowrap}
+html body .rg-streading b{font:var(--style-display-s);letter-spacing:-.03em}
+html body .rg-stattile.wide .rg-streading b{font:var(--style-display-m);letter-spacing:-.03em}
+html body .rg-streading em{font:var(--style-body-strong);font-style:normal}
+html body .rg-stattile.wide .rg-streading em{color:var(--text-secondary)}
+html body .rg-stbot small{overflow:hidden;font:var(--style-small);white-space:nowrap;text-overflow:ellipsis}
+html body .rg-stattile.wide .rg-stbot small{color:var(--text-secondary)}
+/* Manage hub: Top bar Large sits in the screen (12/16/8), content 4 below it */
+html body:has(.rg-ck>.rg-topbar.large) main{padding-top:0}
+html body .rg-ck>.rg-topbar.large{margin:-4px -16px -20px;padding:12px 16px 8px}

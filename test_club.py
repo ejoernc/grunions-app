@@ -672,10 +672,10 @@ def test_programs_start_with_water_polo_on_and_swimming_off():
     assert "Background screening" in coaches and "Off" in coaches
     club = admin.get("/manage/area/club").get_data(as_text=True)
     assert "Staff" in club
-    assert "The board, sport leads, coaches, and referees" in club and 'href="/manage/club/leaders"' in club
+    assert "The board, sport leads, coaches and referees" in club and 'href="/manage/club/leaders"' in club  # A9 copy
     club_area = admin.get("/manage/area/club").get_data(as_text=True)
     # Nov 13: Compliance folded into Sports (covered per sport).
-    assert "<b>Compliance</b>" not in club_area and "Club supported sports, sports insurance and requirements" in club_area and "Venues" in club_area
+    assert "<b>Compliance</b>" not in club_area and "Club sports, insurance and requirements" in club_area and "Venues" in club_area
     assert "Specific events" not in polo
     assert ">Requirements</span>" not in admin.get("/manage/area/club").get_data(as_text=True)
     form = admin.get("/manage/club/compliance/new").get_data(as_text=True)
@@ -749,9 +749,10 @@ def test_payment_tag_is_separate_from_clearance_and_does_not_touch_rsvps():
         mid = d.execute("SELECT id FROM members WHERE email='bea.paytag@example.com'").fetchone()["id"]
         plan = d.execute("SELECT id FROM payment_plans WHERE kind='monthly'").fetchone()["id"]
         before = d.execute("SELECT COUNT(*) FROM rsvps").fetchone()[0]
-    page = admin.get("/manage/area/people").get_data(as_text=True)
-    assert "<h1 class=rg-pt>People</h1>" in page and "<b>Participants</b>" in page and "<b>Members</b>" in page and "<b>Compliance</b>" in page and "<b>Membership</b>" not in page
-    roster = admin.get("/members").get_data(as_text=True)
+    assert admin.get("/manage/area/people").headers["Location"].endswith("/members")  # A9: People is the list
+    page = admin.get("/members").get_data(as_text=True)
+    assert "people</h2>" in page and "Role" in page and "Clearance" in page and "Membership" in page and "Export CSV" in page
+    roster = admin.get("/members?old=1&filt=unpaid").get_data(as_text=True)
     assert "Unpaid" in roster and ">Paying</a>" not in roster and ">Not paying</a>" not in roster and 'data-seg' in roster
     passes = admin.get("/manage/club/plans").get_data(as_text=True)
     assert "Add a plan" in passes and "Monthly Membership" in passes  # A9 · Pricing (v3 list) and "Water Polo 2-Week Free Trial" in passes and "Drop-in" in passes
@@ -816,7 +817,7 @@ def test_payment_tag_is_separate_from_clearance_and_does_not_touch_rsvps():
     participants = admin.get("/members").get_data(as_text=True)
     paying_list = re.sub(r'<nav class="nav3.*?</nav>|<dialog id="crestMenu".*?</dialog>', "", paying, flags=re.S)
     assert "<h1 class=rg-pt>Members</h1>" in paying and "Bea" in paying and "Nia" not in paying_list and ">Paying</a>" not in paying
-    assert "<h1 class=rg-pt>Participants</h1>" in participants and "Bea" in participants and "Nia" in participants and ">Paying</a>" not in participants
+    assert "people</h2>" in participants and "Bea" in participants and "Nia" in participants and ">Paying</a>" not in participants  # A9 People list
     old = admin.get("/members?pay=paying")
     assert old.status_code == 200 and "Bea" in old.get_data(as_text=True) and "Nia" in old.get_data(as_text=True)
 

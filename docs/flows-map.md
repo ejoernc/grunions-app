@@ -6,9 +6,9 @@ Source of truth: routes in `app.py`, templates in `ui.py`, `clubemail.py`, `publ
 
 | Feature | Lives in code | Who | States | Built? |
 |---|---|---|---|---|
-| Manage dashboard, areas | `/manage`, `/manage/area/<area>` | Admin, Board, Owner (Admin lite: no People, no pricing) | — | Yes |
+| Manage dashboard, areas | `/manage` (`manage_hub_html`), `/manage/area/<area>` | Admin, Board, Owner (Admin lite: no People, no pricing); coaches: Activities + Check-in | — | Yes · code ✅ Dec 8 (hub measures the frame: bar 78, search 82, callout 182, tiles 286, 168 squares; Stat tile is a new component; charts Q-043; areas are List rows with a meta) |
 | Search | `/manage/search` | same | results, empty | Yes (Admin, Board, Owner; empty state not drawn) |
-| People list, filters, person | `/members`, `/admin/member/<id>` | Admin, Board, Owner | default, filtered, filter sheet | Yes (D-029) |
+| People list, filters, person | `/members` (`people_html`), person sheet `/chat/person/<id>?sheet=1` | Admin, Board, Owner | default, filtered, filter sheet | Yes · code ✅ Dec 8 (People area opens the list; v2 page at `?old=1`; Export these N) |
 | Approvals queue | `/approvals` (`can_host_practice`) | Admin, Board, Owner, Admin lite, active coaches | list, event, empty | Yes (list + event; empty state not drawn) |
 | Email home (templates, drafts, scheduled, sent) | `/manage/email`, `T["email_home"]` | Admin, Board, Owner, Admin lite | empty, drafts, sent | Yes (list) |
 | Email builder (To, Subject, blocks, Preview, Send…) | `/manage/email/<id>`, `T["email_builder"]` | same | draft | Yes (To first, no header Save, draft note, Delete draft) |

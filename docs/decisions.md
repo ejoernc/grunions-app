@@ -65,6 +65,13 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 - **Recommendation:** (1) put the G back on the button (Figma + code); (2) keep the privacy wording and change the frame's copy; (3) confirm the card can go; (4) rebuild with A2.
 - **Raised:** 2026-12-07 by Claude (A10 build)
 
+### Q-043 · Manage: the attendance and growth charts
+- **Context:** The v2 Manage home had charts (avg checked in, members over time). The A9 hub (Figma 81:33202) has Search, Reviews needed, four area tiles and Check-in, no chart. The v3 hub follows Figma; the old one stays at `/manage?classic=1`.
+- **Options:** A) drop the charts; B) a Stat tile "Attendance" that opens the chart; C) put the charts in Tools › Usage.
+- **Recommendation:** B. One more tile, same pattern, the chart one tap away.
+- **Blocks:** nothing.
+- **Raised:** 2026-12-08 by Claude (A9 Manage)
+
 ### Q-001 · Short question
 - **Context:** feature / screen, and what's unclear
 - **Options:** A) … B) … C) …

@@ -316,12 +316,12 @@ def test_people_menu_insurance_membership_board_and_no_auto_lookup():
     import sportspay
     pm = join("Pat", "Menu", "pat@example.com")
     pid_ = sql("SELECT id FROM members WHERE email='pat@example.com'")[0][0]
-    page = boss.get("/members").get_data(as_text=True)
+    page = boss.get("/members?old=1&filt=uncleared").get_data(as_text=True)  # the v2 participants page (status drawer)
     # Nov 13 (Figma 62 S1/S3): rows have no buttons; fixes live in the status drawer, the board in Leaders.
     drawer = boss.get("/members/%d/status" % pid_).get_data(as_text=True)
     assert 'data-status="%d"' % pid_ in page and "Mark verified" in drawer and "Check USAWP" not in page
     assert "ask_bot" not in page and "Look it up" not in page
-    t = csrf(boss, "/members")
+    t = csrf(boss, "/profile/edit")
     boss.post("/members", data=dict(csrf=t, member_id=pid_, action="verify", number="1002020", valid_until="2099-01-01"))
     assert sql("SELECT usawp_status, usawp_number FROM members WHERE id=?", (pid_,))[0] == ("verified", "1002020")
     assert boss.post("/members", data=dict(csrf=t, member_id=pid_, action="ask_bot")).status_code == 400
@@ -344,7 +344,7 @@ def test_people_menu_insurance_membership_board_and_no_auto_lookup():
 
 
 def test_manage_chart_card_two_views_real_data():
-    page = boss.get("/manage").get_data(as_text=True)
+    page = boss.get("/manage?classic=1").get_data(as_text=True)  # the v2 hub; A9 hub has no chart (Q-043)
     assert "data-chartcard" in page and "AVG CHECKED IN" in page and "MEMBERS ·" in page and 'role=tablist' in page
     assert "PARTICIPANTS ·" in page and "of " in page and page.count("role=tab ") + page.count("role=tab>") >= 3 or "PARTICIPANTS ·" in page
     import components
@@ -568,7 +568,7 @@ def test_reminders_choices_save_and_going_only_filter():
 
 
 def test_participants_tiles_filters_and_status_drawer():
-    page = boss.get("/members").get_data(as_text=True)
+    page = boss.get("/members?old=1&filt=ready").get_data(as_text=True)  # the v2 participants page
     assert "<h1 class=rg-pt>Participants</h1>" in page and "Needs both" in page and "data-status=" in page and "Make admin" not in page
     page = boss.get("/members?filt=uncleared").get_data(as_text=True)
     assert "Not cleared" in page
