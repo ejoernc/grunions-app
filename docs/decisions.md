@@ -72,13 +72,6 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 - **Blocks:** the second Profile metric once seasons exist (Sep 1 stands in until then).
 - **Raised:** 2026-12-08 by Claude (from D-058)
 
-### Q-034 · Settings: where does Log out go?
-- **Context:** A6 · 6 has no Log out. The old Settings had one, and people need it on shared devices.
-- **Options:** A) a secondary Log out button above Delete account (built now); B) a Log out row in the list; C) in the crest menu.
-- **Recommendation:** A.
-- **Blocks:** nothing; confirms the placement.
-- **Raised:** 2026-12-08 by Claude (A6 · 6)
-
 ### Q-035 · Leave-by: "Usually leave from" and Drive / Transit
 - **Context:** A6 · 11 shows a "Usually leave from" input and a Drive / Transit segmented control. Leave-by alerts work from your live location (or your last saved one) and assume driving; nothing stores a home area or a travel mode.
 - **Options:** A) add `leave_from` and `travel_mode` columns (additive) and use them in the alert; B) drop both from the frame; C) keep the frame, build later.
@@ -260,6 +253,11 @@ Eli said yes to Q-023's stand-ins: the overview + opens Fit the schedule, a team
 ### D-056 · Away dates: Remove is the secondary button when editing
 - **Decision:** Editing an away range, the sheet's secondary button is Remove and Cancel moves to ✕ (like Delete message). Adding shows Cancel · Save. (Was Q-032.)
 - **Decided:** 2026-12-08 by Eli
+
+### D-059 · Log out returns to Sign in
+- **Decision:** Log out ends the session (and clears the member's drive cache) and lands on the Sign in screen (`/login`). It stays a secondary button above Delete account in Settings.
+- **Eli:** "Log out should go back to the sign in screen"
+- **Decided:** 2026-12-08 by Eli (answers Q-034)
 
 ### D-058 · Seasons are optional, set when an event is made, and shared with leagues
 - **Decision:** A season is a named date range. Practices, scrimmages and games can be added to a season when they're created; some never are. Leagues use the same seasons. Profile "This season" counts the member's events in the current season (Sep 1 stands in until seasons exist). Built with A8 Create and A10 Leagues, not before.
