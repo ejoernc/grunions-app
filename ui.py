@@ -3880,6 +3880,15 @@ window.grunionsCloseSheet=function(d){
 /* Push, don't stack (library Sheet 13:284): a link with data-push loads its ?sheet=1 view into the sheet it sits in.
    The view underneath is only hidden (its listeners stay); the pushed header's Back removes the top view; closing
    the sheet drops every pushed view. With no sheet around the link, the view opens in its own sheet. */
+/* Body / Person (161:7462): About · Manage tabs switch panes in place (the sheet is often loaded by fetch). */
+if(!window.grunionsPsTabs){window.grunionsPsTabs=1;
+ document.addEventListener('click',function(e){
+  var b=e.target.closest&&e.target.closest('[data-pstab]');if(!b)return;
+  var root=b.closest('.rg-person-sheet');if(!root)return;var k=b.getAttribute('data-pstab');
+  root.querySelectorAll('[data-pstab]').forEach(function(x){var on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-selected',on?'true':'false')});
+  root.querySelectorAll('[data-pspane]').forEach(function(p){p.hidden=p.getAttribute('data-pspane')!==k});
+ });
+}
 if(!window.grunionsPush){window.grunionsPush=1;
  function pushHost(){var d=document.getElementById('pushSheet');if(!d){d=document.createElement('dialog');d.id='pushSheet';d.className='botsheet modal rg-shell';d.innerHTML='<div class=sheet tabindex=-1></div>';document.body.appendChild(d);d.addEventListener('click',function(e){if(e.target===d)grunionsCloseSheet(d)})}return d}
  function views(panel){return [].filter.call(panel.children,function(x){return x.classList.contains('rg-view')})}

@@ -189,6 +189,7 @@ def db():
         sportspay.ensure_schema(g.db)
         flows2.ensure_schema(g.db)
         backfill_checkin_going(g.db)
+        backfill_program_coaches_once(g.db)
         drop_bot_verify_messages(g.db)
         seed_chat_reads(g.db)
         migrate_chat_extras(g.db)
@@ -269,7 +270,8 @@ def migrate_members(d):
                  ("messages_outside", "INTEGER DEFAULT 0"), ("show_in_picker", "INTEGER DEFAULT 1"),
                  ("share_exact_location", "INTEGER DEFAULT 1"), ("pronouns", "TEXT"), ("other_clubs", "TEXT"),
                  ("appearance", "TEXT DEFAULT 'dark'"), ("lineup_email", "INTEGER"), ("chat_email", "INTEGER"),
-                 ("ride_ask", "INTEGER DEFAULT 0")):  # ride_ask: A6 · 10 Ask me each time
+                 ("ride_ask", "INTEGER DEFAULT 0"),  # ride_ask: A6 · 10 Ask me each time
+                 ("staff_notes", "TEXT"), ("emergency_name", "TEXT"), ("emergency_phone", "TEXT")):  # A7 person sheet, staff only
         if c not in cols: d.execute(f"ALTER TABLE members ADD COLUMN {c} {t}")
     # /join always stores a phone. Existing registrations keep Google sign-in; a blank phone is not one.
     cols = [r[1] for r in d.execute("PRAGMA table_info(members)")]
@@ -373,6 +375,7 @@ def migrate_checkins(d):
     """Additive: how a non-member came to this session (drop_in or guest), picked at check-in."""
     cols = [r[1] for r in d.execute("PRAGMA table_info(checkins)")]
     if "visit" not in cols: d.execute("ALTER TABLE checkins ADD COLUMN visit TEXT")
+    if "by_id" not in cols: d.execute("ALTER TABLE checkins ADD COLUMN by_id INTEGER")  # who checked them in (A7 person sheet)
 def migrate_login_tokens(d):
     """Additive: the page a login link reopens, so it survives the link opening in another browser or app."""
     cols = [r[1] for r in d.execute("PRAGMA table_info(login_tokens)")]
@@ -1154,16 +1157,17 @@ def list_status(d, member, view):
         missing = [it for it in blocking if it["state"] == "missing"]
         if missing:
             it = missing[0]
-            return {"tone": "bad", "word": "Not cleared", "rest": " · %s missing" % it["name"], "ok": False}
+            return {"tone": "bad", "word": "Not cleared", "rest": " · %s missing" % it["name"], "ok": False, "item": it["name"], "date": ""}
         it = min((it for it in blocking if it["date"]), key=lambda it: (it["date"], it["order"]))
-        return {"tone": "bad", "word": "Not cleared", "rest": " · %s expired %s" % (it["name"], fmt_long(it["date"])), "ok": False}
+        return {"tone": "bad", "word": "Not cleared", "rest": " · %s expired %s" % (it["name"], fmt_long(it["date"])), "ok": False,
+                "item": it["name"], "date": it["date"]}
     dated = [it for it in items if it["date"]]
     if not dated:
         return {"tone": "ok", "word": "Cleared", "rest": "", "ok": True}
     it = min(dated, key=lambda it: (it["date"], it["order"]))
     tone = "warn" if it["state"] == "expiring" else "ok"
     word = "Expiring soon" if tone == "warn" else "Cleared"
-    return {"tone": tone, "word": word, "rest": " · %s thru %s" % (it["name"], fmt_long(it["date"])), "ok": True}
+    return {"tone": tone, "word": word, "rest": " · %s thru %s" % (it["name"], fmt_long(it["date"])), "ok": True, "item": it["name"], "date": it["date"]}
 def view_list_status(member, view):
     if not can_see_member_status(member): return {"tone": "ok", "word": "", "rest": "", "ok": True, "hidden": True}
     st = list_status(db(), member, view)
@@ -5727,6 +5731,72 @@ def chat_block():
         ON CONFLICT(member_id, channel) DO UPDATE SET reason='block', at_id=excluded.at_id""", (me()["id"], ch, latest))
     d.commit()
     return redirect("/inbox?place=me")
+def can_settle(m=None):
+    """D-025: settling charges (Mark paid, Waive) and Review request are Board, Admin and Owner, never Admin lite."""
+    m = m or me()
+    if not m: return False
+    if m["is_admin"] or is_board_member(m): return True
+    try:
+        return bool(db().execute("""SELECT 1 FROM leadership_members lm JOIN leadership_roles r ON r.id=lm.role_id
+            WHERE lm.member_id=? AND r.permission='admin'""", (m["id"],)).fetchone())
+    except sqlite3.OperationalError:
+        return False
+def person_manage_groups(d, person, viewer, ck_date="", ev=""):
+    """Body / Person · Manage (library 161:7462), for coaches and admins: the event in view (check-in), Membership
+    (USA Water Polo, Liability waiver, Paying member) and Season (attendance, trial, staff notes; admins: emergency
+    contact). Returns (label, rows) groups for components.person_sheet."""
+    import clubadmin
+    mid = person["id"]; today = today_pt().isoformat()
+    groups = []
+    if ck_date:
+        events = admin_day_events(d, ck_date)
+        event = next((e for e in events if e["key"] == ev), events[0] if events else None)
+        if event:
+            ci = d.execute("SELECT c.at, c.by_id, b.first, b.preferred_first, b.last FROM checkins c LEFT JOIN members b ON b.id=c.by_id WHERE c.member_id=? AND c.practice_date=?",
+                           (mid, ck_date)).fetchone()
+            keep = '%s<input type=hidden name=member_id value=%d><input type=hidden name=date value="%s"><input type=hidden name=ev value="%s">' % (
+                csrf_field(), mid, escape(ck_date), escape(event["key"]))
+            if ci:
+                by = (" · by %s %s" % (display_first(ci), ci["last"] or "")).rstrip() if ci["by_id"] else ""
+                form = components.row_form("/admin", keep, components.button("Undo", "secondary", name="action", value="undo"))
+                groups.append((event["title"], [("Checked in", "%s%s" % (_ck_clock(ci["at"]), by), form)]))
+            else:
+                form = components.row_form("/admin", keep, components.button("Check in", "primary"))
+                groups.append((event["title"], [("Not checked in", event["when"], form)]))
+    num = (person["usawp_number"] or "").strip()
+    until = str(person["usawp_valid_until"] or "")[:10]
+    who = "Coach" if (person["role"] or "") == "coach" else "Athlete"
+    usawp = " · ".join(x for x in (("#" + num) if num else "Not entered", who if num else "", ("valid until %s" % fmt_long(until)) if until else "") if x)
+    rows = [("USA Water Polo", usawp, "", "/admin/member/%d?edit=1" % mid)]
+    try:
+        acc = flows2.accepted_waiver(d, mid)
+        if acc is not None and not (acc["version"] if "version" in acc.keys() else 1) == 0:
+            rows.append(("Liability waiver", "Signed %s" % fmt_long(utc_to_pt(acc["at"])) if acc["at"] else "Signed", components.status_pill("Cleared", "cleared")))
+        elif acc is None:
+            rows.append(("Liability waiver", "Not signed yet", components.status_pill("Not signed", "not-cleared")))
+    except Exception:
+        pass
+    try: pay = clubadmin.payment_view(d, mid, today)
+    except Exception: pay = {"label": "Unpaid", "paying": False, "plan": "", "source": ""}
+    pay_sub = " · ".join(x for x in (pay.get("plan") or pay.get("label") or "", (pay.get("source") or "").lower() if pay.get("source") else "") if x) if pay.get("paying") else "Not recorded"
+    if can_settle(viewer):
+        rows.append(("Paying member", pay_sub, str(components.button("Change", "secondary", href="/admin/member/%d#paid" % mid))))
+    else:
+        rows.append(("Paying member", pay_sub, "", "", "Yes" if pay.get("paying") else "No"))
+    groups.append(("Membership", rows))
+    n = d.execute("SELECT COUNT(*) FROM checkins WHERE member_id=?", (mid,)).fetchone()[0]
+    last = d.execute("SELECT MAX(practice_date) FROM checkins WHERE member_id=?", (mid,)).fetchone()[0]
+    season = [("Attendance", " · ".join(x for x in ("%d practice%s" % (n, "" if n == 1 else "s"),
+                                                     ("last %s" % _ck_date_label(last)) if last else "") if x))]
+    tw = trial_window(person)
+    if tw:
+        season.append(("Trial", ("Active · ends %s" % tw["ends"]) if tw["active"] else "Finished"))
+    notes = (person["staff_notes"] or "").strip()
+    season.append(("Staff notes", notes or "Only coaches and admins see these", "", "/members/%d/notes" % mid))
+    if is_club_admin(viewer) and (person["emergency_name"] or person["emergency_phone"]):
+        season.append(("Emergency contact", " · ".join(x for x in (person["emergency_name"] or "", person["emergency_phone"] or "") if x), "", "", "Admins"))
+    groups.append(("Season", season))
+    return groups
 @app.route("/chat/person/<int:mid>")
 @login_required
 def chat_person(mid):
@@ -5766,11 +5836,20 @@ def chat_person(mid):
         together_rows = []
         if together: together_rows.append(("Going together", " · ".join(together)))
         if drives and drives["area"]: together_rows.append(("Drives to practice", "%s area · %d seat%s" % (drives["area"], drives["seats"] or 0, "" if (drives["seats"] or 0) == 1 else "s")))
+        staff = can_host_practice() and mid != viewer["id"]
+        action, manage = None, ()
+        if staff:
+            role = "Coach & admin view"
+            if drives and drives["area"]:
+                acts = str(acts) + str(components.button("Ask for a ride", "secondary", href="/rides"))
+            if is_club_admin(viewer):
+                action = ("Edit", "/admin/member/%d" % mid)
+            manage = person_manage_groups(d, person, viewer, request.args.get("ck") or "", request.args.get("ev") or "")
         return str(components.person_sheet(
             role, name, initials(person), ("/avatar/%d?v=%s" % (mid, person["photo"])) if person["photo"] else "",
             (who_line, ("%s since %s" % (org_name(), since)) if since else ""), acts,
             ((practices, "Practices"), (month, "This month"), (events, "Events")) if show_stats else (),
-            (("Teams & groups", teams), ("", together_rows))))
+            (("Teams & groups", teams), ("", together_rows)), action=action, manage=manage))
     ref = request.args.get("back") or ""
     if not ref.startswith("/"):
         r = request.referrer or ""
@@ -7737,7 +7816,7 @@ def admin_people(d, date, event, q):
     """RSVP rows for one event. Check-in stays by calendar day, the way the list already works."""
     q = q or ""
     if event and event["kind"] == "lineup":
-        rows = d.execute("""SELECT m.*, c.id AS cid, c.visit AS cvisit,
+        rows = d.execute("""SELECT m.*, c.id AS cid, c.visit AS cvisit, c.at AS cat,
           CASE rv.state WHEN 'going' THEN 1 WHEN 'notgoing' THEN 0 ELSE NULL END AS going,
           (SELECT COUNT(*) FROM checkins WHERE member_id=m.id) AS visits,
           (SELECT status FROM verify_requests WHERE member_id=m.id ORDER BY id DESC LIMIT 1) AS vr_status,
@@ -7748,7 +7827,7 @@ def admin_people(d, date, event, q):
           (date, event["id"], q, q)).fetchall()
     else:
         pid = event["id"] if event else -1
-        rows = d.execute("""SELECT m.*, c.id AS cid, c.visit AS cvisit, rv.going AS going,
+        rows = d.execute("""SELECT m.*, c.id AS cid, c.visit AS cvisit, c.at AS cat, rv.going AS going,
           (SELECT COUNT(*) FROM checkins WHERE member_id=m.id) AS visits,
           (SELECT status FROM verify_requests WHERE member_id=m.id ORDER BY id DESC LIMIT 1) AS vr_status,
           (SELECT note FROM verify_requests WHERE member_id=m.id ORDER BY id DESC LIMIT 1) AS vr_note
@@ -7821,6 +7900,44 @@ def checkin_month(date_iso, days, today=None):
         cells.append({"iso": iso, "day": day.day, "has": iso in have, "on": iso == date_iso, "today": iso == today, "past": iso < today})
         day += dt.timedelta(days=1)
     return {"label": _MONTHS[first.month - 1] + " " + str(first.year), "ym": "%04d-%02d" % (first.year, first.month), "cells": cells}
+def backfill_program_coaches_once(d):
+    """Once per database: put every sport's coaches on that sport's upcoming practices and series (coaches added
+    before sync_program_coaches missed them). Inserts only; nothing is removed or rewritten. Marked in club_meta."""
+    try:
+        if d.execute("SELECT 1 FROM club_meta WHERE key='coach_sync_v1'").fetchone(): return
+        for (pid,) in d.execute("SELECT DISTINCT program_id FROM program_coaches").fetchall():
+            sync_program_coaches(d, pid)
+        d.execute("INSERT OR IGNORE INTO club_meta(key, value) VALUES('coach_sync_v1', ?)", (today_pt().isoformat(),))
+        d.commit()
+    except sqlite3.OperationalError:
+        d.rollback()
+def sync_program_coaches(d, program_id, removed=()):
+    """Coaches follow their sport onto the schedule: every coach of a sport is on each upcoming practice (today on,
+    not cancelled) and each series of that sport, and goes on the coaching list so they show on it. A coach taken off
+    the sport comes off those upcoming practices and series. Past practices keep who coached them. With one sport,
+    practices that name no sport count as that sport."""
+    import clubadmin
+    progs = clubadmin.programs(d)
+    prog = next((p for p in progs if p["id"] == program_id), None)
+    if not prog: return
+    def mine(label):
+        hit = clubadmin.program_for_label(d, label or "")
+        if hit: return hit["id"] == program_id
+        return not (label or "").strip() and len(progs) == 1
+    coaches = [r[0] for r in d.execute("""SELECT c.member_id FROM program_coaches c JOIN members m ON m.id=c.member_id
+        WHERE c.program_id=? AND COALESCE(m.role,'')!='system'""", (program_id,))]
+    today = today_pt().isoformat()
+    pids = [r["id"] for r in d.execute("SELECT id, sport FROM practices WHERE date>=? AND COALESCE(cancelled,0)=0", (today,)) if mine(r["sport"])]
+    scols = {r[1] for r in d.execute("PRAGMA table_info(practice_series)")}
+    sids = [r["id"] for r in d.execute("SELECT * FROM practice_series") if mine(r["sport"] if "sport" in scols else "")]
+    for mid in coaches:
+        d.execute("INSERT OR IGNORE INTO coaching_list(member_id, source, at) VALUES(?,?,?)", (mid, "sport", stamp_pt("minutes")))
+        for pid in pids: d.execute("INSERT OR IGNORE INTO practice_coaches(practice_id, member_id) VALUES(?,?)", (pid, mid))
+        for sid in sids: d.execute("INSERT OR IGNORE INTO series_coaches(series_id, member_id) VALUES(?,?)", (sid, mid))
+    for mid in removed:
+        if mid in coaches: continue
+        for pid in pids: d.execute("DELETE FROM practice_coaches WHERE practice_id=? AND member_id=?", (pid, mid))
+        for sid in sids: d.execute("DELETE FROM series_coaches WHERE series_id=? AND member_id=?", (sid, mid))
 def add_coaching(d, mid, source):
     d.execute("""INSERT INTO coaching_list(member_id, source, at) VALUES(?,?,?)
         ON CONFLICT(member_id) DO UPDATE SET source=excluded.source, at=excluded.at""", (mid, source, stamp_pt("minutes")))
@@ -11655,7 +11772,12 @@ def club_program(slug):
             if action in ("active", "body", "sex_options"):
                 pass
             elif request.form.get("activity_practice") or request.form.get("activity_scrimmage") or request.form.get("activity_game"):
+                prog_row = clubadmin.program_by_slug(d, slug)
+                before_coaches = {r[0] for r in d.execute("SELECT member_id FROM program_coaches WHERE program_id=?", (prog_row["id"],))} if prog_row else set()
                 clubadmin.save_overview(d, slug, request.form)
+                if prog_row:
+                    now_coaches = {r[0] for r in d.execute("SELECT member_id FROM program_coaches WHERE program_id=?", (prog_row["id"],))}
+                    sync_program_coaches(d, prog_row["id"], removed=tuple(before_coaches - now_coaches))
                 clubadmin.save_schedule(d, slug, request.form)
             else:
                 clubadmin.save_sport_identity(d, slug, request.form)
@@ -12051,11 +12173,14 @@ def _leaders_group(slug):
                         d.execute("INSERT OR IGNORE INTO program_referees(program_id, member_id) VALUES(?,?)", (pid, mid))
                         add_referee(d, mid)
                     n += 1
+                if a == "coach_add": sync_program_coaches(d, pid)
                 d.commit(); sync_practice_sheets(d)
                 what = "coach" if a == "coach_add" else "referee"
                 flash("Added %d %s%s" % (n, what, "" if n == 1 else ("es" if what == "coach" else "s")), "toast")
             elif a == "coach_remove" and program:
-                d.execute("DELETE FROM program_coaches WHERE program_id=? AND member_id=?", (pid, request.form.get("member_id", type=int) or 0))
+                gone = request.form.get("member_id", type=int) or 0
+                d.execute("DELETE FROM program_coaches WHERE program_id=? AND member_id=?", (pid, gone))
+                sync_program_coaches(d, pid, removed=(gone,))
                 d.commit(); sync_practice_sheets(d); flash("Removed from coaches", "toast")
             elif a == "ref_remove" and program:
                 d.execute("DELETE FROM program_referees WHERE program_id=? AND member_id=?", (pid, request.form.get("member_id", type=int) or 0))
@@ -12924,6 +13049,31 @@ def checkin_counts(d, date, event):
     if not going: return 0, 0
     n_in = d.execute("SELECT COUNT(*) FROM checkins WHERE practice_date=? AND member_id IN (%s)" % ",".join("?" * len(going)), [date] + going).fetchone()[0]
     return len(going), n_in
+def _ck_clock(raw):
+    """6:24 PM from a UTC CURRENT_TIMESTAMP."""
+    t = utc_to_pt(raw, with_time=True)
+    return fmt_clock(t[11:16]) if len(t) >= 16 else ""
+def checkin_line(r, st, clear, pay, visit, pay_word, checked):
+    """A7 Check-in List row: the subtitle and the meta action (Check in · Undo · Fix)."""
+    if checked:
+        how = {"drop_in": "Drop-in", "guest": "Guest"}.get(visit or "", "")
+        return " · ".join(x for x in ("Checked in %s" % _ck_clock(r["cat"]) if "cat" in r.keys() and r["cat"] else "Checked in", how) if x), "Undo"
+    item = st.get("item") or ""
+    if clear == "Not cleared":
+        short = {"USA Water Polo": "USAWP"}.get(item, item)
+        if st.get("date"): return "Not cleared · %s expired" % short, "Fix"
+        return ("Not cleared · %s missing" % short) if short else "Not cleared", "Fix"
+    if clear == "Pending":
+        return "Pending · check in progress", "Check in"
+    if clear == "Expiring" and st.get("date"):
+        left = days_left(st["date"]) or 0
+        return "%s expires %s" % (item, "today" if left <= 0 else ("in %d day%s" % (left, "" if left == 1 else "s"))), "Check in"
+    if r["going"] is None or r["going"] == 0:
+        if not (r["visits"] if "visits" in r.keys() else 0): return "New · first visit", "Check in"
+    plan = pay.get("plan") or ("" if pay_word != "Drop-In" else "Drop-in")
+    if r["going"] is None: return "Didn’t say Going · Cleared", "Check in"
+    if r["going"] == 0: return "Said Pass · Cleared", "Check in"
+    return " · ".join(x for x in ("Cleared", plan) if x), "Check in"
 def checkin_card(d, r, pr, event):
     """One Check-in row (Figma K1): roles, a clearance chip and a payment chip on one line, the exact missing item,
     and the flags the K2 sheet lists before a coach checks someone in anyway."""
@@ -12980,19 +13130,18 @@ def checkin_card(d, r, pr, event):
             flags.append({"kicker": "WAIVER", "line": "Hasn't accepted the club waiver yet.", "fix": "", "hint": "", "href": ""})
     except Exception: pass
     line = " · ".join(x for x in (" · ".join(roles), sport) if x) + ((" · picked %s" % pick.lower()) if pick else "")
-    return {"id": r["id"], "name": name, "first": display_first(r), "initials": initials(r), "photo": r["photo"] if "photo" in r.keys() else "",
+    checked = bool(r["cid"])
+    sub, meta = checkin_line(r, st, clear[0], pay, visit, pay_chip[0], checked)
+    return {"sub": sub, "meta": meta, "id": r["id"], "name": name, "first": display_first(r), "initials": initials(r), "photo": r["photo"] if "photo" in r.keys() else "",
             "roles": line, "chips": [clear, pay_chip], "missing": missing if clear[0] != "Cleared" else "",
             "flags": flags, "checked": bool(r["cid"]),
             # Members who are cleared check in with one tap; anyone else gets the sheet (Drop-In or Guest,
             # then their USA Water Polo membership).
             "sheet": not (member and clear[0] in ("Cleared", "Expiring")), "ask_visit": not member,
             "visit": "drop_in" if pay_chip[0] == "Drop-In" else ""}
-def checkin_filter(raw, n_not, n_in):
-    """Going is the default. A Not Going or Checked in view with nobody in it falls back."""
-    filt = raw if raw in ("not", "in", "look", "else") else "going"
-    if filt == "not" and n_not <= 0: return "going"
-    if filt == "in" and n_in <= 0: return "going"
-    return filt
+def checkin_filter(raw, n_not=0, n_in=0):
+    """A7 segmented control: Going (default) · Here · Pass. Older links (in, not) still land on the same view."""
+    return {"in": "here", "not": "pass", "here": "here", "pass": "pass"}.get(raw or "", "going")
 def mark_event_going(d, event, mid):
     """Checking in means Going, whether the RSVP was blank or Not going."""
     if event["kind"] == "practice":
@@ -13035,6 +13184,26 @@ def checkin_required(f):
         if not can_host_practice(): abort(403)
         return f(*a, **k)
     return w
+@app.route("/members/<int:mid>/notes", methods=["GET", "POST"])
+@checkin_required
+def staff_notes(mid):
+    """Staff notes (A7 person sheet · Manage): coaches and admins only. Pushed into the person sheet (?sheet=1)."""
+    d = db()
+    person = d.execute("SELECT * FROM members WHERE id=? AND COALESCE(role,'')!='system'", (mid,)).fetchone()
+    if not person: abort(404)
+    if request.method == "POST":
+        d.execute("UPDATE members SET staff_notes=? WHERE id=?", ((request.form.get("notes") or "").strip()[:2000], mid))
+        d.commit()
+        flash("Saved notes for %s." % display_first(person), "toast")
+        back = request.form.get("back") or ""
+        return redirect(back if back.startswith("/") and not back.startswith("//") else "/admin")
+    back = request.args.get("back") or (urllib.parse.urlparse(request.referrer or "").path if (request.referrer or "").startswith(request.host_url) else "/admin")
+    view = str(components.pushed_view("Staff notes", components.text_area("notes", "Notes", person["staff_notes"] or "",
+                                      helper="Only coaches and admins see these"),
+                                      components.sheet_footer("Save", cancel=""), eyebrow="%s %s" % (display_first(person), person["last"] or ""),
+                                      form_action="/members/%d/notes" % mid, hidden='%s<input type=hidden name=back value="%s">' % (csrf_field(), escape(back))))
+    if request.args.get("sheet"): return view
+    return page(components.screen("rg-meset", view), tab="admin")
 @app.route("/admin", methods=["GET", "POST"])
 @checkin_required
 def admin():
@@ -13053,7 +13222,7 @@ def admin():
                 publicfeed.sync_holds_on_date(d, mid, date, today_pt())
                 if who: flash("Undid check-in for %s." % display_first(who), "toast")
             else:
-                d.execute("INSERT OR IGNORE INTO checkins(member_id,practice_date,location) VALUES(?,?,?)", (mid, date, location_for(date)))
+                d.execute("INSERT OR IGNORE INTO checkins(member_id,practice_date,location,by_id) VALUES(?,?,?,?)", (mid, date, location_for(date), me()["id"]))
                 visit = request.form.get("visit") or ""
                 if visit in ("drop_in", "guest"):
                     d.execute("UPDATE checkins SET visit=? WHERE member_id=? AND practice_date=?", (visit, mid, date))
@@ -13115,17 +13284,117 @@ def admin():
     for wkd in (weeks[0], weeks[2]):
         for c in wkd: c["on"] = False
     week_empty = week_empty or not any(c["has"] for c in week)
-    return page(T["admin"], weeks=weeks, week_empty=week_empty,
-        tab="admin", date=date, q=q, going=going_c, rest=[cards[r["id"]] for r in rest], not_going=[cards[r["id"]] for r in not_going],
-        checked=[cards[r["id"]] for r in checked], n=n, n_not=n_not, filt=filt, look=look, clean=clean, n_look=len(look), week=week,
-        n_in_sel=sum(1 for c in going_c if c["checked"]),
-        loc=(selected["place"] if selected else ""), pr=pr, sel=selected, events=events, evkey=evkey, ev_pinned=ev_pinned,
-        ev_i=ev_i, ev_n=len(events),
-        prev_href=admin_href(prev_step[0], prev_step[1], filt, q) if prev_step else "",
-        next_href=admin_href(next_step[0], next_step[1], filt, q) if next_step else "",
-        days=days, catalog=admin_catalog(d, days), month=checkin_month(date, days), today=today_pt().isoformat(),
-        coming=manage_activity_lists(d)[0])
+    cards = {c["id"]: c for c in cards.values()}
+    found = []
+    if q:
+        found = [checkin_card(d, r, pr, selected) for r in sorted(list(going) + list(rest) + list(not_going),
+                 key=lambda r: (0 if r["cid"] else 1, display_first(r).casefold()))] if selected else []
+    return page(checkin_html(d, date, days, events, selected, filt, q, going_c,
+                             [cards[r["id"]] for r in checked], [cards[r["id"]] for r in not_going], found), tab="admin")
 
+def _ck_date_label(iso):
+    """Thu, Dec 11"""
+    x = dt.date.fromisoformat(iso)
+    return "%s, %s %d" % (x.strftime("%a"), x.strftime("%b"), x.day)
+def checkin_html(d, date, days, events, selected, filt, q, going, here, passed, found):
+    """A7 Check-in (Figma 81:20668 going · 81:20669 here · 81:20670 walk-in search). Content gap 24: date chips
+    (Today · the next session · Pick a date), event chips only when the day has more than one event (Q-037),
+    Going · Here · Pass metrics, the segmented control, Search (anyone in the club, for walk-ins) and List rows.
+    A search shows the club-wide results and the walk-in callout instead of the metrics and tabs."""
+    today = today_pt().isoformat()
+    nxt = next((x for x in days if x > today), "")
+    evkey = selected["key"] if selected else ""
+    chips = [("d:" + today, "Today", admin_href(today))]
+    if nxt: chips.append(("d:" + nxt, _ck_date_label(nxt), admin_href(nxt)))
+    if date not in (today, nxt): chips.append(("d:" + date, _ck_date_label(date), admin_href(date, evkey)))
+    out = [components.filters(chips + [("pick", "Pick a date", "dialog:ckDate")], "d:" + date, label="Day")]
+    if len(events) > 1:
+        out.append(components.filters([(e["key"], "%s · %s" % (e["pill"], e["title"]), admin_href(date, e["key"])) for e in events], evkey, label="Event"))
+    keep = '%s<input type=hidden name=date value="%s">%s%s%s' % (
+        csrf_field(), escape(date), ('<input type=hidden name=ev value="%s">' % escape(evkey)) if evkey else "",
+        ('<input type=hidden name=filt value="%s">' % escape(filt)) if filt != "going" else "",
+        ('<input type=hidden name=q value="%s">' % escape(q)) if q else "")
+    hidden = lambda mid: '%s<input type=hidden name=member_id value=%d>' % (keep, mid)
+    def row(c):
+        attrs = ""
+        if c["meta"] == "Check in" and c["sheet"]:
+            attrs = "type=button data-ckflag='%s'" % escape(json.dumps({"id": c["id"], "first": c["first"], "flags": c["flags"], "visit": c["ask_visit"], "pick": c["visit"]}))
+        href = "/chat/person/%d?%s" % (c["id"], urllib.parse.urlencode([("ck", date)] + ([("ev", evkey)] if evkey else [])))
+        return str(components.checkin_row(c["name"], c["sub"], href, c["meta"], "" if c["meta"] == "Fix" else hidden(c["id"]), attrs, c["checked"]))
+    search = ('<form method=get action=/admin class=cksearch><input type=hidden name=date value="%s">%s%s</form>' % (
+        escape(date), ('<input type=hidden name=ev value="%s">' % escape(evkey)) if evkey else "",
+        components.text_field("q", "Search", q, "Search people", type="search", helper="" if q else "Anyone in the club, for walk-ins",
+                              attrs="autocomplete=off enterkeyhint=search")))
+    if not selected:
+        out.append(components.empty("Nothing on %s" % _ck_date_label(date), "Pick another day to check people in.", icon_name="calendar"))
+        out.append(search)
+    elif q:
+        out.append(search)
+        out.append(components.row_stack([row(c) for c in found]) if found else components.empty("No one matches “%s”" % q, "Check the spelling, or add them from People.", icon_name="search"))
+        out.append(components.notice("Checking in marks them Going", "Walk-ins get the same check as everyone: insurance, waiver, payment.",
+                                     tone="neutral", icon_name="calendar", dismiss=False))
+    else:
+        out.append(components.metric_row(components.metric(len(going), "Going", tone="surface"), components.metric(len(here), "Here", tone="surface"),
+                                         components.metric(len(passed), "Pass", tone="surface")))
+        base = lambda f: admin_href(date, evkey, f)
+        out.append(components.seg([("going", "Going", base("going")), ("here", "Here", base("here")), ("pass", "Pass", base("pass"))], filt))
+        out.append(search)
+        rows = {"going": going, "here": here, "pass": passed}[filt]
+        empty = {"going": "No one has said Going yet.", "here": "No one is checked in yet.", "pass": "No one has passed."}[filt]
+        out.append(components.row_stack([row(c) for c in rows], empty))
+    ck = components.sheet("ckSheet", "Check in?", '%s<div id=ckVisit hidden>%s%s</div><div id=ckFlags></div>%s' % (components.note("", "ckLead"),
+        components.choice("visit", "drop_in", "Drop-in", "Here for today", type="radio", attrs="form=ckForm"),
+        components.choice("visit", "guest", "Guest", "Trying it out", type="radio", attrs="form=ckForm"),
+        '<template id=ckFlagRow>%s</template>' % components.person_rows([("", "")])),
+        '<form method=post id=ckForm class=ckfoot>%s<input type=hidden name=member_id id=ckMid>%s%s</form>' % (
+            keep,
+            components.button("Not today", "secondary", submit=False, attrs="onclick=\"this.closest('dialog').close()\""),
+            components.button("Check in", "primary", attrs="id=ckGo")), eyebrow="Check-in")
+    pick = components.sheet("ckDate", "Pick a date", components.text_field("date", "Date", date, type="date"),
+                            components.sheet_footer("Show", cancel="Cancel"), eyebrow="Check-in", form_action="/admin", method="get")
+    return "%s%s%s%s" % (components.screen("rg-ck", "".join(str(x) for x in out)), ck, pick, CHECKIN_JS)
+CHECKIN_JS = """<script>
+(function(){
+ if(window.grunionsCkBound) return; window.grunionsCkBound=1;
+ function esc(t){ return String(t||'').replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+ document.addEventListener('click', function(e){
+  var b=e.target.closest&&e.target.closest('[data-ckflag]'); if(!b) return; e.preventDefault();
+  var info; try{ info=JSON.parse(b.getAttribute('data-ckflag')); }catch(err){ return; }
+  var dlg=document.getElementById('ckSheet'); if(!dlg) return;
+  dlg.querySelector('.rg-shtitles h2').textContent='Check in '+info.first+'?';
+  var n=info.flags.length;
+  document.getElementById('ckLead').textContent=n?((n===1?'One thing':(n===2?'Two things':n+' things'))+' before they get in the pool. Checking in anyway is noted for the board.'):'Not a member. How are they here today?';
+  document.getElementById('ckMid').value=info.id;
+  var vbox=document.getElementById('ckVisit'); vbox.hidden=!info.visit;
+  vbox.querySelectorAll('input').forEach(function(r){ r.checked=!!info.visit && r.value===(info.pick||'drop_in'); r.disabled=!info.visit; });
+  dlg.querySelector('#ckGo span').textContent=n?'Check in anyway':'Check in';
+  document.getElementById('ckFlags').innerHTML=info.flags.map(function(f){
+   var t=document.getElementById('ckFlagRow').content.firstElementChild.cloneNode(true);
+   t.querySelector('b').textContent=f.line; t.querySelector('small').textContent=f.hint||''; t.querySelector('small').hidden=!f.hint;
+   return t.outerHTML;
+  }).join('');
+  if(window.grunionsOpenSheet) grunionsOpenSheet(dlg); else dlg.showModal();
+ });
+})();
+</script>"""
+EXPIRING_ITEM = {"USAWP membership": "USA Water Polo", "SafeSport training": "SafeSport"}
+def expiring_html(d, days):
+    """A7 Expiring (Figma 81:20672, admins): 30 · 60 · 90 days, then one List row per item running out (expired
+    first), person · item · days left, meta Check; the row opens the person to update them. Callout: check on Sport:80."""
+    days = days if days in (30, 60, 90) else 30
+    rep = expiry_report(d, days)
+    items = sorted([x for v in rep.values() for x in v], key=lambda x: x["usawp_valid_until"])
+    rows = []
+    for x in items:
+        left = x["days_left"]
+        when = ("expired %d day%s ago" % (-left, "" if left == -1 else "s")) if left < 0 else ("expires today" if left == 0 else "%d day%s left" % (left, "" if left == 1 else "s"))
+        name = ("%s %s" % (display_first(x), x["last"] or "")).strip()
+        rows.append(str(components.checkin_row(name, "%s · %s" % (EXPIRING_ITEM.get(x["item"], x["item"]), when), "/chat/person/%d" % x["id"], "Check")))
+    body = [components.seg([(str(n), "%d days" % n, "/expiring?days=%d" % n) for n in (30, 60, 90)], str(days)),
+            components.row_stack(rows) if rows else components.empty("Nothing runs out in %d days" % days, "Memberships and training dates show here as they get close.", icon_name="calendar"),
+            components.notice("Check each person on Sport:80", "Then update them from their page. A daily report goes to admins.",
+                              tone="neutral", icon_name="calendar", dismiss=False)]
+    return components.screen("rg-ck", "".join(str(x) for x in body))
 def expiring_roster(d, rep):
     ids = []
     seen = set()
@@ -13156,8 +13425,7 @@ def expiring():
         ids = [int(request.form["member_id"])] if request.form.get("member_id") else [x["id"] for k, v in expiry_report(d, days).items() for x in v]
         for mid in ids: remind(d, mid, by=f"{me()['first']} {me()['last']}")
         d.commit(); flash(f"In-app reminder posted to {len(ids)} member(s)."); return redirect(url_for("expiring", days=days))
-    rep = expiry_report(d, days)
-    return page(T["expiring"], tab="admin", rep=rep, days=days, roster=expiring_roster(d, rep), date="", q="")
+    return page(expiring_html(d, days), tab="admin")
 @app.route("/requirements", methods=["GET", "POST"])
 @admin_required
 def requirements_page():
@@ -13721,8 +13989,10 @@ def member_roles_save(mid):
             if prog:
                 if request.form.get("on") == "1":
                     d.execute("INSERT OR IGNORE INTO program_coaches(program_id, member_id) VALUES(?,?)", (prog["id"], mid))
+                    sync_program_coaches(d, prog["id"])
                 else:
                     d.execute("DELETE FROM program_coaches WHERE program_id=? AND member_id=?", (prog["id"], mid))
+                    sync_program_coaches(d, prog["id"], removed=(mid,))
         elif act == "lead_add":
             role_id = int(request.form.get("role_id") or 0)
             leaders.assign(d, role_id, mid)

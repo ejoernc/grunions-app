@@ -65,6 +65,27 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 - **Recommendation:** (1) put the G back on the button (Figma + code); (2) keep the privacy wording and change the frame's copy; (3) confirm the card can go; (4) rebuild with A2.
 - **Raised:** 2026-12-07 by Claude (A10 build)
 
+### Q-037 · Check-in: a day with more than one event
+- **Context:** A7 shows one event per day. The code supports several (a practice and a Lineup event the same day), and check-in, Going and Pass are per event.
+- **Options:** A) a second chip row with each event (time · title), only when a day has more than one (built now); B) a select in the metrics area; C) one list for the whole day.
+- **Recommendation:** A. Same Chip pattern as the dates, invisible on normal days.
+- **Blocks:** nothing; confirms the pattern.
+- **Raised:** 2026-12-08 by Claude (A7)
+
+### Q-038 · Check-in: someone not cleared, or not a member
+- **Context:** A7 has no sheet between tapping Check in and checking in. v2 asked first when someone wasn't cleared (listing what's missing) or wasn't a member (Drop-in or Guest). Not cleared rows now say Fix and open the person instead.
+- **Options:** A) keep the short Check in? sheet for non-members (Drop-in · Guest) until plans replace it (built now); B) check everyone in directly and let the plan at check-in decide (needs the pricing build).
+- **Recommendation:** A now, B with pricing.
+- **Blocks:** nothing.
+- **Raised:** 2026-12-08 by Claude (A7)
+
+### Q-039 · Where does a member enter an emergency contact?
+- **Context:** A7 · person shows Emergency contact to admins. Nothing stored one, so I added the columns; no screen asks for it yet.
+- **Options:** A) a section in Edit profile (A6 · 5); B) a step in joining; C) admins enter it on the member page.
+- **Recommendation:** A.
+- **Blocks:** the row shows only once a contact exists.
+- **Raised:** 2026-12-08 by Claude (A7)
+
 ### Q-001 · Short question
 - **Context:** feature / screen, and what's unclear
 - **Options:** A) … B) … C) …
@@ -238,6 +259,11 @@ Eli said yes to Q-023's stand-ins: the overview + opens Fit the schedule, a team
 
 ### D-056 · Away dates: Remove is the secondary button when editing
 - **Decision:** Editing an away range, the sheet's secondary button is Remove and Cancel moves to ✕ (like Delete message). Adding shows Cancel · Save. (Was Q-032.)
+- **Decided:** 2026-12-08 by Eli
+
+### D-062 · Coaches follow their sport onto the schedule
+- **Decision:** Adding a coach to a sport puts them on every upcoming practice and series of that sport; removing them takes them off those. Past practices keep who coached. Existing gaps were filled once on deploy (inserts only). Live hotfix: PR #246 to main; same code on v3-app.
+- **Eli:** "When I add a coach it doesn't get updated to existing scheduled events or practices to show all the coaches available … We will want that to be the case in the new updated app"
 - **Decided:** 2026-12-08 by Eli
 
 ### D-061 · Profile hides "This season" when no season is running

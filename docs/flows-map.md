@@ -96,6 +96,23 @@ Figma App file page A5 · Chat (cleared member row `1:92`, 37 screens; the same 
 | — | Left channels · Rejoin | `_rejoin_form` in list | all | Chat row + Rejoin | kept, restyled rows |
 | — | Following a practice (not going) | `chat_follows` row + Leave | all | Chat row | kept, restyled rows |
 
+## Inventory · Check-in (A7, Dec 8, 2026)
+
+Figma App file page A7 · Check-in (`1:129`): Coach `1:130` (6 screens), Board / Owner (linked copies of Admin), Admin lite (linked copies of Coach, no plan reviews), Admin `1:136` (8 screens). Code: `/admin` (`checkin_html`), `/expiring` (`expiring_html`), person sheet `/chat/person/<id>?sheet=1` (`person_manage_groups`), `/members/<id>/notes`.
+
+| # | Screen (Figma) | Code | Who | v3 component / recipe | Built? |
+|---|---|---|---|---|---|
+| 1 | Check-in · going | `/admin` · `checkin_html` · `checkin_card` / `checkin_line` · POST `/admin` (check in, undo) | coaches, admins | Chips (Today · next session · Pick a date) · Metrics Going/Here/Pass · Segmented control · Input (Search) · List rows (`components.checkin_row`, new) | ✅ Dec 8 (measures 60/116/228/292/416, rows 72, gap 8; bar shows the parent page; event chips only when a day has more than one event, Q-037) |
+| 2 | Check-in · here | `/admin?filt=here` | coaches, admins | same, checked-in rows raised with a border/control edge, Undo | ✅ Dec 8 |
+| 3 | Check-in · walk-in search | `/admin?q=` | coaches, admins | Input · List rows (Didn’t say Going · New · first visit) · Callout | ✅ Dec 8 (checking in marks them Going) |
+| 4 | Check-in · person | `/chat/person/<id>?sheet=1&ck=&ev=` (data-push) · `components.person_sheet(manage=…)` | coaches, admins (admins: Edit, Change payment; emergency contact) | Recipe / Person · Admin: About · Manage tabs, event row (Check in / Undo, time · by whom), Membership, Season, Status pill (`components.status_pill`, new) | ✅ Dec 8 (Attendance counts all practices until seasons exist, D-061; staff notes and emergency contact are new columns; Edit opens the member page) |
+| 5 | Check-in sheet (not in Figma) | `#ckSheet` | coaches, admins | Sheet · Option rows (Drop-in / Guest) · flag rows | ✅ kept from v2: flagged or non-member check-in, Q-038 |
+| 6 | Expiring | `/expiring?days=` · `expiring_html` | admins | Segmented 30/60/90 · List rows (item · days left, Check) · Callout | ✅ Dec 8 |
+| 7 | Requirements | `/requirements` → club programs | admins | List rows · Add a rule form | ☐ moves to A9 with the requirements builder (D-054) |
+| 8 | Check-in · pending request | — | coaches (plans coaches approve), admins | List row “Pending · plan · Review” | ☐ waits for plan requests (pricing build, D-024) |
+| 9 | Check-in · review request | — | coaches (D-024), Board/Admin/Owner | Sheet: answers, Note, Change plan · Approve | ☐ waits for plan requests (pricing build) |
+| 10 | Staff notes (pushed) | `/members/<id>/notes` · `components.pushed_view` (new) | coaches, admins | Pushed view · Text area · Save | ✅ Dec 8 |
+
 ## Inventory · Me (A6, Dec 8, 2026)
 
 Figma App file page A6 · Me (Cleared member row `1:115`, 13 screens; other rows are linked copies with role overrides: Profile/Settings say the role per club, Calendar marks Coaching; Pending/Uncleared/Trial/Expired change clearance lines). Code: `/calendar` (app.py ~1491, `when=upcoming|past|availability`), `flows2.AVAIL_WEEK`, `/availability*`, `/profile` (`T["profile"]`), `/settings` (`T["settings"]`), `/notifications`, `/privacy`, `/appearance` (`ui.APPEARANCE_PAGE`), `/rides/settings`, `/leave-by/settings`, `/profile/delete`.

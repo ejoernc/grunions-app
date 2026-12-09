@@ -140,11 +140,14 @@ def filter_chip(dialog_id, picked="", clear_href="", label="Filter"):
 
 
 def filters(items, current, label="Filter", extra=""):
-    """Chip row (library Chip 14:265): items = [(key, label, href)]. 32 high (44 hit area), surface/raised;
+    """Chip row (library Chip 14:265): items = [(key, label, href)]; href "dialog:<id>" makes a chip that opens that
+    sheet. 32 high (44 hit area), surface/raised;
     selected = brand fill + check, so selection never relies on color alone."""
-    return Markup('<nav class=rg-filters data-seg aria-label="%s">%s</nav>' % (_e(label), "".join(
-        '<a href="%s"%s>%s%s</a>' % (_e(h), ' class=on aria-current=true' if k == current else "", icon("check", "sm") if k == current else "", _e(l))
-        for k, l, h in items) + str(extra)))
+    def one(k, l, h):
+        if h.startswith("dialog:"):  # a chip that opens a sheet (e.g. Pick a date)
+            return '<button type=button data-open-dialog="%s">%s</button>' % (_e(h[7:]), _e(l))
+        return '<a href="%s"%s>%s%s</a>' % (_e(h), ' class=on aria-current=true' if k == current else "", icon("check", "sm") if k == current else "", _e(l))
+    return Markup('<nav class=rg-filters data-seg aria-label="%s">%s</nav>' % (_e(label), "".join(one(k, l, h) for k, l, h in items) + str(extra)))
 
 
 def day(label):
@@ -466,26 +469,61 @@ def sheet(dialog_id, title, body, footer="", eyebrow="", form_action="", hidden=
     return Markup('<dialog class="botsheet modal rg-shell" id="%s">%s</dialog>' % (_e(dialog_id), inner))
 
 
-def person_sheet(role, name, initials_, photo="", lines=(), actions="", metrics=(), groups=()):
-    """Recipe / Person · Teammate (library 161:7468, A5 · 5b): what opens when you tap a person. Pushed into the
+def _ps_rows(rows, keep_sub=False):
+    """Raised _Rows inside a person sheet group: (title, sub) or (title, sub, trail_html, href, meta)."""
+    out = []
+    for r in rows:
+        t, sub = r[0], r[1]
+        trail = r[2] if len(r) > 2 else ""
+        href = r[3] if len(r) > 3 else ""
+        meta = r[4] if len(r) > 4 else ""
+        inner = '<span class=rg-pstxt><b>%s</b>%s</span>%s%s' % (_e(t), ('<small>%s</small>' % _e(sub)) if (sub or keep_sub) else "",
+                                                               ('<span class=rg-psmeta>%s</span>' % _e(meta)) if meta else "", trail or "")
+        if href:
+            inner += '<span class=rg-chev aria-hidden=true>%s</span>' % icon("chevron_right")
+            out.append('<a class=rg-psrow href="%s">%s</a>' % (_e(href), inner))
+        else:
+            out.append('<div class=rg-psrow>%s</div>' % inner)
+    return "".join(out)
+
+
+def person_rows(rows):
+    """Raised _Rows as in a person sheet group (also the check-in sheet's flag rows)."""
+    return Markup(_ps_rows(rows, keep_sub=True))
+
+
+def _ps_groups(groups):
+    return "".join('<section class=rg-psgroup>%s%s</section>' % (('<p class=rg-day>%s</p>' % _e(label)) if label else "", _ps_rows(rows))
+                   for label, rows in groups if rows)
+
+
+def person_sheet(role, name, initials_, photo="", lines=(), actions="", metrics=(), groups=(), action=None, manage=()):
+    """Recipe / Person (library 161:7468 Teammate, 161:9875 Admin): what opens when you tap a person. Pushed into the
     sheet you tapped from (Back returns) or opened on its own. _Header: Back · caps role over Heading/M "Profile" ·
-    Close. Body (gap 24): Identity (Avatar L 64 · Title name · Small lines) · actions · Metrics (hug, gap 8) · caps
-    groups of raised _Rows. lines are plain text; actions is safe HTML; metrics = (value, label); groups =
-    (label, [(title, sub)])."""
+    optional text action (label, href) (admins' Edit) · Close. Body (gap 24): Identity (Avatar L 64 · Title name · Small lines) ·
+    actions · then, for coaches and admins (manage given), About · Manage tabs with Manage selected (Body / Person
+    161:7462). About = metrics and groups; Manage = manage groups. lines are plain text; actions and action are safe
+    HTML; metrics = (value, label); groups = (label, rows), rows as in _ps_rows."""
     face = ('<img src="%s" alt="">' % _e(photo)) if photo else _e(initials_)
     head = ('<div class=rg-shhandle aria-hidden=true></div><div class=rg-shhead>'
             '<button type=button class=rg-shback data-sheet-back aria-label="Back">%s</button>'
-            '<div class=rg-shtitles><p>%s</p><h2>Profile</h2></div>'
+            '<div class=rg-shtitles><p>%s</p><h2>Profile</h2></div>%s'
             '<button type=button class=rg-shclose aria-label="Close" onclick="%s">%s</button></div>') % (
-        icon("chevron_left"), _e(role), _CLOSE_SHEET, icon("close"))
+        icon("chevron_left"), _e(role), ('<a class="rg-btn ghost rg-shaction" href="%s">%s</a>' % (_e(action[1]), _e(action[0]))) if action else "",
+        _CLOSE_SHEET, icon("close"))
     who = '<div class=rg-pswho><span class=rg-psav>%s</span><div><h3>%s</h3>%s</div></div>' % (
         face, _e(name), "".join('<p>%s</p>' % _e(x) for x in lines if x))
     acts = ('<div class=rg-psacts>%s</div>' % actions) if actions else ""
     mets = ('<div class=rg-psmetrics>%s</div>' % "".join(str(metric(v, l, tone="surface")) for v, l in metrics)) if metrics else ""
-    grp = "".join('<section class=rg-psgroup>%s%s</section>' % (('<p class=rg-day>%s</p>' % _e(label)) if label else "",
-                  "".join('<div class=rg-psrow><b>%s</b>%s</div>' % (_e(t), ('<small>%s</small>' % _e(sub)) if sub else "") for t, sub in rows))
-                  for label, rows in groups if rows)
-    return Markup('%s<div class="rg-shbody rg-person-sheet">%s%s%s%s</div>' % (head, who, acts, mets, grp))
+    about = mets + _ps_groups(groups)
+    if manage:
+        tabs = ('<div class=rg-seg role=tablist data-pstabs><button type=button role=tab data-pstab=about aria-selected=false>About</button>'
+                '<button type=button role=tab data-pstab=manage aria-selected=true class=on>Manage</button></div>')
+        body = '%s<div class=rg-pspane data-pspane=about hidden>%s</div><div class=rg-pspane data-pspane=manage>%s</div>' % (
+            tabs, about, _ps_groups(manage))
+    else:
+        body = about
+    return Markup('%s<div class="rg-shbody rg-person-sheet">%s%s%s</div>' % (head, who, acts, body))
 
 
 def menu_item(label, icon_name, href="", attrs="", destructive=False, label_id=""):
@@ -523,6 +561,19 @@ def sheet_view(view_id, title, body, footer="", back_id="", form_action="", hidd
     if form_action:
         return Markup('<form method=post action="%s" id=%s class=rg-view hidden>%s%s</form>' % (_e(form_action), _e(view_id), hidden, inner))
     return Markup('<div id=%s class=rg-view hidden>%s</div>' % (_e(view_id), inner))
+
+
+def pushed_view(title, body, footer="", eyebrow="", form_action="", hidden=""):
+    """A view a data-push link loads into the sheet it sits in (push, don't stack): _Handle · _Header (Back that pops
+    the view · caps eyebrow over title · Close) · Body · _Footer. With form_action the view is one form."""
+    head = ('<div class=rg-shhandle aria-hidden=true></div><div class=rg-shhead>'
+            '<button type=button class=rg-shback data-sheet-back aria-label="Back">%s</button><div class=rg-shtitles>%s<h2>%s</h2></div>'
+            '<button type=button class=rg-shclose aria-label="Close" onclick="%s">%s</button></div>') % (
+        icon("chevron_left"), ('<p>%s</p>' % _e(eyebrow)) if eyebrow else "", _e(title), _CLOSE_SHEET, icon("close"))
+    inner = '%s<div class=rg-shbody>%s</div>%s' % (head, body, ('<div class=rg-shfoot>%s</div>' % footer) if footer else "")
+    if form_action:
+        return Markup('<form method=post action="%s" class=rg-pushform>%s%s</form>' % (_e(form_action), hidden, inner))
+    return Markup(inner)
 
 
 def sheet_footer(primary, value="", name="action", cancel="Cancel", tone="primary", pushed=False, swap=""):
@@ -784,32 +835,45 @@ def checklist(title, steps, done_label=""):
         _e(title), chip("%d of %d" % (done, len(steps)), "neutral"), rows))
 
 
-def checkin_hero(n, total, title="", when="", tone="sun", href=""):
-    """2.0 / R5 Check-in hero (08.09): event-tone card, big n/total, 'checked in', the event underneath."""
-    tone = tone if tone in TONES else "sun"
-    tag = "a" if href else "div"
-    sub = " · ".join(x for x in (title, when) if x)
-    return Markup('<%s class="rg-cihero tone-%s"%s><b class=rg-cinum>%s/%s</b><span class=rg-cilbl><b>checked in</b>%s</span></%s>' % (
-        tag, tone, (' href="%s"' % _e(href)) if href else "", _e(n), _e(total),
-        ('<small>%s</small>' % _e(sub)) if sub else "", tag))
-
-
-def checkin_row(name, href, sub, fields, checked=False, hold="", pick=""):
-    """2.0 / R5 Check-in row (08.09, 08.70). One row per athlete; the pill on the right is the action.
-    checked: 'In' pill (tap to undo). hold: graphite row + 'Hold' pill that confirms first.
-    pick: sun-outlined row + sun pill with what they picked (Drop-in, Pass, Trial). Otherwise a lime 'Check in' pill.
-    fields: the hidden inputs (csrf, member id, date...) for the form."""
-    if checked:
-        cls, btn = "", '<button class="rg-cipill in" name=action value=undo title="Undo check-in" aria-label="Checked in. Tap to undo">%s<span>In</span></button>' % _CHECK
-    elif hold:
-        cls, btn = " hold", '<button class="rg-cipill hold" data-confirm="%s. Check in anyway?">Hold</button>' % _e(hold)
-    elif pick:
-        cls, btn = " pick", '<button class="rg-cipill pick" title="Check in">%s</button>' % _e(pick)
+def checkin_row(name, sub, open_href, meta, fields="", attrs="", checked=False):
+    """A7 Check-in row (library List row 13:21): surface/default, radius lg, 12/16, Body/Strong name over Small
+    secondary line, Small secondary meta, chevron. checked = surface/raised with a border/control edge. The row opens
+    the person sheet (open_href, pushed with data-push); the meta is the action: "Check in" and "Undo" post the
+    form (fields = its hidden inputs; Undo posts action=undo), "Fix" opens the person sheet too. attrs go on the
+    Check in button (data-ckflag opens the check-in sheet first)."""
+    if meta == "Fix" or not fields:
+        act = '<span class=rg-trail>%s</span>' % _e(meta)
     else:
-        cls, btn = "", '<button class="rg-cipill go">Check in</button>'
-    nm = ('<a href="%s">%s</a>' % (_e(href), _e(name))) if href else _e(name)
-    return Markup('<div class="rg-cirow%s"><div class=rg-citext><b>%s</b><small>%s</small></div><form method=post>%s%s</form></div>' % (
-        cls, nm, _e(sub), fields, btn))
+        nv = ' name=action value=undo' if meta == "Undo" else ""
+        act = ('<form method=post class=rg-ckform>%s<button class=rg-ckact%s%s aria-label="%s %s">%s</button></form>'
+               % (fields, nv, (" " + attrs) if attrs else "", _e(meta), _e(name), _e(meta)))
+    return Markup('<div class="rg-row rg-settings rg-ckrow%s"><a class=rg-ckopen href="%s" data-push aria-label="%s"></a>'
+                  '<span class=rg-txt><b>%s</b><small>%s</small></span><span class=rg-side>%s</span>'
+                  '<span class=rg-chev aria-hidden=true>%s</span></div>' % (
+                      " in" if checked else "", _e(open_href), _e(name), _e(name), _e(sub), act, icon("chevron_right")))
+
+
+def row_stack(rows, empty_text=""):
+    """A stack of List rows 8 apart (check-in, expiring). rows are safe HTML; empty_text shows when there are none."""
+    inner = "".join(str(r) for r in rows) or (('<p class=rg-note>%s</p>' % _e(empty_text)) if empty_text else "")
+    return Markup('<div class=rg-cklist>%s</div>' % inner)
+
+
+def note(text, note_id=""):
+    """Small secondary helper line (rg-note). With note_id a script can fill it."""
+    return Markup('<p class=rg-note%s>%s</p>' % ((' id="%s"' % _e(note_id)) if note_id else "", _e(text)))
+
+
+def row_form(action, fields, button_html):
+    """A form that sits in a _Row's trailing slot (e.g. Check in / Undo in the person sheet)."""
+    return Markup('<form method=post action="%s" class=rg-psform>%s%s</form>' % (_e(action), fields, button_html))
+
+
+def status_pill(label, status="unknown"):
+    """Status pill (library 13:424): surface/raised pill, 8 dot in the status fill, Caption/Strong label in the
+    status text color. status = cleared · attention · not-cleared · unknown. The label carries the meaning."""
+    st = status if status in ("cleared", "attention", "not-cleared", "unknown") else "unknown"
+    return Markup('<span class="rg-stpill %s"><i></i>%s</span>' % (st, _e(label)))
 
 
 _BACK = '<svg width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M224,128a8,8,0,0,1-8,8H59.31l58.35,58.34a8,8,0,0,1-11.32,11.32l-72-72a8,8,0,0,1,0-11.32l72-72a8,8,0,0,1,11.32,11.32L59.31,120H216A8,8,0,0,1,224,128Z"/></svg>'
@@ -1193,7 +1257,7 @@ def drive_card(minutes, note="", leave="", kicker="ESTIMATED DRIVE TO PRACTICE",
 def jinja_globals():
     return dict(rg_icon=icon, rg_chip=chip, rg_head=head, rg_section=section, rg_seg=seg, rg_seg_choice=seg_choice, rg_map_unavailable=map_unavailable, rg_month=month_divider, rg_callout_card=callout_card, rg_usawp_card=usawp_card, rg_ride_row=ride_row, rg_ride_pick=ride_pick, rg_week_grid=week_grid, rg_filters=filters, rg_filter_chip=filter_chip, rg_day=day, rg_label=label,
                 rg_event=event_line, rg_event_line=event_line, rg_event_row=event_row, rg_date_tile=date_tile, rg_event_tile=event_tile, rg_attendance=attendance, rg_sport_dot=sport_dot, rg_announcement=announcement, rg_sheet=sheet, rg_sheet_footer=sheet_footer, rg_menu=menu, rg_sheet_view=sheet_view, rg_menu_item=menu_item, rg_person_sheet=person_sheet, rg_text_field=text_field, rg_confirm=confirm, rg_text_area=text_area, rg_avatar=avatar, rg_rsvp_bar=rsvp_bar, rg_rsvp_bar_lineup=rsvp_bar_lineup, rg_event_card=event_card, rg_row=row, rg_callout=callout, rg_metric=metric, rg_metric_row=metric_row,
-                rg_info=info, rg_empty=empty, rg_manage_tile=manage_tile, rg_social_card=social_card, rg_practice_actions=practice_actions, rg_search=search_field, rg_stat=stat_card, rg_chart_switch=chart_switch, rg_top_bar=top_bar, rg_chip_picks=chip_picks, rg_select_field=select_field, rg_qr_card=qr_card, rg_sheet_head=sheet_head, rg_page_title=page_title, rg_button=button, rg_settings_row=settings_row, rg_hub=hub_tile, rg_stack_tile=stack_tile, rg_counts=count_chips, rg_checklist=checklist, rg_checkin_hero=checkin_hero, rg_checkin_row=checkin_row, rg_plus=plus_button, rg_event_hero=event_hero, rg_back=back_button, rg_toggle=toggle, rg_choice=choice, rg_section_count=section_count, rg_status_toggle=status_toggle, rg_choice_chips=choice_chips, rg_code=code_block, rg_steps=steps, rg_block_row=block_row, rg_auth_head=auth_head, rg_crest=crest, rg_brand=brand_mark, rg_notice=notice, rg_divider=divider, rg_dob=dob_field, rg_membership_sex=membership_sex, rg_info_block=info_block, rg_person=person_row, rg_group_card=group_card, rg_detail_group=detail_group, rg_doc_card=doc_card, rg_notif=notif_preview, rg_person_status=person_status, rg_status_list=status_list, rg_pass=pass_card, rg_kv=kv_rows, rg_progress=progress_card, rg_drive=drive_card, rg_color_dots=color_dots, rg_poll=poll_card, rg_poll_kicker=poll_kicker, rg_poll_bar=poll_bar, rg_week_strip=week_strip, rg_credential=credential, rg_clearance_line=clearance_line, rg_calendar_range=calendar_range, CALENDAR_JS=CALENDAR_JS, event_tone=event_tone, row_color=row_color, EVENT_COLORS=EVENT_COLORS)
+                rg_info=info, rg_empty=empty, rg_manage_tile=manage_tile, rg_social_card=social_card, rg_practice_actions=practice_actions, rg_search=search_field, rg_stat=stat_card, rg_chart_switch=chart_switch, rg_top_bar=top_bar, rg_chip_picks=chip_picks, rg_select_field=select_field, rg_qr_card=qr_card, rg_sheet_head=sheet_head, rg_page_title=page_title, rg_button=button, rg_settings_row=settings_row, rg_hub=hub_tile, rg_stack_tile=stack_tile, rg_counts=count_chips, rg_checklist=checklist, rg_checkin_row=checkin_row, rg_status_pill=status_pill, rg_row_stack=row_stack, rg_note=note, rg_plus=plus_button, rg_event_hero=event_hero, rg_back=back_button, rg_toggle=toggle, rg_choice=choice, rg_section_count=section_count, rg_status_toggle=status_toggle, rg_choice_chips=choice_chips, rg_code=code_block, rg_steps=steps, rg_block_row=block_row, rg_auth_head=auth_head, rg_crest=crest, rg_brand=brand_mark, rg_notice=notice, rg_divider=divider, rg_dob=dob_field, rg_membership_sex=membership_sex, rg_info_block=info_block, rg_person=person_row, rg_group_card=group_card, rg_detail_group=detail_group, rg_doc_card=doc_card, rg_notif=notif_preview, rg_person_status=person_status, rg_status_list=status_list, rg_pass=pass_card, rg_kv=kv_rows, rg_progress=progress_card, rg_drive=drive_card, rg_color_dots=color_dots, rg_poll=poll_card, rg_poll_kicker=poll_kicker, rg_poll_bar=poll_bar, rg_week_strip=week_strip, rg_credential=credential, rg_clearance_line=clearance_line, rg_calendar_range=calendar_range, CALENDAR_JS=CALENDAR_JS, event_tone=event_tone, row_color=row_color, EVENT_COLORS=EVENT_COLORS)
 
 
 def poll_kicker(s):

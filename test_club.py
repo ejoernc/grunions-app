@@ -1379,3 +1379,27 @@ def test_coaches_room_says_whose_room_it_is_instead_of_a_bare_403():
     r = member.get("/chat?c=coaches")
     body = r.get_data(as_text=True)
     assert r.status_code == 403 and "This room is for coaches and admins" in body and "Ask the coaches from Ask the club instead." in body
+
+
+def test_a_new_sport_coach_joins_the_upcoming_schedule_and_leaves_it_when_removed():
+    """Eli, Dec 8: adding a coach updates practices already on the schedule. Past practices keep who coached."""
+    upcoming, past = _new_practice(4), _new_practice(-4)
+    boss = client(); join(boss, "Cora", "Coachadd", "cora.coachadd@example.com")
+    new = client(); join(new, "Nico", "Newcoach", "nico.newcoach@example.com")
+    with A.app.app_context():
+        d = A.db()
+        d.execute("UPDATE members SET is_admin=1 WHERE email='cora.coachadd@example.com'")
+        nico = d.execute("SELECT id FROM members WHERE email='nico.newcoach@example.com'").fetchone()[0]
+        d.commit()
+    slug = "water-polo"
+    tok = csrf(boss, "/manage/club/leaders/%s" % slug)
+    boss.post("/manage/club/leaders/%s" % slug, data=dict(csrf=tok, action="coach_add", member_id=nico))
+    with A.app.app_context():
+        d = A.db()
+        on = lambda pid: {r[0] for r in d.execute("SELECT member_id FROM practice_coaches WHERE practice_id=?", (pid,))}
+        assert nico in on(upcoming) and nico not in on(past)
+        assert nico in [r["id"] for r in A.practice_coach_rows(d, [upcoming])[upcoming]]
+    boss.post("/manage/club/leaders/%s" % slug, data=dict(csrf=csrf(boss, "/manage/club/leaders/%s" % slug), action="coach_remove", member_id=nico))
+    with A.app.app_context():
+        d = A.db()
+        assert nico not in {r[0] for r in d.execute("SELECT member_id FROM practice_coaches WHERE practice_id=?", (upcoming,))}

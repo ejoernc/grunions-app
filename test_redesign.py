@@ -1040,3 +1040,24 @@ def test_me_profile_credential_clearance_and_settings():
     settings = pf.get("/settings").get_data(as_text=True)
     for word in ("Notifications", "Privacy", "Appearance", "Your week", "Rides", "Leave-by alerts", "Delete account", "Type DELETE to confirm"):
         assert word in settings
+
+
+def test_a7_check_in_lists_people_and_the_person_sheet_manages_them():
+    """A7 · Check-in: Going · Here · Pass, a List row per person, and the person sheet's Manage tab checks in and undoes."""
+    day = (A.today_pt() + dt.timedelta(days=2)).isoformat()
+    sql("INSERT INTO practices(date,start,end,location,sport,title) VALUES(?,?,?,?,?,?)", (day, "19:00", "20:30", "Pool", "Water Polo", "Check-in test"))
+    pid = sql("SELECT MAX(id) FROM practices WHERE title='Check-in test'")[0][0]
+    kai = join("Kai", "Checkin", "kai.checkin@example.com")
+    kid = sql("SELECT id FROM members WHERE email='kai.checkin@example.com'")[0][0]
+    sql("INSERT INTO rsvps(practice_id, member_id, going) VALUES(?,?,1)", (pid, kid))
+    page = boss.get("/admin?date=%s" % day).get_data(as_text=True)
+    assert "rg-ck" in page and ">Going<" in page and ">Here<" in page and ">Pass<" in page and "Kai Checkin" in page
+    assert "Anyone in the club, for walk-ins" in page and "Pick a date" in page
+    sheet = boss.get("/chat/person/%d?sheet=1&ck=%s" % (kid, day)).get_data(as_text=True)
+    assert "Coach &amp; admin view" in sheet and "data-pstab=manage" in sheet and "Not checked in" in sheet and "Membership" in sheet
+    boss.post("/admin", data=dict(csrf=csrf(boss, "/admin?date=%s" % day), member_id=kid, date=day))
+    sheet = boss.get("/chat/person/%d?sheet=1&ck=%s" % (kid, day)).get_data(as_text=True)
+    assert "Checked in" in sheet and "by Boss One" in sheet and ">Undo<" in sheet
+    assert "Checked in" in boss.get("/admin?date=%s&filt=here" % day).get_data(as_text=True)
+    # a member sees the teammate sheet, not the staff view
+    assert "Coach &amp; admin view" not in member.get("/chat/person/%d?sheet=1" % kid).get_data(as_text=True)

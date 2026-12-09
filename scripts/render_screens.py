@@ -109,6 +109,7 @@ def render(paths, admin=False, going=False, as_email="", guest=False, poll=False
     if going:  # --going: Cleo said Going to the first practice
         con.execute("INSERT INTO rsvps(practice_id, member_id, going) VALUES((SELECT MIN(id) FROM practices), ?, 1)", (cleo,))
     seed_competitions(con, cleo, people, t)
+    seed_checkin(con, cleo, people, t)
     # Personal messages (A5 · 23): two 1:1s with Cleo.
     for other_, body_, hm_ in [(people[1], "See you at 7.", "18:12"), (people[2], "Thanks for the ride!", "02:00")]:
         lo_, hi_ = sorted((cleo, other_))
@@ -170,6 +171,24 @@ def render(paths, admin=False, going=False, as_email="", guest=False, poll=False
 
 
 CLIENT = None
+
+
+def seed_checkin(con, cleo, people, t):
+    """A7 Check-in states on tomorrow's practice: most going are cleared (SafeSport done), one expiring, one not
+    cleared, three checked in (a drop-in, a guest, a member), one Pass, and a staff note."""
+    ss = con.execute("SELECT id FROM requirements WHERE lower(name) LIKE '%safesport%'").fetchone()
+    if ss:
+        for i, mid in enumerate(people[:11]):
+            exp = (t + dt.timedelta(days=5 if i == 3 else 300)).isoformat()
+            con.execute("INSERT OR REPLACE INTO member_reqs(member_id, req_id, completed_on, expires_on, source) VALUES(?,?,?,?,'manual')",
+                        (mid, ss[0], (t - dt.timedelta(days=60)).isoformat(), exp))
+    day1 = (t + dt.timedelta(days=1)).isoformat()
+    for mid, visit, hm in ((people[2], "drop_in", "02:24"), (people[5], "guest", "02:20"), (people[6], None, "02:18")):
+        con.execute("INSERT OR IGNORE INTO checkins(member_id, practice_date, location, at, visit, by_id) VALUES(?,?,?,?,?,?)",
+                    (mid, day1, "Westminster HS", "%s %s:00" % ((t + dt.timedelta(days=2)).isoformat(), hm), visit, cleo))
+    pid = con.execute("SELECT id FROM practices WHERE date=? ORDER BY id LIMIT 1", (day1,)).fetchone()[0]
+    con.execute("INSERT OR REPLACE INTO rsvps(practice_id, member_id, going) VALUES(?,?,0)", (pid, people[13]))
+    con.execute("UPDATE members SET staff_notes='Working on eggbeater · prefers left side', pronouns='she/her', show_pronouns=1 WHERE id=?", (people[0],))
 
 
 def seed_competitions(con, cleo, people, t):
@@ -240,7 +259,7 @@ async def _api(route):
     await route.fulfill(status=r.status_code, body=r.get_data(), headers={"Content-Type": r.headers.get("Content-Type", "text/plain")})
 
 
-async def shoot(names, selector, wait, full=False, open_id="", size=(390, 844)):
+async def shoot(names, selector, wait, full=False, open_id="", size=(390, 844), click=""):
     from playwright.async_api import async_playwright
     handler = lambda *a, **k: http.server.SimpleHTTPRequestHandler(*a, directory=str(OUT), **k)
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
@@ -250,9 +269,13 @@ async def shoot(names, selector, wait, full=False, open_id="", size=(390, 844)):
         pg = await b.new_page(viewport={"width": size[0], "height": size[1]}, device_scale_factor=1 if size[0] > 600 else 2)
         if CLIENT is not None:
             await pg.route("**/api/**", _api)
+            await pg.route("**/chat/person/**", _api)  # person sheets load with fetch (data-push)
+            await pg.route("**/members/*/notes**", _api)
         for n in names:
             await pg.goto("http://127.0.0.1:%d/%s.html" % (srv.server_port, n))
             await pg.wait_for_timeout(wait)  # the launch splash
+            if click:  # --click: tap this element (e.g. a row that opens a sheet), then wait
+                await pg.click(click); await pg.wait_for_timeout(900)
             if open_id:  # --open: show a sheet (dialog id) before the screenshot
                 await pg.evaluate("id => { const d = document.getElementById(id); if (d) d.showModal(); }", open_id)
                 await pg.wait_for_timeout(600)
@@ -277,6 +300,7 @@ if __name__ == "__main__":
     ap.add_argument("--as", dest="who", default="", help="render as this seeded member's email (p0@example.com = Ana Kim)")
     ap.add_argument("--guest", action="store_true", help="render signed out")
     ap.add_argument("--poll", action="store_true", help="add a poll to #everyone (7 voted)")
+    ap.add_argument("--click", default="", help="CSS selector to click before the screenshot")
     ap.add_argument("--size", default="390x844", help="viewport, e.g. 1280x800 (desktop) or 1112x834 (tablet)")
     a = ap.parse_args()
-    asyncio.run(shoot(render(a.paths, a.admin, a.going, a.who, a.guest, a.poll), a.selector, a.wait, a.full, a.open, tuple(int(x) for x in a.size.split("x"))))
+    asyncio.run(shoot(render(a.paths, a.admin, a.going, a.who, a.guest, a.poll), a.selector, a.wait, a.full, a.open, tuple(int(x) for x in a.size.split("x")), a.click))
