@@ -15202,6 +15202,9 @@ def practice_sheet_tabs(d, practices=None):
             SHEET_ATTENDANCE: [ATTENDANCE_CSV_HEADER] + attendance_rows(d, practices),
             SHEET_PRACTICE_COACHES: detail}
 def sheet_id():
+    # A pull-request preview copies the live service's settings: it must never write the club's real Google Sheet.
+    if os.environ.get("IS_PULL_REQUEST") == "true":
+        return ""
     return (os.environ.get("GOOGLE_SHEET_ID") or "").strip()
 def service_account_info():
     """GOOGLE_SA_JSON is the full service-account JSON. Missing or unreadable JSON disables the sheet."""
