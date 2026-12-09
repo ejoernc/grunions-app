@@ -263,15 +263,13 @@ Eli said yes to Q-023's stand-ins: the overview + opens Fit the schedule, a team
 - **Decision:** (1) "Group" everywhere a club is meant (crest menu Your groups, Discover Groups near you, Sign in and Join copy); teams inside a group, like lineup teams, stay "team". (2) A person's profile and records belong to them, not to a group: name, contact, birth date, gender identity, governing-body memberships (e.g. USA Water Polo with its number and expiry), SafeSport, background screening and insurance. Every group they join reads them, so a USAWP membership approved once shows a new group that they're clear to play. Editing the profile updates every group (Eli confirmed: "Someone edits their name or phone. It gets edited across"). Group things stay per group: memberships and charges, attendance, roles, answers to that group's join questions. (3) Join questions are written with the same builder and kinds as plan questions (assumed; Eli didn't pick); where: D-071. (4) Signed in and scanning another group's QR: D-072.
 - **Eli:** "it's meant to be cross data in a way that a player owns their data and groups can read it. Like if I have an approved USAWP membership and I go to another group to practice with them. Then it displays to them that I am good to play with them" · **Decided:** 2026-12-09
 
+### D-075 · Waiting for approval: read only
+- **Decision:** Someone waiting for a group's approval sees its schedule and its group page, read only: no Going, no Interested, no chat. The waiting notice shows on Schedule and in place of the Going button. Answers Q-051.
+- **Eli:** "Yes to q51" · **Decided:** 2026-12-09
+
 ### D-074 · Groups can approve new members
 - **Decision:** Each group chooses whether new members need approval (a group setting, off unless the group turns it on), for public and private groups alike. Until approved, a new member is in the group but can't open its chats or say Going to practices; they see a notice that they're waiting for approval. Requests go to the group's admins (Manage › Reviews needed, with a notification). The group's annual club fee can be part of approval: the request shows the fee, and approving it adds the charge (tracked as owed; no Stripe yet). Answers Q-049.
 - **Eli:** "I'd like approval if the groups wants it. It could be both for public and private.. where they won't get access to chats of that group or be able to sign up on practices until their approved. With some notification that they are not approved yet.. but the clubs annual fee could be apart of that approval" · **Decided:** 2026-12-09
-
-### Q-051 · Waiting for approval: what they can see
-- **Context:** D-074 blocks chats and Going until approved. Not said: the schedule, Interested, the group's page.
-- **Options:** A) they see the schedule and the group's page, read only (no Going, no Interested, no chat), with the waiting notice on Schedule and in place of the Going button; B) they see only the waiting notice.
-- **Recommendation:** A, so they can see what they're joining.
-- **Raised:** 2026-12-09 by Claude (Join groups)
 
 ### D-073 · Records are checked together: one check counts everywhere
 - **Decision:** A record the player owns (USA Water Polo membership, SafeSport, screening, insurance) checked by any group counts at every group the player is in, and at competitions they enter (including ones another group hosts). Every group and host sees it with who checked it and when ("Checked by Grunions · Dec 3"). Any of them can confirm it again, for example when it expired and the player renewed; the newest check is what everyone sees. Answers Q-050.

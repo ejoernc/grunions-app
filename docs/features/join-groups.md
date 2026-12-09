@@ -1,6 +1,6 @@
 # Feature: Join one or more groups
 
-**Status:** Needs decision (Q-051), then Figma
+**Status:** Grounded, in Figma
 **Branch / PR:** `v3-app` · #244 (preview #247)
 
 ## Eli's request (his words)
@@ -52,7 +52,7 @@ Answers (Dec 9): a group is a club like Grunions · build it into v3 now · sear
 
 ## Open questions (also in docs/decisions.md › Open)
 
-- Q-051: what someone waiting for approval can see
+- None open.
 
 ## Workflow
 
@@ -68,7 +68,7 @@ Answers (Dec 9): a group is a club like Grunions · build it into v3 now · sear
 
 **Admin:** Website & sharing › "List in group search" (on by default; turning it off says what people will miss and shows the group's 6-digit code to share; New code makes a fresh one and the old stops working) and the group's QR code. Manage › Intake questions: add, edit, reorder, required; a note that sport-specific questions are asked at the first practice and defined in Sports (link).
 
-**Approval (D-074):** when the group requires it, finishing Join sends a request; the member sees "Waiting for approval" on Schedule and where Going would be; admins see it in Reviews needed (with the club fee if it's part of approval) and Approve or Decline; approving notifies the member, opens chats and Going, and adds the club fee charge.
+**Approval (D-074):** when the group requires it, finishing Join sends a request; the member sees the schedule and group page read only (no Going, Interested or chat), with "Waiting for approval" on Schedule and where Going would be (D-075); admins see it in Reviews needed (with the club fee if it's part of approval) and Approve or Decline; approving notifies the member, opens chats and Going, and adds the club fee charge.
 
 **States:** no listed groups match ("No groups by that name · Ask the group for its QR code"); a group has no questions (skip the page); email already has an account (Check your email, same as today); under 18 (stop, store nothing); waiting for approval; declined.
 
