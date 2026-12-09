@@ -96,6 +96,21 @@ Figma App file page A5 · Chat (cleared member row `1:92`, 37 screens; the same 
 | — | Left channels · Rejoin | `_rejoin_form` in list | all | Chat row + Rejoin | kept, restyled rows |
 | — | Following a practice (not going) | `chat_follows` row + Leave | all | Chat row | kept, restyled rows |
 
+## Inventory · Create (A8, Dec 8, 2026)
+
+Figma App file page A8 · Create (`1:140`): Coach `1:145` (8 screens; Board, Admin lite, Admin, Owner are linked copies), Cleared member (A5 Ask the club, linked), Practice coach (A1 plan and notes, linked). Code: `/events/new` (`create_html`, `apply_create_extras`), Lineup lane `/events/new?lane=lineup` (A4), old form `?classic=1`.
+
+| # | Screen (Figma) | Code | Who | v3 component / recipe | Built? |
+|---|---|---|---|---|---|
+| 1 | New event · 1 what | `create_html` step 1 | coaches, Admin lite, Board, Admin, Owner | Top bar Task · Option rows (Team schedule · Lineup event → A4) · Segmented control · Sport chips · Input · Text area · Button | ✅ Dec 8 (no event color, Q-041) |
+| 2 | New event · 2 when & where | step 2 | same | Segmented Exact dates · Recurring · Date / Day chips, Starts, Ends · Start · End · Location · Skip dates · Callout | ✅ Dec 8 (Month only stays a Lineup option; Verified address not shown) |
+| 3 | New event · 3 coaches & details | step 3 · `apply_create_extras` | same | Section header Assign · rows · Details (Skill level chips, Division, Season Q-042) · Pricing option rows · Notify toggle · Publish | ✅ Dec 8 |
+| 4 | New event · 3 custom price | step 3 reveal | same | Price · Memberships still cover it · Charged | ✅ Dec 8 (practices.price_mode/price_cents/members_covered/charge_on) |
+| 5 | New event · assign coaches | `#assignSheet` inside the form | same | Sheet · People pick · Head coach | ✅ Dec 8 (head coach is a radio list under the people) |
+| 6 | New event · when & where sheet | — | same | Sheet with Apply to (This · Following · All) | ☐ editing an existing event: A1 event page edit, not rebuilt here |
+| 7 | Manage series | `/practices/series/<id>` | Admin, Board, Owner | List rows · Edit dates · Cancel dates · Skipped | ☐ old screen |
+| 8 | Manage series · skip dates | `/practices/series/<id>` | same | Month calendar multi-pick | ☐ old screen |
+
 ## Inventory · Check-in (A7, Dec 8, 2026)
 
 Figma App file page A7 · Check-in (`1:129`): Coach `1:130` (6 screens), Board / Owner (linked copies of Admin), Admin lite (linked copies of Coach, no plan reviews), Admin `1:136` (8 screens). Code: `/admin` (`checkin_html`), `/expiring` (`expiring_html`), person sheet `/chat/person/<id>?sheet=1` (`person_manage_groups`), `/members/<id>/notes`.

@@ -854,10 +854,11 @@ def checkin_row(name, sub, open_href, meta, fields="", attrs="", checked=False):
                       " in" if checked else "", _e(open_href), _e(name), _e(name), _e(sub), act, icon("chevron_right")))
 
 
-def row_stack(rows, empty_text=""):
-    """A stack of List rows 8 apart (check-in, expiring). rows are safe HTML; empty_text shows when there are none."""
+def row_stack(rows, empty_text="", stack_id=""):
+    """A stack of List rows 8 apart (check-in, expiring). rows are safe HTML; empty_text shows when there are none.
+    stack_id lets a script fill it (A8 assigned coaches)."""
     inner = "".join(str(r) for r in rows) or (('<p class=rg-note>%s</p>' % _e(empty_text)) if empty_text else "")
-    return Markup('<div class=rg-cklist>%s</div>' % inner)
+    return Markup('<div class=rg-cklist%s>%s</div>' % ((' id="%s"' % _e(stack_id)) if stack_id else "", inner))
 
 
 def note(text, note_id=""):

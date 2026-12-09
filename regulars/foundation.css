@@ -2256,7 +2256,7 @@ dialog.rg-shell .rg-shacts .rg-btn{width:auto;min-width:88px;max-width:360px;mar
 
 .lnlist{display:flex;flex-direction:column;gap:8px}.lnlist>*{margin:0}
 /* Lineup page: Top bar Large (Figma A4 50:3): padding 12/16/8, no full stop; content inset 16 */
-body.lineuppage main,body:has(.rg-mecal) main,body:has(.rg-mweek) main,body:has(.rg-meprof) main,body:has(.rg-meedit) main,body:has(.rg-mesettings) main,body:has(.rg-meset) main,body:has(.rg-ck) main{padding-left:16px;padding-right:16px;padding-top:0}
+body.lineuppage main,body:has(.rg-mecal) main,body:has(.rg-mweek) main,body:has(.rg-meprof) main,body:has(.rg-meedit) main,body:has(.rg-mesettings) main,body:has(.rg-meset) main,body:has(.rg-ck) main,body:has(.createform) main{padding-left:16px;padding-right:16px;padding-top:0}
 body.lineuppage header.homehead:has(.displayhead),body:has(.rg-mecal) header.homehead:has(.displayhead),body:has(.rg-meprof) header.homehead:has(.displayhead){height:auto;min-height:0;padding:calc(12px + env(safe-area-inset-top)) 16px 8px}
 body.lineuppage header.homehead .displayhead h1::after,body:has(.rg-mecal) header.homehead .displayhead h1::after,body:has(.rg-meprof) header.homehead .displayhead h1::after{content:none}
 .rg-metric.tone-surface b{color:var(--text-primary)}
@@ -2919,3 +2919,18 @@ html body .ckfoot .rg-btn.primary{flex:1 1 0}
 html body .rg-pushform{display:contents}
 /* caps group labels inside a pushed view (Answers, Owed, Paid), same as the person sheet's */
 html body .rg-pushform .rg-day{margin:0;color:var(--text-secondary);font:var(--style-caps);letter-spacing:var(--style-caps-tracking);text-transform:var(--style-caps-case)}
+/* A8 create: three steps on one form, blocks 24 apart; Start · End side by side; skip-date chips */
+html body .createform,html body .ckstep{display:flex;flex-direction:column;gap:24px}
+html body .ckstep[hidden]{display:none}
+html body .ckstep>*{margin:0}
+html body .ckstep>.rg-btn{width:100%}
+html body .ckstep>.rg-btn+.rg-btn{margin-top:-16px}
+html body .twocol{display:flex;gap:12px}
+html body .twocol>*{flex:1 1 0;min-width:0}
+html body .skiprow{display:flex;align-items:flex-end;gap:8px}
+html body .skiprow>.rg-input{flex:1 1 0}
+html body .skipchips{display:flex;flex-wrap:wrap;gap:8px}
+html body .skipchip{display:inline-flex;align-items:center;min-height:32px;padding:4px 12px;border-radius:var(--radius-full);background:var(--surface-raised);color:var(--text-primary);font:var(--style-small-strong);cursor:pointer}
+html body .skipchip input{display:none}
+html body .createform .rg-reveal{display:flex;flex-direction:column;gap:16px}
+html body .createform .rg-reveal[hidden]{display:none}

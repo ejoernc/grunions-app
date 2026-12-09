@@ -183,6 +183,7 @@ def db():
         migrate_messages(g.db)
         migrate_login_tokens(g.db)
         migrate_checkins(g.db)
+        migrate_seasons(g.db)
         migrate_notices(g.db)
         migrate_lineup(g.db)
         migrate_series(g.db)
@@ -373,6 +374,11 @@ def migrate_notices(d):
         if col in cols: continue
         try: d.execute(sql)
         except sqlite3.OperationalError: pass
+def migrate_seasons(d):
+    """D-058: optional seasons a practice, scrimmage or game can join (leagues use them too). Additive."""
+    d.execute("CREATE TABLE IF NOT EXISTS seasons(id INTEGER PRIMARY KEY, name TEXT NOT NULL, start_date TEXT NOT NULL DEFAULT '', end_date TEXT NOT NULL DEFAULT '', program_id INTEGER)")
+    if "season_id" not in [r[1] for r in d.execute("PRAGMA table_info(practices)")]:
+        d.execute("ALTER TABLE practices ADD COLUMN season_id INTEGER")
 def migrate_checkins(d):
     """Additive: how a non-member came to this session (drop_in or guest), picked at check-in."""
     cols = [r[1] for r in d.execute("PRAGMA table_info(checkins)")]
@@ -11158,6 +11164,146 @@ def _event_draft_back(url):
     did = request.form.get("draft_id", type=int)
     if did: url += ("&" if "?" in url else "?") + "draft=%d" % did
     return redirect(url)
+CREATE_JS = """<script>
+(function(){
+ var f=document.getElementById('createForm'); if(!f||f._bound) return; f._bound=1;
+ function show(n){f.querySelectorAll('[data-step]').forEach(function(s){s.hidden=s.getAttribute('data-step')!==String(n)});window.scrollTo(0,0)}
+ f.addEventListener('click',function(e){var b=e.target.closest('[data-go]');if(!b)return;e.preventDefault();
+  var cur=b.closest('[data-step]');if(cur&&+b.getAttribute('data-go')>+cur.getAttribute('data-step')){var bad=[].find.call(cur.querySelectorAll('input,select,textarea'),function(i){return !i.disabled&&!i.checkValidity()});if(bad){bad.reportValidity();return}}
+  show(b.getAttribute('data-go'))});
+ var lane=f.querySelectorAll('input[name=lane]');lane.forEach(function(r){r.addEventListener('change',function(){if(r.value==='lineup'&&r.checked)location.href='/events/new?lane=lineup'})});
+ var title=f.querySelector('input[name=title]'),mode=f.querySelector('input[name=title_mode]');
+ function auto(){if(mode.value!=='auto')return;var sp=f.querySelector('input[name=sport]:checked'),ac=f.querySelector('input[name=activity_type]:checked');
+  title.value=(sp?sp.parentNode.textContent.trim():'')+' '+(ac?ac.parentNode.textContent.trim():'')}
+ f.addEventListener('change',function(e){if(e.target.name==='sport'||e.target.name==='activity_type')auto()});
+ title.addEventListener('input',function(){mode.value=title.value.trim()?'custom':'auto';if(!title.value.trim())auto()});
+ var pick=document.getElementById('skipPick'),add=document.getElementById('skipAdd'),box=document.getElementById('skipChips');
+ if(add)add.addEventListener('click',function(){if(!pick.value)return;var c=document.createElement('label');c.className='skipchip';
+  c.innerHTML='<input type=checkbox name=skip checked><span></span>';c.querySelector('input').value=pick.value;c.querySelector('span').textContent=new Date(pick.value+'T12:00').toLocaleDateString(undefined,{month:'short',day:'numeric'})+' ×';
+  c.addEventListener('click',function(ev){ev.preventDefault();c.remove()});box.appendChild(c);pick.value=''});
+ var dlg=document.getElementById('assignSheet'),list=document.getElementById('coachList');
+ function sync(){var lead=(f.querySelector('input[name=lead]:checked')||{}).value;var out=[];
+  dlg.querySelectorAll('input[name=coach]:checked').forEach(function(i){var row=i.closest('label'),nm=row.querySelector('b').textContent;out.push([nm,i.value===lead?'Head coach':'Coach'])});
+  var t=document.getElementById('coachRow');list.innerHTML='';out.forEach(function(o){var r=t.content.firstElementChild.cloneNode(true);r.querySelector('b').textContent=o[0];r.querySelector('small').textContent=o[1];list.appendChild(r)});
+  document.getElementById('coachNone').hidden=!!out.length}
+ if(dlg){dlg.addEventListener('change',sync);dlg.addEventListener('close',sync);sync()}
+})();
+</script>"""
+def create_html(d, activity="practice", dup=None):
+    """A8 · New event (Figma 81:23584 what · 81:23585 when & where · 81:23586/87 coaches & details): Team schedule in
+    three steps on one form; Lineup event goes to the Lineup create (A4). Posts the fields event_new already handles,
+    plus price (D-027), season (D-058), skip dates and Notify the team."""
+    import clubadmin
+    progs = clubadmin.programs(d)
+    sp = (dup["sport"] if dup else "") or (progs[0]["name"] if progs else "Water Polo")
+    hidden = '%s<input type=hidden name=action value=create_schedule><input type=hidden name=lane value=schedule><input type=hidden name=title_mode value="%s">%s' % (
+        csrf_field(), "custom" if dup and dup["title"] else "auto", ('<input type=hidden name=copy_from value="%d">' % dup["id"]) if dup else "")
+    s1 = [components.section("What are you planning?"),
+          components.choice("lane", "schedule", "Team schedule", "Practices, scrimmages and games", True),
+          components.choice("lane", "lineup", "Lineup event", "Tournaments, camps, trips and socials", False),
+          components.seg_choice("activity_type", [("practice", "Practice"), ("scrimmage", "Scrimmage"), ("game", "Game")], activity),
+          components.section("Sport"),
+          components.choice_chips("sport", [(p["name"], p["name"]) for p in progs] or [("Water Polo", "Water Polo")], sp),
+          components.text_field("title", "Display name", (dup["title"] if dup and dup["title"] else "%s %s" % (sp, sports.ACTIVITY_NAME.get(activity, "Practice"))),
+                                helper="Automatic · type to customize"),
+          components.text_area("note", "Short description", dup["note"] if dup else "", autofocus=False),
+          components.button("Next: when & where", "primary", submit=False, attrs="data-go=2")]
+    today = today_pt()
+    days = [(str(i), n) for i, n in ((6, "Sun"), (0, "Mon"), (1, "Tue"), (2, "Wed"), (3, "Thu"), (4, "Fri"), (5, "Sat"))]
+    s2 = [components.seg_choice("date_precision", [("exact", "Exact dates"), ("recur", "Recurring")], "exact"),
+          components.reveal("date_precision", ["exact"], str(components.text_field("date", "Date", (today + dt.timedelta(days=1)).isoformat(), type="date", attrs="required"))),
+          components.reveal("date_precision", ["recur"], "%s%s%s%s%s" % (components.section("Day"), components.choice_chips("weekday", days, [str((today.weekday() + 1) % 7)], multi=True),
+              components.text_field("start_date", "Starts", (today + dt.timedelta(days=1)).isoformat(), type="date"),
+              components.seg_choice("recur_end", [("never", "Never ends"), ("date", "Ends on"), ("count", "After")], "never"),
+              components.reveal("recur_end", ["date"], str(components.text_field("recur_until", "Ends", "", type="date"))) +
+              components.reveal("recur_end", ["count"], str(components.text_field("recur_count", "Times", "12", attrs="inputmode=numeric"))) +
+              components.reveal("recur_end", ["never"], str(components.notice("Never keeps about six months on the schedule", "Later dates are added as time moves forward.", tone="neutral", icon_name="calendar", dismiss=False))))),
+          '<div class=twocol>%s%s</div>' % (components.text_field("start", "Start", dup["start"] if dup else "18:30", type="time", attrs="required"),
+                                               components.text_field("end", "End", dup["end"] if dup else "20:00", type="time", attrs="required")),
+          components.text_field("location", "Location", dup["location"] if dup else "", "Pool and lanes", attrs="required autocomplete=off"),
+          components.reveal("date_precision", ["recur"], '%s<div class=skiprow>%s%s</div><div id=skipChips class=skipchips></div>' % (
+              components.section("Skip dates"), components.text_field("skip_pick", "", "", type="date", attrs="id=skipPick aria-label='Skip a date'"),
+              components.button("Add", "secondary", submit=False, attrs="id=skipAdd"))),
+          components.button("Next: coaches & details", "primary", submit=False, attrs="data-go=3"),
+          components.button("Back", "secondary", submit=False, attrs="data-go=1")]
+    cands = d.execute("""SELECT * FROM members WHERE COALESCE(role,'')!='system' AND id IN (SELECT member_id FROM coaching_list)
+        ORDER BY lower(COALESCE(NULLIF(preferred_first,''), first)), lower(last)""").fetchall()  # the people picker needs every column (photo)
+    chosen = set()
+    lead = None
+    if dup:
+        rows = d.execute("SELECT member_id, is_lead FROM practice_coaches WHERE practice_id=?", (dup["id"],)).fetchall()
+        chosen = {r[0] for r in rows}; lead = next((r[0] for r in rows if r[1]), None)
+    assign = components.sheet("assignSheet", "Assign coaches", _people_pick("coach", [("Coaching", [(r, "Coach") for r in cands])], chosen) +
+                              components.day("Head coach") + "".join(str(components.choice("lead", r["id"], ("%s %s" % (display_first(r), r["last"] or "")).strip(), "", r["id"] == lead)) for r in cands),
+                              components.sheet_footer("Done", cancel=""), eyebrow="New event", form_id="")
+    seasons = d.execute("SELECT * FROM seasons WHERE COALESCE(end_date,'')='' OR end_date>=? ORDER BY start_date", (today.isoformat(),)).fetchall()
+    levels = level_catalog(sp)
+    s3 = [components.section_count("Coaches", action_label="Assign", action_attrs="data-open-dialog=assignSheet"),
+          '<template id=coachRow>%s</template>' % components.person_rows([("", "")]), components.row_stack([], stack_id="coachList"),
+          components.note("No coaches yet. Assign them from the coaching list.", "coachNone"),
+          components.section("Details"),
+          components.choice_chips("level", [(lv[0], lv[1]) for lv in levels], [], multi=True),
+          components.note("Skill level · leave empty for all levels"),
+          components.select_field("division", "Division", [("", "Not set")] + [(k, l) for k, l in sports.DIVISIONS], ""),
+          components.select_field("season_id", "Season", [("", "No season")] + [(str(x["id"]), x["name"]) for x in seasons] + [("new", "New season…")], ""),
+          components.reveal("season_id", ["new"], "%s%s%s" % (components.text_field("season_name", "Season name", "", "Spring 2027"),
+                                                             components.text_field("season_start", "Starts", "", type="date"), components.text_field("season_end", "Ends", "", type="date"))),
+          components.section("Pricing"),
+          components.choice("price_mode", "plans", "Club plans", "Memberships, packs and drop-ins apply by sport and activity", True),
+          components.choice("price_mode", "free", "Free", "No one pays, members or not"),
+          components.choice("price_mode", "custom", "Custom price", "A separate fee for this event"),
+          components.reveal("price_mode", ["custom"], "%s%s%s" % (components.text_field("price", "Price", "", "$15", attrs="inputmode=decimal", helper="Per person"),
+              components.toggle("members_covered", "Memberships still cover it", "Off: members pay too", True, plain=True),
+              components.select_field("charge_on", "Charged", [("going", "When they tap Going"), ("checkin", "When a coach checks them in")], "going"))),
+          components.toggle("notify", "Notify the team", "A push and email when it’s published", True, plain=True),
+          components.button("Publish", "primary"),
+          components.button("Back", "secondary", submit=False, attrs="data-go=2")]
+    steps = "".join('<section data-step=%d%s class=ckstep>%s</section>' % (i + 1, "" if i == 0 else " hidden", "".join(str(x) for x in st)) for i, st in enumerate((s1, s2, s3)))
+    bar = components.top_bar("task", "New event", back_href="/practices", action_html=str(components.button("Save", "primary", attrs="form=createForm")))
+    form = '<form method=post action=/events/new enctype=multipart/form-data id=createForm class=createform>%s%s%s</form>' % (hidden, steps, assign)
+    return "%s%s%s%s%s" % (bar, components.screen("rg-ck", form), components.REVEAL_JS, _PEOPLE_PICK_JS, CREATE_JS)
+def apply_create_extras(d, ids, sid=None):
+    """After event_new creates practices: price (D-027), season (D-058), skip dates on a series, Notify the team."""
+    mode = request.form.get("price_mode")
+    if mode in ("plans", "free", "custom"):
+        cents = 0
+        if mode == "custom":
+            try: cents = int(round(float((request.form.get("price") or "0").replace("$", "")) * 100))
+            except ValueError: raise ValueError("Use a number for the price.")
+        for pid in ids:
+            d.execute("UPDATE practices SET price_mode=?, price_cents=?, members_covered=?, charge_on=? WHERE id=?",
+                      (mode, cents, 1 if request.form.get("members_covered") else 0,
+                       "checkin" if request.form.get("charge_on") == "checkin" else "going", pid))
+    season = request.form.get("season_id") or ""
+    if season == "new":
+        name = " ".join((request.form.get("season_name") or "").split())[:60]
+        if name:
+            season = str(d.execute("INSERT INTO seasons(name, start_date, end_date) VALUES(?,?,?)",
+                                   (name, request.form.get("season_start") or "", request.form.get("season_end") or "")).lastrowid)
+        else:
+            season = ""
+    if season.isdigit():
+        for pid in ids: d.execute("UPDATE practices SET season_id=? WHERE id=?", (int(season), pid))
+    if sid and request.form.getlist("skip"):
+        replace_future_skips(d, sid, [x[:10] for x in request.form.getlist("skip") if len(x) >= 10])
+        sync_series(d, sid)
+    if request.form.get("notify") and ids:
+        p = d.execute("SELECT * FROM practices WHERE id=?", (ids[0],)).fetchone()
+        if p: notify_practice_published(d, p, len(ids))
+def notify_practice_published(d, p, n=1):
+    """Notify the team (A8): a push and an email when a new event is published. Once per event per person."""
+    title = "New on the schedule" if n == 1 else "New on the schedule · %d dates" % n
+    body = "%s · %s, %s" % (practice_title(p), fmt_d(p["date"]), fmt_t(p["start"]))
+    url = "/practices/%s" % p["id"]
+    for m in d.execute("SELECT * FROM members WHERE COALESCE(role,'')!='system' AND COALESCE(joined,1)=1"):
+        pk, ek = "push:practice_new:%s" % p["id"], "email:practice_new:%s" % p["id"]
+        if wants_push(m, "practice_new") and claim_notice(d, m["id"], pk):
+            if not push_member(d, m, "practice_new", title, body, url): release_notice(d, m["id"], pk)
+        if m["email"] and wants_email_reminders(m) and claim_notice(d, m["id"], ek):
+            if not smtp_ready(): release_notice(d, m["id"], ek); continue
+            try: send_email(m["email"], title, "Hi %s,\n\n%s\n%s\n\n%s%s\n" % (display_first(m), body, p["location"] or "", app_base(), url))
+            except Exception as e:
+                app.logger.error("new practice email to %s failed: %s", m["email"], e); release_notice(d, m["id"], ek)
 @app.route("/events/new", methods=["GET", "POST"])
 @login_required
 def event_new():
@@ -11191,6 +11337,7 @@ def event_new():
         lane_now = (request.form.get("lane") or ("lineup" if not staff else lane))
         precision = (request.form.get("date_precision") or "exact").strip().lower()
         if precision not in ("exact", "month", "recur"): precision = "exact"
+        if precision == "recur" and not day: day = parse_date(request.form.get("start_date"))  # A8: a series starts on its Starts date
         if not staff and precision in ("month", "recur"):
             flash("Add a specific date.")
             return _event_draft_back("/events/new?lane=lineup")
@@ -11235,6 +11382,7 @@ def event_new():
                                 d.execute("UPDATE practices SET image=? WHERE series_id=? AND id!=?", (img["image"], sid, pid))
                     except ValueError as e: flash(str(e))
                     apply_practice_copy_extras(d, ids)
+                    apply_create_extras(d, [r["id"] for r in d.execute("SELECT id FROM practices WHERE series_id=? ORDER BY date", (sid,))], sid)
                     d.commit()
                     flash("Preview", "toast")
                     return redirect("/practices/%d" % pid)
@@ -11253,6 +11401,7 @@ def event_new():
                 try: apply_practice_image(d, pid)
                 except ValueError as e: flash(str(e))
                 apply_practice_copy_extras(d, [pid])
+                apply_create_extras(d, [pid])
                 d.commit()
                 flash("Preview", "toast")
                 return redirect("/practices/%d" % pid)
@@ -11326,6 +11475,8 @@ def event_new():
         if saved:
             event_draft = event_draft or {"form": saved, "step": 3}
             draft_id, lane = back_draft["id"], "lineup"
+    if staff and lane == "schedule" and not event_draft and request.args.get("classic") != "1":
+        return page(create_html(db(), activity, dup), tab="create")
     return page(T["event_new"], tab="event_new", event_draft=event_draft, draft_id=draft_id, staff=staff, lane=lane, activity=activity, line_types=line_types,
         coaches=coach_candidates(db()) if staff else [], dup=dup, practice_days=practice_days,
         plan_back=("/practices/%d" % dup["id"]) if dup else (("/manage/lineup" if lane == "lineup" else ("/admin" if is_staff() else "/manage/schedule")) if staff else "/lineup"),

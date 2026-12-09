@@ -683,7 +683,7 @@ def test_event_color_saves_for_schedule_and_lineup_events():
     assert "tone-cobalt" in boss.get("/lineup/%d" % eid[0]).get_data(as_text=True)
     page = boss.get("/lineup/%d/edit" % eid[0]).get_data(as_text=True)
     assert 'name="event_color_line" value="cobalt" checked' in page and "Event color" in page
-    new = boss.get("/events/new").get_data(as_text=True)
+    new = boss.get("/events/new?classic=1").get_data(as_text=True)  # the v3 create (A8) has no event color in Figma
     assert "Event color" in new and "Team color" not in new and 'name="event_color_schedule"' in new
 
 
@@ -1061,3 +1061,31 @@ def test_a7_check_in_lists_people_and_the_person_sheet_manages_them():
     assert "Checked in" in boss.get("/admin?date=%s&filt=here" % day).get_data(as_text=True)
     # a member sees the teammate sheet, not the staff view
     assert "Coach &amp; admin view" not in member.get("/chat/person/%d?sheet=1" % kid).get_data(as_text=True)
+
+
+def test_a8_create_publishes_with_price_season_and_skips():
+    """A8 · New event: three steps on one form; price (D-027), an optional season (D-058), skip dates on a series."""
+    page = boss.get("/events/new").get_data(as_text=True)
+    assert "id=createForm" in page and "Next: when &amp; where" in page and "Custom price" in page and "No season" in page
+    day = (A.today_pt() + dt.timedelta(days=9)).isoformat()
+    tok = csrf(boss, "/events/new")
+    r = boss.post("/events/new", data=dict(csrf=tok, action="create_schedule", lane="schedule", title_mode="auto", activity_type="practice",
+                                           sport="Water Polo", date_precision="exact", date=day, start="18:30", end="20:00", location="A8 Pool",
+                                           price_mode="custom", price="15", charge_on="checkin", season_id="new", season_name="Spring 2027",
+                                           season_start=day, season_end=day))
+    assert r.status_code == 302
+    row = sql("SELECT price_mode, price_cents, members_covered, charge_on, season_id FROM practices WHERE location='A8 Pool'")[0]
+    assert row[:4] == ("custom", 1500, 0, "checkin") and row[4]
+    assert sql("SELECT name FROM seasons WHERE id=?", (row[4],)) == [("Spring 2027",)]
+    start = A.today_pt() + dt.timedelta(days=14)
+    skip = start + dt.timedelta(days=7)
+    r = boss.post("/events/new", data=dict(csrf=tok, action="create_schedule", lane="schedule", title_mode="auto", activity_type="practice",
+                                           sport="Water Polo", date_precision="recur", weekday=str(start.weekday()), start_date=start.isoformat(),
+                                           recur_end="count", recur_count="3", start="18:30", end="20:00", location="A8 Series Pool",
+                                           price_mode="free", skip=skip.isoformat()))
+    assert r.status_code == 302
+    rows = sql("SELECT date, price_mode, COALESCE(skipped,0) FROM practices WHERE location='A8 Series Pool' ORDER BY date")
+    assert rows and all(p == "free" for _, p, _ in rows)
+    sid = sql("SELECT series_id FROM practices WHERE location='A8 Series Pool' LIMIT 1")[0][0]
+    assert sql("SELECT date FROM series_skips WHERE series_id=?", (sid,)) == [(skip.isoformat(),)]
+    assert all(skipped == 1 for d, _, skipped in rows if d == skip.isoformat())  # the skipped date isn't on the schedule

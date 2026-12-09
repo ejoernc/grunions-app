@@ -93,6 +93,20 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 - **Blocks:** nothing.
 - **Raised:** 2026-12-08 by Claude (A9 Pricing)
 
+### Q-041 · Create: event color
+- **Context:** The old create let you pick an event color; A8 · 1 (Figma 81:23584) has none. The v3 create follows Figma; the color still saves from the old form (`/events/new?classic=1`) and the event's edit page.
+- **Options:** A) add the color dots to step 1 (after Sport); B) leave color to the edit page; C) drop custom colors (tone from the activity only).
+- **Recommendation:** B. Fewer fields at create; the color is a finishing touch.
+- **Blocks:** nothing.
+- **Raised:** 2026-12-08 by Claude (A8)
+
+### Q-042 · Create: where does the season go?
+- **Context:** D-058 says events can be added to a season when they're made; A8 has no season field. Built: a Season select in Details (No season · existing seasons · New season… with name and dates).
+- **Options:** A) keep it in Details (built); B) a Season row that pushes a picker; C) only from a league or a sport's page.
+- **Recommendation:** A until A10 Leagues designs seasons.
+- **Blocks:** nothing.
+- **Raised:** 2026-12-08 by Claude (A8)
+
 ### Q-001 · Short question
 - **Context:** feature / screen, and what's unclear
 - **Options:** A) … B) … C) …
