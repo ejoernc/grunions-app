@@ -11999,7 +11999,8 @@ def sports_list_html(d):
     return components.screen("rg-ck", "".join(str(x) for x in out)) + str(menu)
 def sport_hub_html(d, program):
     """A9 · Club · Sport (Figma 81:33213): rows for governing body, insurance free trial, requirements, weekly
-    schedule, divisions & levels, leads and venues (each opens its page), then Sport is on."""
+    schedule, divisions & levels, leads and venues (each opens its page), Sex on a membership (a sheet, D-067),
+    then Sport is on."""
     import clubadmin
     slug = program["slug"]
     body = clubadmin.body_label(d, program["governing_body"] or "none", "None")
@@ -12021,11 +12022,18 @@ def sport_hub_html(d, program):
             components.row("Divisions & levels", ", ".join(divs) or "Not set", "/manage/club/programs/%s/divisions" % slug),
             components.row("Leads", " · ".join("%s %s%s" % (display_first(r), r["last"] or "", " · head coach" if r["is_lead"] else "") for r in leads[:2]) or "No coaches yet",
                            "/manage/club/coaches/%s" % slug),
-            components.row("Venues", venue or "Not set", "/manage/club/venues")]
+            components.row("Venues", venue or "Not set", "/manage/club/venues"),
+            components.row("Sex on a membership", ", ".join(lab for _k, lab in clubadmin.sex_options(program)), extra=" data-open-dialog=sexSheet")]
     toggle = '<form method=post action="/manage/club/programs/%s" class=mesform>%s<input type=hidden name=action value=active><input type=hidden name=active value=0>%s</form>' % (
         slug, csrf_field(), components.status_toggle("active", bool(program["active"]), "Sport is on", "Shows on Schedule, the website and sign-up",
                                                      attrs="onchange=this.form.requestSubmit()"))
-    return components.screen("rg-ck", "%s%s" % (components.row_stack(rows), toggle))
+    sexes = components.sheet("sexSheet", "Sex on a membership",
+                             str(components.text_area("sex_options", "Choices", "\n".join(lab for _k, lab in clubadmin.sex_options(program)),
+                                                      helper="One per line, the way the governing body records it. At least two.", maxlength=300)),
+                             components.sheet_footer("Save", cancel="Cancel"), eyebrow=program["public_name"] or program["name"],
+                             form_action="/manage/club/programs/%s" % slug,
+                             hidden=str(csrf_field()) + "<input type=hidden name=action value=sex_options>")
+    return components.screen("rg-ck", "%s%s" % (components.row_stack(rows), toggle)) + str(sexes)
 def _has_table(d, name):
     return bool(d.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (name,)).fetchone())
 def _has_col(d, table, col):
@@ -12454,7 +12462,7 @@ def staff_html(d, progs):
         body += [components.section_count(p["public_name"] or p["name"], action_label="Add", action_href="/manage/club/programs/%s/leadership/new" % p["slug"]),
                  components.row_stack(rows)]
     body.append(components.notice("A title alone doesn’t give access", "Access is what someone can change in Manage. Set it in Permissions.",
-                                  tone="neutral", icon_name="calendar", dismiss=False))
+                                  tone="neutral", icon_name="calendar", href="/manage/club/permissions"))
     return components.screen("rg-ck", "".join(str(x) for x in body))
 def sport_coach_list(d, program):
     """A sport's coaches: assigned to the sport here, or coaching it on the schedule (series or practice).
@@ -16270,17 +16278,18 @@ def practice_sport_name(p):
     except (TypeError, AttributeError, KeyError, IndexError):
         name = ""
     return name or "Water Polo"
-def reminder_subject(p):
+def reminder_subject(p, today=None):
     clock, place = practice_clock_place(p)
-    return "%s practice today at %s, %s" % (practice_sport_name(p), clock, place)
-def reminder_message(practice, member):
+    day = "today" if p["date"] == (today or today_pt()).isoformat() else "tomorrow"  # the evening-before and day-before reminders
+    return "%s practice %s at %s, %s" % (practice_sport_name(p), day, clock, place)
+def reminder_message(practice, member, today=None):
     """One message for the whole team. The button opens this session."""
     clock, place = practice_clock_place(practice)
     first = display_first(member)
     url = app_base().rstrip("/") + "/practices/%d" % practice["id"]
     unsub = app_base().rstrip("/") + "/practice-reminders/off/" + practice_reminder_token(member["id"])
     when = fmt_span(practice["start"] or "19:00", practice["end"] or "20:30")
-    subject = reminder_subject(practice)
+    subject = reminder_subject(practice, today)
     sentence = subject + "."
     button = "Sign up for practice"
     sport = practice_sport_name(practice)
@@ -16453,7 +16462,7 @@ def _send_signup_batch(d, practices, member):
 def reminder_team(d):
     """The active roster. Going, no reply, and declines all receive the same reminder. RSVP rows are not written."""
     return d.execute("SELECT * FROM members WHERE COALESCE(role,'')!='system' ORDER BY last, first, id").fetchall()
-def _deliver_practice_reminder(d, practice, who="team"):
+def _deliver_practice_reminder(d, practice, who="team", today=None):
     """Send one session's reminder to the whole team (or only people going). A sent flag stops a second send."""
     _reminder_sent_table(d)
     if practice["cancelled"]:
@@ -16473,7 +16482,7 @@ def _deliver_practice_reminder(d, practice, who="team"):
         if choice == "off":
             skipped_off += 1
             continue
-        subject, text, html, path = reminder_message(practice, member)
+        subject, text, html, path = reminder_message(practice, member, today)
         if choice in ("email", "both") and member["email"]:
             key = "email:practice_team:%s" % practice["id"]
             if claim_notice(d, member["id"], key):
@@ -16491,7 +16500,7 @@ def _deliver_practice_reminder(d, practice, who="team"):
         if choice in ("inapp", "both") and wants_push(member, "practice_reminder"):
             key = "push:practice_reminder:%s" % practice["id"]
             if claim_notice(d, member["id"], key):
-                if push_member(d, member, "practice_reminder", "Practice today", subject, path):
+                if push_member(d, member, "practice_reminder", "Practice today" if practice["date"] == (today or today_pt()).isoformat() else "Practice tomorrow", subject, path):
                     inapp_sent += 1
                 else:
                     release_notice(d, member["id"], key)
@@ -16514,6 +16523,11 @@ def _practices_due(d, now, hours, when=""):
         except ValueError:
             continue
         delta = start - now
+        if when == "evening":
+            # The evening before: from 7 PM the day before until it starts.
+            if practice["date"] == (now.date() + dt.timedelta(days=1)).isoformat() and now.hour >= 19:
+                due.append(practice)
+            continue
         if when == "morning":
             # Morning of: from 8 AM on the practice day until it starts.
             if practice["date"] == now.date().isoformat() and now.hour >= 8 and delta > dt.timedelta(0):
@@ -16533,7 +16547,7 @@ def run_practice_reminders(d, now=None):
     if not settings["enabled"]:
         return
     for practice in _practices_due(d, now, settings["hours"], settings.get("when", "")):
-        _deliver_practice_reminder(d, practice, settings.get("who", "team"))
+        _deliver_practice_reminder(d, practice, settings.get("who", "team"), now.date())
 def run_notify_jobs():
     d = open_db()
     try:

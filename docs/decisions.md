@@ -72,13 +72,6 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 - **Blocks:** nothing.
 - **Raised:** 2026-12-08 by Claude (A9 Manage)
 
-### Q-044 · Club: three gaps between Figma and the code
-- **Context:** (1) The v2 sport page sets "Sex on a membership" (the options members pick from); the A9 sport hub (81:33213) has no row for it, so it is only on `?classic=1`. (2) Reminders (81:33218) shows "The evening before at 7 PM"; the code's option is "Day before", sent 24 hours ahead. (3) The Staff callout says "Set it in Permissions" but has no link in Figma; built without one.
-- **Options:** (1) A) a row "Membership sex options" on the sport hub; B) move it to Club settings. (2) A) add an evening-before-at-7 PM option (new send rule); B) keep Day before and fix the frame. (3) A) add the ↗ to Permissions; B) keep as drawn.
-- **Recommendation:** (1) A; (2) A, it's what people expect from "the night before"; (3) A, the note points somewhere, so let it go there.
-- **Blocks:** nothing; all three are built as the closest existing pattern.
-- **Raised:** 2026-12-08 by Claude (A9 Club)
-
 ### Q-001 · Short question
 - **Context:** feature / screen, and what's unclear
 - **Options:** A) … B) … C) …
@@ -265,6 +258,10 @@ Eli said yes to Q-023's stand-ins: the overview + opens Fit the schedule, a team
 ### D-065 · What people owe shows on their Profile and on the plan list
 - **Decision:** Track charges is the club switch that makes Going and check-in add charges; it stays under the plan list. What someone owes shows to them on Profile (What you owe: due now and at the end of the period) and to admins on the plan list (Charges · total owed · people, opening People filtered to Owes, D-041) and on the person sheet.
 - **Eli:** "If that is the tracker of what they owe. That should be in their profile and the plan list" · **Decided:** 2026-12-08 (answers Q-040)
+
+### D-067 · Club: membership sex options, evening reminders, Staff links to Permissions
+- **Decision:** (1) The sport hub has a row "Sex on a membership" that opens a sheet with the choices, one per line. (2) Reminders adds "The evening before at 7 PM": tomorrow's practices go out from 7 PM, and the subject says "tomorrow" whenever the practice isn't today. (3) The Staff callout links to Permissions.
+- **Eli:** "1 add it · 2 sure add that option too · 3 link to permissions" · **Decided:** 2026-12-08 (answers Q-044)
 
 ### D-066 · Create has the event color; the season stays in Details
 - **Decision:** Step 1 of New event has the color dots after Sport. The season picker stays in Details until A10 Leagues designs seasons.

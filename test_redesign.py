@@ -1131,7 +1131,12 @@ def test_a9_club_sports_venues_documents_staff_and_reminders():
     for url in ("/manage/club/programs", "/manage/club/programs/water-polo", "/manage/club/venues", "/manage/club/documents"):
         assert "rg-ck" in boss.get(url).get_data(as_text=True), url
     staff = boss.get("/manage/club/leaders").get_data(as_text=True)
-    assert "Board" in staff and "Coaches" in staff and "A title alone doesn’t give access" in staff
+    assert "Board" in staff and "Coaches" in staff and "A title alone doesn’t give access" in staff and 'href="/manage/club/permissions"' in staff
+    hub = boss.get("/manage/club/programs/water-polo").get_data(as_text=True)
+    assert "Sex on a membership" in hub and "data-open-dialog=sexSheet" in hub and "id=sexSheet" in hub.replace('"', '')
+    boss.post("/manage/club/programs/water-polo", data=dict(csrf=csrf(boss, "/profile/edit"), action="sex_options", sex_options="Male\nFemale\nX"))
+    assert "Man, Woman, X" in boss.get("/manage/club/programs/water-polo").get_data(as_text=True)
+    boss.post("/manage/club/programs/water-polo", data=dict(csrf=csrf(boss, "/profile/edit"), action="sex_options", sex_options="Man\nWoman\nPrefer not to say"))
     tok = csrf(boss, "/profile/edit")
     boss.post("/manage/club/reminders", data=dict(csrf=tok, field="when", when="day"))
     page = boss.get("/manage/club/reminders").get_data(as_text=True)

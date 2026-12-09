@@ -90,7 +90,7 @@ def reminder_settings(d):
     return {"enabled": _meta(d, "practice_reminders") == "1", "hours": hours, "when": when, "who": who if who in ("going", "team") else "team"}
 
 
-REMINDER_WHEN = (("1h", "1 hour before"), ("3h", "3 hours before"), ("morning", "Morning of (8 AM)"), ("day", "Day before"))
+REMINDER_WHEN = (("1h", "1 hour before"), ("3h", "3 hours before"), ("morning", "Morning of (8 AM)"), ("evening", "The evening before at 7 PM"), ("day", "Day before"))
 REMINDER_WHO = (("going", "People going"), ("team", "Everyone on the team"))
 
 
@@ -100,7 +100,7 @@ def save_reminder_choice(d, field, value):
         _set_meta(d, "practice_reminders", "1" if value == "1" else "0")
     elif field == "when" and value in dict(REMINDER_WHEN):
         _set_meta(d, "practice_reminders_when", value)
-        _set_meta(d, "practice_reminders_hours", {"1h": "1", "3h": "3", "day": "24", "morning": "12"}[value])
+        _set_meta(d, "practice_reminders_hours", {"1h": "1", "3h": "3", "day": "24", "morning": "12", "evening": "24"}[value])
     elif field == "who" and value in dict(REMINDER_WHO):
         _set_meta(d, "practice_reminders_who", value)
     else:

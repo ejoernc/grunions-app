@@ -1408,3 +1408,23 @@ def test_a_new_sport_coach_joins_the_upcoming_schedule_and_leaves_it_when_remove
     with A.app.app_context():
         d = A.db()
         assert nico not in {r[0] for r in d.execute("SELECT member_id FROM practice_coaches WHERE practice_id=?", (upcoming,))}
+
+
+def test_evening_before_reminders_go_out_from_7_pm_and_say_tomorrow():
+    """D-067: The evening before at 7 PM sends for tomorrow's practices from 7 PM on, and the subject says tomorrow."""
+    import datetime as _dt
+    with A.app.app_context():
+        d = A.db()
+        clubadmin.save_reminder_choice(d, "when", "evening"); d.commit()
+        assert clubadmin.reminder_settings(d)["when"] == "evening"
+        tomorrow = (A.today_pt() + _dt.timedelta(days=1)).isoformat()
+        pid = d.execute("INSERT INTO practices(date, start, end, location, sport, activity_type, cancelled) VALUES(?,?,?,?,?,?,0)",
+                        (tomorrow, "06:30", "08:00", "Foss Pool", "Water Polo", "practice")).lastrowid
+        d.commit()
+        today = A.today_pt()
+        due = lambda h: [p["id"] for p in A._practices_due(d, _dt.datetime.combine(today, _dt.time(h, 5)), 24, "evening")]
+        assert pid not in due(18) and pid in due(19)
+        p = d.execute("SELECT * FROM practices WHERE id=?", (pid,)).fetchone()
+        assert " practice tomorrow at " in A.reminder_subject(p, today) and " practice today at " in A.reminder_subject(p, today + _dt.timedelta(days=1))
+        d.execute("DELETE FROM practices WHERE id=?", (pid,))
+        clubadmin.save_reminder_choice(d, "when", "3h"); d.commit()
