@@ -269,6 +269,10 @@ Eli said yes to Q-023's stand-ins: the overview + opens Fit the schedule, a team
 - **Decision:** (1) "Group" everywhere a club is meant (crest menu Your groups, Discover Groups near you, Sign in and Join copy); teams inside a group, like lineup teams, stay "team". (2) A person's profile and records belong to them, not to a group: name, contact, birth date, gender identity, governing-body memberships (e.g. USA Water Polo with its number and expiry), SafeSport, background screening and insurance. Every group they join reads them, so a USAWP membership approved once shows a new group that they're clear to play. Editing the profile updates every group (Eli confirmed: "Someone edits their name or phone. It gets edited across"). Group things stay per group: memberships and charges, attendance, roles, answers to that group's join questions. (3) Join questions are written with the same builder and kinds as plan questions (assumed; Eli didn't pick); where: D-071. (4) Signed in and scanning another group's QR: D-072.
 - **Eli:** "it's meant to be cross data in a way that a player owns their data and groups can read it. Like if I have an approved USAWP membership and I go to another group to practice with them. Then it displays to them that I am good to play with them" · **Decided:** 2026-12-09
 
+### D-073 · Records are checked together: one check counts everywhere
+- **Decision:** A record the player owns (USA Water Polo membership, SafeSport, screening, insurance) checked by any group counts at every group the player is in, and at competitions they enter (including ones another group hosts). Every group and host sees it with who checked it and when ("Checked by Grunions · Dec 3"). Any of them can confirm it again, for example when it expired and the player renewed; the newest check is what everyone sees. Answers Q-050.
+- **Eli:** "if Grunions Approves a USAWP membership it gets to see it and if another group hosts a tournament they can see it and even confirm their membership too if it gets expired. The idea is collective validation and viewing" · **Decided:** 2026-12-09
+
 ### D-072 · Signed in, scanning another group's QR
 - **Decision:** A signed-in member who scans another group's QR (or opens its link) skips the account step. If the group has intake questions, they go straight to that group's questions page (Join step 3), and finishing it joins them. If it has none, they land on that group's page with a Join sheet over it; Join adds them and switches to that group.
 - **Eli:** "They scan another group.. they get taken to that third page or the groups sport specific questions if they have them or they get redirected to that groups page with a pop up that says join" · **Decided:** 2026-12-09
@@ -276,12 +280,6 @@ Eli said yes to Q-023's stand-ins: the overview + opens Fit the schedule, a team
 ### D-071 · Manage › Intake questions
 - **Decision:** A group's own questions for new members are "Intake questions", written on their own page in Manage (replaces "join questions in Manage › Club" from D-070). The page says that sport-specific questions (insurance, governing-body membership and the other requirements) are not asked here: they're asked at a member's first practice of that sport and are defined in Sports, with a link to Manage › Club › Sports.
 - **Eli:** "there needs to be a page in manage for intake questions and say that sport specific insurance questions get asked at their first practice and their defined in sports with a link" · **Decided:** 2026-12-09
-
-### Q-050 · Whose check counts when a record moves between groups
-- **Context:** Today a Grunions coach or admin marks a record (e.g. USAWP number) as checked. Under D-070 the record belongs to the player and other groups read it.
-- **Options:** A) a record checked by any group counts everywhere and shows who checked it and when ("Checked by Grunions · Dec 3"); B) each group checks again; C) A, plus a group setting to re-check records from other groups.
-- **Recommendation:** A for governing-body memberships and insurance (the number and expiry are the same everywhere); groups always see who checked it.
-- **Raised:** 2026-12-09 by Claude (Join groups)
 
 ### D-069 · Private groups use a 6-digit code; listed is the default
 - **Decision:** Every group is listed in search by default. Turning listing off makes the group private: it gets a 6-digit join code that people type on Pick groups (as well as its QR and link). The listing setting encourages staying listed: only the group's name, sport and city are public; members, schedules and chat stay private and secure.

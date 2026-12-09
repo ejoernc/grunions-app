@@ -44,6 +44,7 @@ Answers (Dec 9): a group is a club like Grunions · build it into v3 now · sear
 | 14 | A private group has a 6-digit code; typing it on Pick groups finds and picks that group | Eli, Dec 9 (D-069) |
 | 16 | "Group" everywhere a club is meant; lineup teams stay "team" | D-070 |
 | 19 | Signed in + another group's QR → its intake questions page, or its group page with a Join sheet when it has none | Eli, Dec 9 (D-072) |
+| 20 | A record checked by any group counts at every group and competition; all see who checked it and when; any can confirm it again | Eli, Dec 9 (D-073) |
 | 18 | Manage › Intake questions is its own page; it says sport-specific questions (insurance, governing body, requirements) are asked at the first practice of that sport and are defined in Sports, with a link | Eli, Dec 9 (D-071) |
 | 17 | The player owns their profile and records (governing-body memberships, SafeSport, screening, insurance); every group they join reads them and sees they're clear to play | Eli, Dec 9 (D-070) |
 | 15 | Groups are listed by default; the setting explains that only the group's name, sport and city are public, and members, schedules and chat stay private | Eli, Dec 9 (D-069) |
@@ -51,7 +52,6 @@ Answers (Dec 9): a group is a club like Grunions · build it into v3 now · sear
 ## Open questions (also in docs/decisions.md › Open)
 
 - Q-049: open joining or Ask to join
-- Q-050: whose check counts when a record moves between groups
 
 ## Workflow
 
@@ -88,7 +88,7 @@ Answers (Dec 9): a group is a club like Grunions · build it into v3 now · sear
 - **One database per group, plus one small platform database.** Grunions keeps its own database file exactly as it is, which is what keeps live data safe. Each new group gets its own file with the same tables. The platform database (`regulars.db`) holds `groups` (slug, name, sport line, city, crest, listed, its database file) and `group_people` (email → group, member id, role), so sign-in knows which groups an email belongs to.
 - **Current group:** stored in the session. `db()` opens the current group's file, so nearly all existing code runs unchanged. The crest menu switches it.
 - **Sign-in:** one link per email. After it, the person lands in their last group; the crest menu lists the rest.
-- **What the player owns (D-070):** the platform database also holds the person (`people`: name, preferred name, email, phone, birth date, gender identity, photo) and their records (`person_records`: kind, body, number, expiry, file, checked by group and when). Each group's members row links to the person; reads of profile fields and records go through the person, so one edit shows in every group and a USAWP membership checked once shows each group they're clear to play (Q-050).
+- **What the player owns (D-070):** the platform database also holds the person (`people`: name, preferred name, email, phone, birth date, gender identity, photo) and their records (`person_records`: kind, body, number, expiry, file, checked by group and when). Each group's members row links to the person; reads of profile fields and records go through the person, so one edit shows in every group and a USAWP membership checked once shows each group they're clear to play. A check by any group or competition host counts everywhere, shows who checked it and when, and any of them can confirm it again after a renewal (D-073).
 - **Join several:** one account form creates the person once and a members row in each picked group.
 - **Private groups:** `groups.listed` (default 1) and `groups.join_code` (6 digits, unique, made when a group goes private; New code replaces it). A wrong-code limit (e.g. 10 tries per hour per address) so codes can't be guessed.
 - **Intake questions:** a `join_questions` / `join_answers` pair in each group's database, built like `plan_questions`.
