@@ -2990,13 +2990,10 @@ def _sport_requirement_rows(d, m, sport):
             sub = "Done %s" % _long_day(mr["completed_on"]) if mr["completed_on"] else "Done"
         rows.append(str(components.row(rule["name"], sub, "", chevron=bool(fix), extra=fix)))
     return rows
-def season_start(today):
-    """Q-033: a season starts Sep 1 until a club sets its own."""
-    year = today.year if today.month >= 9 else today.year - 1
-    return dt.date(year, 9, 1)
 def me_profile_html(d, m):
     """Me › Profile (A6 · 4, Figma 81:9620): Credential (role per club, Member badge for the club membership D-055,
-    one Clearance line per sport D-028), Edit profile, This month · This season, Cleared sports, Compliance, Settings.
+    one Clearance line per sport D-028), Edit profile, This month (This season only while one runs, D-061; none can yet),
+    Cleared sports, Compliance, Settings.
     A sport row opens its requirements; the USA Water Polo rows open the number sheet (D-057)."""
     sports = profile_sports(d, m)
     role = "%s · %s" % (club_role_word(d, m), org_short())
@@ -3005,9 +3002,7 @@ def me_profile_html(d, m):
                                  [(sp["code"], sp["text"], sp["line"], sp["status"]) for sp in sports], holds_club_membership(d, m))
     today = today_pt()
     month = today.strftime("%Y-%m")
-    since = season_start(today).isoformat()
     n_month = d.execute("SELECT COUNT(*) FROM checkins WHERE member_id=? AND substr(practice_date,1,7)=?", (m["id"], month)).fetchone()[0]
-    n_season = d.execute("SELECT COUNT(*) FROM checkins WHERE member_id=? AND practice_date>=?", (m["id"], since)).fetchone()[0]
     asked = [sp for sp in sports if sp["asked"]]
     sport_rows, sheets, compliance = [], [], []
     for sp in asked:
@@ -3035,7 +3030,7 @@ def me_profile_html(d, m):
         sheets.append(str(components.sheet("usawpSheet", "USA Water Polo", Markup(body), components.sheet_footer("Send for a check", value="usawp"),
                                            eyebrow="Compliance", form_action="/profile", hidden=Markup(str(csrf_field())))))
     out = [cred, components.row("Edit profile", "Photo, name, email, phone", "/profile/edit", chevron="always"),
-           components.metric_row(components.metric(n_month, "This month", tone="surface"), components.metric(n_season, "This season", tone="surface"))]
+           components.metric_row(components.metric(n_month, "This month", tone="surface"))]
     if sport_rows:
         out += [components.section("Cleared sports"), Markup('<div class=mprows>%s</div>' % "".join(sport_rows))]
     if compliance:

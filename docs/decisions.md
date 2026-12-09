@@ -65,13 +65,6 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 - **Recommendation:** (1) put the G back on the button (Figma + code); (2) keep the privacy wording and change the frame's copy; (3) confirm the card can go; (4) rebuild with A2.
 - **Raised:** 2026-12-07 by Claude (A10 build)
 
-### Q-036 · Profile "This season" when no season is running
-- **Context:** D-058 makes seasons optional, so a member may have no current season.
-- **Options:** A) hide the metric; B) show "This year" instead; C) count since the last season ended.
-- **Recommendation:** A. A number with no season behind it means nothing.
-- **Blocks:** the second Profile metric once seasons exist (Sep 1 stands in until then).
-- **Raised:** 2026-12-08 by Claude (from D-058)
-
 ### Q-001 · Short question
 - **Context:** feature / screen, and what's unclear
 - **Options:** A) … B) … C) …
@@ -247,6 +240,11 @@ Eli said yes to Q-023's stand-ins: the overview + opens Fit the schedule, a team
 - **Decision:** Editing an away range, the sheet's secondary button is Remove and Cancel moves to ✕ (like Delete message). Adding shows Cancel · Save. (Was Q-032.)
 - **Decided:** 2026-12-08 by Eli
 
+### D-061 · Profile hides "This season" when no season is running
+- **Decision:** Profile shows "This season" only while the member has a current season (D-058); otherwise just "This month", full width. Seasons don't exist yet, so it's hidden for now. Leave-by times on practices, Home and the push are unchanged by D-060.
+- **Eli:** "Yes I'd hide this season"
+- **Decided:** 2026-12-08 by Eli (answers Q-036)
+
 ### D-060 · Leave-by: no "Usually leave from", no Drive / Transit
 - **Decision:** Leave-by alerts work from your live location (or your last saved one) and assume driving. Settings · Leave-by is the alerts toggle and "Arrive early by" only. Both were removed from the Figma main (`81:9626`), so every role row updates.
 - **Eli:** "Drop both then"
@@ -258,7 +256,7 @@ Eli said yes to Q-023's stand-ins: the overview + opens Fit the schedule, a team
 - **Decided:** 2026-12-08 by Eli (answers Q-034)
 
 ### D-058 · Seasons are optional, set when an event is made, and shared with leagues
-- **Decision:** A season is a named date range. Practices, scrimmages and games can be added to a season when they're created; some never are. Leagues use the same seasons. Profile "This season" counts the member's events in the current season (Sep 1 stands in until seasons exist). Built with A8 Create and A10 Leagues, not before.
+- **Decision:** A season is a named date range. Practices, scrimmages and games can be added to a season when they're created; some never are. Leagues use the same seasons. Profile "This season" counts the member's events in the current season (hidden when none runs, D-061). Built with A8 Create and A10 Leagues, not before.
 - **Eli:** "Sometimes practices have seasons and sometimes... when you build out a practice or a scrimmage or game you can add it to a season but season really should be with leagues too"
 - **Decided:** 2026-12-08 by Eli (answers Q-033)
 

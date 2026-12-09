@@ -1025,7 +1025,7 @@ def test_me_profile_credential_clearance_and_settings():
     page = pf.get("/profile").get_data(as_text=True)
     assert "<p class=displayeye>Me</p><h1>Profile</h1>" in page and "class=rg-cred>" in page and "Member · " in page
     assert 'class="rg-clrline unknown"' in page and "Cleared sports" not in page  # nothing asked yet: gray, no words
-    assert "THIS MONTH" in page.upper() and "This season" in page and 'href="/profile/edit"' in page and 'href="/settings"' in page
+    assert "THIS MONTH" in page.upper() and "This season" not in page and 'href="/profile/edit"' in page and 'href="/settings"' in page
     sql("UPDATE members SET usawp_number='1002003', usawp_status='verified', usawp_valid_until=? WHERE id=?",
         ((A.today_pt() + dt.timedelta(days=400)).isoformat(), pid_))
     page = pf.get("/profile").get_data(as_text=True)
