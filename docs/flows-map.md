@@ -112,7 +112,7 @@ Figma App file page A6 · Me (Cleared member row `1:115`, 13 screens; other rows
 | 8 | Settings · Privacy | `/privacy` · `me_privacy_html` · POST `/privacy/location/forget` | all | Section headers · List row · Option rows Checkbox · Button secondary · Callout | ✅ Dec 8 (Profile visible to is read-only "Your teams"; the pronouns row has no subtitle when none are set) |
 | 9 | Settings · Appearance | `/appearance` · `me_appearance_html` | all | Option rows Radio | ✅ Dec 8 |
 | 10 | Settings · Rides | `/rides/settings` · `me_rides_html` · new column `ride_ask` | all | Option row · Inputs · Option row | ✅ Dec 8 (Women & non-binary only row stays for eligible members) |
-| 11 | Settings · Leave-by | `/settings/leave-by` · `me_leave_by_html` · POST `/leave-by/settings` `a6` | all | Option row · Input (select) | ✅ Dec 8 (Usually leave from and Drive / Transit left out: no data behind them, Q-035) |
+| 11 | Settings · Leave-by | `/settings/leave-by` · `me_leave_by_html` · POST `/leave-by/settings` `a6` | all | Option row · Input (select) | ✅ Dec 8 (matches Figma after D-060 removed Usually leave from and Drive / Transit) |
 | 12 | Settings · Delete account | `#deleteAccount` (`components.confirm`) · POST `/profile/delete` | all | Dialog · Input (type DELETE) · Keep my account · Delete account (enabled once DELETE is typed) | ✅ Dec 8 |
 | 13 | Me · What you owe | — | members on end-of-period billing | Sheet (pricing) | ☐ waits for the pricing build (`charges`, Track charges off by default) |
 
