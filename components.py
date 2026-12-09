@@ -470,18 +470,19 @@ def sheet(dialog_id, title, body, footer="", eyebrow="", form_action="", hidden=
 
 
 def _ps_rows(rows, keep_sub=False):
-    """Raised _Rows inside a person sheet group: (title, sub) or (title, sub, trail_html, href, meta)."""
+    """Raised _Rows inside a person sheet group: (title, sub) or (title, sub, trail_html, href, meta, push)."""
     out = []
     for r in rows:
         t, sub = r[0], r[1]
         trail = r[2] if len(r) > 2 else ""
         href = r[3] if len(r) > 3 else ""
         meta = r[4] if len(r) > 4 else ""
+        push = bool(r[5]) if len(r) > 5 else False  # open href inside the sheet (data-push) instead of leaving it
         inner = '<span class=rg-pstxt><b>%s</b>%s</span>%s%s' % (_e(t), ('<small>%s</small>' % _e(sub)) if (sub or keep_sub) else "",
                                                                ('<span class=rg-psmeta>%s</span>' % _e(meta)) if meta else "", trail or "")
         if href:
             inner += '<span class=rg-chev aria-hidden=true>%s</span>' % icon("chevron_right")
-            out.append('<a class=rg-psrow href="%s">%s</a>' % (_e(href), inner))
+            out.append('<a class=rg-psrow href="%s"%s>%s</a>' % (_e(href), " data-push" if push else "", inner))
         else:
             out.append('<div class=rg-psrow>%s</div>' % inner)
     return "".join(out)

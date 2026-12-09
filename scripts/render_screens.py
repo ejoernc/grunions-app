@@ -189,6 +189,17 @@ def seed_checkin(con, cleo, people, t):
     pid = con.execute("SELECT id FROM practices WHERE date=? ORDER BY id LIMIT 1", (day1,)).fetchone()[0]
     con.execute("INSERT OR REPLACE INTO rsvps(practice_id, member_id, going) VALUES(?,?,0)", (pid, people[13]))
     con.execute("UPDATE members SET staff_notes='Working on eggbeater · prefers left side', pronouns='she/her', show_pronouns=1 WHERE id=?", (people[0],))
+    # A9 pricing: an approval plan with a pending request (people[1]) and owed charges for people[0]
+    aid_plan = con.execute("""INSERT INTO payment_plans(name, kind, active, audience, approvers, approval_lasts, activities)
+        VALUES('Financial aid membership','monthly',1,'approved','admins_coaches','1y','practice')""").lastrowid
+    q1 = con.execute("INSERT INTO plan_questions(plan_id, prompt, kind, sort) VALUES(?,?,?,1)", (aid_plan, "Do you need help paying dues?", "yesno")).lastrowid
+    q2 = con.execute("INSERT INTO plan_questions(plan_id, prompt, kind, sort, required) VALUES(?,?,?,2,0)", (aid_plan, "About their situation", "short")).lastrowid
+    import json as _json
+    con.execute("INSERT INTO plan_applications(plan_id, member_id, answers, status) VALUES(?,?,?,'pending')",
+                (aid_plan, people[1], _json.dumps({str(q1): "Yes", str(q2): "Between jobs since October. I can pay $20 a month."})))
+    for amt, label, st in ((6000, "Annual club fee", "owed"), (2000, "Drop-in", "owed"), (4500, "Monthly Membership", "paid")):
+        con.execute("INSERT INTO charges(member_id, amount_cents, reason, label, due_date, status, paid_how, at) VALUES(?,?,?,?,?,?,?,?)",
+                    (people[0], amt, "plan" if st == "paid" else "session", label, day1, st, "by hand" if st == "paid" else None, day1 + " 10:00:00"))
 
 
 def seed_competitions(con, cleo, people, t):
@@ -271,6 +282,9 @@ async def shoot(names, selector, wait, full=False, open_id="", size=(390, 844), 
             await pg.route("**/api/**", _api)
             await pg.route("**/chat/person/**", _api)  # person sheets load with fetch (data-push)
             await pg.route("**/members/*/notes**", _api)
+            await pg.route("**/members/*/charges**", _api)
+            await pg.route("**/plan-requests/**", _api)
+            await pg.route("**/me/owe**", _api)
         for n in names:
             await pg.goto("http://127.0.0.1:%d/%s.html" % (srv.server_port, n))
             await pg.wait_for_timeout(wait)  # the launch splash

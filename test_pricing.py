@@ -155,3 +155,34 @@ def test_a9_pricing_saves_each_plan_type_and_its_rules():
     with A.app.app_context():
         assert pricing.tracking(A.db())
         pricing.set_tracking(A.db(), False); A.db().commit()
+
+
+def test_requests_review_and_change_plan_and_charges_settle():
+    c, tok = _admin()
+    mid, pid, day = _setup()
+    with A.app.app_context():
+        d = A.db()
+        aid_plan = d.execute("INSERT INTO payment_plans(name, kind, active, audience, approvers, approval_lasts) VALUES('Aid plan','monthly',1,'approved','admins','1y')").lastrowid
+        q = d.execute("INSERT INTO plan_questions(plan_id, prompt, kind) VALUES(?,?,'yesno')", (aid_plan, "Need help?")).lastrowid
+        aid = d.execute("INSERT INTO plan_applications(plan_id, member_id, answers, status) VALUES(?,?,?, 'pending')", (aid_plan, mid, '{"%d": "Yes"}' % q)).lastrowid
+        other = d.execute("INSERT INTO plan_applications(plan_id, member_id, status) VALUES(?,?,'pending')", (aid_plan, mid)).lastrowid
+        ch = pricing.add_charge(d, mid, 2000, "session", "Drop-in", "practice:%d" % pid, due_date=day)
+        d.commit()
+    sheet = c.get("/plan-requests/%d?sheet=1" % aid).get_data(as_text=True)
+    assert "Review request" in sheet and "Yes" in sheet and ">Approve<" in sheet and "data-push" in sheet
+    assert "Put Pat on" in c.get("/plan-requests/%d?sheet=1&change=1" % aid).get_data(as_text=True)
+    c.post("/plan-requests/%d" % aid, data=dict(csrf=tok, action="approve", note="Welcome aboard"))
+    with A.app.app_context():
+        d = A.db()
+        r = d.execute("SELECT status, expires FROM plan_applications WHERE id=?", (aid,)).fetchone()
+        assert r["status"] == "approved" and r["expires"]
+        assert d.execute("SELECT 1 FROM plan_people WHERE plan_id=? AND member_id=?", (aid_plan, mid)).fetchone()
+        new = d.execute("SELECT id FROM payment_plans WHERE COALESCE(archived,0)=0 AND id!=? ORDER BY id LIMIT 1", (aid_plan,)).fetchone()[0]
+    c.post("/plan-requests/%d" % other, data=dict(csrf=tok, action="change", new_plan=new))
+    with A.app.app_context():
+        assert A.db().execute("SELECT status, new_plan_id FROM plan_applications WHERE id=?", (other,)).fetchone()[:] == ("changed", new)
+    charges = c.get("/members/%d/charges?sheet=1" % mid).get_data(as_text=True)
+    assert "$20" in charges and "Mark paid" in charges and "Waive" in charges
+    c.post("/members/%d/charges" % mid, data=dict(csrf=tok, action="paid", charge=ch))
+    with A.app.app_context():
+        assert A.db().execute("SELECT status FROM charges WHERE id=?", (ch,)).fetchone()[0] == "paid"

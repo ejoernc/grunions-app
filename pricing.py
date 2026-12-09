@@ -172,7 +172,7 @@ def session_price(d, member_id, event, sport_slug, activity, holdings):
 # ---------- the ledger ----------
 
 def add_charge(d, member_id, amount_cents, reason, label, event_ref="", plan_id=None, due_date=None, by_id=None, status="owed", now=None):
-    now = now or dt.datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+    now = now or dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
     return d.execute("""INSERT INTO charges(member_id, plan_id, event_ref, amount_cents, reason, label, due_date, status, by_id, at)
         VALUES(?,?,?,?,?,?,?,?,?,?)""", (member_id, plan_id, event_ref, int(amount_cents), reason, label, due_date, status, by_id, now)).lastrowid
 
@@ -221,7 +221,7 @@ def settle(d, charge_id, status, by_id, how="by hand", now=None):
     """Mark paid or Waive (Board, Admin, Owner; D-025). Both stay in the history."""
     if status not in ("paid", "waived"):
         raise ValueError("Pick paid or waived.")
-    now = now or dt.datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+    now = now or dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
     d.execute("UPDATE charges SET status=?, paid_how=?, by_id=?, settled_at=? WHERE id=? AND status='owed'",
               (status, how if status == "paid" else "", by_id, now, charge_id))
 

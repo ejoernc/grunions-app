@@ -3035,7 +3035,9 @@ def me_profile_html(d, m):
             components.text_field("background_expires", "Background screening expires", (bg or {}).get("date", ""), "", type="date") if coach else "")
         sheets.append(str(components.sheet("usawpSheet", "USA Water Polo", Markup(body), components.sheet_footer("Send for a check", value="usawp"),
                                            eyebrow="Compliance", form_action="/profile", hidden=Markup(str(csrf_field())))))
+    owe = pricing.balance(d, m["id"])["upcoming"]
     out = [cred, components.row("Edit profile", "Photo, name, email, phone", "/profile/edit", chevron="always"),
+           *([components.row("What you owe", "%s at the end of the period" % pricing.money(owe), "/me/owe", chevron="always", extra=" data-push")] if owe else []),
            components.metric_row(components.metric(n_month, "This month", tone="surface"))]
     if sport_rows:
         out += [components.section("Cleared sports"), Markup('<div class=mprows>%s</div>' % "".join(sport_rows))]
@@ -5785,6 +5787,15 @@ def person_manage_groups(d, person, viewer, ck_date="", ev=""):
         rows.append(("Paying member", pay_sub, str(components.button("Change", "secondary", href="/admin/member/%d#paid" % mid))))
     else:
         rows.append(("Paying member", pay_sub, "", "", "Yes" if pay.get("paying") else "No"))
+    for a in d.execute("""SELECT a.id, p.name, p.approvers, p.id AS pid FROM plan_applications a JOIN payment_plans p ON p.id=a.plan_id
+            WHERE a.member_id=? AND a.status='pending' ORDER BY a.id""", (mid,)).fetchall():
+        if can_settle(viewer) or (a["approvers"] == "admins_coaches" and is_active_coach(viewer)):
+            rows.insert(0, ("Plan request", "Pending · %s" % a["name"], "", "/plan-requests/%d" % a["id"], "Review", True))
+    if can_settle(viewer):
+        owed = pricing.balance(d, mid)
+        if owed["owed"] or owed["upcoming"] or d.execute("SELECT 1 FROM charges WHERE member_id=? AND status!='void' LIMIT 1", (mid,)).fetchone():
+            rows.append(("Charges", "%s owed%s" % (pricing.money(owed["owed"]), (" · %s upcoming" % pricing.money(owed["upcoming"])) if owed["upcoming"] else ""),
+                         "", "/members/%d/charges" % mid, "", True))
     groups.append(("Membership", rows))
     n = d.execute("SELECT COUNT(*) FROM checkins WHERE member_id=?", (mid,)).fetchone()[0]
     last = d.execute("SELECT MAX(practice_date) FROM checkins WHERE member_id=?", (mid,)).fetchone()[0]
@@ -13425,6 +13436,153 @@ def checkin_required(f):
         if not can_host_practice(): abort(403)
         return f(*a, **k)
     return w
+def _charge_row(c):
+    when = (c["due_date"] or (c["at"] or "")[:10])
+    try: when = _ck_date_label(when[:10])
+    except ValueError: pass
+    sub = {"owed": "Owed", "paid": "Paid%s" % ((" · " + c["paid_how"]) if c["paid_how"] else ""), "waived": "Waived"}.get(c["status"], c["status"])
+    return (c["label"] or c["reason"].title(), "%s · %s" % (when, sub), "", "", pricing.money(c["amount_cents"]))
+@app.route("/members/<int:mid>/charges", methods=["GET", "POST"])
+@login_required
+def member_charges_view(mid):
+    """Recipe / Member charges (A9 Board 44:6381): owed first (pick to settle), then the history. Mark paid when the
+    club got the money; Waive clears it without a payment; both stay in the history. Board, Admin, Owner (D-025)."""
+    if not can_settle(): abort(403)
+    d = db()
+    person = d.execute("SELECT * FROM members WHERE id=?", (mid,)).fetchone()
+    if not person: abort(404)
+    if request.method == "POST":
+        ids = [int(x) for x in request.form.getlist("charge") if str(x).isdigit()]
+        status = "waived" if request.form.get("action") == "waive" else "paid"
+        for cid in ids:
+            if d.execute("SELECT 1 FROM charges WHERE id=? AND member_id=?", (cid, mid)).fetchone():
+                pricing.settle(d, cid, status, me()["id"])
+        d.commit()
+        flash(("Marked %d paid" if status == "paid" else "Waived %d") % len(ids) if ids else "Pick a charge first", "toast")
+        back = request.form.get("back") or ""
+        return redirect(back if back.startswith("/") and not back.startswith("//") else "/admin/member/%d" % mid)
+    rows = pricing.member_charges(d, mid)
+    owed = [r for r in rows if r["status"] == "owed"]
+    done = [r for r in rows if r["status"] != "owed"]
+    total = sum(int(r["amount_cents"]) for r in owed)
+    body = [components.metric_row(components.metric(pricing.money(total), "Owed", tone="surface"))]
+    if owed:
+        body.append(components.day("Owed"))
+        body += [components.choice("charge", c["id"], c["label"] or "Charge", "%s · %s" % (_charge_row(c)[1], pricing.money(c["amount_cents"])),
+                                   checked=True, type="checkbox") for c in owed]
+    if done:
+        body.append(components.day("Paid"))
+        body.append(components.person_rows([_charge_row(c) for c in done]))
+    if not rows:
+        body.append(components.note("No charges yet."))
+    body.append(components.note("Mark paid when the club got the money. Waive clears it without a payment. Both are kept in the history."))
+    foot = ('<div class=rg-shacts>%s%s</div>' % (components.button("Waive", "secondary", name="action", value="waive"),
+                                                  components.button("Mark %d paid" % len(owed) if len(owed) != 1 else "Mark paid", "primary", name="action", value="paid"))) if owed else ""
+    back = request.args.get("back") or "/admin/member/%d" % mid
+    view = str(components.pushed_view("Charges", "".join(str(x) for x in body), foot, eyebrow="%s %s" % (display_first(person), person["last"] or ""),
+                                      form_action="/members/%d/charges" % mid, hidden='%s<input type=hidden name=back value="%s">' % (csrf_field(), escape(back))))
+    if request.args.get("sheet"): return view
+    return page(components.screen("rg-meset", view), tab="admin")
+def can_review(d, viewer, plan):
+    """D-024/D-025: admins (Admin, Owner, Board) review any request; coaches only plans whose Who approves includes them."""
+    if can_settle(viewer): return True
+    return bool(plan and (plan["approvers"] or "") == "admins_coaches" and is_active_coach(viewer))
+@app.route("/plan-requests/<int:aid>", methods=["GET", "POST"])
+@login_required
+def plan_request(aid):
+    """Recipe / Review application (A9 44:6706, A7 81:20681) and Change plan (44:6998): answers, a note to the
+    person, then Approve (they get the plan for its approval length) or Change plan (another plan, with the note)."""
+    d = db()
+    a = d.execute("SELECT * FROM plan_applications WHERE id=?", (aid,)).fetchone()
+    if not a: abort(404)
+    plan = d.execute("SELECT * FROM payment_plans WHERE id=?", (a["plan_id"],)).fetchone()
+    if not can_review(d, me(), plan): abort(403)
+    person = d.execute("SELECT * FROM members WHERE id=?", (a["member_id"],)).fetchone()
+    first = display_first(person)
+    if request.method == "POST":
+        if a["status"] != "pending":
+            flash("Already decided", "toast"); return redirect(request.form.get("back") or "/admin")
+        note = (request.form.get("note") or "").strip()[:1000]
+        now = stamp_pt("minutes"); today = today_pt()
+        if request.form.get("action") == "change":
+            new = request.form.get("new_plan", type=int)
+            if not new or not d.execute("SELECT 1 FROM payment_plans WHERE id=? AND COALESCE(archived,0)=0", (new,)).fetchone():
+                flash("Pick a plan", "toast"); return redirect(request.full_path)
+            d.execute("UPDATE plan_applications SET status='changed', decided_by=?, decided_at=?, note=?, new_plan_id=? WHERE id=?", (me()["id"], now, note, new, aid))
+            d.execute("INSERT INTO access_entitlements(member_id, plan_id, status, valid_from, created_at) VALUES(?,?,'active',?,?)",
+                      (person["id"], new, today.isoformat(), now))
+            flash("Changed %s’s plan" % first, "toast")
+        else:
+            lasts = (plan["approval_lasts"] or "removed")
+            until = "" if lasts == "removed" else (today + dt.timedelta(days=182 if lasts == "6m" else 365)).isoformat()
+            d.execute("UPDATE plan_applications SET status='approved', decided_by=?, decided_at=?, note=?, expires=? WHERE id=?", (me()["id"], now, note, until or None, aid))
+            d.execute("INSERT OR IGNORE INTO plan_people(plan_id, member_id) VALUES(?,?)", (plan["id"], person["id"]))
+            flash("Approved %s" % first, "toast")
+        if note:
+            d.execute("INSERT INTO messages(member_id, body, channel) VALUES(?,?,?)", (me()["id"], note, dm_channel(me()["id"], person["id"])))
+        d.commit()
+        back = request.form.get("back") or ""
+        return redirect(back if back.startswith("/") and not back.startswith("//") else "/admin")
+    try: answers = json.loads(a["answers"] or "{}")
+    except ValueError: answers = {}
+    qs = d.execute("SELECT * FROM plan_questions WHERE plan_id=? ORDER BY sort, id", (plan["id"],)).fetchall()
+    rows = [(q["prompt"], str(answers.get(str(q["id"]), "")) or "No answer") for q in qs]
+    lasts = {"6m": "6 months", "1y": "1 year"}.get(plan["approval_lasts"] or "", "")
+    others = [p for p in d.execute("SELECT * FROM payment_plans WHERE COALESCE(archived,0)=0 AND active=1 AND id!=? AND COALESCE(audience,'everyone') IN ('everyone','new') ORDER BY name", (plan["id"],))]
+    today = today_pt().isoformat()
+    change = "".join(str(components.choice("new_plan", p["id"], p["name"], pricing.plan_summary(d, p, today), checked=(i == 0))) for i, p in enumerate(others))
+    body = [components.day("Answers"), components.person_rows(rows) if rows else components.note("No questions on this plan."),
+            components.text_area("note", "Note to %s" % first, "", helper="Optional · sent with your decision", autofocus=False),
+            components.note("Approve lets %s pick %s%s. Change plan puts them on another plan instead and sends your note." % (first, plan["name"], (" for " + lasts) if lasts else ""))]
+    back = request.args.get("back") or "/admin"
+    keep = '%s<input type=hidden name=back value="%s">' % (csrf_field(), escape(back))
+    if request.args.get("change"):
+        body = [components.day("Put %s on" % first), Markup(change) if change else components.note("Add another plan first."),
+                components.text_area("note", "Note to %s" % first, "", helper="Optional · sent with the change", autofocus=False),
+                components.note("The request closes as changed. Their answers stay with it; only approvers see them.")]
+        foot = '<div class=rg-shacts>%s%s</div>' % ('<button type=button class="rg-btn secondary" data-sheet-back>Back</button>',
+                                                     components.button("Save change", "primary", name="action", value="change"))
+        view = str(components.pushed_view("Change plan", "".join(str(x) for x in body), foot, eyebrow="%s · %s" % (first, plan["name"]),
+                                          form_action="/plan-requests/%d" % aid, hidden=keep))
+        if request.args.get("sheet"): return view
+        return page(components.screen("rg-meset", view), tab="admin")
+    foot = ('<div class=rg-shacts>%s%s</div>' % (components.button("Change plan", "secondary", href="/plan-requests/%d?change=1&back=%s" % (aid, urllib.parse.quote(back)), attrs="data-push"),
+                                                  components.button("Approve", "primary", name="action", value="approve")))
+    view = str(components.pushed_view("Review request", "".join(str(x) for x in body), foot,
+                                      eyebrow="%s · %s" % (first, plan["name"]), form_action="/plan-requests/%d" % aid, hidden=keep))
+    if request.args.get("sheet"): return view
+    return page(components.screen("rg-meset", view), tab="admin")
+@app.route("/me/owe")
+@login_required
+def me_owe():
+    """A6 · 13 What you owe (Figma 81:9628): only for end-of-period billing. Next charge, then this period's
+    sessions with how they got there (Going · Checked in), and how the plan prices them."""
+    d = db(); m = me()
+    rows = d.execute("""SELECT c.*, p.name AS plan_name, p.discount_kind, p.discount_value FROM charges c LEFT JOIN payment_plans p ON p.id=c.plan_id
+        WHERE c.member_id=? AND c.status='owed' AND c.reason='session' ORDER BY c.due_date, c.id""", (m["id"],)).fetchall()
+    today = today_pt().isoformat()
+    upcoming = [r for r in rows if (r["due_date"] or "") >= today]
+    due = upcoming[0]["due_date"] if upcoming else ""
+    total = sum(int(r["amount_cents"]) for r in upcoming if r["due_date"] == due)
+    lines = []
+    for r in upcoming:
+        if r["due_date"] != due: continue
+        pid = int((r["event_ref"] or "practice:0").split(":")[1] or 0)
+        here = d.execute("SELECT 1 FROM checkins c JOIN practices p ON p.date=c.practice_date WHERE p.id=? AND c.member_id=?", (pid, m["id"])).fetchone()
+        p = d.execute("SELECT * FROM practices WHERE id=?", (pid,)).fetchone()
+        lines.append(("%s · %s" % (_ck_date_label(p["date"]), sports.ACTIVITY_NAME.get(p["activity_type"] or "practice", "Practice")) if p else (r["label"] or "Session"),
+                      "Checked in" if here else "Going", "", "", pricing.money(r["amount_cents"])))
+    month = dt.date.fromisoformat(due).strftime("%B") if due else ""
+    how = ""
+    if rows and rows[0]["discount_kind"] == "percent": how = "%s takes %d%% off each practice. " % (rows[0]["plan_name"], rows[0]["discount_value"])
+    elif rows and rows[0]["discount_kind"] == "dollar": how = "%s takes %s off each practice. " % (rows[0]["plan_name"], pricing.money(rows[0]["discount_value"]))
+    body = [components.metric_row(components.metric(pricing.money(total), "Next charge", tone="surface", unit=_ck_date_label(due).split(", ")[1] if due else "")),
+            components.section("%s · %d practice%s" % (month, len(lines), "" if len(lines) == 1 else "s")) if lines else components.note("Nothing to pay right now."),
+            components.person_rows(lines) if lines else "",
+            components.note(how + "Tap Pass before a practice to take it off your bill.")]
+    view = str(components.pushed_view("What you owe", "".join(str(x) for x in body), "", eyebrow=org_short()))
+    if request.args.get("sheet"): return view
+    return page(components.screen("rg-meset", view), tab="me_screen")
 @app.route("/members/<int:mid>/notes", methods=["GET", "POST"])
 @checkin_required
 def staff_notes(mid):
@@ -13561,7 +13719,18 @@ def checkin_html(d, date, days, events, selected, filt, q, going, here, passed, 
         ('<input type=hidden name=filt value="%s">' % escape(filt)) if filt != "going" else "",
         ('<input type=hidden name=q value="%s">' % escape(q)) if q else "")
     hidden = lambda mid: '%s<input type=hidden name=member_id value=%d>' % (keep, mid)
+    pending = {}
+    try:
+        for a in d.execute("""SELECT a.id, a.member_id, p.name, p.approvers FROM plan_applications a JOIN payment_plans p ON p.id=a.plan_id
+                WHERE a.status='pending'""").fetchall():
+            if can_settle() or (a["approvers"] == "admins_coaches" and is_active_coach()):
+                pending.setdefault(a["member_id"], a)
+    except sqlite3.OperationalError:
+        pass
     def row(c):
+        if c["id"] in pending and not c["checked"]:
+            a = pending[c["id"]]
+            return str(components.checkin_row(c["name"], "Pending · %s · Review" % a["name"], "/plan-requests/%d?back=%s" % (a["id"], urllib.parse.quote(admin_href(date, evkey, filt))), "", ""))
         attrs = ""
         if c["meta"] == "Check in" and c["sheet"]:
             attrs = "type=button data-ckflag='%s'" % escape(json.dumps({"id": c["id"], "first": c["first"], "flags": c["flags"], "visit": c["ask_visit"], "pick": c["visit"]}))

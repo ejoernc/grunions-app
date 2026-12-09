@@ -2917,3 +2917,5 @@ html body dialog .rg-psrow .rg-psform .rg-btn,html body dialog .rg-psrow>.rg-btn
 html body .ckfoot{display:flex;gap:8px}
 html body .ckfoot .rg-btn.primary{flex:1 1 0}
 html body .rg-pushform{display:contents}
+/* caps group labels inside a pushed view (Answers, Owed, Paid), same as the person sheet's */
+html body .rg-pushform .rg-day{margin:0;color:var(--text-secondary);font:var(--style-caps);letter-spacing:var(--style-caps-tracking);text-transform:var(--style-caps-case)}
