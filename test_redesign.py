@@ -1105,3 +1105,19 @@ def test_emergency_contact_and_who_owes():
     owes = boss.get("/members?filt=owes").get_data(as_text=True)
     assert "Eve" in owes and "Rae" not in owes
     assert "What you owe" in em.get("/profile").get_data(as_text=True)
+
+
+def test_a9_activities_schedule_requests_and_weekly_days():
+    """A9 · Activities: Schedule lists the next four weeks; Requests has Pending · Approved · Declined; Weekly
+    schedule edits one day at a time (a day that shared a slot moves to its own)."""
+    assert "Pending" in boss.get("/manage/requests").get_data(as_text=True)
+    assert "rg-ck" in boss.get("/manage/schedule").get_data(as_text=True)
+    tok = csrf(boss, "/profile/edit")
+    boss.post("/manage/usual-schedule/water-polo/day", data=dict(csrf=tok, key="new", day="1", start="18:30", end="20:00", venue="Foss Pool"))
+    boss.post("/manage/usual-schedule/water-polo/day", data=dict(csrf=tok, key="new", day="3", start="18:30", end="20:00", venue="Foss Pool"))
+    page = boss.get("/manage/usual-schedule/water-polo").get_data(as_text=True)
+    assert "Tuesday" in page and "Thursday" in page and "6:30–8:00 PM · Foss Pool" in page
+    assert "Tue 6:30–8:00 PM · Foss Pool" in boss.get("/manage/usual-schedule").get_data(as_text=True)
+    boss.post("/manage/usual-schedule/water-polo/day", data=dict(csrf=tok, key="0-1", action="remove"))
+    page = boss.get("/manage/usual-schedule/water-polo").get_data(as_text=True)
+    assert "Tuesday" not in page and "Thursday" in page

@@ -11630,7 +11630,7 @@ def _manage_catalog(d):
     if board:
         add("activities", "Board chat", "Private to the board", "/chat?c=board", "tray", "board chat room")
     if staff or admin:
-        add("activities", "Schedule", "Practices, scrimmages and games", "/admin", "cal", "practice scrimmage game schedule")
+        add("activities", "Schedule", "Practices, scrimmages and games", "/manage/schedule", "cal", "practice scrimmage game schedule")
     if admin:
         add("activities", "Weekly schedule", "Each sport’s regular times, for your website", "/manage/usual-schedule", "cal", "usual regular weekly hours times general schedule website embed")
     if host:
@@ -12782,7 +12782,7 @@ def plan_editor_html(d, plan, kind):
                 components.reveal("audience", ["specific"], "".join(str(x) for x in hidden_box))]
     hidden = '%s<input type=hidden name=section value=v3><input type=hidden name=kind value="%s"><input type=hidden name=active value="%s">' % (
         csrf_field(), escape(kind), "1" if plan is None or plan["active"] else "0")
-    foot = '<div class=rg-shacts>%s%s</div>' % (components.button("Back", "secondary", href="/manage/club/plans"), components.button("Save plan", "primary"))
+    foot = components.sheet_actions(components.button("Back", "secondary", href="/manage/club/plans"), components.button("Save plan", "primary"))
     form = '<form method=post action="%s" class=mesform>%s%s%s</form>' % (
         "/manage/club/plans/%d" % plan["id"] if plan is not None else "/manage/club/plans/new", hidden, "".join(str(x) for x in out), foot)
     head = components.page_title(g("name") or "New %s" % word.lower(), word)
@@ -12958,7 +12958,7 @@ def club_plan_question(plan_id, qid):
             components.choice("kind", "upload", "Upload", "A photo or PDF, like proof of service", kind == "upload"),
             components.toggle("required", "Required", "They can’t send the request without it", bool(q["required"]) if q else True, plain=True)]
     foot = [components.button("Back", "secondary", href="/manage/club/plans/%d" % plan_id), components.button("Save question", "primary")]
-    form = '<form method=post class=mesform>%s%s<div class=rg-shacts>%s</div></form>' % (csrf_field(), "".join(str(x) for x in body), "".join(str(x) for x in foot))
+    form = '<form method=post class=mesform>%s%s%s</form>' % (csrf_field(), "".join(str(x) for x in body), components.sheet_actions(*foot))
     if q:
         form += '<form method=post>%s%s</form>' % (csrf_field(), components.button("Delete question", "danger", name="action", value="delete"))
     return page(components.screen("rg-meset", form) + components.REVEAL_JS, tab="admin")
@@ -13037,7 +13037,12 @@ def manage_usual_schedule():
     rows = []
     for r in d.execute("SELECT slug, name, public_name FROM programs WHERE COALESCE(active,0)=1 ORDER BY name").fetchall():
         rows.append({"slug": r["slug"], "name": r["public_name"] or r["name"], "summary": publicfeed.regular_summary(publicfeed.regular_for(data, r["slug"]))})
-    return page(T["manage_usual"], tab="admin", admin_back="/manage/area/activities", sports=rows)
+    # A9 · Activities · Weekly schedule (Figma 81:33236): one List row per sport that's on, then what it's for
+    body = [components.row_stack([components.row(x["name"], _weekly_line(publicfeed.regular_for(data, x["slug"])), "/manage/usual-schedule/" + x["slug"]) for x in rows],
+                                 "Turn a sport on to give it weekly times."),
+            components.notice("General info for visitors", "Shown on your website. It doesn’t add practices; only sports that are on are listed.",
+                              tone="neutral", icon_name="calendar", dismiss=False)]
+    return page(components.screen("rg-ck", "".join(str(x) for x in body)), tab="admin")
 @app.route("/manage/usual-schedule/<slug>", methods=["GET", "POST"])
 @admin_required
 def manage_usual_sport(slug):
@@ -13052,16 +13057,101 @@ def manage_usual_sport(slug):
         flash("Saved.", "toast")
         return redirect("/manage/usual-schedule/" + slug)
     reg = publicfeed.regular_for(publicfeed.load(d), slug)
+    if request.args.get("classic") != "1":
+        # A9 · Weekly schedule · sport (Figma 81:33237): one row per day, Add a day; each opens the day sheet (151:25037)
+        items = [components.row(DAY_LONG[day], _weekly_time(slot), "/manage/usual-schedule/%s/day?key=%d-%d" % (slug, i, day), extra=" data-push")
+                 for i, slot in enumerate(reg["slots"]) for day in slot["days"]]
+        body = [components.row_stack(items, "No weekly times yet."),
+                components.button("Add a day", "secondary", href="/manage/usual-schedule/%s/day?key=new" % slug, attrs="data-push"),
+                '<form method=post action="/manage/usual-schedule/%s/day" class=mesform>%s<input type=hidden name=key value=public>%s</form>' % (
+                    slug, csrf_field(), components.status_toggle("public", reg["public"], "Show on the website", "On the website and the widget" if reg["public"] else "Hidden from visitors",
+                                                                 attrs="onchange=this.form.requestSubmit()"))]
+        return page(components.screen("rg-ck", "".join(str(x) for x in body)), tab="admin")
     rows = reg["slots"] or [{"days": [], "start": "", "end": "", "venue": ""}]
     return page(T["manage_usual_sport"], tab="admin", admin_back="/manage/usual-schedule", admin_back_title="Weekly schedule",
                 sp={"slug": slug, "name": r["public_name"] or r["name"], "reg": reg, "rows": [dict(x, i=i) for i, x in enumerate(rows)]},
                 day_items=[(str(i), n) for i, n in enumerate(publicfeed.DAY_SHORT)], max_slots=publicfeed.REGULAR_MAX)
+DAY_LONG = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+def _weekly_time(slot):
+    span = "%s–%s" % (fmt_clock(slot["start"]).replace(" PM", "").replace(" AM", "") if fmt_clock(slot["end"])[-2:] == fmt_clock(slot["start"])[-2:] else fmt_clock(slot["start"]),
+                      fmt_clock(slot["end"])) if slot["start"] and slot["end"] else (fmt_clock(slot["start"]) if slot["start"] else "")
+    return " · ".join(x for x in (span, slot["venue"] or "") if x)
+def _weekly_line(reg):
+    """Tue · Thu 6:30–8:00 PM · Foss Pool (one line per slot, joined)."""
+    if not reg["slots"]: return "Not set"
+    return "; ".join("%s %s" % (" · ".join(publicfeed.DAY_SHORT[x] for x in sl["days"]), _weekly_time(sl)) for sl in reg["slots"])
+@app.route("/manage/usual-schedule/<slug>/day", methods=["GET", "POST"])
+@admin_required
+def manage_usual_day(slug):
+    """Weekly schedule · day (Figma 151:25037): Day · Start · End, Save, Remove. One weekday of one slot; editing a
+    day that shares a slot with others moves it to its own slot so the others stay put."""
+    d = db()
+    r = d.execute("SELECT slug, name, public_name FROM programs WHERE slug=? AND COALESCE(active,0)=1", (slug,)).fetchone()
+    if not r: abort(404)
+    data = publicfeed.load(d)
+    reg = publicfeed.regular_for(data, slug)
+    slots = [dict(x, days=list(x["days"])) for x in reg["slots"]]
+    key = (request.values.get("key") or "new").strip()
+    i = day = None
+    if key not in ("new", "public"):
+        try: i, day = [int(x) for x in key.split("-")]
+        except ValueError: abort(404)
+        if not (0 <= i < len(slots)) or day not in slots[i]["days"]: abort(404)
+    if request.method == "POST":
+        public = reg["public"]
+        if key == "public":
+            public = bool(request.form.get("public"))
+        else:
+            if i is not None:
+                slots[i]["days"].remove(day)
+            if request.form.get("action") != "remove":
+                nd = request.form.get("day", type=int)
+                if nd is None or not 0 <= nd <= 6:
+                    flash("Pick a day", "toast"); return redirect("/manage/usual-schedule/" + slug)
+                st, en = (request.form.get("start") or "")[:5], (request.form.get("end") or "")[:5]
+                base = slots[i] if i is not None else {"venue": ""}
+                slots.append({"days": [nd], "start": st, "end": en, "venue": (request.form.get("venue") or base.get("venue") or "").strip()[:120]})
+            slots = [x for x in slots if x["days"]][:publicfeed.REGULAR_MAX]
+        regular = dict(data.get("regular") or {})
+        regular[slug] = {"public": public, "slots": slots}
+        publicfeed.save_sections(d, regular=regular); d.commit()
+        flash("Saved", "toast")
+        return redirect("/manage/usual-schedule/" + slug)
+    slot = slots[i] if i is not None else {"start": "18:30", "end": "20:00", "venue": ""}
+    body = [components.select_field("day", "Day", [(str(n), DAY_LONG[n]) for n in range(7)], str(day if day is not None else 1)),
+            '<div class=twocol>%s%s</div>' % (components.text_field("start", "Start", slot["start"], type="time"), components.text_field("end", "End", slot["end"], type="time")),
+            components.text_field("venue", "Venue", slot["venue"], "Pool")]
+    foot = components.sheet_actions(components.button("Remove", "danger", name="action", value="remove") if i is not None else "",
+                                    components.button("Save", "primary"))
+    view = str(components.pushed_view(DAY_LONG[day] if day is not None else "Add a day", "".join(str(x) for x in body), foot, eyebrow=r["public_name"] or r["name"],
+                                      form_action="/manage/usual-schedule/%s/day" % slug, hidden='%s<input type=hidden name=key value="%s">' % (csrf_field(), escape(key))))
+    if request.args.get("sheet"): return view
+    return page(components.screen("rg-meset", view), tab="admin")
+def manage_schedule_html(d):
+    """A9 · Activities · Schedule (Figma 81:33208): the next four weeks of practices, scrimmages and games, grouped
+    by activity, one Event row each (sport caps · title · when · where · going)."""
+    today = today_pt()
+    until = (today + dt.timedelta(days=28)).isoformat()
+    rows = d.execute("""SELECT p.*, (SELECT COUNT(*) FROM rsvps r WHERE r.practice_id=p.id AND r.going=1) AS going_n FROM practices p
+        WHERE p.date BETWEEN ? AND ? AND COALESCE(p.skipped,0)=0 ORDER BY p.date, p.start""", (today.isoformat(), until)).fetchall()
+    groups = {}
+    for p in rows:
+        groups.setdefault(p["activity_type"] or "practice", []).append(p)
+    out = []
+    for act in ("practice", "scrimmage", "game"):
+        if act not in groups: continue
+        out.append(components.section(sports.ACTIVITY_NAME.get(act, act.title())))
+        out.append(components.row_stack([components.event_row("/practices/%d" % p["id"], (p["sport"] or "").upper(), practice_title(p),
+                                                               " · ".join(x for x in (_ck_date_label(p["date"]), fmt_clock(p["start"]), p["location"] or "") if x),
+                                                               p["going_n"], "going", components.event_tone(act)) for p in groups[act]]))
+    if not rows:
+        out.append(components.empty("Nothing in the next four weeks", "New events show here once they’re on the schedule.", icon_name="calendar"))
+    return components.screen("rg-ck", "".join(str(x) for x in out))
 @app.route("/manage/schedule")
 @login_required
 def manage_schedule():
     if not can_host_practice(): abort(403)
-    # Manage › Schedule is the check-in calendar for coaches and admins alike (Nov 13).
-    return redirect("/admin")
+    return page(manage_schedule_html(db()), tab="admin")
 @app.route("/manage/lineup")
 @login_required
 def manage_lineup():
@@ -13072,7 +13162,13 @@ def manage_lineup():
 def manage_requests():
     if not can_host_practice(): abort(403)
     view, rows = _request_rows(db(), (request.args.get("view") or "pending").strip())
-    return page(T["manage_requests"], tab="admin", view=view, rows=rows)
+    # A9 · Activities · Requests (Figma 81:33209): Pending · Approved · Declined, one List row per request
+    body = [components.seg([("pending", "Pending", "/manage/requests"), ("approved", "Approved", "/manage/requests?view=approved"),
+                            ("declined", "Declined", "/manage/requests?view=declined")], view),
+            components.row_stack([components.row(e["title"], " · ".join(x for x in (("From %s" % e["submitter"]) if e["submitter"] else "", e["when"] or "", e["type_name"] or "") if x),
+                                                 "/manage/requests/%d" % e["id"]) for e in rows],
+                                 {"pending": "No requests waiting.", "approved": "Nothing approved yet.", "declined": "Nothing declined."}[view])]
+    return page(components.screen("rg-ck", "".join(str(x) for x in body)), tab="admin")
 @app.route("/manage/requests/<int:eid>")
 @login_required
 def manage_request(eid):
@@ -13080,7 +13176,26 @@ def manage_request(eid):
     d = db()
     rows = _request_people(d, lineup_pack(d, [r for r in lineup_query(d) if r["id"] == eid]))
     if not rows: abort(404)
-    return page(T["manage_request"], tab="admin", e=rows[0])
+    e = rows[0]
+    # A9 · Requests · detail (Figma 81:33238): what was suggested, by whom, then a note and Approve & publish ·
+    # Request changes · Decline (the note goes back with changes or a decline)
+    first = (e["submitter"] or "them").split(" ")[0]
+    hh = fmt_clock(e["start"]) if e["start"] else ""
+    out = [components.event_card("/lineup/%d" % e["id"], (e["type_name"] or "Event").upper(), e["title"], hh.split(" ")[0] if hh else "",
+                                 hh.split(" ")[1] if " " in hh else "", "", " · ".join(x for x in (e["venue"] or e["where"] or "", e["when"] or "") if x),
+                                 tone=components.event_tone(e["event_type"] or "social", color=e["color"])),
+           components.person_rows([("Suggested by %s" % (e["submitter"] or "someone"), ("Sent %s" % _ck_date_label(e["submitted"])) if e["submitted"] else ""),
+                                   *([("Note", e["description"])] if e["description"] else [])])]
+    if e["review_note"]: out.append(components.notice("Your last note", e["review_note"], tone="neutral", icon_name="chat", dismiss=False))
+    if e["status"] in ("pending", "changes_requested"):
+        out.append('<form method=post action=/admin/approvals class=mesform>%s<input type=hidden name=event_id value=%d>%s%s%s%s</form>' % (
+            csrf_field(), e["id"], components.text_area("note", "Note to %s" % first, "", helper="Optional for approving · needed for changes or a decline", autofocus=False),
+            components.sheet_actions(components.button("Approve & publish", "primary", name="action", value="approve")),
+            components.button("Request changes", "secondary", name="action", value="changes"),
+            components.button("Decline", "danger", name="action", value="decline")))
+    elif e["status"] == "published":
+        out.append(components.button("View on Lineup", "secondary", href="/lineup/%d" % e["id"]))
+    return page(components.screen("rg-meset", "".join(str(x) for x in out)), tab="admin")
 def next_commitment(d, mid):
     """Earliest committed thing: an in-progress item beats a later one. Interested and Considering stay off Home."""
     now = wall_pt()
@@ -13691,7 +13806,7 @@ def member_charges_view(mid):
     if not rows:
         body.append(components.note("No charges yet."))
     body.append(components.note("Mark paid when the club got the money. Waive clears it without a payment. Both are kept in the history."))
-    foot = ('<div class=rg-shacts>%s%s</div>' % (components.button("Waive", "secondary", name="action", value="waive"),
+    foot = (components.sheet_actions(components.button("Waive", "secondary", name="action", value="waive"),
                                                   components.button("Mark %d paid" % len(owed) if len(owed) != 1 else "Mark paid", "primary", name="action", value="paid"))) if owed else ""
     back = request.args.get("back") or "/admin/member/%d" % mid
     view = str(components.pushed_view("Charges", "".join(str(x) for x in body), foot, eyebrow="%s %s" % (display_first(person), person["last"] or ""),
@@ -13755,13 +13870,13 @@ def plan_request(aid):
         body = [components.day("Put %s on" % first), Markup(change) if change else components.note("Add another plan first."),
                 components.text_area("note", "Note to %s" % first, "", helper="Optional · sent with the change", autofocus=False),
                 components.note("The request closes as changed. Their answers stay with it; only approvers see them.")]
-        foot = '<div class=rg-shacts>%s%s</div>' % ('<button type=button class="rg-btn secondary" data-sheet-back>Back</button>',
+        foot = components.sheet_actions('<button type=button class="rg-btn secondary" data-sheet-back>Back</button>',
                                                      components.button("Save change", "primary", name="action", value="change"))
         view = str(components.pushed_view("Change plan", "".join(str(x) for x in body), foot, eyebrow="%s · %s" % (first, plan["name"]),
                                           form_action="/plan-requests/%d" % aid, hidden=keep))
         if request.args.get("sheet"): return view
         return page(components.screen("rg-meset", view), tab="admin")
-    foot = ('<div class=rg-shacts>%s%s</div>' % (components.button("Change plan", "secondary", href="/plan-requests/%d?change=1&back=%s" % (aid, urllib.parse.quote(back)), attrs="data-push"),
+    foot = (components.sheet_actions(components.button("Change plan", "secondary", href="/plan-requests/%d?change=1&back=%s" % (aid, urllib.parse.quote(back)), attrs="data-push"),
                                                   components.button("Approve", "primary", name="action", value="approve")))
     view = str(components.pushed_view("Review request", "".join(str(x) for x in body), foot,
                                       eyebrow="%s · %s" % (first, plan["name"]), form_action="/plan-requests/%d" % aid, hidden=keep))
@@ -14627,7 +14742,7 @@ def people_html(d, rows, q, args):
                   components.day("Sport"), components.choice_chips("sport", [("", "All")] + [(p["slug"], p["name"]) for p in progs], pick["sport"]),
                   components.day("Clearance"), components.choice_chips("clear", PEOPLE_FILTERS[1][2], pick["clear"]),
                   components.day("Membership"), components.choice_chips("plan", [("", "Any"), ("any", "Has a plan"), ("none", "No plan")] + [(str(p["id"]), p["name"]) for p in plans], pick["plan"])]
-    foot = '<div class=rg-shacts>%s%s</div>' % (components.button("Clear all", "secondary", href="/members" + (("?q=" + urllib.parse.quote(q)) if q else "")),
+    foot = components.sheet_actions(components.button("Clear all", "secondary", href="/members" + (("?q=" + urllib.parse.quote(q)) if q else "")),
                                                  components.button("Show people", "primary"))
     sheet = components.sheet("peopleFilter", "Filter", "".join(str(x) for x in sheet_body), foot, form_action="/members", method="get",
                              hidden=('<input type=hidden name=q value="%s">' % escape(q)) if q else "")

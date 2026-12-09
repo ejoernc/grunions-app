@@ -130,6 +130,7 @@ route("manage_requests", "Requests", ("manage_area", {"area": "activities"}), "m
 route("manage_request", "Reply", "manage_requests", "manage", "sheet")
 route("admin", "Check-in", ("manage_area", {"area": "activities"}), "manage")
 route("staff_notes", "Staff notes", "admin", "manage", "sheet")
+route("manage_usual_day", "Day", "manage_usual_sport", "manage", "sheet")
 route("member_charges_view", "Charges", "admin", "manage", "sheet")
 route("plan_request", "Review request", "admin", "manage", "sheet")
 route("me_owe", "What you owe", "profile", "profile", "sheet")

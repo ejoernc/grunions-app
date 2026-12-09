@@ -197,6 +197,11 @@ def seed_checkin(con, cleo, people, t):
     import json as _json
     con.execute("INSERT INTO plan_applications(plan_id, member_id, answers, status) VALUES(?,?,?,'pending')",
                 (aid_plan, people[1], _json.dumps({str(q1): "Yes", str(q2): "Between jobs since October. I can pay $20 a month."})))
+    cat = con.execute("SELECT id FROM lineup_categories ORDER BY id LIMIT 1").fetchone()
+    if cat:
+        con.execute("""INSERT INTO lineup_events(title, kind, category_id, status, date, start, venue, description, created_by, submitted_at)
+            VALUES('Beach BBQ','social',?,'pending',?,'16:00','Golden Gardens','Bring a side; grills at shelter 2',?,?)""",
+                    (cat[0], (t + dt.timedelta(days=20)).isoformat(), people[4], t.isoformat()))
     for amt, label, st in ((6000, "Annual club fee", "owed"), (2000, "Drop-in", "owed"), (4500, "Monthly Membership", "paid")):
         con.execute("INSERT INTO charges(member_id, amount_cents, reason, label, due_date, status, paid_how, at) VALUES(?,?,?,?,?,?,?,?)",
                     (people[0], amt, "plan" if st == "paid" else "session", label, day1, st, "by hand" if st == "paid" else None, day1 + " 10:00:00"))
