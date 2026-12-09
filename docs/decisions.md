@@ -65,12 +65,12 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 - **Recommendation:** (1) put the G back on the button (Figma + code); (2) keep the privacy wording and change the frame's copy; (3) confirm the card can go; (4) rebuild with A2.
 - **Raised:** 2026-12-07 by Claude (A10 build)
 
-### Q-033 · Profile: when does "This season" start?
-- **Context:** A6 · 4 shows THIS MONTH and THIS SEASON practice counts. Nothing defines a season.
-- **Options:** A) Sep 1; B) Jan 1; C) a season start each club (or sport) sets in Manage.
-- **Recommendation:** C, defaulting to Sep 1 until a club sets it.
-- **Blocks:** the second metric's number.
-- **Raised:** 2026-12-08 by Claude (A6 · 4)
+### Q-036 · Profile "This season" when no season is running
+- **Context:** D-058 makes seasons optional, so a member may have no current season.
+- **Options:** A) hide the metric; B) show "This year" instead; C) count since the last season ended.
+- **Recommendation:** A. A number with no season behind it means nothing.
+- **Blocks:** the second Profile metric once seasons exist (Sep 1 stands in until then).
+- **Raised:** 2026-12-08 by Claude (from D-058)
 
 ### Q-034 · Settings: where does Log out go?
 - **Context:** A6 · 6 has no Log out. The old Settings had one, and people need it on shared devices.
@@ -260,6 +260,11 @@ Eli said yes to Q-023's stand-ins: the overview + opens Fit the schedule, a team
 ### D-056 · Away dates: Remove is the secondary button when editing
 - **Decision:** Editing an away range, the sheet's secondary button is Remove and Cancel moves to ✕ (like Delete message). Adding shows Cancel · Save. (Was Q-032.)
 - **Decided:** 2026-12-08 by Eli
+
+### D-058 · Seasons are optional, set when an event is made, and shared with leagues
+- **Decision:** A season is a named date range. Practices, scrimmages and games can be added to a season when they're created; some never are. Leagues use the same seasons. Profile "This season" counts the member's events in the current season (Sep 1 stands in until seasons exist). Built with A8 Create and A10 Leagues, not before.
+- **Eli:** "Sometimes practices have seasons and sometimes... when you build out a practice or a scrimmage or game you can add it to a season but season really should be with leagues too"
+- **Decided:** 2026-12-08 by Eli (answers Q-033)
 
 ### D-057 · Profile rows open where the fix is
 - **Decision:** A Cleared sports row opens that sport's requirements; the governing-body row (e.g. USA Water Polo) opens a sheet to enter or renew the number; a missing item (e.g. SafeSport) opens the way to add it.
