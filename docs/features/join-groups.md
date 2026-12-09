@@ -22,7 +22,7 @@ Answers (Dec 9): a group is a club like Grunions · build it into v3 now · sear
   - Step 3, Questions: each group's own Intake questions, one page per group, only when a group has some.
   - QR and group links open step 2 with that group already picked.
   - Admin: "List this group in search" (Website & sharing) and Manage › Intake questions.
-- **Out of scope:** Stripe; groups approving new members (Q-049); start-a-group self-serve (Figma A10 LATER).
+- **Out of scope:** Stripe; start-a-group self-serve (Figma A10 LATER).
 
 ## Requirements and their sources
 
@@ -45,13 +45,14 @@ Answers (Dec 9): a group is a club like Grunions · build it into v3 now · sear
 | 16 | "Group" everywhere a club is meant; lineup teams stay "team" | D-070 |
 | 19 | Signed in + another group's QR → its intake questions page, or its group page with a Join sheet when it has none | Eli, Dec 9 (D-072) |
 | 20 | A record checked by any group counts at every group and competition; all see who checked it and when; any can confirm it again | Eli, Dec 9 (D-073) |
+| 21 | A group can require approval for new members (public or private). Until approved: no chats, no Going, and a waiting notice. Admins review in Manage › Reviews needed. The annual club fee can be part of approval: approving adds the charge | Eli, Dec 9 (D-074) |
 | 18 | Manage › Intake questions is its own page; it says sport-specific questions (insurance, governing body, requirements) are asked at the first practice of that sport and are defined in Sports, with a link | Eli, Dec 9 (D-071) |
 | 17 | The player owns their profile and records (governing-body memberships, SafeSport, screening, insurance); every group they join reads them and sees they're clear to play | Eli, Dec 9 (D-070) |
 | 15 | Groups are listed by default; the setting explains that only the group's name, sport and city are public, and members, schedules and chat stay private | Eli, Dec 9 (D-069) |
 
 ## Open questions (also in docs/decisions.md › Open)
 
-- Q-049: open joining or Ask to join
+- Q-051: what someone waiting for approval can see
 
 ## Workflow
 
@@ -67,7 +68,9 @@ Answers (Dec 9): a group is a club like Grunions · build it into v3 now · sear
 
 **Admin:** Website & sharing › "List in group search" (on by default; turning it off says what people will miss and shows the group's 6-digit code to share; New code makes a fresh one and the old stops working) and the group's QR code. Manage › Intake questions: add, edit, reorder, required; a note that sport-specific questions are asked at the first practice and defined in Sports (link).
 
-**States:** no listed groups match ("No groups by that name · Ask the group for its QR code"); a group has no questions (skip the page); email already has an account (Check your email, same as today); under 18 (stop, store nothing); a group closes joining (Q-049).
+**Approval (D-074):** when the group requires it, finishing Join sends a request; the member sees "Waiting for approval" on Schedule and where Going would be; admins see it in Reviews needed (with the club fee if it's part of approval) and Approve or Decline; approving notifies the member, opens chats and Going, and adds the club fee charge.
+
+**States:** no listed groups match ("No groups by that name · Ask the group for its QR code"); a group has no questions (skip the page); email already has an account (Check your email, same as today); under 18 (stop, store nothing); waiting for approval; declined.
 
 ## Impact list
 
