@@ -43,6 +43,7 @@ Answers (Dec 9): a group is a club like Grunions · build it into v3 now · sear
 | 13 | Discover lists groups near you | Figma `58:1012` |
 | 14 | A private group has a 6-digit code; typing it on Pick groups finds and picks that group | Eli, Dec 9 (D-069) |
 | 16 | "Group" everywhere a club is meant; lineup teams stay "team" | D-070 |
+| 19 | Signed in + another group's QR → its intake questions page, or its group page with a Join sheet when it has none | Eli, Dec 9 (D-072) |
 | 18 | Manage › Intake questions is its own page; it says sport-specific questions (insurance, governing body, requirements) are asked at the first practice of that sport and are defined in Sports, with a link | Eli, Dec 9 (D-071) |
 | 17 | The player owns their profile and records (governing-body memberships, SafeSport, screening, insurance); every group they join reads them and sees they're clear to play | Eli, Dec 9 (D-070) |
 | 15 | Groups are listed by default; the setting explains that only the group's name, sport and city are public, and members, schedules and chat stay private | Eli, Dec 9 (D-069) |
@@ -62,7 +63,7 @@ Answers (Dec 9): a group is a club like Grunions · build it into v3 now · sear
 
 **Visitor from a QR or link (`/join/<group>`):** opens Create account for that group; a "Change" or "Add groups" link returns to Pick groups with it picked.
 
-**Member already signed in:** Explore or a group's QR → Join <group> asks only that group's questions (no account form; Q-048) → the group is added to the crest menu and becomes the current group.
+**Member already signed in (D-072):** a group's QR or link → if the group has intake questions, its questions page (step 3), and finishing it joins; if not, the group's page with a Join sheet over it → Join. Either way the group is added to the crest menu and becomes the current group.
 
 **Admin:** Website & sharing › "List in group search" (on by default; turning it off says what people will miss and shows the group's 6-digit code to share; New code makes a fresh one and the old stops working) and the group's QR code. Manage › Intake questions: add, edit, reorder, required; a note that sport-specific questions are asked at the first practice and defined in Sports (link).
 
@@ -96,7 +97,7 @@ Answers (Dec 9): a group is a club like Grunions · build it into v3 now · sear
 
 ## Figma
 
-- Frames: A10 · Join a group (Pick groups: empty, searching, two picked; Create account: one group, several; Questions; From a QR), Sign in with the new row, Crest menu with groups, Website & sharing listing toggle, Intake questions builder.
+- Frames: A10 · Join a group (Pick groups: empty, searching, two picked; Create account: one group, several; Questions; From a QR; Signed in · group page with Join sheet), Sign in with the new row, Crest menu with groups, Website & sharing listing toggle, Intake questions builder.
 - Eli approved on:
 
 ## Verification
