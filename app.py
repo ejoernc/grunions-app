@@ -187,6 +187,7 @@ def db():
         sportspay.ensure_schema(g.db)
         flows2.ensure_schema(g.db)
         backfill_checkin_going(g.db)
+        backfill_program_coaches_once(g.db)
         drop_bot_verify_messages(g.db)
         seed_chat_reads(g.db)
         migrate_chat_extras(g.db)
@@ -6428,6 +6429,44 @@ def checkin_month(date_iso, days, today=None):
         cells.append({"iso": iso, "day": day.day, "has": iso in have, "on": iso == date_iso, "today": iso == today, "past": iso < today})
         day += dt.timedelta(days=1)
     return {"label": _MONTHS[first.month - 1] + " " + str(first.year), "ym": "%04d-%02d" % (first.year, first.month), "cells": cells}
+def backfill_program_coaches_once(d):
+    """Once per database: put every sport's coaches on that sport's upcoming practices and series (coaches added
+    before sync_program_coaches missed them). Inserts only; nothing is removed or rewritten. Marked in club_meta."""
+    try:
+        if d.execute("SELECT 1 FROM club_meta WHERE key='coach_sync_v1'").fetchone(): return
+        for (pid,) in d.execute("SELECT DISTINCT program_id FROM program_coaches").fetchall():
+            sync_program_coaches(d, pid)
+        d.execute("INSERT OR IGNORE INTO club_meta(key, value) VALUES('coach_sync_v1', ?)", (today_pt().isoformat(),))
+        d.commit()
+    except sqlite3.OperationalError:
+        d.rollback()
+def sync_program_coaches(d, program_id, removed=()):
+    """Coaches follow their sport onto the schedule: every coach of a sport is on each upcoming practice (today on,
+    not cancelled) and each series of that sport, and goes on the coaching list so they show on it. A coach taken off
+    the sport comes off those upcoming practices and series. Past practices keep who coached them. With one sport,
+    practices that name no sport count as that sport."""
+    import clubadmin
+    progs = clubadmin.programs(d)
+    prog = next((p for p in progs if p["id"] == program_id), None)
+    if not prog: return
+    def mine(label):
+        hit = clubadmin.program_for_label(d, label or "")
+        if hit: return hit["id"] == program_id
+        return not (label or "").strip() and len(progs) == 1
+    coaches = [r[0] for r in d.execute("""SELECT c.member_id FROM program_coaches c JOIN members m ON m.id=c.member_id
+        WHERE c.program_id=? AND COALESCE(m.role,'')!='system'""", (program_id,))]
+    today = today_pt().isoformat()
+    pids = [r["id"] for r in d.execute("SELECT id, sport FROM practices WHERE date>=? AND COALESCE(cancelled,0)=0", (today,)) if mine(r["sport"])]
+    scols = {r[1] for r in d.execute("PRAGMA table_info(practice_series)")}
+    sids = [r["id"] for r in d.execute("SELECT * FROM practice_series") if mine(r["sport"] if "sport" in scols else "")]
+    for mid in coaches:
+        d.execute("INSERT OR IGNORE INTO coaching_list(member_id, source, at) VALUES(?,?,?)", (mid, "sport", stamp_pt("minutes")))
+        for pid in pids: d.execute("INSERT OR IGNORE INTO practice_coaches(practice_id, member_id) VALUES(?,?)", (pid, mid))
+        for sid in sids: d.execute("INSERT OR IGNORE INTO series_coaches(series_id, member_id) VALUES(?,?)", (sid, mid))
+    for mid in removed:
+        if mid in coaches: continue
+        for pid in pids: d.execute("DELETE FROM practice_coaches WHERE practice_id=? AND member_id=?", (pid, mid))
+        for sid in sids: d.execute("DELETE FROM series_coaches WHERE series_id=? AND member_id=?", (sid, mid))
 def add_coaching(d, mid, source):
     d.execute("""INSERT INTO coaching_list(member_id, source, at) VALUES(?,?,?)
         ON CONFLICT(member_id) DO UPDATE SET source=excluded.source, at=excluded.at""", (mid, source, stamp_pt("minutes")))
@@ -10188,7 +10227,12 @@ def club_program(slug):
             if action in ("active", "body", "sex_options"):
                 pass
             elif request.form.get("activity_practice") or request.form.get("activity_scrimmage") or request.form.get("activity_game"):
+                prog_row = clubadmin.program_by_slug(d, slug)
+                before_coaches = {r[0] for r in d.execute("SELECT member_id FROM program_coaches WHERE program_id=?", (prog_row["id"],))} if prog_row else set()
                 clubadmin.save_overview(d, slug, request.form)
+                if prog_row:
+                    now_coaches = {r[0] for r in d.execute("SELECT member_id FROM program_coaches WHERE program_id=?", (prog_row["id"],))}
+                    sync_program_coaches(d, prog_row["id"], removed=tuple(before_coaches - now_coaches))
                 clubadmin.save_schedule(d, slug, request.form)
             else:
                 clubadmin.save_sport_identity(d, slug, request.form)
@@ -10584,11 +10628,14 @@ def _leaders_group(slug):
                         d.execute("INSERT OR IGNORE INTO program_referees(program_id, member_id) VALUES(?,?)", (pid, mid))
                         add_referee(d, mid)
                     n += 1
+                if a == "coach_add": sync_program_coaches(d, pid)
                 d.commit(); sync_practice_sheets(d)
                 what = "coach" if a == "coach_add" else "referee"
                 flash("Added %d %s%s" % (n, what, "" if n == 1 else ("es" if what == "coach" else "s")), "toast")
             elif a == "coach_remove" and program:
-                d.execute("DELETE FROM program_coaches WHERE program_id=? AND member_id=?", (pid, request.form.get("member_id", type=int) or 0))
+                gone = request.form.get("member_id", type=int) or 0
+                d.execute("DELETE FROM program_coaches WHERE program_id=? AND member_id=?", (pid, gone))
+                sync_program_coaches(d, pid, removed=(gone,))
                 d.commit(); sync_practice_sheets(d); flash("Removed from coaches", "toast")
             elif a == "ref_remove" and program:
                 d.execute("DELETE FROM program_referees WHERE program_id=? AND member_id=?", (pid, request.form.get("member_id", type=int) or 0))
@@ -12254,8 +12301,10 @@ def member_roles_save(mid):
             if prog:
                 if request.form.get("on") == "1":
                     d.execute("INSERT OR IGNORE INTO program_coaches(program_id, member_id) VALUES(?,?)", (prog["id"], mid))
+                    sync_program_coaches(d, prog["id"])
                 else:
                     d.execute("DELETE FROM program_coaches WHERE program_id=? AND member_id=?", (prog["id"], mid))
+                    sync_program_coaches(d, prog["id"], removed=(mid,))
         elif act == "lead_add":
             role_id = int(request.form.get("role_id") or 0)
             leaders.assign(d, role_id, mid)
