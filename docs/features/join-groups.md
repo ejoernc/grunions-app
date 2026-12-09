@@ -14,14 +14,14 @@ Answers (Dec 9): a group is a club like Grunions · build it into v3 now · sear
 ## Goal and scope
 
 - **Goal:** one Regulars account can join several groups (clubs) in one sign-up. Each group keeps its own admins, pricing, schedule and members.
-- **Roles:** Visitor (signing up), Member (already signed in, joining another group), Admin (lists the group, writes its join questions, prints its QR).
+- **Roles:** Visitor (signing up), Member (already signed in, joining another group), Admin (lists the group, writes its Intake questions, prints its QR).
 - **In scope:**
   - The platform: many groups on one app, one account across them, switching groups from the crest menu.
   - Join step 1, Pick groups: search the listed groups and pick one or more.
   - Join step 2: one group → today's create-account screen with that group's name; several → create account once, "Join N groups".
-  - Step 3, Questions: each group's own join questions, one page per group, only when a group has some.
+  - Step 3, Questions: each group's own Intake questions, one page per group, only when a group has some.
   - QR and group links open step 2 with that group already picked.
-  - Admin: "List this group in search" (Website & sharing) and Join questions (Manage › Club).
+  - Admin: "List this group in search" (Website & sharing) and Intake questions (Manage › Club).
 - **Out of scope:** Stripe; groups approving new members (Q-049); start-a-group self-serve (Figma A10 LATER).
 
 ## Requirements and their sources
@@ -43,6 +43,7 @@ Answers (Dec 9): a group is a club like Grunions · build it into v3 now · sear
 | 13 | Discover lists groups near you | Figma `58:1012` |
 | 14 | A private group has a 6-digit code; typing it on Pick groups finds and picks that group | Eli, Dec 9 (D-069) |
 | 16 | "Group" everywhere a club is meant; lineup teams stay "team" | D-070 |
+| 18 | Manage › Intake questions is its own page; it says sport-specific questions (insurance, governing body, requirements) are asked at the first practice of that sport and are defined in Sports, with a link | Eli, Dec 9 (D-071) |
 | 17 | The player owns their profile and records (governing-body memberships, SafeSport, screening, insurance); every group they join reads them and sees they're clear to play | Eli, Dec 9 (D-070) |
 | 15 | Groups are listed by default; the setting explains that only the group's name, sport and city are public, and members, schedules and chat stay private | Eli, Dec 9 (D-069) |
 
@@ -63,7 +64,7 @@ Answers (Dec 9): a group is a club like Grunions · build it into v3 now · sear
 
 **Member already signed in:** Explore or a group's QR → Join <group> asks only that group's questions (no account form; Q-048) → the group is added to the crest menu and becomes the current group.
 
-**Admin:** Website & sharing › "List in group search" (on by default; turning it off says what people will miss and shows the group's 6-digit code to share; New code makes a fresh one and the old stops working) and the group's QR code. Manage › Club › Join questions: add, edit, reorder, required.
+**Admin:** Website & sharing › "List in group search" (on by default; turning it off says what people will miss and shows the group's 6-digit code to share; New code makes a fresh one and the old stops working) and the group's QR code. Manage › Intake questions: add, edit, reorder, required; a note that sport-specific questions are asked at the first practice and defined in Sports (link).
 
 **States:** no listed groups match ("No groups by that name · Ask the group for its QR code"); a group has no questions (skip the page); email already has an account (Check your email, same as today); under 18 (stop, store nothing); a group closes joining (Q-049).
 
@@ -89,13 +90,13 @@ Answers (Dec 9): a group is a club like Grunions · build it into v3 now · sear
 - **What the player owns (D-070):** the platform database also holds the person (`people`: name, preferred name, email, phone, birth date, gender identity, photo) and their records (`person_records`: kind, body, number, expiry, file, checked by group and when). Each group's members row links to the person; reads of profile fields and records go through the person, so one edit shows in every group and a USAWP membership checked once shows each group they're clear to play (Q-050).
 - **Join several:** one account form creates the person once and a members row in each picked group.
 - **Private groups:** `groups.listed` (default 1) and `groups.join_code` (6 digits, unique, made when a group goes private; New code replaces it). A wrong-code limit (e.g. 10 tries per hour per address) so codes can't be guessed.
-- **Join questions:** a `join_questions` / `join_answers` pair in each group's database, built like `plan_questions`.
+- **Intake questions:** a `join_questions` / `join_answers` pair in each group's database, built like `plan_questions`.
 - **Migration:** additive only. On first boot the platform database is created and Grunions is registered as the first group pointing at the existing file; members are indexed into `group_people` by email. Nothing in Grunions' file changes.
 - **Per-group settings that are global today:** `ORG_NAME`, `ADMIN_EMAIL`, the Google Sheet, `PUBLIC_URL` paths. These move into each group's `club_meta`, with today's values as Grunions' defaults.
 
 ## Figma
 
-- Frames: A10 · Join a group (Pick groups: empty, searching, two picked; Create account: one group, several; Questions; From a QR), Sign in with the new row, Crest menu with groups, Website & sharing listing toggle, Join questions builder.
+- Frames: A10 · Join a group (Pick groups: empty, searching, two picked; Create account: one group, several; Questions; From a QR), Sign in with the new row, Crest menu with groups, Website & sharing listing toggle, Intake questions builder.
 - Eli approved on:
 
 ## Verification
