@@ -1,6 +1,6 @@
 # Feature: Flexible pricing and payments
 
-**Status:** In Figma (waiting for Eli's review)
+**Status:** Structure built on `v3-app` (Dec 8, 2026): `pricing.py`, Track charges off by default. Screens next.
 **Branch / PR:** `payments-structure`
 
 ## Eli's request (his words)

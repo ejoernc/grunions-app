@@ -10,6 +10,7 @@ import lineupfeed
 import mailhtml
 import publicfeed
 import sportspay
+import pricing
 import flows2
 import clubdocs
 import leaders
@@ -187,6 +188,7 @@ def db():
         migrate_series(g.db)
         publicfeed.ensure_schema(g.db)
         sportspay.ensure_schema(g.db)
+        pricing.ensure_schema(g.db)
         flows2.ensure_schema(g.db)
         backfill_checkin_going(g.db)
         backfill_program_coaches_once(g.db)
@@ -7900,6 +7902,23 @@ def checkin_month(date_iso, days, today=None):
         cells.append({"iso": iso, "day": day.day, "has": iso in have, "on": iso == date_iso, "today": iso == today, "past": iso < today})
         day += dt.timedelta(days=1)
     return {"label": _MONTHS[first.month - 1] + " " + str(first.year), "ym": "%04d-%02d" % (first.year, first.month), "cells": cells}
+def member_plans(d, mid, today=None):
+    """The plans a person holds today (current entitlements), as payment_plans rows, for pricing.session_price."""
+    today = today or today_pt().isoformat()
+    return d.execute("""SELECT p.* FROM access_entitlements e JOIN payment_plans p ON p.id=e.plan_id
+        WHERE e.member_id=? AND e.status='active' AND (e.valid_from='' OR e.valid_from<=?) AND (e.paid_through='' OR e.paid_through>=?)""",
+                     (mid, today, today)).fetchall()
+def price_session(d, mid, pid, moment, by_id=None):
+    """Going or check-in: add the session charge when Track charges is on (pricing.charge_session)."""
+    import clubadmin
+    try:
+        p = d.execute("SELECT * FROM practices WHERE id=?", (pid,)).fetchone()
+        if not p or not pricing.tracking(d): return None
+        prog = clubadmin.program_for_label(d, p["sport"] or "")
+        return pricing.charge_session(d, mid, p, prog["slug"] if prog else "", p["activity_type"] or "practice",
+                                      member_plans(d, mid, p["date"]), moment, by_id)
+    except sqlite3.OperationalError:
+        return None
 def backfill_program_coaches_once(d):
     """Once per database: put every sport's coaches on that sport's upcoming practices and series (coaches added
     before sync_program_coaches missed them). Inserts only; nothing is removed or rewritten. Marked in club_meta."""
@@ -8121,6 +8140,9 @@ def handle_practice_post(d):
         if a == "going":
             join_practice_chat(d, pid, me()["id"])
             flows2.auto_offer(d, pid, me())
+            price_session(d, me()["id"], pid, "going")
+        else:
+            pricing.void_session(d, me()["id"], pid)
         if a == "going" and not was_going:
             practice = d.execute("SELECT * FROM practices WHERE id=?", (pid,)).fetchone()
             if practice:
@@ -13219,6 +13241,8 @@ def admin():
         if detail is None:
             if request.form.get("action") == "undo":
                 d.execute("DELETE FROM checkins WHERE member_id=? AND practice_date=?", (mid, date))
+                for e in admin_day_events(d, date):
+                    if e["kind"] == "practice": pricing.void_session(d, mid, e["id"])
                 publicfeed.sync_holds_on_date(d, mid, date, today_pt())
                 if who: flash("Undid check-in for %s." % display_first(who), "toast")
             else:
@@ -13227,6 +13251,9 @@ def admin():
                 if visit in ("drop_in", "guest"):
                     d.execute("UPDATE checkins SET visit=? WHERE member_id=? AND practice_date=?", (visit, mid, date))
                 mark_checked_in_going(d, mid, date, (request.form.get("ev") or "").strip())
+                for e in admin_day_events(d, date):
+                    if e["kind"] == "practice" and (not request.form.get("ev") or e["key"] == request.form.get("ev")):
+                        price_session(d, mid, e["id"], "checkin", me()["id"])
                 publicfeed.sync_holds_on_date(d, mid, date, today_pt())
                 if who: flash("Checked in %s." % display_first(who), "toast")
         d.commit()
