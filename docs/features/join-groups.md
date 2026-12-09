@@ -21,7 +21,7 @@ Answers (Dec 9): a group is a club like Grunions · build it into v3 now · sear
   - Join step 2: one group → today's create-account screen with that group's name; several → create account once, "Join N groups".
   - Step 3, Questions: each group's own Intake questions, one page per group, only when a group has some.
   - QR and group links open step 2 with that group already picked.
-  - Admin: "List this group in search" (Website & sharing) and Intake questions (Manage › Club).
+  - Admin: "List this group in search" (Website & sharing) and Manage › Intake questions.
 - **Out of scope:** Stripe; groups approving new members (Q-049); start-a-group self-serve (Figma A10 LATER).
 
 ## Requirements and their sources
