@@ -109,8 +109,8 @@ Figma App file page A7 · Check-in (`1:129`): Coach `1:130` (6 screens), Board /
 | 5 | Check-in sheet (not in Figma) | `#ckSheet` | coaches, admins | Sheet · Option rows (Drop-in / Guest) · flag rows | ✅ kept from v2: flagged or non-member check-in, Q-038 |
 | 6 | Expiring | `/expiring?days=` · `expiring_html` | admins | Segmented 30/60/90 · List rows (item · days left, Check) · Callout | ✅ Dec 8 |
 | 7 | Requirements | `/requirements` → club programs | admins | List rows · Add a rule form | ☐ moves to A9 with the requirements builder (D-054) |
-| 8 | Check-in · pending request | — | coaches (plans coaches approve), admins | List row “Pending · plan · Review” | ☐ waits for plan requests (pricing build, D-024) |
-| 9 | Check-in · review request | — | coaches (D-024), Board/Admin/Owner | Sheet: answers, Note, Change plan · Approve | ☐ waits for plan requests (pricing build) |
+| 8 | Check-in · pending request | `checkin_html` (pending `plan_applications`) | coaches (plans coaches approve), Board/Admin/Owner | List row “Pending · plan · Review” → review | ✅ Dec 8 |
+| 9 | Check-in · review request | `/plan-requests/<id>` (pushed) · Change plan `?change=1` | coaches (D-024), Board/Admin/Owner | Sheet: answers, Note, Change plan · Approve | ✅ Dec 8 (the note goes to the person as a direct message) |
 | 10 | Staff notes (pushed) | `/members/<id>/notes` · `components.pushed_view` (new) | coaches, admins | Pushed view · Text area · Save | ✅ Dec 8 |
 
 ## Inventory · Me (A6, Dec 8, 2026)
@@ -131,7 +131,7 @@ Figma App file page A6 · Me (Cleared member row `1:115`, 13 screens; other rows
 | 10 | Settings · Rides | `/rides/settings` · `me_rides_html` · new column `ride_ask` | all | Option row · Inputs · Option row | ✅ Dec 8 (Women & non-binary only row stays for eligible members) |
 | 11 | Settings · Leave-by | `/settings/leave-by` · `me_leave_by_html` · POST `/leave-by/settings` `a6` | all | Option row · Input (select) | ✅ Dec 8 (matches Figma after D-060 removed Usually leave from and Drive / Transit) |
 | 12 | Settings · Delete account | `#deleteAccount` (`components.confirm`) · POST `/profile/delete` | all | Dialog · Input (type DELETE) · Keep my account · Delete account (enabled once DELETE is typed) | ✅ Dec 8 |
-| 13 | Me · What you owe | — | members on end-of-period billing | Sheet (pricing) | ☐ waits for the pricing build (`charges`, Track charges off by default) |
+| 13 | Me · What you owe | `/me/owe` (pushed from the Profile row) | members on end-of-period billing | Sheet: Next charge metric · sessions · how the plan prices them | ✅ Dec 8 (the row shows only when something is upcoming) |
 
 ## Inventory · Competitions (A11, Dec 7, 2026)
 
