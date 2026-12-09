@@ -86,6 +86,13 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 - **Blocks:** the row shows only once a contact exists.
 - **Raised:** 2026-12-08 by Claude (A7)
 
+### Q-040 · Where does Track charges live?
+- **Context:** The pricing spec adds a club setting, Track charges (off by default), but no Figma screen shows it.
+- **Options:** A) a status toggle under the plan list on Pricing (built now); B) on Payment providers; C) in Club settings.
+- **Recommendation:** A. It's the one switch that makes the plans above it charge.
+- **Blocks:** nothing.
+- **Raised:** 2026-12-08 by Claude (A9 Pricing)
+
 ### Q-001 · Short question
 - **Context:** feature / screen, and what's unclear
 - **Options:** A) … B) … C) …

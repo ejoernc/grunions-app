@@ -101,12 +101,20 @@ def plan_price(d, plan_id, on_date):
     return int(row["amount_cents"]) if row else 0
 
 
-def _plan_sports(plan):
+def _plan_sports(plan, d=None):
+    """The plan's sports (slugs): plan_programs when set, else the older comma list."""
+    if d is not None:
+        try:
+            slugs = [r[0] for r in d.execute("SELECT p.slug FROM plan_programs x JOIN programs p ON p.id=x.program_id WHERE x.plan_id=?", (plan["id"],))]
+            if slugs:
+                return slugs
+        except Exception:
+            pass
     return [s for s in (plan["sports"] or "").split(",") if s]
 
 
-def _covers(plan, sport_slug, activity):
-    sports = _plan_sports(plan)
+def _covers(plan, sport_slug, activity, d=None):
+    sports = _plan_sports(plan, d)
     acts = [a for a in (plan["activities"] or "practice").split(",") if a]
     return (not sports or sport_slug in sports) and activity in acts
 
@@ -114,7 +122,7 @@ def _covers(plan, sport_slug, activity):
 def dropin_price(d, sport_slug, activity, on_date):
     """The sport's drop-in price: the session price before any membership discount."""
     for p in d.execute("SELECT * FROM payment_plans WHERE kind='drop_in' AND active=1 AND COALESCE(archived,0)=0 ORDER BY id"):
-        if _covers(p, sport_slug, activity):
+        if _covers(p, sport_slug, activity, d):
             return plan_price(d, p["id"], on_date), p
     return 0, None
 
@@ -138,13 +146,13 @@ def session_price(d, member_id, event, sport_slug, activity, holdings):
         price = int(event["price_cents"] or 0)
         if event["members_covered"]:
             for p in holdings:
-                if p["kind"] in ("monthly", "membership", "annual", "quarterly", "weekly") and _covers(p, sport_slug, activity):
+                if p["kind"] in ("monthly", "membership", "annual", "quarterly", "weekly") and _covers(p, sport_slug, activity, d):
                     return 0, p
         return price, None
     base, drop = dropin_price(d, sport_slug, activity, on)
     options = []
     for p in holdings:
-        if not _covers(p, sport_slug, activity) or p["kind"] in ("drop_in", "fee"):
+        if not _covers(p, sport_slug, activity, d) or p["kind"] in ("drop_in", "fee"):
             continue
         cost = 0
         if p["discount_kind"] == "percent":
@@ -238,3 +246,91 @@ def balance(d, member_id):
 def money(cents):
     cents = int(cents or 0)
     return ("$%d" % (cents // 100)) if cents % 100 == 0 else ("$%d.%02d" % (cents // 100, cents % 100))
+
+
+# ---------- plan editor helpers ----------
+
+PER = {"week": "/wk", "month": "/mo", "quarter": "/qtr", "year": "/yr"}
+TYPES = (("monthly", "Membership", "Recurring · weekly, monthly, quarterly or yearly"),
+         ("pass", "Session pack", "A set number of sessions, like 10 for $150"),
+         ("drop_in", "Drop-in", "Pay for one session at a time"),
+         ("trial", "Free trial", "Days, sessions, or the insurance trial’s length"),
+         ("fee", "Club fee", "Dues on top of any plan, like $60 a year"))
+
+
+def plan_summary(d, plan, today):
+    """One line for the Pricing list (A9 81:33224): price · scope · rule."""
+    cents = plan_price(d, plan["id"], today)
+    kind = plan["kind"]
+    sports = [r[0] for r in d.execute("SELECT p.name FROM plan_programs x JOIN programs p ON p.id=x.program_id WHERE x.plan_id=? ORDER BY p.name", (plan["id"],))]
+    acts = [a for a in (plan["activities"] or "practice").split(",") if a]
+    scope = "%s %s" % (", ".join(sports) if sports else "Every sport", "practices" if acts == ["practice"] else "sessions")
+    if kind == "trial":
+        bits = ["Free", ("%d sessions" % plan["length_sessions"]) if plan["length_mode"] == "sessions" else
+                (("%d days" % plan["length_days"]) if plan["length_days"] else "same as the insurance trial")]
+        if (plan["audience"] or "") == "new": bits.append("new members")
+    elif kind == "fee":
+        bits = ["%s%s" % (money(cents), PER.get(plan["frequency"] or "year", "")), "required" if plan["required"] else "optional",
+                "every sport" if not sports else ", ".join(sports)]
+    elif kind == "pass":
+        bits = [money(cents), "%d sessions" % (plan["length_sessions"] or 0)]
+        if plan["length_days"]: bits[-1] += " within %d months" % max(1, round(plan["length_days"] / 30))
+    else:
+        bits = ["%s%s" % (money(cents), PER.get(plan["frequency"], "") if kind == "monthly" else ""), scope]
+        if plan["charge_on"] == "checkin": bits.append("charged at check-in")
+        elif plan["charge_on"] == "period": bits.append("charged each %s" % (plan["charge_period"] or "month"))
+    aud = plan["audience"] or "everyone"
+    if aud == "specific":
+        n = d.execute("SELECT COUNT(*) FROM plan_people WHERE plan_id=?", (plan["id"],)).fetchone()[0]
+        bits = ["Hidden", "%d %s" % (n, "person" if n == 1 else "people")]
+    elif aud == "approved":
+        bits.append("needs approval · %s approve" % ("admins and coaches" if plan["approvers"] == "admins_coaches" else "admins"))
+    af, au = (plan["active_from"] or "")[:10], (plan["active_until"] or "")[:10]
+    if af or au:
+        f = lambda iso: dt.date.fromisoformat(iso).strftime("%b ") + str(dt.date.fromisoformat(iso).day) + dt.date.fromisoformat(iso).strftime(", %Y")
+        bits.append(("%s to %s" % (f(af), f(au))) if af and au else (("from %s" % f(af)) if af else ("until %s" % f(au))))
+    if plan["is_default"]: bits.append("default")
+    if not plan["active"]: bits.append("off")
+    return " · ".join(bits)
+
+
+def save_rules(d, plan_id, form):
+    """The pricing-spec fields the older pass editor doesn't have. Only the fields present in the form change."""
+    def num(key, lo=0, hi=100000):
+        try:
+            return max(lo, min(hi, int(float(form.get(key) or 0))))
+        except ValueError:
+            raise ValueError("Use a number for %s." % key.replace("_", " "))
+    sets = {}
+    if "covers" in form:
+        covers = form.get("covers")
+        if covers == "part":
+            kind = "dollar" if form.get("discount_kind") == "dollar" else "percent"
+            val = num("discount_value", 0, 100 if kind == "percent" else 100000)
+            sets.update(discount_kind=kind, discount_value=val * (100 if kind == "dollar" else 1), included_sessions=0, included_per="")
+        elif covers == "set":
+            sets.update(discount_kind="", discount_value=0, included_sessions=num("included_sessions", 1, 99),
+                        included_per="week" if form.get("included_per") == "week" else "month")
+        else:
+            sets.update(discount_kind="", discount_value=0, included_sessions=0, included_per="")
+    if "charge_on" in form:
+        on = form.get("charge_on") if form.get("charge_on") in ("going", "checkin", "period") else "going"
+        sets.update(charge_on=on, charge_period=("week" if form.get("charge_period") == "week" else "month") if on == "period" else "")
+    if form.get("rules_fee"):
+        sets.update(required=1 if form.get("required") else 0, dropins_pay=1 if form.get("dropins_pay") else 0)
+        due = form.get("due") or "first_going"
+        if due == "date":
+            day = (form.get("due_date") or "").strip()[:10]
+            if len(day) != 10: raise ValueError("Pick the date the fee is due.")
+            sets["due_rule"] = day
+        else:
+            sets["due_rule"] = "first_going"
+    if form.get("rules_default"):
+        on = 1 if form.get("is_default") else 0
+        if on: d.execute("UPDATE payment_plans SET is_default=0 WHERE id!=?", (plan_id,))
+        sets["is_default"] = on
+    if form.get("audience") == "approved":
+        sets.update(approval_lasts=form.get("approval_lasts") if form.get("approval_lasts") in ("removed", "6m", "1y") else "removed",
+                    approvers="admins_coaches" if form.get("approvers") == "admins_coaches" else "admins")
+    for k, v in sets.items():
+        d.execute("UPDATE payment_plans SET %s=? WHERE id=?" % k, (v, plan_id))

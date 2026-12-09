@@ -869,6 +869,24 @@ def row_form(action, fields, button_html):
     return Markup('<form method=post action="%s" class=rg-psform>%s%s</form>' % (_e(action), fields, button_html))
 
 
+def reveal(name, values, inner):
+    """Progressive disclosure inside a form: shown while the radio/checkbox `name` holds one of `values`
+    (REVEAL_JS). Hidden fields are disabled so they don't submit."""
+    return Markup('<div class=rg-reveal data-when="%s" data-in="%s">%s</div>' % (_e(name), _e(",".join(values)), inner))
+
+
+REVEAL_JS = """<script>
+(function(){
+ function sync(form){form.querySelectorAll('.rg-reveal').forEach(function(box){
+  var name=box.getAttribute('data-when'),vals=box.getAttribute('data-in').split(',');
+  var on=[].some.call(form.querySelectorAll('[name="'+name+'"]'),function(i){return (i.type==='radio'||i.type==='checkbox')?(i.checked&&vals.indexOf(i.value)>-1):vals.indexOf(i.value)>-1});
+  box.hidden=!on;box.querySelectorAll('input,select,textarea').forEach(function(f){if(!f.closest('.rg-reveal[hidden]')||f.closest('.rg-reveal')===box)f.disabled=!on});
+ })}
+ document.querySelectorAll('form').forEach(function(f){if(f.querySelector('.rg-reveal')){sync(f);f.addEventListener('change',function(){sync(f)})}});
+})();
+</script>"""
+
+
 def status_pill(label, status="unknown"):
     """Status pill (library 13:424): surface/raised pill, 8 dot in the status fill, Caption/Strong label in the
     status text color. status = cleared · attention · not-cleared · unknown. The label carries the meaning."""
@@ -1257,7 +1275,7 @@ def drive_card(minutes, note="", leave="", kicker="ESTIMATED DRIVE TO PRACTICE",
 def jinja_globals():
     return dict(rg_icon=icon, rg_chip=chip, rg_head=head, rg_section=section, rg_seg=seg, rg_seg_choice=seg_choice, rg_map_unavailable=map_unavailable, rg_month=month_divider, rg_callout_card=callout_card, rg_usawp_card=usawp_card, rg_ride_row=ride_row, rg_ride_pick=ride_pick, rg_week_grid=week_grid, rg_filters=filters, rg_filter_chip=filter_chip, rg_day=day, rg_label=label,
                 rg_event=event_line, rg_event_line=event_line, rg_event_row=event_row, rg_date_tile=date_tile, rg_event_tile=event_tile, rg_attendance=attendance, rg_sport_dot=sport_dot, rg_announcement=announcement, rg_sheet=sheet, rg_sheet_footer=sheet_footer, rg_menu=menu, rg_sheet_view=sheet_view, rg_menu_item=menu_item, rg_person_sheet=person_sheet, rg_text_field=text_field, rg_confirm=confirm, rg_text_area=text_area, rg_avatar=avatar, rg_rsvp_bar=rsvp_bar, rg_rsvp_bar_lineup=rsvp_bar_lineup, rg_event_card=event_card, rg_row=row, rg_callout=callout, rg_metric=metric, rg_metric_row=metric_row,
-                rg_info=info, rg_empty=empty, rg_manage_tile=manage_tile, rg_social_card=social_card, rg_practice_actions=practice_actions, rg_search=search_field, rg_stat=stat_card, rg_chart_switch=chart_switch, rg_top_bar=top_bar, rg_chip_picks=chip_picks, rg_select_field=select_field, rg_qr_card=qr_card, rg_sheet_head=sheet_head, rg_page_title=page_title, rg_button=button, rg_settings_row=settings_row, rg_hub=hub_tile, rg_stack_tile=stack_tile, rg_counts=count_chips, rg_checklist=checklist, rg_checkin_row=checkin_row, rg_status_pill=status_pill, rg_row_stack=row_stack, rg_note=note, rg_plus=plus_button, rg_event_hero=event_hero, rg_back=back_button, rg_toggle=toggle, rg_choice=choice, rg_section_count=section_count, rg_status_toggle=status_toggle, rg_choice_chips=choice_chips, rg_code=code_block, rg_steps=steps, rg_block_row=block_row, rg_auth_head=auth_head, rg_crest=crest, rg_brand=brand_mark, rg_notice=notice, rg_divider=divider, rg_dob=dob_field, rg_membership_sex=membership_sex, rg_info_block=info_block, rg_person=person_row, rg_group_card=group_card, rg_detail_group=detail_group, rg_doc_card=doc_card, rg_notif=notif_preview, rg_person_status=person_status, rg_status_list=status_list, rg_pass=pass_card, rg_kv=kv_rows, rg_progress=progress_card, rg_drive=drive_card, rg_color_dots=color_dots, rg_poll=poll_card, rg_poll_kicker=poll_kicker, rg_poll_bar=poll_bar, rg_week_strip=week_strip, rg_credential=credential, rg_clearance_line=clearance_line, rg_calendar_range=calendar_range, CALENDAR_JS=CALENDAR_JS, event_tone=event_tone, row_color=row_color, EVENT_COLORS=EVENT_COLORS)
+                rg_info=info, rg_empty=empty, rg_manage_tile=manage_tile, rg_social_card=social_card, rg_practice_actions=practice_actions, rg_search=search_field, rg_stat=stat_card, rg_chart_switch=chart_switch, rg_top_bar=top_bar, rg_chip_picks=chip_picks, rg_select_field=select_field, rg_qr_card=qr_card, rg_sheet_head=sheet_head, rg_page_title=page_title, rg_button=button, rg_settings_row=settings_row, rg_hub=hub_tile, rg_stack_tile=stack_tile, rg_counts=count_chips, rg_checklist=checklist, rg_checkin_row=checkin_row, rg_status_pill=status_pill, rg_row_stack=row_stack, rg_note=note, rg_reveal=reveal, rg_plus=plus_button, rg_event_hero=event_hero, rg_back=back_button, rg_toggle=toggle, rg_choice=choice, rg_section_count=section_count, rg_status_toggle=status_toggle, rg_choice_chips=choice_chips, rg_code=code_block, rg_steps=steps, rg_block_row=block_row, rg_auth_head=auth_head, rg_crest=crest, rg_brand=brand_mark, rg_notice=notice, rg_divider=divider, rg_dob=dob_field, rg_membership_sex=membership_sex, rg_info_block=info_block, rg_person=person_row, rg_group_card=group_card, rg_detail_group=detail_group, rg_doc_card=doc_card, rg_notif=notif_preview, rg_person_status=person_status, rg_status_list=status_list, rg_pass=pass_card, rg_kv=kv_rows, rg_progress=progress_card, rg_drive=drive_card, rg_color_dots=color_dots, rg_poll=poll_card, rg_poll_kicker=poll_kicker, rg_poll_bar=poll_bar, rg_week_strip=week_strip, rg_credential=credential, rg_clearance_line=clearance_line, rg_calendar_range=calendar_range, CALENDAR_JS=CALENDAR_JS, event_tone=event_tone, row_color=row_color, EVENT_COLORS=EVENT_COLORS)
 
 
 def poll_kicker(s):

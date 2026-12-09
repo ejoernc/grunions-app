@@ -29,7 +29,7 @@ Source of truth: routes in `app.py`, templates in `ui.py`, `clubemail.py`, `publ
 | Club: leadership (board, per sport), coach pages | `/manage/club/leadership`, `/leaders`, `/coaches/<slug>` | same | — | Partly (merged into Club · Staff; public coach pages not drawn) |
 | Club: compliance requirements list and editor | `/manage/club/compliance`, `/requirements` | same | — | Partly (per-sport editor; club-wide definition editor not drawn) |
 | Club: integrations | `/manage/club/integrations` | same | — | No |
-| Pricing: plans, fee, drop-in, pack, trial, approval, hidden | `/manage/pricing…`, `/manage/club/plans` | Admin, Board, Owner (never Admin lite) | — | Yes |
+| Pricing: plans, fee, drop-in, pack, trial, approval, hidden | `/manage/club/plans` (`pricing_list_html`, `plan_editor_html`, `save_plan_v3`), `/manage/club/plans/<id>/questions/<qid>`, `/manage/club/plans/tracking`; data `pricing.py` | Admin, Board, Owner (never Admin lite) | empty, plans, each type, approval, hidden, question | Yes · code ✅ Dec 8 (editor is a full page on phones per the spec; Sports is a chip set; Track charges Q-040; old detail at `?detail=1`) |
 | Pricing: payment providers (temporary Club Assistant link) | `/manage/pricing/providers` | same | — | Yes (Stripe off · coming later) |
 | Tools: QR, transfer, usage, weather | `/manage/tools/…` | Admin, Board, Owner, Admin lite | — | Yes |
 | Tools: import members | `/import` | same | upload, done | Yes (upload + result on Data transfer) |

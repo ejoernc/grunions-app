@@ -108,3 +108,50 @@ def test_schema_is_additive_and_the_merge_runs_once():
         n = d.execute("SELECT COUNT(*) FROM charges").fetchone()[0]
         pricing.ensure_schema(d)
         assert d.execute("SELECT COUNT(*) FROM charges").fetchone()[0] == n
+
+
+def _admin():
+    import re
+    c = A.app.test_client()
+    with A.app.app_context():
+        d = A.db()
+        mid = d.execute("INSERT INTO members(first,last,email,joined,is_admin) VALUES('Ada','Admin',?,1,1)", ("ada%d@example.com" % next(_n),)).lastrowid
+        d.commit()
+    with c.session_transaction() as s:
+        s["mid"] = mid
+    tok = re.search(r'name=csrf value="([^"]+)"', c.get("/manage/club/plans").get_data(as_text=True)).group(1)
+    return c, tok
+
+
+def test_a9_pricing_saves_each_plan_type_and_its_rules():
+    c, tok = _admin()
+    with A.app.app_context():
+        prog = str(A.db().execute("SELECT id FROM programs ORDER BY id LIMIT 1").fetchone()[0])
+    page = c.get("/manage/club/plans").get_data(as_text=True)
+    assert "Add a plan" in page and "Track charges" in page and "What kind of plan?" not in page and "Session pack" in page
+    base = dict(csrf=tok, section="v3", active="1", program=prog)
+    c.post("/manage/club/plans/new", data=dict(base, kind="monthly", name="Quarter aid membership", price="45", frequency="quarter", activity_practice="1",
+                                              covers="part", discount_kind="dollar", discount_value="5", charge_on="period", charge_period="week",
+                                              rules_default="1", is_default="1", audience="approved", approval_lasts="1y", approvers="admins_coaches"))
+    c.post("/manage/club/plans/new", data=dict(base, kind="fee", name="Annual club fee", price="60", frequency="year", rules_fee="1",
+                                              required="1", due="date", due_date="2027-01-01", audience="everyone"))
+    c.post("/manage/club/plans/new", data=dict(base, kind="pass", name="Ten pass", price="150", length_sessions="10", within="time", months="3", audience="everyone"))
+    with A.app.app_context():
+        d = A.db()
+        m = d.execute("SELECT * FROM payment_plans WHERE name='Quarter aid membership'").fetchone()
+        assert (m["frequency"], m["discount_kind"], m["discount_value"], m["charge_on"], m["charge_period"]) == ("quarter", "dollar", 500, "period", "week")
+        assert m["is_default"] == 1 and m["audience"] == "approved" and m["approvers"] == "admins_coaches" and m["approval_lasts"] == "1y"
+        f = d.execute("SELECT * FROM payment_plans WHERE name='Annual club fee'").fetchone()
+        assert f["kind"] == "fee" and f["required"] == 1 and f["due_rule"] == "2027-01-01"
+        p = d.execute("SELECT * FROM payment_plans WHERE name='Ten pass'").fetchone()
+        assert p["length_sessions"] == 10 and p["length_days"] == 90
+        mid_plan = m["id"]
+    c.post("/manage/club/plans/%d/questions/new" % mid_plan, data=dict(csrf=tok, prompt="Do you need help paying dues?", kind="yesno", required="1"))
+    editor = c.get("/manage/club/plans/%d" % mid_plan).get_data(as_text=True)
+    assert "Do you need help paying dues?" in editor and "Yes or no · required" in editor and "Who approves" in editor
+    listing = c.get("/manage/club/plans").get_data(as_text=True)
+    assert "needs approval · admins and coaches approve" in listing and "default" in listing and "$60/yr" in listing
+    c.post("/manage/club/plans/tracking", data=dict(csrf=tok, track="1"))
+    with A.app.app_context():
+        assert pricing.tracking(A.db())
+        pricing.set_tracking(A.db(), False); A.db().commit()

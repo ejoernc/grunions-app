@@ -2108,9 +2108,10 @@ PASS_KINDS = (
     ("pass", "Multi-session pack"),
     ("trial", "Free trial"),
     ("free", "Free"),
+    ("fee", "Club fee"),
 )
-KIND_WORD = {"monthly": "Membership", "drop_in": "Drop-in", "pass": "Multi-session pack", "trial": "Free trial", "free": "Free"}
-FREQS = (("week", "week"), ("month", "month"), ("year", "year"))
+KIND_WORD = {"monthly": "Membership", "drop_in": "Drop-in", "pass": "Multi-session pack", "trial": "Free trial", "free": "Free", "fee": "Club fee"}
+FREQS = (("week", "week"), ("month", "month"), ("quarter", "quarter"), ("year", "year"))
 LINEUP_CATS = (("competitions", "Competitions"), ("camps", "Camps"), ("trips", "Trips"), ("community", "Community"))
 ACTIVITIES = (("practice", "Practice"), ("scrimmage", "Scrimmage"), ("game", "Game"))
 
@@ -2389,7 +2390,7 @@ def save_pass(d, plan_id, form):
     activities = [a for a, _label in ACTIVITIES if form.get("activity_%s" % a)]
     cats = [a for a, _label in LINEUP_CATS if form.get("lineup_%s" % a)]
     audience = form.get("audience") or "everyone"
-    if audience not in ("everyone", "new", "specific", "coaches"):
+    if audience not in ("everyone", "new", "specific", "coaches", "approved"):
         raise ValueError("Choose who can get this pass.")
     renewal = form.get("renewal") or "indefinite"
     if renewal not in ("indefinite", "fixed"):
@@ -2399,7 +2400,7 @@ def save_pass(d, plan_id, form):
     except ValueError:
         renewal_count = 0
     frequency = form.get("frequency") or "month"
-    if frequency not in ("week", "month", "year"):
+    if frequency not in ("week", "month", "quarter", "year"):
         frequency = "month"
     length_mode = form.get("length_mode") or ""
     if length_mode not in ("duration", "sessions", ""):
@@ -2436,7 +2437,7 @@ def save_pass(d, plan_id, form):
     if active_from and active_until and active_until < active_from:
         raise ValueError("The end date cannot be before the start date.")
     fields = (name, kind, provider, url, ",".join(activities), (form.get("description") or "")[:500],
-              "USD", renewal, renewal_count, frequency if kind == "monthly" else "",
+              "USD", renewal, renewal_count, frequency if kind in ("monthly", "fee") else "",
               length_mode, length_days, length_sessions, audience, 1 if form.get("one_per_person") else 0, uses,
               ",".join(cats), active_from, active_until, (form.get("terms") or "")[:2000], offer, active)
     if plan_id:

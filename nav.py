@@ -160,6 +160,7 @@ route("club_requirement_new", "New requirement", "club_programs", "manage", "she
 route("club_plans", "Plans & payments", ("manage_area", {"area": "club"}), "manage")
 route("club_plan", "Edit plan", "club_plans", "manage", "sheet")
 route("club_plan_new", "New plan", "club_plans", "manage", "sheet")
+route("club_plan_question", "Question", "club_plan", "manage", "sheet")
 route("club_integrations", "Plans & payments", "club_plans", "manage", "redirect")
 route("manage_pricing", "Pricing", "club_plans", "manage")
 route("manage_pay_membership", "Membership", "manage_pricing", "manage")

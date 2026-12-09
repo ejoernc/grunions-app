@@ -12414,6 +12414,171 @@ def _division_form(slug, div_id):
     body = clubadmin.division_edit_html(d, program, row, csrf_field()) if row else clubadmin.division_edit_html(d, program, None, csrf_field())
     return page(ui.ADMIN_NAV + "{{ admin_page(title, 'Sessions keep a removed division if they already use it.') }}{{ club_body|safe }}",
         tab="admin", admin_back=back, title=title, club_body=body)
+def pricing_list_html(d):
+    """A9 · Pricing (Figma 81:33223 empty · 81:33224 plans): one List row per plan (name over price · scope · rule),
+    8 apart, Add a plan opens the plan-type sheet (81:33225). Track charges sits under the list (Q-040)."""
+    import clubadmin
+    today = today_pt().isoformat()
+    plans = clubadmin.visible_plans(d)
+    types = components.sheet("planType", "New plan", "".join(str(components.choice("kind", k, t, sub, checked=(i == 0)))
+                                                         for i, (k, t, sub) in enumerate(pricing.TYPES)),
+                             components.sheet_footer("Continue", cancel="Cancel", name="go", value="1"), eyebrow="Pricing",
+                             form_action="/manage/club/plans/new", method="get")
+    add = components.button("Add a plan", "primary", submit=False, attrs="data-open-dialog=planType")
+    if not plans:
+        body = [components.empty("Practices are free", "No one pays to come. Add a plan to charge for practices, games or a club fee.",
+                                 icon_name="calendar"), add]
+    else:
+        rows = [components.row(p["name"], pricing.plan_summary(d, p, today), "/manage/club/plans/%d" % p["id"]) for p in plans]
+        body = [components.row_stack(rows), add]
+    on = pricing.tracking(d)
+    body.append('<form method=post action=/manage/club/plans/tracking class=mesform>%s%s</form>' % (csrf_field(), components.status_toggle(
+        "track", on, "Track charges", "Going and check-in add charges to each person’s balance" if on else "Off: nothing is charged; plans only show what people hold",
+        attrs="onchange=this.form.requestSubmit()")))
+    return "%s%s" % (components.screen("rg-ck", "".join(str(x) for x in body)), types)
+def plan_editor_html(d, plan, kind):
+    """A9 · Pricing plan editors (Figma 81:33226–81:33235): one form per plan type, with the parts each type needs
+    (coverage, charge timing, club-fee rules, pack length, trial length) and Who can get it. Back · Save plan."""
+    import clubadmin
+    today = today_pt().isoformat()
+    g = (lambda k, dflt="": (plan[k] if plan is not None and k in plan.keys() and plan[k] is not None else dflt))
+    kind = g("kind", kind) or "monthly"
+    word = dict((k, t) for k, t, _ in pricing.TYPES).get(kind, clubadmin.KIND_WORD.get(kind, "Plan"))
+    cents = pricing.plan_price(d, plan["id"], today) if plan is not None else 0
+    progs = clubadmin.programs(d)
+    chosen = {r[0] for r in d.execute("SELECT program_id FROM plan_programs WHERE plan_id=?", (plan["id"],))} if plan is not None else {progs[0]["id"]} if progs else set()
+    out = [components.text_field("name", "Name", g("name"), {"monthly": "Monthly Membership", "pass": "10-practice pass", "drop_in": "Drop-in",
+                                                               "trial": "Water Polo free trial", "fee": "Annual club fee"}.get(kind, ""), attrs="required minlength=3")]
+    if kind != "trial":
+        out.append(components.text_field("price", "Price", ("%g" % (cents / 100)) if (plan is not None) else "", "$0", attrs="inputmode=decimal",
+                                         helper={"drop_in": "Per session", "pass": "Paid once, up front"}.get(kind, "")))
+    if kind in ("monthly", "fee"):
+        out.append(components.section("Billed every"))
+        out.append(components.seg_choice("frequency", [("week", "Week"), ("month", "Month"), ("quarter", "Quarter"), ("year", "Year")],
+                                         g("frequency", "year" if kind == "fee" else "month")))
+    sport_pick = components.choice_chips("program", [(str(p["id"]), p["name"]) for p in progs], [str(x) for x in chosen], multi=True)
+    if kind == "fee":
+        out += [components.section("Who pays it"), sport_pick, components.note("Pick every sport it applies to"),
+                '<input type=hidden name=rules_fee value=1>',
+                components.toggle("required", "Required to take part", "On top of any membership, pack or trial", bool(g("required", 1)), plain=True),
+                components.toggle("dropins_pay", "Drop-ins pay it too", "Off: drop-ins only pay the session", bool(g("dropins_pay", 0)), plain=True),
+                components.section("When it’s due"),
+                components.choice("due", "first_going", "Before their first Going", "Then again each billing period from that day", g("due_rule", "first_going") in ("", "first_going")),
+                components.choice("due", "date", "On a set date", "Everyone renews together, like Jan 1", g("due_rule", "first_going") not in ("", "first_going")),
+                components.reveal("due", ["date"], components.text_field("due_date", "Due date", g("due_rule") if g("due_rule") not in ("", "first_going") else "", type="date"))]
+    else:
+        out += [components.section("Sports"), sport_pick]
+    if kind in ("monthly", "drop_in", "fee"):
+        out.append('<input type=hidden name=activity_practice value=1>')
+        out.append(components.text_field("activities_shown", "Activities", "Practices", attrs="readonly disabled",
+                                         helper="Scrimmages, games and leagues are priced on their own"))
+    if kind == "monthly":
+        covers = "part" if g("discount_kind") else ("set" if g("included_sessions", 0) else "every")
+        base = pricing.dropin_price(d, "", "practice", today)[0]
+        dk = g("discount_kind") or "percent"
+        dv = g("discount_value", 20)
+        dv_show = (dv // 100) if dk == "dollar" else dv
+        pays = (base - base * dv // 100) if dk == "percent" else max(0, base - dv)
+        out += [components.section("What the membership covers"),
+                components.choice("covers", "every", "Every session", "Members pay nothing per session", covers == "every"),
+                components.choice("covers", "part", "Part of each session", "A dollar amount or percent off the drop-in price", covers == "part"),
+                components.choice("covers", "set", "A set number of sessions", "Per week or month, then the drop-in price", covers == "set"),
+                components.reveal("covers", ["part"], "%s%s" % (components.seg_choice("discount_kind", [("percent", "% off"), ("dollar", "$ off")], dk),
+                    components.text_field("discount_value", "Discount", str(dv_show), attrs="inputmode=numeric",
+                                          helper=("Members pay %s for a %s drop-in" % (pricing.money(pays), pricing.money(base))) if base else "Set a drop-in price to see what members pay"))),
+                components.reveal("covers", ["set"], "%s%s" % (components.text_field("included_sessions", "Sessions included", str(g("included_sessions", 8) or 8),
+                                                                                    attrs="inputmode=numeric", helper="Then the drop-in price"),
+                    components.seg_choice("included_per", [("week", "Per week"), ("month", "Per month")], g("included_per", "month") or "month")))]
+    if kind in ("monthly", "drop_in"):
+        on = g("charge_on", "going") or "going"
+        out += [components.reveal("covers", ["part", "set"], "") if False else "",
+                components.section("When sessions are charged"),
+                components.choice("charge_on", "going", "When they tap Going", "Charged right away for each session", on == "going"),
+                components.choice("charge_on", "checkin", "When a coach checks them in", "No-shows aren’t charged", on == "checkin"),
+                components.choice("charge_on", "period", "At the end of the week or month", "Members see what they owe until it’s charged", on == "period"),
+                components.reveal("charge_on", ["period"], components.seg_choice("charge_period", [("week", "Week"), ("month", "Month")], g("charge_period", "month") or "month"))]
+    if kind == "pass":
+        within = "time" if g("length_days", 0) else "none"
+        out += [components.text_field("length_sessions", "Sessions", str(g("length_sessions", 10) or 10), attrs="inputmode=numeric", helper="Each Going or check-in uses one"),
+                '<input type=hidden name=length_mode value=sessions>',
+                components.section("Use them within"),
+                components.seg_choice("within", [("none", "No limit"), ("time", "A set time")], within),
+                components.reveal("within", ["time"], components.text_field("months", "Expires after (months)", str(max(1, round(g("length_days", 90) / 30))), attrs="inputmode=numeric"))]
+    if kind == "trial":
+        mode = {"duration": "days", "sessions": "sessions"}.get(g("length_mode"), "insurance")
+        out += [components.section("Length"),
+                components.seg_choice("trial_len", [("days", "Days"), ("sessions", "Sessions"), ("insurance", "Insurance")], mode),
+                components.reveal("trial_len", ["days"], components.text_field("length_days", "Days", str(g("length_days", 14) or 14), attrs="inputmode=numeric")),
+                components.reveal("trial_len", ["sessions"], components.text_field("length_sessions", "Sessions", str(g("length_sessions", 3) or 3), attrs="inputmode=numeric")),
+                components.reveal("trial_len", ["insurance"], components.note("Follows the sport’s governing-body trial (Sports › the sport). Change it there and this follows.")),
+                components.section("Who can use it"),
+                components.toggle("audience_new", "New members only", "People who haven’t been to a session", g("audience", "new") == "new", plain=True),
+                components.toggle("one_per_person", "Once per person", "A second trial isn’t offered", bool(g("one_per_person", 1)), plain=True),
+                components.toggle("offer_code", "Offer it at the insurance step", "Shows as “No number yet” when someone has no insurance number",
+                                  g("offer_code") == "usawp_trial", value="usawp_trial", plain=True)]
+    else:
+        out += [components.text_field("external_url", "Payment link", g("external_url"), "https://", type="url",
+                                      helper="Opens the club’s payment page. Nothing is charged in Regulars."),
+                components.notice("Payment links are temporary", "Card payments move into Regulars once the club’s payout account is set up. Until then the board confirms payments.",
+                                  tone="neutral", icon_name="calendar", dismiss=False)]
+    if kind == "monthly":
+        out += ['<input type=hidden name=rules_default value=1>',
+                components.toggle("is_default", "Default plan", "Picked first when the board marks someone paid", bool(g("is_default", 0)), plain=True)]
+    if kind != "trial":
+        aud = g("audience", "everyone") or "everyone"
+        out += [components.section("Who can get it"),
+                components.choice("audience", "everyone", "Everyone", "Anyone can pick it", aud == "everyone"),
+                components.choice("audience", "new", "New members only", "People who haven’t been to a session", aud == "new"),
+                components.choice("audience", "approved", "Approved members", "Members apply; an admin or coach approves", aud == "approved"),
+                components.choice("audience", "specific", "Specific people", "Hidden · only people you add see it", aud == "specific")]
+        qs = d.execute("SELECT * FROM plan_questions WHERE plan_id=? ORDER BY sort, id", (plan["id"],)).fetchall() if plan is not None else []
+        kinds = {"yesno": "Yes or no", "choice": "Pick from a list", "short": "Short answer", "upload": "Upload"}
+        qrows = [components.row(q["prompt"], "%s · %s" % (kinds.get(q["kind"], "Short answer"), "required" if q["required"] else "optional"),
+                                "/manage/club/plans/%d/questions/%d" % (plan["id"], q["id"])) for q in qs]
+        approve = [components.section("Application"), components.row_stack(qrows, "No questions yet. Members only send a request." if plan is not None else "Save the plan, then add questions."),
+                   components.button("Add question", "secondary", href="/manage/club/plans/%d/questions/new" % plan["id"]) if plan is not None else "",
+                   components.section("Approval lasts"),
+                   components.seg_choice("approval_lasts", [("removed", "Until removed"), ("6m", "6 months"), ("1y", "1 year")], g("approval_lasts", "removed") or "removed"),
+                   components.section("Who approves"),
+                   components.choice("approvers", "admins", "Admins", "", (g("approvers") or "admins") == "admins"),
+                   components.choice("approvers", "admins_coaches", "Admins and coaches", "", g("approvers") == "admins_coaches"),
+                   components.note("Only the people who approve see the answers. Proof-based plans like military can include coaches, so they can approve at practice.")]
+        people = {r[0] for r in d.execute("SELECT member_id FROM plan_people WHERE plan_id=?", (plan["id"],))} if plan is not None else set()
+        everyone = d.execute("SELECT * FROM members WHERE COALESCE(role,'')!='system' AND COALESCE(joined,1)=1 ORDER BY lower(first), lower(last)").fetchall()
+        hidden_box = [components.section("People on this plan · %d" % len(people)),
+                      _people_pick("person", [("", [(r, "") for r in everyone])], people),
+                      components.note("Nobody else sees this plan: not on the Going sheet, Me, the team page or the website. Adding someone puts them on it; they don’t have to pick it.")]
+        out += [components.reveal("audience", ["approved"], "".join(str(x) for x in approve)),
+                components.reveal("audience", ["specific"], "".join(str(x) for x in hidden_box))]
+    hidden = '%s<input type=hidden name=section value=v3><input type=hidden name=kind value="%s"><input type=hidden name=active value="%s">' % (
+        csrf_field(), escape(kind), "1" if plan is None or plan["active"] else "0")
+    foot = '<div class=rg-shacts>%s%s</div>' % (components.button("Back", "secondary", href="/manage/club/plans"), components.button("Save plan", "primary"))
+    form = '<form method=post action="%s" class=mesform>%s%s%s</form>' % (
+        "/manage/club/plans/%d" % plan["id"] if plan is not None else "/manage/club/plans/new", hidden, "".join(str(x) for x in out), foot)
+    head = components.page_title(g("name") or "New %s" % word.lower(), word)
+    return "%s%s%s" % (components.screen("rg-meset", str(head) + form), components.REVEAL_JS, _PEOPLE_PICK_JS)
+def save_plan_v3(d, plan_id, form):
+    """Save from the v3 editor: the pass fields (clubadmin.save_pass) and the pricing rules (pricing.save_rules)."""
+    import clubadmin
+    f = form.copy()
+    kind = f.get("kind") or "monthly"
+    if kind == "trial":
+        lm = f.get("trial_len") or "insurance"
+        f["length_mode"] = {"days": "duration", "sessions": "sessions"}.get(lm, "")
+        if lm != "days": f["length_days"] = "0"
+        if lm != "sessions": f["length_sessions"] = "0"
+        f["audience"] = "new" if f.get("audience_new") else "everyone"
+        f["activity_practice"] = "1"
+    if kind == "pass":
+        f["length_days"] = str(max(1, int(f.get("months") or 3)) * 30) if f.get("within") == "time" else "0"
+        f["activity_practice"] = "1"
+    if kind == "fee" and not f.getlist("program"):
+        import clubadmin as ca
+        for p in ca.programs(d): f.add("program", str(p["id"]))
+    f["pay"] = "external" if (f.get("external_url") or "").strip() else "none"
+    pid = clubadmin.save_pass(d, plan_id, f)
+    pricing.save_rules(d, pid, f)
+    return pid
 @app.route("/manage/club/plans", methods=["GET", "POST"])
 @admin_required
 def club_plans():
@@ -12433,9 +12598,7 @@ def club_plans():
     d = db()
     clubadmin.ensure(d)
     # "How members pay" (payment providers) is hidden for now (Nov 13). clubadmin.integrations_html still exists.
-    import passes
-    cards = [passes.card(d, p) for p in clubadmin.visible_plans(d)]
-    return page(T["passes"], tab="admin", cards=cards, kinds=passes.NEW_KINDS)
+    return page(pricing_list_html(d), tab="admin")
 @app.route("/manage/club/plans/new", methods=["GET", "POST"])
 @admin_required
 def club_plan_new():
@@ -12445,7 +12608,7 @@ def club_plan_new():
     if request.method == "POST":
         try:
             before = d.execute("SELECT COUNT(*) FROM rsvps").fetchone()[0]
-            plan_id = clubadmin.save_pass(d, None, request.form)
+            plan_id = save_plan_v3(d, None, request.form) if request.form.get("section") == "v3" else clubadmin.save_pass(d, None, request.form)
             d.commit()
             if d.execute("SELECT COUNT(*) FROM rsvps").fetchone()[0] != before:
                 raise RuntimeError("saving a pass must not change RSVPs")
@@ -12453,8 +12616,8 @@ def club_plan_new():
             return redirect("/manage/club/plans/%d" % plan_id)
         except ValueError as exc:
             flash(str(exc))
-    return page(ui.ADMIN_NAV + "{{ admin_page('Create pass', 'Access only. No card is collected.') }}{{ club_body|safe }}",
-        tab="admin", admin_back="/manage/club/plans", club_body=clubadmin.plan_edit_html(d, None, csrf_field()))
+    kind = request.args.get("kind") if request.args.get("kind") in dict((k, t) for k, t, _ in pricing.TYPES) else "monthly"
+    return page(plan_editor_html(d, None, kind), tab="admin")
 @app.route("/manage/club/plans/<int:plan_id>", methods=["GET", "POST"])
 @admin_required
 def club_plan(plan_id):
@@ -12470,6 +12633,10 @@ def club_plan(plan_id):
         auto = request.headers.get("X-Autosave") == "1"
         try:
             before = d.execute("SELECT COUNT(*) FROM rsvps").fetchone()[0]
+            if section == "v3":
+                save_plan_v3(d, plan_id, request.form)
+                d.commit(); flash("Saved", "toast")
+                return redirect("/manage/club/plans")
             if section == "price":
                 passes.add_price(d, plan_id, request.form.get("price"), request.form.get("effective_on"))
             elif section == "duplicate":
@@ -12508,11 +12675,63 @@ def club_plan(plan_id):
     if request.args.get("classic") == "1":
         return page(ui.ADMIN_NAV + "{{ admin_page(title, 'Access only. Saving does not charge a card or change an RSVP.') }}{{ club_body|safe }}",
             tab="admin", admin_back="/manage/club/plans", title=plan["name"], club_body=clubadmin.plan_edit_html(d, plan, csrf_field()))
+    if request.args.get("detail") != "1":
+        return page(plan_editor_html(d, plan, plan["kind"]), tab="admin")
     people = d.execute("""SELECT id, first, preferred_first, last FROM members WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1
         ORDER BY lower(COALESCE(NULLIF(preferred_first,''), first)), lower(last)""").fetchall()
     return page(T["pass"], tab="admin", admin_back="/manage/club/plans", plan=plan, c=passes.card(d, plan), sections=passes.detail(d, plan), f=passes.form_from_plan(d, plan),
                 progs=clubadmin.programs(d), acts=clubadmin.ACTIVITIES, cats=clubadmin.LINEUP_CATS, kinds=clubadmin.PASS_KINDS,
                 people=people, pay=passes.pay_mode(d, plan), today_iso=today_pt().isoformat())
+@app.route("/manage/club/plans/tracking", methods=["POST"])
+@admin_required
+def club_plans_tracking():
+    """Track charges (pricing spec, off by default): Admin and Owner only (D-025)."""
+    if not can_settle() or not me()["is_admin"]: abort(403)
+    d = db(); on = bool(request.form.get("track"))
+    pricing.set_tracking(d, on); d.commit()
+    flash("Tracking charges" if on else "Charges are off", "toast")
+    return redirect("/manage/club/plans")
+@app.route("/manage/club/plans/<int:plan_id>/questions/<qid>", methods=["GET", "POST"])
+@admin_required
+def club_plan_question(plan_id, qid):
+    """A9 · Pricing · Application question (Figma 81:33234): prompt, answer type, choices, required, Delete."""
+    d = db()
+    plan = d.execute("SELECT * FROM payment_plans WHERE id=?", (plan_id,)).fetchone()
+    if not plan: abort(404)
+    q = d.execute("SELECT * FROM plan_questions WHERE id=? AND plan_id=?", (int(qid), plan_id)).fetchone() if str(qid).isdigit() else None
+    if str(qid) != "new" and not q: abort(404)
+    if request.method == "POST":
+        if request.form.get("action") == "delete" and q:
+            d.execute("DELETE FROM plan_questions WHERE id=?", (q["id"],))
+        else:
+            prompt = " ".join((request.form.get("prompt") or "").split())[:200]
+            if not prompt:
+                flash("Write the question.", "toast"); return redirect(request.path)
+            kind = request.form.get("kind") if request.form.get("kind") in ("yesno", "choice", "short", "upload") else "short"
+            choices = "\n".join(x.strip() for x in (request.form.get("choices") or "").splitlines() if x.strip())[:1000] if kind == "choice" else ""
+            req = 1 if request.form.get("required") else 0
+            if q:
+                d.execute("UPDATE plan_questions SET prompt=?, kind=?, choices=?, required=? WHERE id=?", (prompt, kind, choices, req, q["id"]))
+            else:
+                n = d.execute("SELECT COALESCE(MAX(sort),0)+1 FROM plan_questions WHERE plan_id=?", (plan_id,)).fetchone()[0]
+                d.execute("INSERT INTO plan_questions(plan_id, prompt, kind, choices, required, sort) VALUES(?,?,?,?,?,?)", (plan_id, prompt, kind, choices, req, n))
+        d.commit(); flash("Saved", "toast")
+        return redirect("/manage/club/plans/%d" % plan_id)
+    kind = (q["kind"] if q else "yesno")
+    body = [components.page_title("Question", plan["name"]),
+            components.text_area("prompt", "Question", q["prompt"] if q else "", autofocus=not q),
+            components.section("Answer type"),
+            components.choice("kind", "yesno", "Yes or no", "", kind == "yesno"),
+            components.choice("kind", "choice", "Pick from a list", "You write the choices", kind == "choice"),
+            components.reveal("kind", ["choice"], components.text_area("choices", "Choices", q["choices"] if q else "", helper="One per line", autofocus=False)),
+            components.choice("kind", "short", "Short answer", "", kind == "short"),
+            components.choice("kind", "upload", "Upload", "A photo or PDF, like proof of service", kind == "upload"),
+            components.toggle("required", "Required", "They can’t send the request without it", bool(q["required"]) if q else True, plain=True)]
+    foot = [components.button("Back", "secondary", href="/manage/club/plans/%d" % plan_id), components.button("Save question", "primary")]
+    form = '<form method=post class=mesform>%s%s<div class=rg-shacts>%s</div></form>' % (csrf_field(), "".join(str(x) for x in body), "".join(str(x) for x in foot))
+    if q:
+        form += '<form method=post>%s%s</form>' % (csrf_field(), components.button("Delete question", "danger", name="action", value="delete"))
+    return page(components.screen("rg-meset", form) + components.REVEAL_JS, tab="admin")
 @app.route("/manage/club/requirements/new", methods=["GET", "POST"])
 @admin_required
 def club_requirement_new():

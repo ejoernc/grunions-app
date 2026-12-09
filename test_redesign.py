@@ -582,7 +582,7 @@ def test_participants_tiles_filters_and_status_drawer():
 
 def test_passes_create_sheet_sections_and_archive_keep_rsvps():
     page = boss.get("/manage/club/plans").get_data(as_text=True)
-    assert "<h1 class=rg-pt>Passes</h1>" in page and "Create and preview" in page and "How members pay" not in page
+    assert "Add a plan" in page and "Track charges" in page and "How members pay" not in page  # A9 · Pricing (v3 list)
     tok = csrf(boss, "/manage/club/plans")
     r = boss.post("/manage/club/plans", data=dict(csrf=tok, kind="pass", name="Ten Pack", price="120"))
     pid = int(r.headers["Location"].rsplit("/", 1)[1])
@@ -597,7 +597,7 @@ def test_passes_create_sheet_sections_and_archive_keep_rsvps():
     row = sql("SELECT length_sessions, audience, one_per_person, uses_per_event, active, name FROM payment_plans WHERE id=?", (pid,))[0]
     assert row == (12, "new", 1, 1, 1, "Ten Pack")
     assert (13000, "2099-01-01") in sql("SELECT amount_cents, effective_on FROM payment_prices WHERE plan_id=?", (pid,))
-    page = boss.get("/manage/club/plans/%d" % pid).get_data(as_text=True)
+    page = boss.get("/manage/club/plans/%d?detail=1" % pid).get_data(as_text=True)
     assert "Every setting, in plain words." in page and "$130 from Jan 1, 2099" in page and "New members only" in page
     boss.post("/manage/club/plans/%d" % pid, data=dict(csrf=tok, section="archive"))
     assert sql("SELECT archived FROM payment_plans WHERE id=?", (pid,))[0][0] == 1
