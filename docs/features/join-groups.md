@@ -101,6 +101,8 @@ Answers (Dec 9): a group is a club like Grunions · build it into v3 now · sear
 ## Figma
 
 - Frames: A10 · Join a group (Pick groups: empty, searching, two picked; Create account: one group, several; Questions; From a QR; Signed in · group page with Join sheet), Sign in with the new row, Crest menu with groups, Website & sharing listing toggle, Intake questions builder.
+- Built (Dec 9, App A10 › section "Join a group" `191:5652`): Pick groups `191:5655` · Pick groups with a code `191:6591` (the code is an Input under the search, not a sheet: no new component) · Create account · 2 groups `191:5685` · Intake questions `191:5700` · Signed in · group page · Join sheet `191:5715`. One group uses Join · create account `58:568`. Sign in `58:2` now says "Join a group".
+- Still to draw: Waiting for approval (Schedule notice, Going replaced), Manage › Intake questions, Website & sharing listing + code, Reviews needed · join request with the club fee, crest menu and Discover wording (library Recipe / Crest menu).
 - Eli approved on:
 
 ## Verification
