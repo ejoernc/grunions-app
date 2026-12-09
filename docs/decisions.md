@@ -289,6 +289,10 @@ Eli said yes to Q-023's stand-ins: the overview + opens Fit the schedule, a team
 - **Decision:** Track charges is the club switch that makes Going and check-in add charges; it stays under the plan list. What someone owes shows to them on Profile (What you owe: due now and at the end of the period) and to admins on the plan list (Charges · total owed · people, opening People filtered to Owes, D-041) and on the person sheet.
 - **Eli:** "If that is the tracker of what they owe. That should be in their profile and the plan list" · **Decided:** 2026-12-08 (answers Q-040)
 
+### D-069 · Private groups use a 6-digit code; listed is the default
+- **Decision:** Every group is listed in search by default. Turning listing off makes the group private: it gets a 6-digit join code that people type on Pick groups (as well as its QR and link). The listing setting encourages staying listed: only the group's name, sport and city are public; members, schedules and chat stay private and secure.
+- **Eli:** "for private groups there should be a like 6 digit special code they can type in... we really should encourage groups to not be private and that their data is private and secure.. this helps with discoveryability and connectivity" · **Decided:** 2026-12-09
+
 ### D-068 · Regulars hosts many groups; Join picks one or more
 - **Decision:** A group is a club like Grunions. One account can join several groups at once: Sign in says "New here? · Join a group"; step 1 searches groups and picks one or more; step 2 is today's Join screen for one group, or one account form for several ("Join N groups"); each group's own questions get their own page; a group's QR or link opens step 2 with it picked. Search lists only groups that choose to be listed. Built into v3 now. Spec: `docs/features/join-groups.md`.
 - **Eli:** Dec 9 message and answers (group = a club like Grunions · build into v3 now · only listed groups in search) · **Decided:** 2026-12-09

@@ -9,6 +9,8 @@
 
 Answers (Dec 9): a group is a club like Grunions · build it into v3 now · search lists only groups that choose to be listed.
 
+> I think for private groups there should be a like 6 digit special code they can type in... And we really should encourage groups to not be private and that their data is private and secure.. this helps with discoveryability and connectivity..
+
 ## Goal and scope
 
 - **Goal:** one Regulars account can join several groups (clubs) in one sign-up. Each group keeps its own admins, pricing, schedule and members.
@@ -39,6 +41,8 @@ Answers (Dec 9): a group is a club like Grunions · build it into v3 now · sear
 | 11 | Live Grunions data is never rewritten | AGENTS.md |
 | 12 | Switch groups from the crest menu (Your teams → Your groups, Q-045) | Figma `81:81770` |
 | 13 | Discover lists groups near you | Figma `58:1012` |
+| 14 | A private group has a 6-digit code; typing it on Pick groups finds and picks that group | Eli, Dec 9 (D-069) |
+| 15 | Groups are listed by default; the setting explains that only the group's name, sport and city are public, and members, schedules and chat stay private | Eli, Dec 9 (D-069) |
 
 ## Open questions (also in docs/decisions.md › Open)
 
@@ -54,11 +58,13 @@ Answers (Dec 9): a group is a club like Grunions · build it into v3 now · sear
 
 **Visitor, one group:** Pick groups with one picked → Create account titled "Join Grunions" (today's screen) → that group's questions if any → as today.
 
+**Visitor with a private group's code:** Pick groups › "Have a code?" → type 6 digits → that group appears picked (wrong code: "No group with that code"). Then as above.
+
 **Visitor from a QR or link (`/join/<group>`):** opens Create account for that group; a "Change" or "Add groups" link returns to Pick groups with it picked.
 
 **Member already signed in:** Explore or a group's QR → Join <group> asks only that group's questions (no account form; Q-048) → the group is added to the crest menu and becomes the current group.
 
-**Admin:** Website & sharing › "List in group search" (on/off) and the group's QR code. Manage › Club › Join questions: add, edit, reorder, required.
+**Admin:** Website & sharing › "List in group search" (on by default; turning it off says what people will miss and shows the group's 6-digit code to share; New code makes a fresh one and the old stops working) and the group's QR code. Manage › Club › Join questions: add, edit, reorder, required.
 
 **States:** no listed groups match ("No groups by that name · Ask the group for its QR code"); a group has no questions (skip the page); email already has an account (Check your email, same as today); under 18 (stop, store nothing); a group closes joining (Q-049).
 
@@ -82,6 +88,7 @@ Answers (Dec 9): a group is a club like Grunions · build it into v3 now · sear
 - **Current group:** stored in the session. `db()` opens the current group's file, so nearly all existing code runs unchanged. The crest menu switches it.
 - **Sign-in:** one link per email. After it, the person lands in their last group; the crest menu lists the rest.
 - **Join several:** one account form; a members row is created in each picked group's database. Profile edits copy to each group (Q-047).
+- **Private groups:** `groups.listed` (default 1) and `groups.join_code` (6 digits, unique, made when a group goes private; New code replaces it). A wrong-code limit (e.g. 10 tries per hour per address) so codes can't be guessed.
 - **Join questions:** a `join_questions` / `join_answers` pair in each group's database, built like `plan_questions`.
 - **Migration:** additive only. On first boot the platform database is created and Grunions is registered as the first group pointing at the existing file; members are indexed into `group_people` by email. Nothing in Grunions' file changes.
 - **Per-group settings that are global today:** `ORG_NAME`, `ADMIN_EMAIL`, the Google Sheet, `PUBLIC_URL` paths. These move into each group's `club_meta`, with today's values as Grunions' defaults.
