@@ -60,7 +60,7 @@ Answers (Dec 9): a group is a club like Grunions · build it into v3 now · sear
 
 **Visitor, one group:** Pick groups with one picked → Create account titled "Join Grunions" (today's screen) → that group's questions if any → as today.
 
-**Visitor with a private group's code:** Pick groups › "Have a code?" → type 6 digits → that group appears picked (wrong code: "No group with that code"). Then as above.
+**Visitor with a private group's code (D-076):** Pick groups › "Have a code?" → type 6 digits → → (add) → a sheet shows the group (banner card: tone, crest, name, sport · city, Private; description; its sports) → Add → the group joins the list below, checked. Wrong code: "No group with that code" under the field. Then as above.
 
 **Visitor from a QR or link (`/join/<group>`):** opens Create account for that group; a "Change" or "Add groups" link returns to Pick groups with it picked.
 
