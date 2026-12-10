@@ -102,7 +102,9 @@ Answers (Dec 9): a group is a club like Grunions · build it into v3 now · sear
 
 - Frames: A10 · Join a group (Pick groups: empty, searching, two picked; Create account: one group, several; Questions; From a QR; Signed in · group page with Join sheet), Sign in with the new row, Crest menu with groups, Website & sharing listing toggle, Intake questions builder.
 - Built (Dec 9, App A10 › section "Join a group" `191:5652`): Pick groups `191:5655` · Pick groups with a code `191:6591` (the code is an Input under the search, not a sheet: no new component) · Create account · 2 groups `191:5685` · Intake questions `191:5700` · Signed in · group page · Join sheet `191:5715`. One group uses Join · create account `58:568`. Sign in `58:2` now says "Join a group".
-- Still to draw: Waiting for approval (Schedule notice, Going replaced), Manage › Intake questions, Website & sharing listing + code, Reviews needed · join request with the club fee, crest menu and Discover wording (library Recipe / Crest menu).
+- Added Dec 9 (same section): Schedule · waiting for approval `192:15070` (Callout replaces Finish setup; the event card hides Going) · Manage · Intake questions `192:6166` (Section header + Add, List rows with kind · required, Callout with ↗ to Sports) · Website & sharing · Group search listed `192:6269` / private `192:6385` (checkbox Option row like Reminders; private adds Join code row with New code and Copy code) · Manage · Reviews needed · join request `192:15429` (Sheet + Body / Form Review application: answers, note, Approve adds the club fee; Decline).
+- Wording: Discover "Groups near you" and the Groups chip; Team page frames renamed Group page; library Body / Places "Your groups" and "Other groups, open events and the map" (library `143:3781`; needs publishing to reach the app file).
+- Entry points still to add on existing frames: Website & sharing row "Group search · Listed" (opens Group search); Manage › Club row "Intake questions".
 - Eli approved on:
 
 ## Verification
