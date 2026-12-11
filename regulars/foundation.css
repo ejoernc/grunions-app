@@ -2964,3 +2964,32 @@ html body:has(.rg-ck>.rg-topbar.large) main{padding-top:0}
 html body .rg-ck>.rg-topbar.large{margin:-4px -16px -20px;padding:12px 16px 8px}
 /* sheet and pushed-view footers: buttons share the row (a lone Save fills it) */
 html body .rg-shacts>.rg-btn{flex:1 1 0}
+
+/* Group card (library 393:1531): the event card's tone banner for a group. Crest 48 as an ink coin and the pill (6/12, like the
+   event card's sport pill); 12 to the name and detail, 4 apart. */
+.rg-gcard{display:flex;flex-direction:column;gap:var(--gap-item);box-sizing:border-box;width:100%;min-width:0;padding:var(--inset-default);border-radius:var(--radius-lg);background:var(--tone);color:var(--text-on-color)}
+.rg-gctop{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.rg-gccrest{display:grid;flex:none;place-items:center;width:48px;height:48px;border-radius:var(--radius-full);background:var(--state-hover-on-color);font:var(--style-body-strong)}
+.rg-gcpriv{padding:6px 12px;border-radius:var(--radius-full);background:var(--state-hover-on-color);font:var(--style-caps);letter-spacing:var(--style-caps-tracking);text-transform:var(--style-caps-case);white-space:nowrap}
+.rg-gcinfo{display:flex;flex-direction:column;gap:4px;min-width:0}
+.rg-gcname{overflow:hidden;font:var(--style-title);letter-spacing:var(--style-title-tracking);white-space:nowrap;text-overflow:ellipsis}
+.rg-gcinfo small{overflow:hidden;font:var(--style-small);letter-spacing:var(--style-small-tracking);white-space:nowrap;text-overflow:ellipsis}
+/* Icon button (library 8:7): round 44, 20 icon; primary = action/primary with an on-color icon. */
+.rg-ibtn{display:grid;flex:none;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:var(--radius-full);cursor:pointer}
+.rg-ibtn.primary{background:var(--action-primary);color:var(--text-on-color)}
+.rg-ibtn.secondary{background:var(--surface-raised);color:var(--text-primary)}
+.rg-ibtn .rg-ic{width:var(--size-icon-md);height:var(--size-icon-md)}
+.rg-ibtn:disabled{opacity:.45;cursor:not-allowed}
+/* Join code row (203:6411): the field fills; the round button sits beside it, centered on the 48 field (20 + 8, then 2). */
+.rg-coderow{display:flex;align-items:flex-start;gap:8px}
+.rg-coderow>.rg-input{flex:1 1 0}
+.rg-coderow>.rg-ibtn{margin-top:30px}
+.rg-authhead{gap:8px}
+/* Join a group (191:5655): intro in text/secondary; groups as option rows 8 apart; the code sheet's description and list. */
+.rg-authlead{margin:0;color:var(--text-secondary);font:var(--style-body)}
+.rg-joinlist{display:flex;flex-direction:column;gap:8px}
+.rg-joinlist>.rg-choice{margin:0}
+.rg-joinnone{margin:0;color:var(--text-secondary);font:var(--style-small)}
+.rg-gcdesc{margin:0;color:var(--text-secondary);font:var(--style-body)}
+.rg-gcsports{display:flex;flex-direction:column;gap:var(--gap-item)}
+.rg-gcsports>.rg-day{margin:0}

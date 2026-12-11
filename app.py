@@ -11,6 +11,7 @@ import mailhtml
 import publicfeed
 import sportspay
 import pricing
+import platform_groups
 import flows2
 import clubdocs
 import leaders
@@ -34,9 +35,18 @@ os.makedirs(DATA_DIR, exist_ok=True)
 DB = os.environ.get("GRUNIONS_DB", os.path.join(DATA_DIR, "grunions.db"))
 PUBLIC_URL = os.environ.get("PUBLIC_URL")
 ADMIN_EMAILS = {e.strip().lower() for e in (os.environ.get("ADMIN_EMAIL", "") + "," + os.environ.get("ADMIN_EMAIL_EXTRA", "")).split(",") if e.strip()}  # bootstrap admins (comma-separated); ADMIN_EMAIL_EXTRA adds more without touching ADMIN_EMAIL
-def org_name():
-    """Club name filled into the generic mail templates at send time."""
+def org_name_default():
     return (os.environ.get("ORG_NAME") or "Grunions Water Polo").strip() or "Grunions Water Polo"
+def org_name():
+    """Club name filled into the generic mail templates at send time: the current group's name (D-068)."""
+    try:
+        if "pf" in g or session.get("group"):
+            row = current_group()
+            if row and row["slug"] != DEFAULT_GROUP:
+                return row["name"]
+    except RuntimeError:
+        pass
+    return org_name_default()
 ADMIN_EMAIL = next(iter(sorted(ADMIN_EMAILS)), "")
 LINK_MINUTES = int(os.environ.get("LINK_MINUTES", 15))
 SMTP = {k: os.environ.get(k) for k in ("SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD", "MAIL_FROM")}
@@ -164,43 +174,87 @@ CREATE TABLE IF NOT EXISTS lineup_events(id INTEGER PRIMARY KEY, kind TEXT NOT N
 CREATE TABLE IF NOT EXISTS lineup_rsvps(event_id INTEGER NOT NULL, member_id INTEGER NOT NULL, going INTEGER NOT NULL,
   at TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(event_id, member_id));
 """
+# Regulars hosts many groups (D-068): each group keeps its own database file; regulars.db lists them. Grunions stays
+# on its original file (DB). The platform file sits beside DB, so tests and previews each get their own.
+PLATFORM_DB = os.environ.get("REGULARS_PLATFORM_DB") or os.path.join(os.path.dirname(os.path.abspath(DB)), "regulars.db")
+GROUPS_DIR = os.path.join(os.path.dirname(os.path.abspath(DB)), "groups")
+DEFAULT_GROUP = "grunions"
+def pf():
+    """The platform database (groups, who is in which group), one connection per request."""
+    if "pf" not in g:
+        g.pf = platform_groups.connect(PLATFORM_DB)
+        platform_groups.ensure_default(g.pf, DEFAULT_GROUP, org_name_default(), os.path.abspath(DB), "Water polo · Swim", "")
+        seed_preview_groups(g.pf)
+    return g.pf
+def group_db_path(slug):
+    """A group's own database file. Grunions is always DB, whatever the platform row says."""
+    if not slug or slug == DEFAULT_GROUP:
+        return DB
+    row = platform_groups.get(pf(), slug)
+    return row["db_file"] if row else DB
+def current_group_slug():
+    try:
+        slug = session.get("group") or DEFAULT_GROUP
+    except RuntimeError:
+        return DEFAULT_GROUP
+    if slug != DEFAULT_GROUP and not platform_groups.get(pf(), slug):
+        return DEFAULT_GROUP
+    return slug
+def current_group():
+    return platform_groups.get(pf(), current_group_slug())
+def open_group_db(slug):
+    """A connection to any group's database, set up exactly like db() (schema and additive migrations)."""
+    conn = sqlite3.connect(group_db_path(slug), timeout=10)
+    return init_db(conn, bootstrap_admins=(slug or DEFAULT_GROUP) == DEFAULT_GROUP)
+def use_group(slug):
+    """Make slug the current group for this request and the session; the next db() opens its file."""
+    session["group"] = slug
+    d = g.pop("db", None)
+    if d: d.close()
 def db():
     if "db" not in g:
-        g.db = sqlite3.connect(DB); g.db.row_factory = sqlite3.Row; g.db.executescript(SCHEMA)
-        migrate_members(g.db)
-        migrate_practice_coaches(g.db)
-        migrate_practices(g.db)
-        migrate_social_joins(g.db)
-        migrate_referee_list(g.db)
-        migrate_verify_requests(g.db)
-        migrate_drive_cache(g.db)
-        if not g.db.execute("SELECT 1 FROM requirements").fetchone():
-            g.db.executemany("INSERT INTO requirements(name,applies_to,keywords,expires) VALUES(?,?,?,?)", DEFAULT_REQS); g.db.commit()
-        # drop_club_waiver() used to delete the waiver requirement on every boot. Regulars 2.0 needs a waiver
-        # (flows2.club_waiver), so nothing here deletes rows any more.
-        drop_concussion_rule(g.db)
-        ensure_referee_req(g.db)
-        migrate_messages(g.db)
-        migrate_login_tokens(g.db)
-        migrate_checkins(g.db)
-        migrate_seasons(g.db)
-        migrate_notices(g.db)
-        migrate_lineup(g.db)
-        migrate_series(g.db)
-        publicfeed.ensure_schema(g.db)
-        sportspay.ensure_schema(g.db)
-        pricing.ensure_schema(g.db)
-        flows2.ensure_schema(g.db)
-        backfill_checkin_going(g.db)
-        backfill_program_coaches_once(g.db)
-        drop_bot_verify_messages(g.db)
-        seed_chat_reads(g.db)
-        migrate_chat_extras(g.db)
-        seed_preview_club(g.db)
-        expire_sweep(g.db)
-        for e in ADMIN_EMAILS: g.db.execute("UPDATE members SET is_admin=1 WHERE email=?", (e,))
-        g.db.commit()
+        slug = current_group_slug()
+        g.db = init_db(sqlite3.connect(group_db_path(slug)), bootstrap_admins=slug == DEFAULT_GROUP)
     return g.db
+def init_db(conn, bootstrap_admins=True):
+    """Schema and additive migrations for one group's database (Grunions or any other group). ADMIN_EMAIL is
+    Grunions' bootstrap admin only, so other groups pass bootstrap_admins=False."""
+    conn.row_factory = sqlite3.Row; conn.executescript(SCHEMA)
+    migrate_members(conn)
+    migrate_practice_coaches(conn)
+    migrate_practices(conn)
+    migrate_social_joins(conn)
+    migrate_referee_list(conn)
+    migrate_verify_requests(conn)
+    migrate_drive_cache(conn)
+    if not conn.execute("SELECT 1 FROM requirements").fetchone():
+        conn.executemany("INSERT INTO requirements(name,applies_to,keywords,expires) VALUES(?,?,?,?)", DEFAULT_REQS); conn.commit()
+    # drop_club_waiver() used to delete the waiver requirement on every boot. Regulars 2.0 needs a waiver
+    # (flows2.club_waiver), so nothing here deletes rows any more.
+    drop_concussion_rule(conn)
+    ensure_referee_req(conn)
+    migrate_messages(conn)
+    migrate_login_tokens(conn)
+    migrate_checkins(conn)
+    migrate_seasons(conn)
+    migrate_notices(conn)
+    migrate_lineup(conn)
+    migrate_series(conn)
+    publicfeed.ensure_schema(conn)
+    sportspay.ensure_schema(conn)
+    pricing.ensure_schema(conn)
+    flows2.ensure_schema(conn)
+    backfill_checkin_going(conn)
+    backfill_program_coaches_once(conn)
+    drop_bot_verify_messages(conn)
+    seed_chat_reads(conn)
+    migrate_chat_extras(conn)
+    seed_preview_club(conn)
+    expire_sweep(conn)
+    if bootstrap_admins:
+        for e in ADMIN_EMAILS: conn.execute("UPDATE members SET is_admin=1 WHERE email=?", (e,))
+    conn.commit()
+    return conn
 def migrate_verify_requests(d):
     """Remember whether the member submitted the request. Existing rows stay admin-requested."""
     cols = [r[1] for r in d.execute("PRAGMA table_info(verify_requests)")]
@@ -842,8 +896,9 @@ def remind(d, mid, by="Grunions"):
 app.jinja_env.globals.update(days_left=days_left, EXPIRING_DAYS=EXPIRING_DAYS, trial_window=trial_window, trial_badge=trial_badge, trial_left_phrase=trial_left_phrase, TRIAL_JOIN_URL=TRIAL_JOIN_URL, relative_day=relative_day)
 @app.teardown_appcontext
 def _close(e):
-    d = g.pop("db", None)
-    if d: d.close()
+    for k in ("db", "pf"):
+        d = g.pop(k, None)
+        if d: d.close()
 
 def norm(s): return re.sub(r"[^a-z]", "", (s or "").lower())
 def location_for(d):
@@ -1326,7 +1381,21 @@ def pay_label(member):
     return view["label"] + ((" · " + view["plan"]) if view.get("plan") else "")
 app.jinja_env.globals.update(REACTIONS=REACTIONS, QUICK_REACTIONS=QUICK_REACTIONS, csrf_token=csrf_token, csrf_field=csrf_field, admin_notices=admin_notices, me=me, foundation_css=ui.FOUNDATION, person_tags=person_tags, pay_label=pay_label)
 def start_session(mid):
+    """Sign in as member mid of the current group, and remember which groups this email is in (D-068)."""
+    slug = current_group_slug()
     session.clear(); session.permanent = True; session["mid"] = mid; csrf_token()
+    if slug != DEFAULT_GROUP:
+        session["group"] = slug
+    row = db().execute("SELECT email FROM members WHERE id=?", (mid,)).fetchone()
+    if row and row["email"]:
+        platform_groups.link_person(pf(), row["email"], slug, mid)
+def group_for_email(email):
+    """Sign-in starts in a group that has this email: the current one if it does, else the first of theirs."""
+    if not email or db().execute("SELECT 1 FROM members WHERE email=?", (email,)).fetchone():
+        return
+    for row in platform_groups.groups_for(pf(), email):
+        if row["slug"] != current_group_slug():
+            use_group(row["slug"]); return
 def safe_return_path(raw):
     """A same-site path the login link may reopen. Anything else still lands on Home."""
     raw = (raw or "").strip()
@@ -2512,8 +2581,24 @@ def _join_card():
     kicker = " · ".join(x for x in ((sched.get("name") or "").strip(), (os.environ.get("CLUB_CITY") or "").strip()) if x) or org_name()
     return {"kicker": kicker, "days": days[:4], "price": price, "per": "/mo" if price else "", "time": time.replace(" PM", " PM"), "note": note,
             "line": ". ".join(line_bits) + (". %s." % time if time else "")}
+def _join_slugs():
+    """The groups this sign-up joins (D-068): picked on step 1, or opened from a group's link or QR. Default: the
+    current group, so an old /join link still joins Grunions."""
+    picks = [sl for sl in (session.get("join_groups") or []) if sl == DEFAULT_GROUP or platform_groups.get(pf(), sl)]
+    return picks or [current_group_slug()]
+def _group_detail(row, with_sport=True):
+    bits = ([row["sport_line"]] if with_sport and row["sport_line"] else []) + ([row["city"]] if row["city"] else [])
+    return " · ".join(bits)
+def _create_member(conn, f, email, pref, birth, gid, gself):
+    cur = conn.execute("INSERT INTO members(first,last,email,phone,is_admin,preferred_first,joined,birth_date) VALUES(?,?,?,?,?,?,1,?)",
+                       (f["first"], f["last"], email, f["phone"], 0, pref, birth.isoformat()))
+    if gid:
+        conn.execute("UPDATE members SET gender_identity=?, gender_self=? WHERE id=?", (gid, gself if gid == "self" else None, cur.lastrowid))
+    return cur.lastrowid
 @app.route("/join", methods=["GET", "POST"])
 def join():
+    if request.method == "POST" and "email" not in request.form:
+        return join_pick_post()
     if request.method == "POST":
         f = {k: (request.form.get(k) or "").strip() for k in ("first", "last", "email", "phone")}
         if not all(f.values()) or not re.match(r"[^@\s]+@[^@\s]+\.[^@\s]+$", f["email"]):
@@ -2523,35 +2608,184 @@ def join():
             return _join_page(request.form, {"birth_date": "Add your date of birth"})
         if not flows2.is_adult(birth, today_pt()):  # A10 Join · under 18: nothing is stored
             return _join_page(request.form, {"birth_date": "You must be 18 or older to join"})
-        email = f["email"].lower(); d = db(); pref = clean_preferred(request.form.get("preferred_first"))
-        if d.execute("SELECT 1 FROM members WHERE email=?", (email,)).fetchone():
-            return send_link(email)  # Check your email: same screen as Sign in, so an address is never confirmed
-        cur = d.execute("INSERT INTO members(first,last,email,phone,is_admin,preferred_first,joined,birth_date) VALUES(?,?,?,?,?,?,1,?)",
-                        (f["first"], f["last"], email, f["phone"], int(email in ADMIN_EMAILS), pref, birth.isoformat()))
+        email = f["email"].lower(); pref = clean_preferred(request.form.get("preferred_first"))
+        slugs = _join_slugs()
         gid = flows2.clean_choice(request.form.get("gender_identity"), flows2.GENDER_IDENTITIES)
-        if gid:
-            d.execute("UPDATE members SET gender_identity=?, gender_self=? WHERE id=?", (gid, (request.form.get("gender_self") or "").strip()[:40] if gid == "self" else None, cur.lastrowid))
-        d.commit(); sync_practice_sheets(d)
-        dest = auth_destination(cur.lastrowid)
+        gself = (request.form.get("gender_self") or "").strip()[:40]
+        # Check your email: same screen as Sign in, so an address is never confirmed. Someone already in one of the
+        # picked groups signs in and joins the others from there (D-072).
+        for sl in slugs:
+            conn = db() if sl == current_group_slug() else open_group_db(sl)
+            try:
+                if conn.execute("SELECT 1 FROM members WHERE email=?", (email,)).fetchone():
+                    if sl != current_group_slug(): use_group(sl)
+                    return send_link(email)
+            finally:
+                if conn is not g.get("db"): conn.close()
+        first_mid = None
+        for sl in slugs:  # one account form, a members row in each group (D-068); the profile is theirs (D-070)
+            conn = db() if sl == current_group_slug() else open_group_db(sl)
+            try:
+                mid = _create_member(conn, f, email, pref, birth, gid, gself)
+                if sl == DEFAULT_GROUP and email in ADMIN_EMAILS:
+                    conn.execute("UPDATE members SET is_admin=1 WHERE id=?", (mid,))
+                conn.commit()
+                platform_groups.link_person(pf(), email, sl, mid)
+                if sl == DEFAULT_GROUP: sync_practice_sheets(conn)
+            finally:
+                if conn is not g.get("db"): conn.close()
+            if first_mid is None: first_mid = (sl, mid)
+        session.pop("join_groups", None); session.pop("join_codes", None); session.pop("join_pick", None)
+        if first_mid[0] != current_group_slug(): use_group(first_mid[0])
+        dest = auth_destination(first_mid[1])
         if dest.startswith("/register?") or dest.startswith("/lineup/"):
             # Came from a public event: straight back to it so they can say they're going. Their week can wait.
-            flash(f"Welcome to the Grunions, {pref or f['first']}!", "toast")
+            flash(f"Welcome to the {org_short()}, {pref or f['first']}!", "toast")
             return redirect(dest)
         session["setup_next"] = dest
         dest = "/setup/week"
-        flash(f"Welcome to the Grunions, {pref or f['first']}! Find a coach on deck to get checked in.")
+        flash(f"Welcome to the {org_short()}, {pref or f['first']}! Find a coach on deck to get checked in.")
         return redirect(dest)
     nxt = safe_return_path(request.args.get("next") or "")
-    if nxt: session["next"] = nxt  # from the public schedule: come back to that event after joining
-    return _join_page({})
-
-
+    if nxt:  # from a group's public schedule: join that group, then come back to the event
+        session["next"] = nxt; session["join_groups"] = [current_group_slug()]
+        return _join_page({})
+    if request.args.get("step") == "account" and session.get("join_groups"):
+        return _join_page({})
+    return join_pick_page("open" if request.args.get("code") else None)
+@app.route("/join/<slug>")
+def join_group_link(slug):
+    """A group's link or QR (D-068): step 2 with that group picked. A private group's link carries its code."""
+    row = platform_groups.get(pf(), slug)
+    if not row:
+        abort(404)
+    if not row["listed"] and platform_groups.clean_code(request.args.get("code")) != (row["join_code"] or ""):
+        abort(404)
+    session["join_groups"] = [slug]
+    if not row["listed"]:
+        session["join_codes"] = sorted(set(session.get("join_codes") or []) | {slug})
+    if session.get("mid"):  # signed in: D-072 (handled on the group's page)
+        return redirect("/groups/%s" % slug)
+    return redirect("/join?step=account")
+def _pick_rows(picked, codes):
+    rows = list(platform_groups.listed(pf()))
+    have = {r["slug"] for r in rows}
+    for sl in codes:  # private groups found by code sit at the top, checked (D-076)
+        r = platform_groups.get(pf(), sl)
+        if r and sl not in have:
+            rows.insert(0, r)
+    out = []
+    for r in rows:
+        sub = _group_detail(r) if r["listed"] else " · ".join(["Private"] + [x for x in (r["sport_line"], r["city"]) if x])
+        out.append(str(components.choice("groups", r["slug"], r["name"], sub, checked=r["slug"] in picked, type="checkbox",
+                                         label_attrs='data-name="%s"' % escape(" ".join(str(r[k] or "") for k in ("name", "sport_line", "city")).lower()))))
+    return out
+def join_pick_page(code_state=None, found=None, typed=""):
+    """A10 Join a group · Pick groups (191:5655) and the code states (203:6411 typed, 208:6554 found, 191:6591 added,
+    203:6464 no match). code_state: None (Have a code? row), "open", "error", "added"."""
+    picked = set(session.get("join_pick") or [])
+    codes = list(session.get("join_codes") or [])
+    rows = _pick_rows(picked, codes)
+    if code_state:
+        err = code_state == "error"
+        helper = ("No group with that code. Check it with the group." if err else
+                  ("%s added · add another code" % code_state[6:]) if code_state.startswith("added:") else
+                  "6 digits from the group · tap → to check it")
+        field = components.text_field("code", "Group code", typed if (err or found) else "", "6-digit code", "text", helper,
+                                      "inputmode=numeric maxlength=7 autocomplete=off data-join-code" + ("" if found else " autofocus"), error=err)
+        code_html = str(components.field_with_button(field, components.icon_button(
+            "arrow_right", "Check code", name="action", value="code", disabled=not (err or found), attrs="data-join-check")))
+    else:  # Have a code? opens the field in place (JS); without JS the link reloads with it open
+        code_html = "%s%s" % (
+            components.row("Have a code?", "Private groups share a 6-digit code", "/join?code=1", extra=" data-join-showcode"),
+            components.field_with_button(components.text_field("code", "Group code", "", "6-digit code", "text", "6 digits from the group · tap → to check it",
+                                                               "inputmode=numeric maxlength=7 autocomplete=off data-join-code"),
+                                         components.icon_button("arrow_right", "Check code", name="action", value="code", disabled=True, attrs="data-join-check"),
+                                         hidden=True, attrs="data-join-coderow"))
+    count = len(picked)
+    body = [components.auth_head("Join a group", "ON REGULARS"),
+            components.lead("Pick one or more. You can join more later."),
+            '<form method=post action="/join" class=rg-authform>%s' % csrf_field(),
+            components.text_field("q", "", "", "Search groups", type="search", lead_icon="search",
+                                  attrs='aria-label="Search groups" autocomplete=off data-join-search'),
+            code_html,
+            components.choice_list(rows, "No groups by that name. Ask the group for its code."),
+            components.button("Next · %d" % count if count else "Next", "primary full", name="action", value="next", disabled=not count,
+                              attrs="data-join-next"),
+            "</form>", components.row("Already a member?", "Sign in", "/login")]
+    if found:
+        body.append(str(components.sheet(
+            "codeSheet", "Is this your group?", _group_sheet_body(found),
+            components.sheet_footer("Add", value="add", cancel="Cancel"), eyebrow="Code %s" % platform_groups.format_code(found["join_code"]),
+            form_action="/join", hidden=str(csrf_field()) + '<input type=hidden name=slug value="%s">' % escape(found["slug"]))))
+        body.append("<script>document.getElementById('codeSheet').showModal()</script>")
+    return page('<div class=rg-auth>%s</div>%s' % ("".join(str(x) for x in body), JOIN_PICK_JS), tab="auth")
+def _group_sheet_body(row):
+    """Body / Group (library 393:1569): Group card (city only: the sports are listed below), description, Sports."""
+    conn = open_group_db(row["slug"])
+    try:
+        progs = conn.execute("SELECT name, public_name FROM programs WHERE active=1 ORDER BY id").fetchall() if _has_table(conn, "programs") else []
+    finally:
+        conn.close()
+    sports = [components.row(p["public_name"] or p["name"], "") for p in progs]
+    return components.group_body(
+        components.group_card(row["name"], row["city"] or "", platform_groups.initials(row["name"]), row["tone"], not row["listed"]),
+        row["description"] or "", sports)
+def join_pick_post():
+    picked = [sl for sl in request.form.getlist("groups") if platform_groups.get(pf(), sl)]
+    codes = set(session.get("join_codes") or [])
+    picked = [sl for sl in picked if platform_groups.get(pf(), sl)["listed"] or sl in codes]  # private only by code
+    session["join_pick"] = picked
+    action = request.form.get("action")
+    if action == "code":
+        typed = (request.form.get("code") or "").strip()[:7]
+        row = platform_groups.by_code(pf(), typed)
+        if _code_throttled() or not row:
+            return join_pick_page("error", typed=typed)
+        session["join_found"] = row["slug"]  # Add may only take the group this code found
+        return join_pick_page("open", found=row, typed=typed)
+    if action == "add":
+        row = platform_groups.get(pf(), request.form.get("slug"))
+        if not row or (not row["listed"] and session.pop("join_found", None) != row["slug"]):
+            return join_pick_page()
+        codes.add(row["slug"])
+        session["join_codes"] = sorted(codes)
+        session["join_pick"] = list(dict.fromkeys(list(session.get("join_pick") or []) + [row["slug"]]))
+        return join_pick_page("added:" + row["name"])
+    if not picked:
+        return join_pick_page()
+    session["join_groups"] = picked
+    return redirect("/join?step=account")
+_code_hits = {}
+def _code_throttled():
+    """Ten wrong or right code checks an hour per address, so codes can't be guessed."""
+    ip = request.remote_addr or "?"
+    now = time.time(); hits = [t for t in _code_hits.get(ip, []) if t > now - 3600]
+    hits.append(now); _code_hits[ip] = hits
+    return len(hits) > 10
+JOIN_PICK_JS = r"""<script>(function(){
+var q=document.querySelector('[data-join-search]'),next=document.querySelector('[data-join-next]'),code=document.querySelector('[data-join-code]'),chk=document.querySelector('[data-join-check]');
+function count(){ if(!next) return; var n=document.querySelectorAll('.rg-joinlist input[type=checkbox]:checked').length; var s=next.querySelector('span')||next; s.textContent=n?('Next · '+n):'Next'; next.disabled=!n; }
+document.addEventListener('change',function(e){ if(e.target.closest('.rg-joinlist')) count(); });
+if(q) q.addEventListener('input',function(){ var v=q.value.trim().toLowerCase(),any=false; document.querySelectorAll('.rg-joinlist [data-name]').forEach(function(r){ var on=!v||r.getAttribute('data-name').indexOf(v)>=0; r.hidden=!on; if(on) any=true; }); var none=document.querySelector('.rg-joinnone'); if(none) none.hidden=any; });
+document.addEventListener('click',function(e){ var a=e.target.closest('[data-join-showcode]'); if(!a) return; var r=document.querySelector('[data-join-coderow]'); if(!r) return; e.preventDefault(); a.hidden=true; r.hidden=false; if(code) code.focus(); });
+if(code&&chk) code.addEventListener('input',function(){ chk.disabled=code.value.replace(/\D/g,'').length!==6; });
+})();</script>"""
 def _join_page(form, errors=None):
     """A10 Join · create account (58:568) / under 18 (58:818). Keeps what was typed; errors sit on their field."""
     t = today_pt()
     keys = ("first", "preferred_first", "last", "email", "phone", "birth_date", "gender_identity", "gender_self")
     f = {k: (form.get(k) or "") for k in keys}
-    return page(T["join"], tab="auth", f=f, errors=errors or {}, dob_max="%04d-%02d-%02d" % (t.year - 18, t.month, min(t.day, 28)))
+    rows = [platform_groups.get(pf(), sl) for sl in _join_slugs()]
+    rows = [r for r in rows if r]
+    if len(rows) > 1:  # Join 2 groups (191:5685): each crest, the names as the eyebrow
+        title, eyebrow = "Join %d groups" % len(rows), " · ".join(r["name"] for r in rows)
+    else:  # one group: today's Join screen (58:568) for that group
+        name = rows[0]["name"] if rows and rows[0]["slug"] != DEFAULT_GROUP else org_short()
+        title, eyebrow = "Join " + name, "ON REGULARS"
+    crests = [(platform_groups.initials(r["name"]) if r["slug"] != DEFAULT_GROUP else org_short()[:1], r["tone"]) for r in rows] or [(org_short()[:1], "sun")]
+    return page(T["join"], tab="auth", f=f, errors=errors or {}, dob_max="%04d-%02d-%02d" % (t.year - 18, t.month, min(t.day, 28)),
+                join_title=title, join_eyebrow=eyebrow, join_crests=crests)
 
 def smtp_ready(): return all(SMTP.values())
 class MailError(Exception):
@@ -2631,6 +2865,7 @@ def _email_throttled(member_id):
     n = db().execute("SELECT COUNT(*) FROM login_tokens WHERE member_id=? AND expires>?", (member_id, since)).fetchone()[0]
     return n >= LINK_MAX_PER_EMAIL
 def send_link(email):
+    group_for_email(email)
     m = db().execute("SELECT id, first, preferred_first FROM members WHERE email=? AND COALESCE(role,'')!='system'", (email,)).fetchone()
     link = None
     if _ip_throttled() or (m and _email_throttled(m["id"])):
@@ -2642,6 +2877,8 @@ def send_link(email):
                      (hashlib.sha256(tok.encode()).hexdigest(), m["id"], (dt.datetime.utcnow() + dt.timedelta(minutes=LINK_MINUTES)).isoformat(),
                       safe_return_path(session.get("next") or "") or None)); db().commit()
         link = (PUBLIC_URL.rstrip("/") if PUBLIC_URL else request.host_url.rstrip("/")) + "/auth/" + tok
+        if current_group_slug() != DEFAULT_GROUP:
+            link += "?g=" + current_group_slug()  # the link may open in another browser: it names its group
         if smtp_ready():
             try:
                 plain = (f"Hi {display_first(m)},\n\nTap to sign in to the Grunions team app:\n{link}\n\n"
@@ -2670,6 +2907,9 @@ def login():
 
 @app.route("/auth/<tok>")
 def auth(tok):
+    want = request.args.get("g") or DEFAULT_GROUP
+    if want != current_group_slug() and (want == DEFAULT_GROUP or platform_groups.get(pf(), want)):
+        use_group(want)
     d = db(); h = hashlib.sha256(tok.encode()).hexdigest()
     r = d.execute("SELECT * FROM login_tokens WHERE token_hash=?", (h,)).fetchone()
     if not r or r["used"] or r["expires"] < dt.datetime.utcnow().isoformat():
@@ -2714,6 +2954,7 @@ def auth_google_callback():
     email = (info.get("email") or "").strip().lower()
     if not email or info.get("email_verified") not in (True, "true"):
         session.clear(); flash("Your Google email isn't verified. Use an email login link instead."); return redirect("/login")
+    group_for_email(email)
     d = db(); m = d.execute("SELECT * FROM members WHERE lower(email)=?", (email,)).fetchone()
     # Google never creates an account. /join sets joined. An existing admin can still sign in.
     if m and (m["role"] or "") != "system" and (m["joined"] or m["is_admin"]):
@@ -3710,6 +3951,23 @@ PREVIEW_PEOPLE = (
     ("Sasha", "Reed", "sasha.reed@preview.regulars.invalid", "athlete", 0),
 )
 ELI_PREVIEW_EMAIL = "ejoernc@gmail.com"
+PREVIEW_GROUPS = (
+    # name, sport line, city, tone, listed, code, description
+    ("Surf City Masters", "Swim", "Huntington Beach", "sky", True, None, "Masters swimming at dawn. Every pace welcome."),
+    ("Harbor Seals", "Water polo", "Long Beach", "cherry", True, None, "Adult water polo, Tuesdays and Saturdays."),
+    ("Bay Club Polo", "Water polo · Swim", "San Diego", "sun", False, "482107",
+     "Masters water polo for adults in San Diego. Two practices a week, every level welcome."),
+)
+def seed_preview_groups(p):
+    """Sample groups so Join a group can be tried on the preview (or locally with REGULARS_DEMO_GROUPS=1).
+    Each gets its own database file under groups/. Never runs on the live service, never deletes rows."""
+    if os.environ.get("IS_PULL_REQUEST") != "true" and os.environ.get("REGULARS_DEMO_GROUPS") != "1":
+        return
+    os.makedirs(GROUPS_DIR, exist_ok=True)
+    for name, sport, city, tone, listed_on, code, desc in PREVIEW_GROUPS:
+        slug = platform_groups.slugify(name)
+        if not platform_groups.get(p, slug):
+            platform_groups.add_group(p, name, os.path.join(GROUPS_DIR, slug + ".db"), sport, city, desc, listed_on, tone, slug, code)
 def seed_preview_club(d):
     """Fictional people for the pull-request preview disk. Never runs anywhere else, and never deletes rows."""
     if os.environ.get("IS_PULL_REQUEST") != "true":

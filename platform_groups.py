@@ -1,0 +1,131 @@
+"""Regulars hosts many groups (D-068). Each group keeps its own database file, exactly as Grunions does today;
+this small platform database lists the groups and which emails belong to which group, so Join can search groups,
+a private group's 6-digit code can be checked (D-069, D-076), and sign-in finds a person's groups.
+
+Additive only: nothing here rewrites or deletes a group's rows. Grunions is registered on first use, pointing at its
+existing database file.
+"""
+import os
+import re
+import secrets
+import sqlite3
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS groups(
+  slug TEXT PRIMARY KEY, name TEXT NOT NULL, sport_line TEXT, city TEXT, tone TEXT DEFAULT 'sun',
+  description TEXT, listed INTEGER NOT NULL DEFAULT 1, join_code TEXT UNIQUE, db_file TEXT NOT NULL,
+  position INTEGER NOT NULL DEFAULT 0, created TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS group_people(
+  email TEXT NOT NULL, slug TEXT NOT NULL, member_id INTEGER NOT NULL, PRIMARY KEY(email, slug));
+"""
+
+TONES = ("sun", "sky", "tangerine", "lime", "aqua", "cobalt", "bubblegum", "grape", "cherry", "mango", "lavender", "sage")
+
+
+def connect(path):
+    d = sqlite3.connect(path, timeout=10)
+    d.row_factory = sqlite3.Row
+    d.executescript(SCHEMA)
+    return d
+
+
+def ensure_default(d, slug, name, db_file, sport_line="", city=""):
+    """Register the original club (Grunions) on its existing file. Never changes a row that is already there."""
+    d.execute("INSERT OR IGNORE INTO groups(slug, name, sport_line, city, db_file, position) VALUES(?,?,?,?,?,0)",
+              (slug, name, sport_line, city, db_file))
+    d.commit()
+
+
+def slugify(name):
+    s = re.sub(r"[^a-z0-9]+", "-", (name or "").lower()).strip("-")
+    return s[:40] or "group"
+
+
+def initials(name):
+    words = [w for w in re.split(r"[\s\-]+", name or "") if w]
+    if not words:
+        return "?"
+    if len(words) == 1:
+        return words[0][:2].upper()
+    return (words[0][0] + words[1][0]).upper()
+
+
+def all_groups(d):
+    return d.execute("SELECT * FROM groups ORDER BY position, name").fetchall()
+
+
+def listed(d, q=""):
+    """Groups that chose to be found in search (D-069). Matches name, sport or city."""
+    rows = d.execute("SELECT * FROM groups WHERE listed=1 ORDER BY position, name").fetchall()
+    q = (q or "").strip().lower()
+    if not q:
+        return rows
+    return [r for r in rows if q in " ".join(str(r[k] or "") for k in ("name", "sport_line", "city")).lower()]
+
+
+def get(d, slug):
+    return d.execute("SELECT * FROM groups WHERE slug=?", (slug or "",)).fetchone()
+
+
+def clean_code(raw):
+    digits = re.sub(r"\D", "", raw or "")
+    return digits if len(digits) == 6 else ""
+
+
+def by_code(d, raw):
+    """A private group by its 6-digit code; spaces and dashes are ignored (D-076)."""
+    code = clean_code(raw)
+    return d.execute("SELECT * FROM groups WHERE join_code=?", (code,)).fetchone() if code else None
+
+
+def format_code(code):
+    return "%s %s" % (code[:3], code[3:]) if code and len(code) == 6 else (code or "")
+
+
+def _fresh_code(d):
+    while True:
+        code = "%06d" % secrets.randbelow(1000000)
+        if code[0] != "0" and not d.execute("SELECT 1 FROM groups WHERE join_code=?", (code,)).fetchone():
+            return code
+
+
+def set_listed(d, slug, on):
+    """Turning listing off makes the group private and gives it a code if it has none (D-069)."""
+    g = get(d, slug)
+    if not g:
+        return None
+    code = g["join_code"] or (None if on else _fresh_code(d))
+    d.execute("UPDATE groups SET listed=?, join_code=? WHERE slug=?", (1 if on else 0, code, slug))
+    d.commit()
+    return get(d, slug)
+
+
+def new_code(d, slug):
+    """New code: the old one stops working."""
+    code = _fresh_code(d)
+    d.execute("UPDATE groups SET join_code=? WHERE slug=?", (code, slug))
+    d.commit()
+    return code
+
+
+def link_person(d, email, slug, member_id):
+    d.execute("INSERT OR REPLACE INTO group_people(email, slug, member_id) VALUES(?,?,?)",
+              ((email or "").strip().lower(), slug, int(member_id)))
+    d.commit()
+
+
+def groups_for(d, email):
+    """The groups an email belongs to, in the platform's order."""
+    return d.execute("""SELECT g.*, gp.member_id FROM group_people gp JOIN groups g ON g.slug=gp.slug
+                        WHERE gp.email=? ORDER BY g.position, g.name""", ((email or "").strip().lower(),)).fetchall()
+
+
+def add_group(d, name, db_file, sport_line="", city="", description="", listed_on=True, tone="sun", slug=None, code=None):
+    slug = slug or slugify(name)
+    n = d.execute("SELECT COALESCE(MAX(position), 0) + 1 FROM groups").fetchone()[0]
+    d.execute("""INSERT OR IGNORE INTO groups(slug, name, sport_line, city, tone, description, listed, join_code, db_file, position)
+                 VALUES(?,?,?,?,?,?,?,?,?,?)""",
+              (slug, name, sport_line, city, tone if tone in TONES else "sun", description, 1 if listed_on else 0,
+               code or (None if listed_on else _fresh_code(d)), db_file, n))
+    d.commit()
+    return get(d, slug)

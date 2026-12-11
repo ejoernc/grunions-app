@@ -1110,6 +1110,44 @@ def brand_mark(label="regulars"):
     return Markup('<span class=rg-brand><i class=rg-brandmark aria-hidden=true></i><b>%s</b></span>' % _e(label))
 
 
+def icon_button(icon_name, label, type="primary", name="", value="", disabled=False, attrs=""):
+    """Icon button (library): round 44, one 20 icon, an accessible label. Primary is the one main action next to a
+    field (Join › Group code →, D-076)."""
+    nv = (' name="%s" value="%s"' % (_e(name), _e(value))) if name else ""
+    return Markup('<button class="rg-ibtn %s" aria-label="%s"%s%s%s>%s</button>' % (
+        _e(type), _e(label), nv, " disabled" if disabled else "", (" " + attrs) if attrs else "", icon(icon_name)))
+
+
+def group_card(name, detail, initials_, tone="sun", private=False):
+    """Group card (library 393:1531): one group on its tone, like Event card Banner=Tone. Crest (ink coin) · Private
+    pill / name (Title) / detail (Small: sport · city, or the city only when the sports are listed below)."""
+    pill = '<span class=rg-gcpriv>Private</span>' if private else ""
+    return Markup('<div class="rg-gcard tone-%s"><div class=rg-gctop><span class=rg-gccrest aria-hidden=true>%s</span>%s</div>'
+                  '<span class=rg-gcinfo><b class=rg-gcname>%s</b><small>%s</small></span></div>' % (_tone(tone, "sun"), _e(initials_), pill, _e(name), _e(detail)))
+
+
+def lead(text):
+    """Intro line under a signed-out title (Join a group 191:5655): Body, text/secondary."""
+    return Markup('<p class=rg-authlead>%s</p>' % _e(text))
+
+
+def field_with_button(field, button, hidden=False, attrs=""):
+    """An Input with a round Icon button beside it, centered on the field (Join › Group code, 203:6411)."""
+    return Markup('<div class=rg-coderow%s%s>%s%s</div>' % (" hidden" if hidden else "", (" " + attrs) if attrs else "", field, button))
+
+
+def choice_list(rows, none_text=""):
+    """Option rows 8 apart, with an empty line search can reveal (Join › Groups)."""
+    return Markup('<div class=rg-joinlist>%s%s</div>' % ("".join(str(r) for r in rows),
+                  ('<p class=rg-joinnone hidden>%s</p>' % _e(none_text)) if none_text else ""))
+
+
+def group_body(card, description="", sports=()):
+    """Body / Group (library 393:1569): Group card, a short description, then the group's sports as rows."""
+    return Markup('%s%s%s' % (card, ('<p class=rg-gcdesc>%s</p>' % _e(description)) if description else "",
+                  ('<section class=rg-gcsports><p class=rg-day>Sports</p>%s</section>' % "".join(str(x) for x in sports)) if sports else ""))
+
+
 def crest(initials, tone="sun", label=""):
     """Crest (library 121:17941) · Place=Team: 48 round, the team's tone, initials in Body/Strong text/on-color.
     Crests are always round (lessons, Dec 6)."""
@@ -1118,8 +1156,12 @@ def crest(initials, tone="sun", label=""):
 
 def auth_head(title, eyebrow="", crest_initials="", crest_tone="sun"):
     """Signed-out head (A10 Sign in 58:2 / Join 58:568): Brand/Lockup (or the team Crest on Join) 32 from the top,
-    then Top bar · Large (caps eyebrow + Display/M title, no full stop, D-042). Root screens have no back."""
-    top = crest(crest_initials, crest_tone) if crest_initials else brand_mark()
+    then Top bar · Large (caps eyebrow + Display/M title, no full stop, D-042). Root screens have no back.
+    crest_initials may be a list of (initials, tone): Join 2 groups (191:5685) shows each group's crest, 8 apart."""
+    if isinstance(crest_initials, (list, tuple)):
+        top = "".join(str(crest(i, t)) for i, t in crest_initials) or brand_mark()
+    else:
+        top = crest(crest_initials, crest_tone) if crest_initials else brand_mark()
     return Markup('<div class=rg-authhead>%s</div>%s' % (top, top_bar("large", title, eyebrow=eyebrow)))
 
 
@@ -1209,8 +1251,8 @@ def person_row(name, sub="", initials="", chip_label="", chip_status="neutral", 
     return Markup('<div class=rg-person>%s</div>' % inner)
 
 
-def group_card(title, sub="", chips=(), href=""):
-    """2.0 / Group card (Figma 62 L1): title + one line, chevron, then on/off chips. chips = [(label, on)]."""
+def leaders_card(title, sub="", chips=(), href=""):
+    """2.0 / Group card (Figma 62 L1, classic Staff page; renamed so the Regulars · App Group card keeps the name): title + one line, chevron, then on/off chips. chips = [(label, on)]."""
     row = "".join(str(chip(label, "going" if on else "neutral")) for label, on in chips)
     inner = '<span class=rg-gchead><span class=rg-txt><b>%s</b>%s</span>%s</span>%s' % (
         _e(title), ('<small>%s</small>' % _e(sub)) if sub else "", icon("chevron_right", "sm") if href else "",
@@ -1305,7 +1347,7 @@ def drive_card(minutes, note="", leave="", kicker="ESTIMATED DRIVE TO PRACTICE",
 def jinja_globals():
     return dict(rg_icon=icon, rg_chip=chip, rg_head=head, rg_section=section, rg_seg=seg, rg_seg_choice=seg_choice, rg_map_unavailable=map_unavailable, rg_month=month_divider, rg_callout_card=callout_card, rg_usawp_card=usawp_card, rg_ride_row=ride_row, rg_ride_pick=ride_pick, rg_week_grid=week_grid, rg_filters=filters, rg_filter_chip=filter_chip, rg_day=day, rg_label=label,
                 rg_event=event_line, rg_event_line=event_line, rg_event_row=event_row, rg_date_tile=date_tile, rg_event_tile=event_tile, rg_attendance=attendance, rg_sport_dot=sport_dot, rg_announcement=announcement, rg_sheet=sheet, rg_sheet_footer=sheet_footer, rg_menu=menu, rg_sheet_view=sheet_view, rg_menu_item=menu_item, rg_person_sheet=person_sheet, rg_text_field=text_field, rg_confirm=confirm, rg_text_area=text_area, rg_avatar=avatar, rg_rsvp_bar=rsvp_bar, rg_rsvp_bar_lineup=rsvp_bar_lineup, rg_event_card=event_card, rg_row=row, rg_callout=callout, rg_metric=metric, rg_metric_row=metric_row,
-                rg_info=info, rg_empty=empty, rg_manage_tile=manage_tile, rg_social_card=social_card, rg_practice_actions=practice_actions, rg_search=search_field, rg_stat=stat_card, rg_chart_switch=chart_switch, rg_top_bar=top_bar, rg_chip_picks=chip_picks, rg_select_field=select_field, rg_qr_card=qr_card, rg_sheet_head=sheet_head, rg_page_title=page_title, rg_button=button, rg_settings_row=settings_row, rg_hub=hub_tile, rg_stack_tile=stack_tile, rg_counts=count_chips, rg_checklist=checklist, rg_checkin_row=checkin_row, rg_status_pill=status_pill, rg_row_stack=row_stack, rg_note=note, rg_reveal=reveal, rg_stat_tile=stat_tile, rg_sheet_actions=sheet_actions, rg_plus=plus_button, rg_event_hero=event_hero, rg_back=back_button, rg_toggle=toggle, rg_choice=choice, rg_section_count=section_count, rg_status_toggle=status_toggle, rg_choice_chips=choice_chips, rg_code=code_block, rg_steps=steps, rg_block_row=block_row, rg_auth_head=auth_head, rg_crest=crest, rg_brand=brand_mark, rg_notice=notice, rg_divider=divider, rg_dob=dob_field, rg_membership_sex=membership_sex, rg_info_block=info_block, rg_person=person_row, rg_group_card=group_card, rg_detail_group=detail_group, rg_doc_card=doc_card, rg_notif=notif_preview, rg_person_status=person_status, rg_status_list=status_list, rg_pass=pass_card, rg_kv=kv_rows, rg_progress=progress_card, rg_drive=drive_card, rg_color_dots=color_dots, rg_poll=poll_card, rg_poll_kicker=poll_kicker, rg_poll_bar=poll_bar, rg_week_strip=week_strip, rg_credential=credential, rg_clearance_line=clearance_line, rg_calendar_range=calendar_range, CALENDAR_JS=CALENDAR_JS, event_tone=event_tone, row_color=row_color, EVENT_COLORS=EVENT_COLORS)
+                rg_info=info, rg_empty=empty, rg_manage_tile=manage_tile, rg_social_card=social_card, rg_practice_actions=practice_actions, rg_search=search_field, rg_stat=stat_card, rg_chart_switch=chart_switch, rg_top_bar=top_bar, rg_chip_picks=chip_picks, rg_select_field=select_field, rg_qr_card=qr_card, rg_sheet_head=sheet_head, rg_page_title=page_title, rg_button=button, rg_settings_row=settings_row, rg_hub=hub_tile, rg_stack_tile=stack_tile, rg_counts=count_chips, rg_checklist=checklist, rg_checkin_row=checkin_row, rg_status_pill=status_pill, rg_row_stack=row_stack, rg_note=note, rg_reveal=reveal, rg_stat_tile=stat_tile, rg_sheet_actions=sheet_actions, rg_plus=plus_button, rg_event_hero=event_hero, rg_back=back_button, rg_toggle=toggle, rg_choice=choice, rg_section_count=section_count, rg_status_toggle=status_toggle, rg_choice_chips=choice_chips, rg_code=code_block, rg_steps=steps, rg_block_row=block_row, rg_auth_head=auth_head, rg_crest=crest, rg_brand=brand_mark, rg_notice=notice, rg_divider=divider, rg_dob=dob_field, rg_membership_sex=membership_sex, rg_info_block=info_block, rg_person=person_row, rg_leaders_card=leaders_card, rg_group_card=group_card, rg_detail_group=detail_group, rg_doc_card=doc_card, rg_notif=notif_preview, rg_person_status=person_status, rg_status_list=status_list, rg_pass=pass_card, rg_kv=kv_rows, rg_progress=progress_card, rg_drive=drive_card, rg_color_dots=color_dots, rg_poll=poll_card, rg_poll_kicker=poll_kicker, rg_poll_bar=poll_bar, rg_week_strip=week_strip, rg_credential=credential, rg_clearance_line=clearance_line, rg_calendar_range=calendar_range, CALENDAR_JS=CALENDAR_JS, event_tone=event_tone, row_color=row_color, EVENT_COLORS=EVENT_COLORS)
 
 
 def poll_kicker(s):
