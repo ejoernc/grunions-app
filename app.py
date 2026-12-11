@@ -249,12 +249,18 @@ def init_db(conn, bootstrap_admins=True):
     drop_bot_verify_messages(conn)
     seed_chat_reads(conn)
     migrate_chat_extras(conn)
+    migrate_intake(conn)
     seed_preview_club(conn)
     expire_sweep(conn)
     if bootstrap_admins:
         for e in ADMIN_EMAILS: conn.execute("UPDATE members SET is_admin=1 WHERE email=?", (e,))
     conn.commit()
     return conn
+def migrate_intake(d):
+    """A group's intake questions (D-071) and each member's answers. Additive."""
+    d.execute("""CREATE TABLE IF NOT EXISTS intake_questions(id INTEGER PRIMARY KEY, prompt TEXT NOT NULL,
+        kind TEXT NOT NULL DEFAULT 'short', choices TEXT NOT NULL DEFAULT '', required INTEGER NOT NULL DEFAULT 1, sort INTEGER NOT NULL DEFAULT 0)""")
+    d.execute("""CREATE TABLE IF NOT EXISTS intake_answers(member_id INTEGER PRIMARY KEY, answers TEXT NOT NULL DEFAULT '{}', at TEXT)""")
 def migrate_verify_requests(d):
     """Remember whether the member submitted the request. Existing rows stay admin-requested."""
     cols = [r[1] for r in d.execute("PRAGMA table_info(verify_requests)")]
@@ -2638,6 +2644,11 @@ def join():
         session.pop("join_groups", None); session.pop("join_codes", None); session.pop("join_pick", None)
         if first_mid[0] != current_group_slug(): use_group(first_mid[0])
         dest = auth_destination(first_mid[1])
+        queue = [sl for sl in slugs if _intake_questions(sl)]
+        if queue:  # step 3: each group's own questions, one page per group (D-068, D-071)
+            session["intake_queue"] = queue
+            session["intake_then"] = dest
+            return redirect("/join/questions")
         if dest.startswith("/register?") or dest.startswith("/lineup/"):
             # Came from a public event: straight back to it so they can say they're going. Their week can wait.
             flash(f"Welcome to the {org_short()}, {pref or f['first']}!", "toast")
@@ -2653,6 +2664,60 @@ def join():
     if request.args.get("step") == "account" and session.get("join_groups"):
         return _join_page({})
     return join_pick_page("open" if request.args.get("code") else None)
+def _intake_questions(slug):
+    conn = db() if slug == current_group_slug() else open_group_db(slug)
+    try:
+        return conn.execute("SELECT * FROM intake_questions ORDER BY sort, id").fetchall()
+    finally:
+        if conn is not g.get("db"): conn.close()
+def _intake_field(q, value="", error=""):
+    name = "q%d" % q["id"]
+    if q["kind"] == "yesno":
+        opts = [("yes", "Yes"), ("no", "No")]
+    elif q["kind"] == "choice":
+        opts = [(c, c) for c in (q["choices"] or "").splitlines() if c.strip()]
+        if len(opts) > 4:  # a long list is a dropdown, a short one is Option rows (191:5700)
+            return components.select_field(name, q["prompt"], [("", "Choose one")] + opts, value, error or "", error=bool(error))
+    else:
+        return components.text_field(name, q["prompt"], value, "", "text", error or ("" if q["required"] else "Optional"), "maxlength=500", error=bool(error))
+    return components.question(q["prompt"], "".join(str(components.choice(name, v, l, "", checked=(value == v))) for v, l in opts), error)
+@app.route("/join/questions", methods=["GET", "POST"])
+@login_required
+def join_questions():
+    """A10 Join · Intake questions (191:5700): one page per group that has them, after the account step."""
+    queue = [sl for sl in (session.get("intake_queue") or []) if sl == DEFAULT_GROUP or platform_groups.get(pf(), sl)]
+    if not queue:
+        return redirect(session.pop("intake_then", None) or "/practices")
+    slug = queue[0]
+    row = platform_groups.get(pf(), slug)
+    email = me()["email"]
+    mid = next((r["member_id"] for r in platform_groups.groups_for(pf(), email) if r["slug"] == slug), None)
+    qs = _intake_questions(slug)
+    errors, values = {}, {}
+    if request.method == "POST":
+        for q in qs:
+            v = (request.form.get("q%d" % q["id"]) or "").strip()[:500]
+            values[str(q["id"])] = v
+            if q["required"] and not v:
+                errors[q["id"]] = "Answer this one to finish joining"
+        if not errors and mid:
+            conn = db() if slug == current_group_slug() else open_group_db(slug)
+            try:
+                conn.execute("INSERT OR REPLACE INTO intake_answers(member_id, answers, at) VALUES(?,?,?)",
+                             (mid, json.dumps(values), dt.datetime.utcnow().isoformat()))
+                conn.commit()
+            finally:
+                if conn is not g.get("db"): conn.close()
+            session["intake_queue"] = queue[1:]
+            return redirect("/join/questions")
+    name = row["name"] if slug != DEFAULT_GROUP else org_short()
+    nxt = platform_groups.get(pf(), queue[1]) if len(queue) > 1 else None
+    label = ("Next · %s" % (nxt["name"] if nxt["slug"] != DEFAULT_GROUP else org_short())) if nxt else "Next"
+    fields = [_intake_field(q, values.get(str(q["id"]), ""), errors.get(q["id"], "")) for q in qs]
+    body = [components.auth_head("A few questions", "%s · Questions" % name, [(platform_groups.initials(row["name"]) if slug != DEFAULT_GROUP else org_short()[:1], row["tone"])]),
+            components.lead("%s asks everyone who joins. Sport questions, like insurance, come at your first practice." % name),
+            '<form method=post class=rg-authform>%s%s%s</form>' % (csrf_field(), "".join(str(f) for f in fields), components.button(label, "primary full"))]
+    return page('<div class=rg-auth>%s</div>' % "".join(str(x) for x in body), tab="auth")
 @app.route("/join/<slug>")
 def join_group_link(slug):
     """A group's link or QR (D-068): step 2 with that group picked. A private group's link carries its code."""
@@ -11908,6 +11973,8 @@ def _manage_catalog(d):
         add("club", "Documents", "Waiver and agreements, signed at first Going", "/manage/club/documents", "shield", "waiver liability agreement sign version document code of conduct")
         add("club", "Staff", "The board, sport leads, coaches and referees", "/manage/club/leaders", "key", "staff coaches coach leaders leadership board president treasurer secretary sport leads head coach captain permission admin admin lite sport admin who can manage role")
         add("club", "Website & sharing", "Public schedule and the website widget", "/manage/widget", "widget", "embed website widget preview")
+        add("club", "Intake questions", "What you ask everyone who joins", "/manage/club/intake", "tray", "intake join questions sign up new member",
+            d.execute("SELECT COUNT(*) FROM intake_questions").fetchone()[0])
         add("club", "Reminders", "Before a practice. Off until you turn them on.", "/manage/club/reminders", "tray", "practice reminder email hours before", meta=_reminders_meta(d))
         add("tools", "QR codes", "Join the club", "/manage/tools/qr", "qr", "qr code join check-in")
         add("tools", "Data transfer", "Import and export", "/manage/tools/transfer", "swap", "csv import export export csv")
@@ -13332,12 +13399,10 @@ def club_plan_question(plan_id, qid):
         if request.form.get("action") == "delete" and q:
             d.execute("DELETE FROM plan_questions WHERE id=?", (q["id"],))
         else:
-            prompt = " ".join((request.form.get("prompt") or "").split())[:200]
-            if not prompt:
+            got = read_question_form(request.form)
+            if not got:
                 flash("Write the question.", "toast"); return redirect(request.path)
-            kind = request.form.get("kind") if request.form.get("kind") in ("yesno", "choice", "short", "upload") else "short"
-            choices = "\n".join(x.strip() for x in (request.form.get("choices") or "").splitlines() if x.strip())[:1000] if kind == "choice" else ""
-            req = 1 if request.form.get("required") else 0
+            prompt, kind, choices, req = got
             if q:
                 d.execute("UPDATE plan_questions SET prompt=?, kind=?, choices=?, required=? WHERE id=?", (prompt, kind, choices, req, q["id"]))
             else:
@@ -13345,21 +13410,72 @@ def club_plan_question(plan_id, qid):
                 d.execute("INSERT INTO plan_questions(plan_id, prompt, kind, choices, required, sort) VALUES(?,?,?,?,?,?)", (plan_id, prompt, kind, choices, req, n))
         d.commit(); flash("Saved", "toast")
         return redirect("/manage/club/plans/%d" % plan_id)
+    return page(question_editor_html(q, plan["name"], "/manage/club/plans/%d" % plan_id, "They can’t send the request without it"), tab="admin")
+QUESTION_KINDS = {"yesno": "Yes or no", "choice": "Pick from a list", "short": "Short answer", "upload": "Upload"}
+def question_editor_html(q, eyebrow, back, required_sub, upload=True):
+    """Application question (Figma 81:33234), shared by plan applications and a group's intake questions (D-071):
+    the question, answer type (choices revealed for a list), Required, Delete."""
     kind = (q["kind"] if q else "yesno")
-    body = [components.page_title("Question", plan["name"]),
+    body = [components.page_title("Question", eyebrow),
             components.text_area("prompt", "Question", q["prompt"] if q else "", autofocus=not q),
             components.section("Answer type"),
             components.choice("kind", "yesno", "Yes or no", "", kind == "yesno"),
             components.choice("kind", "choice", "Pick from a list", "You write the choices", kind == "choice"),
             components.reveal("kind", ["choice"], components.text_area("choices", "Choices", q["choices"] if q else "", helper="One per line", autofocus=False)),
-            components.choice("kind", "short", "Short answer", "", kind == "short"),
-            components.choice("kind", "upload", "Upload", "A photo or PDF, like proof of service", kind == "upload"),
-            components.toggle("required", "Required", "They can’t send the request without it", bool(q["required"]) if q else True, plain=True)]
-    foot = [components.button("Back", "secondary", href="/manage/club/plans/%d" % plan_id), components.button("Save question", "primary")]
+            components.choice("kind", "short", "Short answer", "", kind == "short")]
+    if upload:
+        body.append(components.choice("kind", "upload", "Upload", "A photo or PDF, like proof of service", kind == "upload"))
+    body.append(components.toggle("required", "Required", required_sub, bool(q["required"]) if q else True, plain=True))
+    foot = [components.button("Back", "secondary", href=back), components.button("Save question", "primary")]
     form = '<form method=post class=mesform>%s%s%s</form>' % (csrf_field(), "".join(str(x) for x in body), components.sheet_actions(*foot))
     if q:
         form += '<form method=post>%s%s</form>' % (csrf_field(), components.button("Delete question", "danger", name="action", value="delete"))
-    return page(components.screen("rg-meset", form) + components.REVEAL_JS, tab="admin")
+    return components.screen("rg-meset", form) + components.REVEAL_JS
+def read_question_form(form, upload=True):
+    """(prompt, kind, choices, required) from the question editor, or None when the question is empty."""
+    prompt = " ".join((form.get("prompt") or "").split())[:200]
+    if not prompt:
+        return None
+    kinds = ("yesno", "choice", "short", "upload") if upload else ("yesno", "choice", "short")
+    kind = form.get("kind") if form.get("kind") in kinds else "short"
+    choices = "\n".join(x.strip() for x in (form.get("choices") or "").splitlines() if x.strip())[:1000] if kind == "choice" else ""
+    return prompt, kind, choices, 1 if form.get("required") else 0
+@app.route("/manage/club/intake")
+@admin_required
+def club_intake():
+    """A9 · Intake questions (192:6166, D-071): what the group asks everyone who joins, then a note that sport
+    questions (insurance, governing body, requirements) come at the first practice and are set in Sports."""
+    d = db()
+    qs = d.execute("SELECT * FROM intake_questions ORDER BY sort, id").fetchall()
+    rows = [components.row(q["prompt"], "%s · %s" % (QUESTION_KINDS.get(q["kind"], "Short answer"), "required" if q["required"] else "optional"),
+                           "/manage/club/intake/%d" % q["id"]) for q in qs]
+    body = [components.section_count("Asked when someone joins", action_label="Add", action_href="/manage/club/intake/new"),
+            components.row_stack(rows, "No questions yet. People join with just their profile."),
+            components.notice("Sport questions come at the first practice",
+                              "Insurance, USA Water Polo and each sport’s other requirements are set in Sports and asked at someone’s first practice of that sport.",
+                              tone="neutral", icon_name="calendar", href="/manage/club/programs")]
+    return page(components.screen("rg-ck", "".join(str(x) for x in body)), tab="admin", bar_self=True)
+@app.route("/manage/club/intake/<qid>", methods=["GET", "POST"])
+@admin_required
+def club_intake_question(qid):
+    d = db()
+    q = d.execute("SELECT * FROM intake_questions WHERE id=?", (int(qid),)).fetchone() if str(qid).isdigit() else None
+    if str(qid) != "new" and not q: abort(404)
+    if request.method == "POST":
+        if request.form.get("action") == "delete" and q:
+            d.execute("DELETE FROM intake_questions WHERE id=?", (q["id"],))
+        else:
+            got = read_question_form(request.form, upload=False)
+            if not got:
+                flash("Write the question.", "toast"); return redirect(request.path)
+            if q:
+                d.execute("UPDATE intake_questions SET prompt=?, kind=?, choices=?, required=? WHERE id=?", got + (q["id"],))
+            else:
+                n = d.execute("SELECT COALESCE(MAX(sort),0)+1 FROM intake_questions").fetchone()[0]
+                d.execute("INSERT INTO intake_questions(prompt, kind, choices, required, sort) VALUES(?,?,?,?,?)", got + (n,))
+        d.commit(); flash("Saved", "toast")
+        return redirect("/manage/club/intake")
+    return page(question_editor_html(q, "Intake questions", "/manage/club/intake", "They can’t finish joining without it", upload=False), tab="admin")
 @app.route("/manage/club/requirements/new", methods=["GET", "POST"])
 @admin_required
 def club_requirement_new():

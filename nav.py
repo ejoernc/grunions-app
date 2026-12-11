@@ -189,6 +189,8 @@ route("club_leadership", "Roles & permissions", "club_permissions", "manage", "r
 route("club_leadership_new", "New role", "club_permissions", "manage", "sheet")
 route("club_leadership_edit", "Edit role", "club_permissions", "manage", "sheet")
 route("club_reminders", "Reminders", ("manage_area", {"area": "club"}), "manage")
+route("club_intake", "Intake questions", ("manage_area", {"area": "club"}), "manage")
+route("club_intake_question", "Question", "club_intake", "manage")
 route("manage_widget", "Website & sharing", ("manage_area", {"area": "club"}), "manage")
 # Tools pages keep their current URLs until the Figma 61 · M4 rebuild moves them under /manage/tools/.
 route("qr_page", "QR codes", "tools_qr", "manage", "redirect")
@@ -221,6 +223,8 @@ for _ep, _t in (("competition_teams", "Teams"), ("competition_schedule", "Schedu
 route("discover", "Discover", None, "public", "root")
 route("find_team", "Discover", "discover", "public", "redirect")
 route("join", "Join", "discover", "public")
+route("join_group_link", "Join", "join", "public", "redirect")
+route("join_questions", "A few questions", "join", "public")
 route("login", "Log in", "discover", "public")
 # Files, feeds and endpoints that aren't screens
 for ep in ("avatar", "media", "email_image", "practice_image", "public_event_image", "public_event_page", "club_doc_pdf", "lineup_image", "practice_ics", "lineup_shift_ics", "practices_csv",

@@ -124,3 +124,51 @@ def test_code_checks_are_limited():
     page = c.post("/join", data=dict(csrf=tok, action="code", code="482 107")).get_data(as_text=True)
     assert "No group with that code" in page and "Is this your group?" not in page
     A._code_hits.clear()
+
+
+def test_intake_questions_get_a_page_per_group_after_the_account_step():
+    path = _group_path("surf-city-masters")
+    import sqlite3 as _s
+    with A.app.test_request_context():
+        conn = A.open_group_db("surf-city-masters")
+        conn.execute("INSERT INTO intake_questions(prompt, kind, choices, required, sort) VALUES(?,?,?,?,1)",
+                     ("Which level fits you?", "choice", "New to swimming\nSome experience\nCompetitive", 1))
+        conn.execute("INSERT INTO intake_questions(prompt, kind, choices, required, sort) VALUES(?,?,?,?,2)",
+                     ("Anything the coaches should know?", "short", "", 0))
+        conn.commit(); conn.close()
+    c = A.app.test_client()
+    tok = csrf(c, "/join")
+    c.post("/join", data=dict(csrf=tok, action="next", groups=["harbor-seals", "surf-city-masters"]))
+    r = _account(c, "asks@example.com")
+    assert r.headers["Location"].endswith("/join/questions")
+    page = c.get("/join/questions").get_data(as_text=True)
+    assert "A few questions" in page and "Surf City Masters · Questions" in page.replace("&amp;", "&")
+    assert "Which level fits you?" in page and "Some experience" in page and "Sport questions, like insurance, come at your first practice." in page
+    page = c.post("/join/questions", data=dict(csrf=csrf(c, "/join/questions"))).get_data(as_text=True)
+    assert "Answer this one to finish joining" in page
+    qid = re.search(r'name="?q(\d+)"? value="?Some experience', page).group(1)
+    r = c.post("/join/questions", data={"csrf": csrf(c, "/join/questions"), "q" + qid: "Some experience"})
+    assert r.headers["Location"].endswith("/join/questions")
+    assert not c.get("/join/questions").headers.get("Location", "").endswith("/join/questions")
+    con = _s.connect(path)
+    mid = con.execute("SELECT id FROM members WHERE email='asks@example.com'").fetchone()[0]
+    assert "Some experience" in con.execute("SELECT answers FROM intake_answers WHERE member_id=?", (mid,)).fetchone()[0]
+    con.close()
+
+
+def test_manage_intake_questions_page_and_editor():
+    c = A.app.test_client()
+    with A.app.app_context():
+        d = A.db()
+        d.execute("INSERT INTO members(first,last,email,is_admin,joined) VALUES('Ad','Min','intake.admin@example.com',1,1)")
+        d.commit()
+        mid = d.execute("SELECT id FROM members WHERE email='intake.admin@example.com'").fetchone()[0]
+    with c.session_transaction() as s:
+        s["mid"] = mid
+    page = c.get("/manage/club/intake").get_data(as_text=True)
+    assert "Asked when someone joins" in page and "Sport questions come at the first practice" in page and 'href="/manage/club/programs"' in page
+    ed = c.get("/manage/club/intake/new").get_data(as_text=True)
+    assert "Answer type" in ed and "Upload" not in ed
+    c.post("/manage/club/intake/new", data=dict(csrf=csrf(c, "/manage/club/intake/new"), prompt="How did you hear about Grunions?", kind="choice", choices="A friend\nInstagram", required="1"))
+    page = c.get("/manage/club/intake").get_data(as_text=True)
+    assert "How did you hear about Grunions?" in page and "Pick from a list · required" in page

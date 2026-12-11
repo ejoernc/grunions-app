@@ -1126,6 +1126,12 @@ def group_card(name, detail, initials_, tone="sun", private=False):
                   '<span class=rg-gcinfo><b class=rg-gcname>%s</b><small>%s</small></span></div>' % (_tone(tone, "sun"), _e(initials_), pill, _e(name), _e(detail)))
 
 
+def question(label, choices_html, error=""):
+    """A question answered by Option rows (Join › Intake questions 191:5700): the Input label, then the rows 8 apart."""
+    return Markup('<fieldset class="rg-question%s"><legend>%s</legend>%s%s</fieldset>' % (
+        " error" if error else "", _e(label), choices_html, ('<small>%s</small>' % _e(error)) if error else ""))
+
+
 def lead(text):
     """Intro line under a signed-out title (Join a group 191:5655): Body, text/secondary."""
     return Markup('<p class=rg-authlead>%s</p>' % _e(text))
