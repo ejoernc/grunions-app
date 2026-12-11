@@ -353,3 +353,17 @@ def test_each_group_has_its_own_public_schedule():
     html = r.get_data(as_text=True)
     assert r.status_code == 200 and "Seal Cove Pool" in html and "/join/harbor-seals" in html and '+"?g=harbor-seals"' in html
     assert "Seal Cove Pool" not in c.get("/widget").get_data(as_text=True)
+
+
+def test_group_profile_saves_to_the_group_card():
+    """D-088: Manage › Club › Group profile edits the name, city, color and About shown on the Group card."""
+    c = admin_client() if "admin_client" in globals() else None
+    if c is None:
+        c, _ = _board_member("grunions", "profileadmin@example.com", "Pat")
+    tok = csrf(c, "/manage/club/profile")
+    c.post("/manage/club/profile", data=dict(csrf=tok, name="Grunions Water Polo", city="Huntington Beach", tone="sky", description="Adult water polo. All levels."))
+    with A.app.test_request_context():
+        row = A.platform_groups.get(A.platform_groups.connect(A.PLATFORM_DB), "grunions")
+    assert (row["city"], row["tone"], row["description"]) == ("Huntington Beach", "sky", "Adult water polo. All levels.")
+    assert "Huntington Beach" in c.get("/manage/club/profile").get_data(as_text=True)
+    assert "ATTENDANCE" in c.get("/manage").get_data(as_text=True).upper() and c.get("/manage/attendance").status_code == 200

@@ -65,27 +65,6 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 - **Recommendation:** (1) put the G back on the button (Figma + code); (2) keep the privacy wording and change the frame's copy; (3) confirm the card can go; (4) rebuild with A2.
 - **Raised:** 2026-12-07 by Claude (A10 build)
 
-### Q-043 · Manage: the attendance and growth charts
-- **Context:** The v2 Manage home had charts (avg checked in, members over time). The A9 hub (Figma 81:33202) has Search, Reviews needed, four area tiles and Check-in, no chart. The v3 hub follows Figma; the old one stays at `/manage?classic=1`.
-- **Options:** A) drop the charts; B) a Stat tile "Attendance" that opens the chart; C) put the charts in Tools › Usage.
-- **Recommendation:** B. One more tile, same pattern, the chart one tap away.
-- **Blocks:** nothing.
-- **Raised:** 2026-12-08 by Claude (A9 Manage)
-
-### Q-052 · Where the "Approve new members" switch lives
-- **Context:** D-074 makes approval a group setting, but no frame shows the switch. Built as the closest pattern: a checkbox Option row at the top of Manage › Intake questions (like Reminders and Group search), "On · new members wait for an admin · approving adds the club fee". Join requests show in Manage's Reviews needed ("1 join request · 3 not cleared") and open /manage/join-requests, each with the review sheet (192:15429).
-- **Options:** A) keep it on Intake questions (everything about joining in one place); B) on Group search; C) its own row in Club.
-- **Recommendation:** A, and rename the page "Joining" if it grows.
-- **Blocks:** nothing.
-- **Raised:** 2026-12-10 by Claude (Join groups build)
-
-### Q-053 · Where a group sets its name, city, colour and description
-- **Context:** Join, Discover and the code sheet show each group's name, sport · city, colour and a short description (Group card). No frame lets an admin edit them; Grunions' city is blank for now (I didn't guess it).
-- **Options:** A) a "Group profile" page in Manage › Club (name, sports line from Sports, city, Body / Team color, description), with the Group card as a live preview at the top; B) fields on Website & sharing.
-- **Recommendation:** A; it's also where a new group would start (A10 Start a team › 1 team).
-- **Blocks:** Grunions' city on the Group card; groups other than the preview samples.
-- **Raised:** 2026-12-10 by Claude (Join groups build)
-
 ### Q-001 · Short question
 - **Context:** feature / screen, and what's unclear
 - **Options:** A) … B) … C) …
@@ -278,6 +257,18 @@ Eli said yes to Q-023's stand-ins: the overview + opens Fit the schedule, a team
 ### D-070 · A player owns their data; their groups read it
 - **Decision:** (1) "Group" everywhere a club is meant (crest menu Your groups, Discover Groups near you, Sign in and Join copy); teams inside a group, like lineup teams, stay "team". (2) A person's profile and records belong to them, not to a group: name, contact, birth date, gender identity, governing-body memberships (e.g. USA Water Polo with its number and expiry), SafeSport, background screening and insurance. Every group they join reads them, so a USAWP membership approved once shows a new group that they're clear to play. Editing the profile updates every group (Eli confirmed: "Someone edits their name or phone. It gets edited across"). Group things stay per group: memberships and charges, attendance, roles, answers to that group's join questions. (3) Join questions are written with the same builder and kinds as plan questions (assumed; Eli didn't pick); where: D-071. (4) Signed in and scanning another group's QR: D-072.
 - **Eli:** "it's meant to be cross data in a way that a player owns their data and groups can read it. Like if I have an approved USAWP membership and I go to another group to practice with them. Then it displays to them that I am good to play with them" · **Decided:** 2026-12-09
+
+### D-087 · Attendance tile on Manage (was Q-043)
+- **Decision:** A wide Stat tile "Attendance" (avg checked in per practice this year) under Check-in on Manage opens Manage › Attendance with the attendance and member charts from the old Manage home. Admins only. Figma: Manage 81:33202 (Attendance 236:150352).
+- **Eli:** picked "Attendance tile" · **Decided:** 2026-12-11
+
+### D-088 · Group profile in Manage › Club (was Q-053)
+- **Decision:** Club › Group profile: the Group card as a live preview, then Name, City, Color and About; saved on the platform so Join, Discover and the join code check use it. Color uses the event color dots for now (Body / Team color's larger swatches and tag preview are a follow-up). Figma: Club · Group profile 236:150216.
+- **Eli:** picked "Group profile page" · **Decided:** 2026-12-11
+
+### D-089 · "Approve new members" stays on Intake questions (was Q-052)
+- **Decision:** The approval switch stays at the top of Manage › Intake questions; rename the page "Joining" if it grows.
+- **Eli:** picked "Intake questions page" · **Decided:** 2026-12-11
 
 ### D-086 · Each group has its own public schedule and QR codes
 - **Decision:** A group's website schedule is /widget?g=<slug> (Grunions keeps /widget so existing embeds don't change). The ?g= also works on its event pages (/e/…) and images, and links inside them keep it, so a visitor stays on that group without signing in. Website & sharing gives that group's embed code and share link; Tools › QR codes adds "Download schedule QR code" and "Copy schedule link" once the schedule is published, next to the join QR (which already opens /join/<slug>).

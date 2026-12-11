@@ -12714,6 +12714,7 @@ def _manage_catalog(d):
         add("club", "Plans & payments", "Memberships, drop-ins, pricing and how members pay", "/manage/club/plans", "seal", "pricing payment trial free trial drop-in drop in plan pass integration club assistant provider payment link")
         add("club", "Venues", "Locations, assigned to sports", "/manage/club/venues", "pin", "venue pool location address marina westminster")
         add("club", "Documents", "Waiver and agreements, signed at first Going", "/manage/club/documents", "shield", "waiver liability agreement sign version document code of conduct")
+        add("club", "Group profile", "Name, city, color and the line people see before they join", "/manage/club/profile", "people", "group profile name city color description about")
         add("club", "Roles", "Member, coach and admin roles, and what each can do", "/manage/club/roles", "key", "role roles part-time coach access member admin pass")
         add("club", "Threads", "Which roles are in each chat, and who members can ask", "/manage/club/threads", "tray", "thread threads chat board chat coaches chat ask the board ask the coaches requests")
         add("club", "Staff", "The board, sport leads, coaches and referees", "/manage/club/leaders", "key", "staff coaches coach leaders leadership board president treasurer secretary sport leads head coach captain permission admin admin lite sport admin who can manage role")
@@ -12834,8 +12835,46 @@ def manage_hub_html(d):
             going, _ = checkin_counts(d, date, e)
             when = "%s · %s" % (e["title"], e["pill"]) if date == today_pt().isoformat() else "%s · %s, %s" % (e["title"], _ck_date_label(date), e["pill"])
             tiles.append(components.stat_tile(admin_href(date, e["key"]), "Check-in", str(going), when, unit="going", wide=True))
+    if admin:  # Q-043 → D-087: the attendance chart one tap away (Figma Manage 81:33202 · Attendance)
+        charts = manage_charts(d)
+        avg = charts[0]["value"] if charts else "0"
+        tiles.append(components.stat_tile("/manage/attendance", "Attendance", str(avg), "Checked in per practice · this year", unit="avg", wide=True))
     out.append(components.stat_tiles(tiles))
     return components.screen("rg-ck", "".join(str(x) for x in out))
+@app.route("/manage/attendance")
+@admin_required
+def manage_attendance():
+    """Manage › Attendance (D-087): the attendance and member charts from the old Manage home."""
+    return page("{{ rg_chart_switch(charts) }}", tab="admin", bar_self=True, bar_title="Attendance", charts=manage_charts(db()))
+@app.route("/manage/club/profile", methods=["GET", "POST"])
+@admin_required
+def club_profile():
+    """Club › Group profile (D-088, Figma 236:150216): the Group card as a live preview, then Name, City, Color and
+    About. Saved on the platform, so Join, Discover and the join code check show it."""
+    xp = pf(); slug = current_group_slug()
+    row = platform_groups.get(xp, slug)
+    if request.method == "POST":
+        name = " ".join((request.form.get("name") or "").split())[:60]
+        if len(name) < 2:
+            flash("Add a name.", "toast"); return redirect(request.path)
+        tone = request.form.get("tone") if request.form.get("tone") in platform_groups.TONES else row["tone"]
+        xp.execute("UPDATE groups SET name=?, city=?, tone=?, description=? WHERE slug=?",
+                   (name, " ".join((request.form.get("city") or "").split())[:60], tone,
+                    " ".join((request.form.get("description") or "").split())[:240], slug))
+        xp.commit()
+        flash("Saved", "toast")
+        return redirect(request.path)
+    card = components.group_card(row["name"], " · ".join(x for x in (row["sport_line"], row["city"]) if x), platform_groups.initials(row["name"]),
+                                 row["tone"] or "sun", private=not row["listed"])
+    body = [card,
+            components.text_field("name", "Name", row["name"], "", "text", "", "maxlength=60 required"),
+            components.text_field("city", "City", row["city"] or "", "Huntington Beach", "text", "Shown on your Group card in Join and Discover", "maxlength=60"),
+            components.color_dots("tone", row["tone"] or "sun", "Color"),
+            components.text_field("description", "About", row["description"] or "", "Adult water polo in Huntington Beach. All levels.", "text",
+                                  "One or two sentences. Shown when someone checks your join code.", "maxlength=240"),
+            components.button("Save", "primary full")]
+    form = '<form method=post class=mesform>%s%s</form>' % (csrf_field(), "".join(str(x) for x in body))
+    return page("{{ profile_body|safe }}", profile_body=components.screen("rg-meset", form), tab="admin", bar_self=True, bar_title="Group profile")
 @app.route("/manage")
 @login_required
 def manage_home():

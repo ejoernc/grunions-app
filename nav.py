@@ -189,6 +189,8 @@ route("club_permission_edit", "Edit access", "club_permissions", "manage", "shee
 route("club_leadership", "Roles & permissions", "club_permissions", "manage", "redirect")
 route("club_leadership_new", "New title", "club_leaders", "manage")
 route("club_leadership_edit", "Staff role", "club_leaders", "manage")
+route("club_profile", "Group profile", ("manage_area", {"area": "club"}), "manage")
+route("manage_attendance", "Attendance", "manage_home", "manage")
 route("club_roles", "Roles", ("manage_area", {"area": "club"}), "manage")
 route("club_role_new", "New role", "club_roles", "manage")
 route("club_role_edit", "Role", "club_roles", "manage")
