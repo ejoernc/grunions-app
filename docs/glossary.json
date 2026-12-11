@@ -21,7 +21,8 @@
     "Schedule": "Practices, scrimmages, games.",
     "Group": "A club on Regulars, like Grunions. One person can be in several. Teams inside a group (lineup teams) stay 'team'. (D-070)",
     "Intake questions": "A group's own questions for new members, asked after the account step on Join. Written in Manage › Intake questions. (D-071)",
-    "Join code": "The 6-digit code a private group shares; typed on Join › Pick groups. (D-069)"
+    "Join code": "The 6-digit code a private group shares; typed on Join › Pick groups. (D-069)",
+    "Coach lite": "A part-time coach: coach access, but the coaches' pass doesn't apply, so they pay like a member. (D-077)"
   },
   "banned": [
     {

@@ -343,7 +343,8 @@ def migrate_members(d):
                  ("appearance", "TEXT DEFAULT 'dark'"), ("lineup_email", "INTEGER"), ("chat_email", "INTEGER"),
                  ("ride_ask", "INTEGER DEFAULT 0"),  # ride_ask: A6 · 10 Ask me each time
                  ("staff_notes", "TEXT"), ("emergency_name", "TEXT"), ("emergency_phone", "TEXT"),  # A7 person sheet, staff only
-                 ("approval", "TEXT")):  # D-074: 'pending' until a group that approves new members says yes; NULL = in
+                 ("approval", "TEXT"),  # D-074 below
+                 ("coach_lite", "INTEGER DEFAULT 0")):  # D-077: part-time coach, coach access without the coaches' pass. D-074: 'pending' until a group that approves new members says yes; NULL = in
 
         if c not in cols: d.execute(f"ALTER TABLE members ADD COLUMN {c} {t}")
     # /join always stores a phone. Existing registrations keep Google sign-in; a blank phone is not one.
@@ -541,7 +542,7 @@ def _competition_nav(m, c):
     name = ("%s %s" % (display_first(m), m["last"] or "")).strip() if m else ""
     role = ""
     if m:
-        role = "Board" if is_board_member(m) else ("Admin" if m["is_admin"] else ("Coach" if (m["role"] or "") == "coach" else "Member"))
+        role = "Board" if is_board_member(m) else ("Admin" if m["is_admin"] else (coach_word(m) if (m["role"] or "") == "coach" else "Member"))
     return {"show": True, "place": "competition", "tabs": tabs, "crest": crest, "crest_tone": c["tone"], "name": name, "role": role,
             "competitions": _crest_competitions(m) if m else [],
             "team": "", "switch_title": c["name"], "switch_sub": "Competition", "chat_unread": 0,
@@ -562,7 +563,7 @@ def _role_in(path, email):
     if "approval" in keys and r["approval"] == "pending": return "Waiting"
     if "board_member" in keys and r["board_member"]: return "Board"
     if r["is_admin"]: return "Admin"
-    return "Coach" if (r["role"] or "") == "coach" else "Member"
+    return coach_word(r) if (r["role"] or "") == "coach" else "Member"
 def my_groups(m, role):
     """Crest menu › Your groups (D-070): every group this email is in; the current one first-class, the rest switch."""
     cur = current_group_slug()
@@ -1090,6 +1091,9 @@ def lineup_organizer_required(f):
         if not can_host_practice(): abort(403)
         return f(*a, **k)
     return w
+def coach_word(m):
+    """D-077: Coach, or Coach lite for a part-time coach (coach access, pays like a member)."""
+    return "Coach lite" if "coach_lite" in m.keys() and m["coach_lite"] else "Coach"
 def role_label(m): return "admin" if m["is_admin"] else ("coach" if m["role"] == "coach" else "member")
 _COACH_WORD = re.compile(r"\bcoach\b", re.IGNORECASE)
 _REFEREE_WORD = re.compile(r"\breferee\b", re.IGNORECASE)
@@ -3447,7 +3451,7 @@ def club_role_word(d, m):
     if m["board_member"]:
         return "Board"
     if m["role"] == "coach":
-        return "Coach"
+        return coach_word(m)
     if d.execute("SELECT 1 FROM practice_coaches WHERE member_id=? LIMIT 1", (m["id"],)).fetchone():
         return "Practice coach"
     return "Member"
@@ -3826,10 +3830,10 @@ def person_role(mid):
     d = db()
     if role == "admin":
         d.execute("UPDATE members SET is_admin=1 WHERE id=?", (mid,))
-    elif role == "coach":
-        d.execute("UPDATE members SET role='coach', is_admin=0 WHERE id=?", (mid,))
+    elif role in ("coach", "coach_lite"):
+        d.execute("UPDATE members SET role='coach', coach_lite=?, is_admin=0 WHERE id=?", (int(role == "coach_lite"), mid))
     elif role == "member":
-        d.execute("UPDATE members SET role='athlete', is_admin=0 WHERE id=?", (mid,))
+        d.execute("UPDATE members SET role='athlete', coach_lite=0, is_admin=0 WHERE id=?", (mid,))
     else:
         abort(400)
     d.commit()
@@ -13184,14 +13188,15 @@ def club_permissions():
                 "<section id=access>{{ rg_label('Who can manage') }}<div style=\"padding-bottom:120px\">{{ club_body|safe }}</div></section>",
         tab="admin", club_body=clubadmin.permissions_html(d), roles_body=clubadmin.leadership_list_html(d))
 PERMISSION_WORDS = {"admin": ("Admin", "everything in Manage"), "admin_lite": ("Admin lite", "activities, club, tools"),
-                    "coach": ("Coach", "schedule and check-in")}
+                    "coach": ("Coach", "schedule and check-in"),
+                    "coach_lite": ("Coach lite", "schedule and check-in, pays like a member")}
 def permissions_html_v3(d):
     """A9 · Club · Permissions (Figma 81:33243): one row per person who can change something in Manage, with what
     they can change: Admin · everything in Manage, Admin lite · activities, club, tools (never pricing or charges),
     Sport admin · the sport, Coach · schedule and check-in. Each opens their access. A title alone gives none."""
     import clubadmin
     best = {}
-    order = {"admin": 0, "admin_lite": 1, "sport_admin": 2, "coach": 3}
+    order = {"admin": 0, "admin_lite": 1, "sport_admin": 2, "coach": 3, "coach_lite": 3}
     for r in d.execute("""SELECT m.id, r.permission, p.name AS program_name FROM leadership_members lm
             JOIN leadership_roles r ON r.id=lm.role_id JOIN members m ON m.id=lm.member_id LEFT JOIN programs p ON p.id=r.program_id
             WHERE r.permission IN ('admin','admin_lite','sport_admin') AND COALESCE(m.role,'')!='system'""").fetchall():
@@ -13200,8 +13205,8 @@ def permissions_html_v3(d):
             best[r["id"]] = (r["permission"], r["program_name"] or "")
     for r in d.execute("SELECT id FROM members WHERE is_admin=1 AND COALESCE(role,'')!='system'").fetchall():
         best[r["id"]] = ("admin", "")
-    for r in d.execute("""SELECT id FROM members WHERE COALESCE(role,'')!='system' AND (role='coach' OR id IN (SELECT member_id FROM coaching_list))""").fetchall():
-        best.setdefault(r["id"], ("coach", ""))
+    for r in d.execute("""SELECT id, COALESCE(coach_lite,0) AS lite FROM members WHERE COALESCE(role,'')!='system' AND (role='coach' OR id IN (SELECT member_id FROM coaching_list))""").fetchall():
+        best.setdefault(r["id"], ("coach_lite" if r["lite"] else "coach", ""))
     people = {r["id"]: r for r in d.execute("SELECT * FROM members WHERE id IN (%s)" % ",".join(str(i) for i in best) or "0")} if best else {}
     rows = []
     for mid, (level, sport) in sorted(best.items(), key=lambda kv: (order[kv[1][0]], display_first(people[kv[0]]).lower()) if kv[0] in people else (9, "")):
@@ -14401,10 +14406,10 @@ def handle_member_detail(d, mid):
             return "halt"
         if role == "admin":
             d.execute("UPDATE members SET is_admin=1 WHERE id=?", (mid,))
-        elif role == "coach":
-            d.execute("UPDATE members SET role='coach' WHERE id=?", (mid,))
+        elif role in ("coach", "coach_lite"):
+            d.execute("UPDATE members SET role='coach', coach_lite=? WHERE id=?", (int(role == "coach_lite"), mid))
         else:
-            d.execute("UPDATE members SET role='athlete', is_admin=0 WHERE id=?", (mid,))
+            d.execute("UPDATE members SET role='athlete', coach_lite=0, is_admin=0 WHERE id=?", (mid,))
     elif act == "preferred":
         d.execute("UPDATE members SET preferred_first=? WHERE id=?", (clean_preferred(request.form.get("preferred_first")), mid))
     elif act == "background":
@@ -14433,7 +14438,8 @@ def apply_member_roles(d, mid):
         else: d.execute("UPDATE members SET is_admin=0 WHERE id=?", (mid,))
     elif want_admin and not row["is_admin"]:
         d.execute("UPDATE members SET is_admin=1 WHERE id=?", (mid,))
-    d.execute("UPDATE members SET role=? WHERE id=?", ("coach" if want_coach else "athlete", mid))
+    d.execute("UPDATE members SET role=?, coach_lite=? WHERE id=?", ("coach" if want_coach else "athlete",
+              int(want_coach and request.form.get("is_coach_lite") == "1"), mid))
     if want_ref: add_referee(d, mid)
     else: d.execute("DELETE FROM referee_list WHERE member_id=?", (mid,))
 def save_legal_name(d, mid):
@@ -15706,7 +15712,11 @@ def member_roles_save(mid):
                 elif (m["email"] or "") in ADMIN_EMAILS: note = "This admin is set by the ADMIN_EMAIL setting."
                 else: d.execute("UPDATE members SET is_admin=0 WHERE id=?", (mid,))
         elif act == "coach":
-            d.execute("UPDATE members SET role=? WHERE id=?", ("coach" if request.form.get("on") == "1" else "athlete", mid))
+            on = request.form.get("on") == "1"
+            d.execute("UPDATE members SET role=?, coach_lite=CASE WHEN ? THEN coach_lite ELSE 0 END WHERE id=?", ("coach" if on else "athlete", int(on), mid))
+        elif act == "coach_lite":
+            if (m["role"] or "") == "coach":
+                d.execute("UPDATE members SET coach_lite=? WHERE id=?", (int(request.form.get("on") == "1"), mid))
         elif act == "coach_sport":
             prog = d.execute("SELECT id FROM programs WHERE slug=?", (request.form.get("slug") or "",)).fetchone()
             if prog:
@@ -15752,7 +15762,8 @@ def _member_roles(d, m):
     holders = {}
     for r in d.execute("""SELECT lm.role_id, m.first, m.preferred_first, m.last FROM leadership_members lm JOIN members m ON m.id=lm.member_id"""):
         holders[r["role_id"]] = display_first(r)
-    return {"is_admin": bool(m["is_admin"]), "is_coach": (m["role"] or "") == "coach", "sports": sports, "seats": seats, "groups": groups, "holders": holders}
+    return {"is_admin": bool(m["is_admin"]), "is_coach": (m["role"] or "") == "coach",
+            "coach_lite": bool(m["coach_lite"]) if "coach_lite" in m.keys() else False, "sports": sports, "seats": seats, "groups": groups, "holders": holders}
 def _member_status_html(d, mid, note=""):
     import clubadmin
     clubadmin.ensure(d)

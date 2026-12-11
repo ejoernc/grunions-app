@@ -842,8 +842,9 @@ def plan_cents(d, plan, today=None):
 
 
 def _is_coach(d, member_id):
-    row = d.execute("SELECT role FROM members WHERE id=?", (member_id,)).fetchone()
-    return bool(row and (row["role"] or "") == "coach")
+    """Gets the coaches' automatic pass: Coach on, and not Coach lite (D-077: part-time coaches pay like a member)."""
+    row = d.execute("SELECT * FROM members WHERE id=?", (member_id,)).fetchone()
+    return bool(row and (row["role"] or "") == "coach" and not ("coach_lite" in row.keys() and row["coach_lite"]))
 
 
 def _is_coach_of(d, member_id, slugs):

@@ -95,3 +95,42 @@ def test_coaches_pass_follows_the_coach_switch_and_isnt_a_mark_paid_choice():
         assert clubadmin.has_monthly_membership(d, cy, today)  # back on: the pass applies again, nothing to pick
         names = [p["name"] for p in A._people_sheets(d)["member_plans"]]
         assert "Coaches Pass" not in names
+
+
+def test_coach_lite_keeps_coach_access_but_pays_like_a_member():
+    """D-077: a part-time coach is Coach with coach_lite on. Coach access stays; the coaches' pass doesn't apply."""
+    import clubadmin
+    with A.app.app_context():
+        d = A.db()
+        clubadmin.ensure(d)
+        if not d.execute("SELECT 1 FROM payment_plans WHERE audience='coaches'").fetchone():
+            d.execute("""INSERT INTO payment_plans(name, kind, active, audience, sports, activities)
+                VALUES('Coaches Pass','monthly',1,'coaches','water-polo','')""")
+        d.execute("INSERT INTO members(first, last, email, role, joined) VALUES('Lu','Lite','lu@example.com','coach',1)")
+        lu = d.execute("SELECT id FROM members WHERE email='lu@example.com'").fetchone()[0]
+        d.commit()
+        today = A.today_pt().isoformat()
+        assert clubadmin.auto_passes(d, lu, today)
+    with A.app.app_context():
+        d = A.db()
+        aid = d.execute("SELECT id FROM members WHERE is_admin=1 LIMIT 1").fetchone()
+        if not aid:
+            d.execute("INSERT INTO members(first, last, email, role, joined, is_admin) VALUES('Ad','Min','memadmin@example.com','athlete',1,1)")
+            d.commit()
+            aid = d.execute("SELECT id FROM members WHERE is_admin=1 LIMIT 1").fetchone()
+        aid = aid[0]
+    admin = _as(aid)
+    r = admin.post("/profile/%d/role" % lu, data={"csrf": _csrf(admin), "role": "coach_lite"})
+    assert r.status_code == 302
+    with A.app.app_context():
+        d = A.db()
+        row = d.execute("SELECT role, coach_lite, is_admin FROM members WHERE id=?", (lu,)).fetchone()
+        assert (row["role"], row["coach_lite"], row["is_admin"]) == ("coach", 1, 0)
+        assert not clubadmin.auto_passes(d, lu, A.today_pt().isoformat())
+        assert A.club_role_word(d, d.execute("SELECT * FROM members WHERE id=?", (lu,)).fetchone()) == "Coach lite"
+        assert "Coach lite · schedule and check-in, pays like a member" in A.permissions_html_v3(d)
+    admin.post("/profile/%d/role" % lu, data={"csrf": _csrf(admin), "role": "coach"})
+    with A.app.app_context():
+        d = A.db()
+        assert d.execute("SELECT coach_lite FROM members WHERE id=?", (lu,)).fetchone()[0] == 0
+        assert clubadmin.auto_passes(d, lu, A.today_pt().isoformat())
