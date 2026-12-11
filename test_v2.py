@@ -97,17 +97,19 @@ def test_deploy_files():
     docker = open(os.path.join(HERE, "Dockerfile"), encoding="utf-8").read()
     assert "gunicorn" in docker and "COPY static" in docker
     ry = open(os.path.join(HERE, "render.yaml"), encoding="utf-8").read(); assert "DATA_DIR" in ry and "disk" in ry and "SECRET_KEY" in ry
-    assert "elliott.joern@gmail.com" in open(os.path.join(HERE, ".env.local"), encoding="utf-8").read()
+    env_local = os.path.join(HERE, ".env.local")  # a developer's machine only; not in the repo
+    if os.path.exists(env_local):
+        assert "elliott.joern@gmail.com" in open(env_local, encoding="utf-8").read()
     from PIL import Image
     for name, size in (("icon-192.png", 192), ("icon-512.png", 512), ("maskable-512.png", 512), ("apple-touch-icon-180.png", 180), ("favicon-32.png", 32), ("favicon-16.png", 16)):
         assert Image.open(os.path.join(HERE, "static", "icons", name)).size == (size, size)
     c = A.app.test_client()
     m = c.get("/manifest.webmanifest"); body = json.loads(m.get_data(as_text=True))
     assert m.content_type.startswith("application/manifest+json") and body["name"] == "Regulars" and body["short_name"] == "Regulars" and body["display"] == "standalone"
-    assert body["theme_color"] == "#0A0D0A" and body["background_color"] == "#0A0D0A" and "maskable" in {i["purpose"] for i in body["icons"]}
+    assert body["theme_color"] == "#0B0B0C" and body["background_color"] == "#0B0B0C" and "maskable" in {i["purpose"] for i in body["icons"]}
     icon = c.get("/static/icons/icon-192.png"); assert icon.status_code == 200 and icon.data[:8] == b"\x89PNG\r\n\x1a\n"
     html = c.get("/join").get_data(as_text=True)
-    assert "rel=manifest" in html and "rel=icon" in html and "regulars-logo.svg" in html and "rel=apple-touch-icon" in html and 'name=theme-color content="#0A0D0A"' in html and "apple-mobile-web-app-title content=Regulars" in html and "<title>Regulars</title>" in html and "apple-touch-startup-image" in html
+    assert "rel=manifest" in html and "rel=icon" in html and "regulars-logo.svg" in html and "rel=apple-touch-icon" in html and 'name=theme-color content="#0B0B0C"' in html and "apple-mobile-web-app-title content=Regulars" in html and "<title>Regulars</title>" in html and "apple-touch-startup-image" in html
 def _docker_ignored(rel):
     """True when .dockerignore would keep this path out of the build context."""
     rel = rel.replace(os.sep, "/").lstrip("/")
@@ -178,7 +180,7 @@ def test_preferred_first_migration():
     assert "preferred_first" in cols and "trial_acknowledged_at" in cols
     assert raw.execute("SELECT preferred_first, trial_acknowledged_at FROM members").fetchone() == (None, None)
 def test_preferred_first_display_and_legal_verify():
-    join_page = A.app.test_client().get("/join").get_data(as_text=True)
+    join_page = A.app.test_client().get("/join/grunions", follow_redirects=True).get_data(as_text=True)  # step 2, from a group's link (D-068)
     assert "Preferred first name (optional)" in join_page and "What teammates call you" in join_page  # A10 Join
     blank = A.app.test_client()
     blank.post("/join", data=dict(birth_date="1990-03-04", csrf=csrf(blank, "/join"), first="Zoe", last="Blank", email="zoe@example.com", phone="1", preferred_first="   "))
@@ -189,16 +191,22 @@ def test_preferred_first_display_and_legal_verify():
     assert sqlite3.connect(A.DB).execute("SELECT first, preferred_first FROM members WHERE email='samuel@example.com'").fetchone() == ("Samuel", "Sam")
     home = c.get("/home").get_data(as_text=True)
     prof = c.get("/profile").get_data(as_text=True)
-    assert "Hi, Sam</h1>" in home and "Samuel River" in prof and 'value="Sam"' in prof
+    edit = c.get("/profile/edit").get_data(as_text=True)  # A6 Profile shows the name people use; Edit keeps both
+    assert "Hi, Sam</h1>" in home and "Sam River" in prof and 'value="Sam"' in edit and 'value="Samuel"' in edit
     c.post("/api/messages", json={"body": "hey team"}, headers={"X-CSRF": csrf(c, "/chat")})
     assert c.get("/api/messages").get_json()[-1]["who"].startswith("Sam ")
     boss.post("/home", data=dict(csrf=csrf(boss, "/home"), action="preferred", preferred_first="Chief"))
     boss.post("/api/messages?c=coaches", json={"body": "coach note", "announcement": False}, headers={"X-CSRF": csrf(boss, "/chat")})
     assert boss.get("/api/messages?c=coaches").get_json()[-1]["who"].startswith("Chief ")
     boss.post("/api/messages", json={"body": "announcement from chief", "announcement": True}, headers={"X-CSRF": csrf(boss, "/chat")})
-    assert "CHIEF" in c.get("/home").get_data(as_text=True)
+    assert c.get("/api/messages").get_json()[-1]["who"].startswith("Chief ")  # the announcement carries the preferred name
     boss.post("/home", data=dict(csrf=csrf(boss, "/home"), action="preferred", preferred_first=""))
-    pid = sqlite3.connect(A.DB).execute("SELECT id FROM practices WHERE date>? ORDER BY date LIMIT 1", (A.today_pt().isoformat(),)).fetchone()[0]
+    con_ = sqlite3.connect(A.DB)
+    row_ = con_.execute("SELECT id FROM practices WHERE date>? ORDER BY date LIMIT 1", (A.today_pt().isoformat(),)).fetchone()
+    if not row_:  # the seeded schedule can run out as the calendar moves; add one upcoming practice
+        con_.execute("INSERT INTO practices(date, start, end, location) VALUES(?, '19:00', '20:30', 'Test Pool')", ((A.today_pt() + dt.timedelta(days=2)).isoformat(),)); con_.commit()
+        row_ = con_.execute("SELECT id FROM practices WHERE date>? ORDER BY date LIMIT 1", (A.today_pt().isoformat(),)).fetchone()
+    pid = row_[0]; con_.close()
     c.post("/practices", data=dict(csrf=csrf(c, "/practices"), pid=pid, action="going"))
     assert "Sam River" in c.get("/practices/%d" % pid).get_data(as_text=True)
     SENT.clear(); login = A.app.test_client(); login.post("/login", data=dict(csrf=csrf(login, "/login"), email="samuel@example.com"))

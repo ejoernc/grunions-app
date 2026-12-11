@@ -730,15 +730,14 @@ def test_event_color_saves_for_schedule_and_lineup_events():
     assert "Event color" in new and "Team color" not in new and 'name="event_color_schedule"' in new
 
 
-def test_week_swipe_lands_on_nearest_session_or_says_the_week_is_empty():
+def test_checkin_date_chips_land_on_the_next_session():
+    """A7 Check-in (81:20668) replaced the old week swipe with date chips: Today, the next session, Pick a date.
+    Opening a week lands on its nearest session, shown as its own chip."""
     pid = _practice("Swipe Week", days=9)
     day = sql("SELECT date FROM practices WHERE id=?", (pid,))[0][0]
     page = boss.get("/admin?week=%s&near=0" % day).get_data(as_text=True)
-    assert "ckweektrack" in page and page.count("class=ckweek ") == 3
-    assert ('href="/admin?date=%s" aria-current=date' % day) in page
-    far = (A.today_pt() + dt.timedelta(days=700)).isoformat()
-    assert "No events this week." in boss.get("/admin?week=%s&near=3" % far).get_data(as_text=True)
-
+    assert "Today" in page and "Pick a date" in page and A._ck_date_label(day) in page
+    assert ('/admin?date=%s' % day) in page
 
 def test_email_image_block_uploads_renders_and_is_public():
     import io, json as _json
