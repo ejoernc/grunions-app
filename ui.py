@@ -6555,6 +6555,22 @@ function sameBubble(a,b){
 function upsert(m,force){m=mergeSeen(m);if(expiredDelete(m)){dropMessage(m.id);if(!grouping)groupMessages();return}var prev=msgs[m.id];msgs[m.id]=m;const d=document.getElementById('msg'+m.id);if(!d){if(!oldest||m.id>=oldest)add(m);return}last=Math.max(last,m.id);if(!force&&d.querySelector('.editbox'))return;if(!force&&sameBubble(prev,m))return;fill(d,m);if(!grouping)groupMessages()}
 function paintRx(map){var floor=last-300,rows=[].slice.call(box.querySelectorAll('.m')),pending=[];rows.forEach(function(el){var id=el.id.slice(3),rx=el.querySelector('.rx');if(!rx)return;var known=Object.prototype.hasOwnProperty.call(map,id);if(!known&&+id<=floor)return;var data=known?map[id]:{};if(msgs[id])msgs[id].rx=data;var h=rxHtml(id,data);if(rx.dataset.h===h)return;pending.push(rx,h)});if(!pending.length)return;var anchor=null,before=0,edge=box.getBoundingClientRect().top+4,follow=stick;for(var i=0;i<rows.length;i++){if(rows[i].getBoundingClientRect().bottom>edge){anchor=rows[i];before=anchor.getBoundingClientRect().top;break}}anchoring=true;box.style.overflowAnchor='none';for(var p=0;p<pending.length;p+=2){pending[p].innerHTML=pending[p+1];pending[p].dataset.h=pending[p+1]}if(follow)pinBottom();else if(anchor){var dy=anchor.getBoundingClientRect().top-before;if(dy)box.scrollTop+=dy}box.style.overflowAnchor='';requestAnimationFrame(function(){anchoring=false;if(!follow)stick=nearBottom()})}
 let pollGen=0;
+// Someone typing (A5 · 6b): their avatar, "Ana K. is typing" and a … bubble, last in the thread; 2 = "Ana and Sam
+// are typing", 3+ = "Several people are typing". From X-Chat-Typing on each poll; gone when nobody is.
+function paintTyping(res){
+ var raw=res&&res.headers?res.headers.get('X-Chat-Typing'):null, list=[];
+ try{ list=raw?JSON.parse(raw):[]; }catch(e){ list=[]; }
+ var row=document.getElementById('typingRow');
+ if(!list.length){ if(row) row.remove(); return; }
+ var first=list[0].name.split(' ')[0];
+ var label=list.length===1?list[0].name+' is typing':(list.length===2?first+' and '+list[1].name.split(' ')[0]+' are typing':'Several people are typing');
+ if(!row){ row=document.createElement('div'); row.id='typingRow'; row.className='typingrow'; row.setAttribute('aria-live','polite'); }
+ row.innerHTML='<span class=mav aria-hidden=true>'+esc(list[0].ini||'')+'</span><div class=mstack><div class=who><b>'+esc(label)+'</b></div><div class=txt><span class=typingdots aria-hidden=true>•••</span></div></div>';
+ var follow=stick; thread().appendChild(row); if(follow) pinBottom();
+}
+var typingAt=0;
+function sayTyping(){ var now=Date.now(); if(!ta||!ta.value.trim()||now-typingAt<3000) return; typingAt=now;
+ try{ fetch('/api/typing?c='+CH,{method:'POST',headers:{'X-CSRF':CSRF},keepalive:true}); }catch(e){} }
 function receipt(res, rows){
  var raw=res&&res.headers?res.headers.get('X-Chat-Seen'):null, header;
  if(!raw) header=undefined; else { try{ header=JSON.parse(raw); }catch(e){ header=undefined; } }
@@ -6576,7 +6592,7 @@ loadPollSticky();
 let pollN=0;
 async function poll(){const gen=++pollGen,epoch=window.grunionsNavEpoch|0;try{const first=!box.querySelector('.m');var r=null,j;if(first&&window.GRUNIONS_CHAT_SEED){j=window.GRUNIONS_CHAT_SEED;window.GRUNIONS_CHAT_SEED=null;}else{r=await fetch('/api/messages?c='+CH+'&after='+last+(first?'&limit='+PAGE:'')+(document.visibilityState==='visible'?'&v=1':''));j=await r.json();}if(gen!==pollGen||(window.grunionsNavEpoch|0)!==epoch)return;const follow=stick;
  if(first)box.style.visibility='hidden';
- grouping=true;j.forEach(add);grouping=false;groupMessages();var seenNow=receipt(r,j);if(seenNow)paintSeen([{id:seenNow.id,seen:seenNow}]);else if(seenNow===null)clearSeen();if(first){more=j.length>=PAGE;paintEarlier()}if((first||j.length)&&follow&&stick)pinBottom();if(first)box.style.visibility='';
+ grouping=true;j.forEach(add);grouping=false;groupMessages();if(r)paintTyping(r);var seenNow=receipt(r,j);if(seenNow)paintSeen([{id:seenNow.id,seen:seenNow}]);else if(seenNow===null)clearSeen();if(first){more=j.length>=PAGE;paintEarlier()}if((first||j.length)&&follow&&stick)pinBottom();if(first)box.style.visibility='';
  pollN++;if(first){setTimeout(function(){refreshOpen(gen,epoch).then(function(){if(stick)pinBottom()})},0);return}if(pollN%4===0){var h=box.scrollHeight;await refreshOpen(gen,epoch);if(follow&&stick&&box.scrollHeight!==h)pinBottom()}else if(j.length){if(follow&&stick)pinBottom()}}catch(e){grouping=false;box.style.visibility=''}}
 let seenInfo=null;
 function seenKey(info){return info.id+'|'+info.n+'|'+info.total+'|'+info.label}
@@ -6829,6 +6845,7 @@ document.getElementById('f').onsubmit=async e=>{e.preventDefault();if(sending)re
  if(r&&!r.ok){const j=await r.json().catch(()=>({}));toast(j.error||'Could not send.',4500);return}
  const epoch=window.grunionsNavEpoch|0;clearCompose();stick=true;await poll();if((window.grunionsNavEpoch|0)!==epoch)return;if(stick)pinBottom()}finally{sending=false}};
 ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();document.getElementById('f').requestSubmit()}});
+ta.addEventListener('input',sayTyping);
 poll();setInterval(poll,3000);setInterval(sweepDeleted,15000);
 </script>"""
 

@@ -3033,3 +3033,13 @@ nav.nav3[data-place="visiting"] .nav3-initials{display:block}
  nav.nav3:has(.nav3-tabs>a:only-of-type){left:50%;right:auto;transform:translateX(-50%)}
  nav.nav3:has(.nav3-tabs>a:only-of-type) .nav3-tabs,nav.nav3:has(.nav3-tabs>a:only-of-type) .nav3-tabs>a{flex:none}
 }
+/* Someone typing (A5 · 6b): laid out like a Chat message · Them, with a … bubble */
+html body #chat .typingrow{display:flex;flex-direction:row;align-items:flex-start;gap:8px;margin:0;padding:0}
+html body #chat .typingrow .mav{display:grid;flex:none;place-items:center;box-sizing:border-box;width:24px;height:24px;margin-top:28px;border:2px solid var(--surface-bg);border-radius:var(--radius-full);background:var(--surface-raised);color:var(--text-primary);font:var(--style-caption-strong)}
+html body #chat .typingrow .mstack{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+html body #chat .typingrow .who{margin:0;color:var(--text-secondary);font:var(--style-caption);white-space:nowrap}
+html body #chat .typingrow .who b{font:var(--style-caption-strong)}
+html body #chat .typingrow .txt{box-sizing:border-box;padding:8px 12px;border-radius:var(--radius-lg);background:var(--surface-raised);color:var(--text-primary);font:var(--style-body)}
+html body #chat .typingrow .typingdots{letter-spacing:2px}
+@media (prefers-reduced-motion:no-preference){html body #chat .typingrow .typingdots{animation:rg-typing 1.2s ease-in-out infinite}}
+@keyframes rg-typing{0%,100%{opacity:.4}50%{opacity:1}}

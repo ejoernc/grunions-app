@@ -1242,3 +1242,26 @@ def test_manage_series_v3_skip_and_undo():
     assert "Undo skip" in boss.get("/practices/series/%d" % sid).get_data(as_text=True)
     boss.post("/practices/series/%d" % sid, data={"csrf": tok, "action": "unskip", "date": tue.isoformat()})
     assert not sql("SELECT 1 FROM series_skips WHERE series_id=? AND date=?", (sid, tue.isoformat()))
+
+
+def test_chat_shows_who_is_typing():
+    """A5 · 6b: typing in a chat shows to others on their next check (X-Chat-Typing), never to yourself, and ends
+    when the message is sent."""
+    import app as A
+    a = A.app.test_client(); b = A.app.test_client()
+    with A.app.app_context():
+        d = A.db()
+        ids = []
+        for first, email in (("Tia", "tia.typing@example.com"), ("Uma", "uma.typing@example.com")):
+            d.execute("INSERT OR IGNORE INTO members(first, last, email, joined) VALUES(?, 'Typer', ?, 1)", (first, email))
+            ids.append(d.execute("SELECT id FROM members WHERE email=?", (email,)).fetchone()[0])
+        d.commit()
+    for c, mid in ((a, ids[0]), (b, ids[1])):
+        with c.session_transaction() as s_:
+            s_["mid"] = mid; s_["csrf"] = "tok"
+    assert a.post("/api/typing?c=team", headers={"X-CSRF": "tok"}).status_code == 204
+    seen = b.get("/api/messages?c=team&after=0")
+    assert '"Tia T."' in (seen.headers.get("X-Chat-Typing") or "")
+    assert (a.get("/api/messages?c=team&after=0").headers.get("X-Chat-Typing") or "[]") == "[]"
+    a.post("/api/messages?c=team", json={"body": "On my way"}, headers={"X-CSRF": "tok"})
+    assert (b.get("/api/messages?c=team&after=0").headers.get("X-Chat-Typing") or "[]") == "[]"

@@ -5117,6 +5117,52 @@ def deleted_cutoff():
     """A deleted placeholder stays for five minutes, then leaves the feed."""
     return (dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=5)).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 FRESH_DELETE = "(COALESCE(m.deleted,0)=0 OR (m.deleted_at IS NOT NULL AND m.deleted_at > ?))"
+# ---- Typing (A5 · 6b Someone typing): who is typing in a chat, held in memory for a few seconds, never stored ----
+TYPING_SECONDS = 6
+_typing = {}
+_typing_lock = threading.Lock()
+def _typing_set(ch, mid, who=None):
+    key = (current_group_slug(), ch)
+    with _typing_lock:
+        people = _typing.setdefault(key, {})
+        if who:
+            people[mid] = (who[0], who[1], time.time() + TYPING_SECONDS)
+        else:
+            people.pop(mid, None)
+def typing_now(ch, mid):
+    """[(name, initials)] typing in this chat now, not counting you."""
+    key = (current_group_slug(), ch); now = time.time()
+    with _typing_lock:
+        people = _typing.get(key) or {}
+        for k in [k for k, v in people.items() if v[2] < now]:
+            people.pop(k, None)
+        return [(v[0], v[1]) for k, v in people.items() if k != mid]
+@app.route("/api/typing", methods=["POST"])
+@login_required
+def api_typing():
+    """The chat composer says you're typing (at most every 3 seconds) or stopped."""
+    ch = parse_channel(request.args.get("c", "team"))
+    if not can_read(ch): abort(403)
+    m = me()
+    if request.args.get("stop"):
+        _typing_set(ch, m["id"])
+    else:
+        last = (m["last"] or "").strip()
+        _typing_set(ch, m["id"], (display_first(m) + ((" %s." % last[:1]) if last else ""), initials(m)))
+    return ("", 204)
+@app.after_request
+def _typing_header(resp):
+    """GET /api/messages carries who is typing (X-Chat-Typing); sending a message ends your typing."""
+    try:
+        if request.path == "/api/messages" and resp.status_code == 200 and session.get("mid"):
+            ch = parse_channel(request.args.get("c", "team"))
+            if request.method == "POST":
+                _typing_set(ch, session["mid"])
+            else:
+                resp.headers["X-Chat-Typing"] = json.dumps([{"name": n, "ini": i} for n, i in typing_now(ch, session["mid"])], separators=(",", ":"))
+    except Exception:
+        pass
+    return resp
 def messages_json(rows, seen):
     resp = jsonify(rows)
     if seen:
