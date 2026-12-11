@@ -5934,7 +5934,7 @@ T["person"] = """<div class=profilehero>
 {% if staff %}
 <p class=rg-day style="color:var(--team-tangerine)">Club fields · you can edit</p>
 <div class=list>
-<button type=button class="li prow" data-open=roleSheet><span class=k>Role</span><span class=v>{% if m.is_admin %}Admin{% elif m.role == 'coach' %}{% if m.coach_lite %}Coach lite{% else %}Coach{% endif %}{% else %}Member{% endif %} · Change</span></button>
+<button type=button class="li prow" data-open=roleSheet><span class=k>Role</span><span class=v>{{ role_name(m) }} · Change</span></button>
 <div class="li prow"><span class=k>Clearance</span><span class="stchip {{ 'tang' if not cleared else 'lime' }}">{% if cleared %}Cleared{% else %}Not cleared{% endif %}</span></div>
 </div>
 <p class=rg-day>Theirs · view only</p>
@@ -5974,7 +5974,7 @@ T["person"] = """<div class=profilehero>
 <a class=newrow href="/admin/member/{{ m.id }}"><span class=grow><b>Update compliance</b><small>USAWP, SafeSport, background</small></span><span class=chatgo>›</span></a>
 <button type=button class=newrow data-open=mergeSheet><span class=grow><b>Merge duplicate…</b><small>Two accounts for the same person</small></span><span class=chatgo>›</span></button>
 </div>
-<button type=button class=newrow data-open=roleSheet><span class=grow><b>Change role</b><small>Member, coach, coach lite or admin in Grunions</small></span><span class=chatgo>›</span></button>
+<button type=button class=newrow data-open=roleSheet><span class=grow><b>Change role</b><small>Pick one of the club's roles</small></span><span class=chatgo>›</span></button>
 <div class=newcard>
 <button type=button class="newrow actdanger" data-open=removeSheet><span class=grow><b>Remove from Grunions</b><small>{{ display_first(m) }}'s account and other clubs stay</small></span></button>
 </div>
@@ -5992,12 +5992,8 @@ T["person"] = """<div class=profilehero>
 <dialog id=roleSheet class="botsheet profmenu"><div class=sheet><div class=grab aria-hidden=true></div>
 <form method=post action="/profile/{{ m.id }}/role">{{ csrf_field() }}
 <h2 class=newtitle>Role on Grunions</h2>
-{% set cur = 'admin' if m.is_admin else (('coach_lite' if m.coach_lite else 'coach') if m.role == 'coach' else 'member') %}
-<button class="roleopt{% if cur == 'member' %} on{% endif %}" name=role value=member><span class=grow><b>Member</b><small>RSVP, chat, Lineup</small></span><em>{% if cur == 'member' %}Current{% else %}Choose{% endif %}</em></button>
-<button class="roleopt{% if cur == 'coach' %} on{% endif %}" name=role value=coach><span class=grow><b>Coach</b><small>Manage: schedule + roster</small></span><em>{% if cur == 'coach' %}Current{% else %}Choose{% endif %}</em></button>
-<button class="roleopt{% if cur == 'coach_lite' %} on{% endif %}" name=role value=coach_lite><span class=grow><b>Coach lite</b><small>Coach access, part time · pays like a member</small></span><em>{% if cur == 'coach_lite' %}Current{% else %}Choose{% endif %}</em></button>
-<button class="roleopt{% if cur == 'admin' %} on{% endif %}" name=role value=admin><span class=grow><b>Admin</b><small>Everything in Manage</small></span><em>{% if cur == 'admin' %}Current{% else %}Choose{% endif %}</em></button>
-<p class="ty-muted ty-sm sm">Roles are per team. {{ display_first(m) }} stays a member on any other team they're on. Board is not a role on this sheet.</p>
+{% for r in club_roles_for_sheet(m) %}<button class="roleopt{% if r.on %} on{% endif %}" name=role value="{{ r.id }}"><span class=grow><b>{{ r.name }}</b><small>{{ r.line }}</small></span><em>{% if r.on %}Current{% else %}Choose{% endif %}</em></button>
+{% endfor %}<p class="ty-muted ty-sm sm">Roles are per team. {{ display_first(m) }} stays a member on any other team they're on. Board is not a role on this sheet.</p>
 </form></div></dialog>
 <dialog id=editDetails class="botsheet profmenu"><div class=sheet><div class=grab aria-hidden=true></div>
 <form method=post action="/profile/{{ m.id }}/details">{{ csrf_field() }}
@@ -6133,10 +6129,9 @@ T["member"] = """{% set cl = clearance(m) %}{% set cred = credential_dates(m) %}
 {% if me().is_admin %}
 <h3 class=rg-day>Role</h3>
 <div class="list memlist">
-{% set _roles = (['Admin'] if m.is_admin else []) + ([('Coach lite' if m.coach_lite else 'Coach')] if m.role=='coach' else []) + (['Referee'] if on_referees else []) %}<div class=viewonly>{{ rg_row('Roles', _roles|join(' · ') if _roles else 'Member', chevron=False) }}</div>
+{% set _roles = (['Admin'] if m.is_admin else []) + ([role_name(m)] if m.role=='coach' else []) + (['Referee'] if on_referees else []) %}<div class=viewonly>{{ rg_row('Roles', _roles|join(' · ') if _roles else 'Member', chevron=False) }}</div>
 <div class="li editonly"><input type=hidden name=roles_present value=1 form=memberForm><label style="margin:0"><input type=checkbox name=is_admin value=1 form=memberForm {% if m.is_admin %}checked{% endif %}> Admin</label></div>
 <div class="li editonly"><label style="margin:0"><input type=checkbox name=is_coach value=1 form=memberForm {% if m.role=='coach' %}checked{% endif %}> Active coach</label></div>
-<div class="li editonly"><label style="margin:0"><input type=checkbox name=is_coach_lite value=1 form=memberForm {% if m.coach_lite %}checked{% endif %}> Coach lite · pays like a member</label></div>
 <div class="li editonly"><label style="margin:0"><input type=checkbox name=is_referee value=1 form=memberForm {% if on_referees %}checked{% endif %}> Referee</label></div>
 </div>
 {% endif %}
@@ -9092,7 +9087,7 @@ T["participants"] = ADMIN_NAV + """<div class="rg-screen rg-parts">
  }
  document.addEventListener('change',function(e){
   var i=e.target; if(!i.matches||!i.matches('#statusBody input[data-role-act]')) return;
-  roleSave({action:i.getAttribute('data-role-act'), on:i.checked?'1':'0', slug:i.getAttribute('data-slug')||''});
+  roleSave({action:i.getAttribute('data-role-act'), on:i.checked?'1':'0', slug:i.getAttribute('data-slug')||'', role_id:i.getAttribute('data-role-id')||''});
  });
  document.addEventListener('change',function(e){
   var i=e.target; if(!i.matches||!i.matches('#statusBody input[name=no_end]')) return;
@@ -9126,7 +9121,7 @@ T["member_status"] = """<div class=rg-sthead><span class="rg-pav tone-sky{% if m
 <div class=rg-roles data-roles="{{ m.id }}">
 {{ rg_toggle('admin', 'Admin', 'Full Manage access', roles.is_admin, attrs='data-role-act=admin') }}
 {{ rg_toggle('coach', 'Coach', 'Check-in, coaches chat, and coach requirements', roles.is_coach, attrs='data-role-act=coach') }}
-{% if roles.is_coach %}{{ rg_toggle('coach_lite', 'Coach lite', 'Part time · pays like a member', roles.coach_lite, attrs='data-role-act=coach_lite') }}{% endif %}
+{% if roles.is_coach %}{% for r in roles.coach_roles %}{{ rg_toggle('coach_role_%d' % r.id, r.name, r.line, r.on, attrs='data-role-act=coach_role data-role-id=%d' % r.id) }}{% endfor %}{% endif %}
 {% if roles.is_coach and roles.sports %}<div class=rg-rolesports><p class=rg-day>COACHES</p><div class=rg-chipset>{% for s in roles.sports %}<label><input type=checkbox data-role-act=coach_sport data-slug="{{ s.slug }}"{% if s.on %} checked{% endif %}><span>{{ s.name }}</span></label>{% endfor %}</div></div>{% endif %}
 <div class=rg-slist>{% for s in roles.seats %}<div class=rg-slrow><span class=rg-txt><b>{{ s.title }}</b><small>{{ s.sub }}</small></span><button type=button class=rg-dgact data-role-act=lead_remove data-role-id="{{ s.role_id }}">Remove</button></div>{% endfor %}
 <div class=rg-slrow><span class=rg-txt><b>Leadership</b><small>{% if roles.seats %}Add another position{% else %}Board or a sport's leads{% endif %}</small></span>{% if roles.groups %}<button type=button class=rg-dgact data-sl-open=slLead>Add</button>{% else %}<a class=rg-dgact href="/manage/club/leaders">Set up</a>{% endif %}</div></div>

@@ -1142,6 +1142,11 @@ def field_with_button(field, button, hidden=False, attrs=""):
     return Markup('<div class=rg-coderow%s%s>%s%s</div>' % (" hidden" if hidden else "", (" " + attrs) if attrs else "", field, button))
 
 
+def field_group(label, rows, attrs=""):
+    """A labelled group of Option rows (Roles · role › Access): the Input label style above rows 8 apart."""
+    return Markup('<fieldset class=rg-fgroup %s><legend>%s</legend>%s</fieldset>' % (attrs, _e(label), "".join(str(r) for r in rows)))
+
+
 def choice_list(rows, none_text=""):
     """Option rows 8 apart, with an empty line search can reveal (Join › Groups)."""
     return Markup('<div class=rg-joinlist>%s%s</div>' % ("".join(str(r) for r in rows),

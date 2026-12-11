@@ -3002,3 +3002,8 @@ html body .rg-shacts>.rg-btn{flex:1 1 0}
 body.waiting .rg-rsvp,body.waiting .rg-rsvpopt{display:none}
 /* Search field (191:6047) has no label: an empty label takes no room on signed-out screens. */
 .rg-auth .rg-input>span:empty{display:none}
+
+.rg-fgroup{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;border:0;min-width:0}
+.rg-fgroup>legend{display:block;float:left;width:100%;margin:0 0 0;padding:0;line-height:20px;color:var(--text-primary);font:var(--style-small-strong)}
+.rg-fgroup .rg-choice{margin:0}
+.rg-fgroup[hidden],.rg-choice[hidden]{display:none}

@@ -97,9 +97,22 @@ def test_coaches_pass_follows_the_coach_switch_and_isnt_a_mark_paid_choice():
         assert "Coaches Pass" not in names
 
 
-def test_coach_lite_keeps_coach_access_but_pays_like_a_member():
-    """D-077: a part-time coach is Coach with coach_lite on. Coach access stays; the coaches' pass doesn't apply."""
-    import clubadmin
+
+def _admin_client():
+    with A.app.app_context():
+        d = A.db()
+        aid = d.execute("SELECT id FROM members WHERE is_admin=1 LIMIT 1").fetchone()
+        if not aid:
+            d.execute("INSERT INTO members(first, last, email, role, joined, is_admin) VALUES('Ad','Min','memadmin@example.com','athlete',1,1)")
+            d.commit()
+            aid = d.execute("SELECT id FROM members WHERE is_admin=1 LIMIT 1").fetchone()
+    return _as(aid[0])
+
+
+def test_part_time_coach_is_a_coach_who_pays_like_a_member():
+    """D-078: the group's Part-time coach role has coach access without the coaches' pass. Outside Manage they're a
+    Coach; Manage names the role."""
+    import clubadmin, grouproles
     with A.app.app_context():
         d = A.db()
         clubadmin.ensure(d)
@@ -108,29 +121,56 @@ def test_coach_lite_keeps_coach_access_but_pays_like_a_member():
                 VALUES('Coaches Pass','monthly',1,'coaches','water-polo','')""")
         d.execute("INSERT INTO members(first, last, email, role, joined) VALUES('Lu','Lite','lu@example.com','coach',1)")
         lu = d.execute("SELECT id FROM members WHERE email='lu@example.com'").fetchone()[0]
+        part = d.execute("SELECT id FROM club_roles WHERE name='Part-time coach'").fetchone()[0]
+        coach = d.execute("SELECT id FROM club_roles WHERE builtin='coach'").fetchone()[0]
         d.commit()
-        today = A.today_pt().isoformat()
-        assert clubadmin.auto_passes(d, lu, today)
+        assert clubadmin.auto_passes(d, lu, A.today_pt().isoformat())
+    admin = _admin_client()
+    assert "Part-time coach" in admin.get("/profile/%d" % lu).get_data(as_text=True)  # Change role lists the group's roles
+    assert admin.post("/profile/%d/role" % lu, data={"csrf": _csrf(admin), "role": str(part)}).status_code == 302
     with A.app.app_context():
         d = A.db()
-        aid = d.execute("SELECT id FROM members WHERE is_admin=1 LIMIT 1").fetchone()
-        if not aid:
-            d.execute("INSERT INTO members(first, last, email, role, joined, is_admin) VALUES('Ad','Min','memadmin@example.com','athlete',1,1)")
-            d.commit()
-            aid = d.execute("SELECT id FROM members WHERE is_admin=1 LIMIT 1").fetchone()
-        aid = aid[0]
-    admin = _as(aid)
-    r = admin.post("/profile/%d/role" % lu, data={"csrf": _csrf(admin), "role": "coach_lite"})
-    assert r.status_code == 302
-    with A.app.app_context():
-        d = A.db()
-        row = d.execute("SELECT role, coach_lite, is_admin FROM members WHERE id=?", (lu,)).fetchone()
-        assert (row["role"], row["coach_lite"], row["is_admin"]) == ("coach", 1, 0)
+        m = d.execute("SELECT * FROM members WHERE id=?", (lu,)).fetchone()
+        assert (m["role"], m["coach_lite"], m["is_admin"], m["role_id"]) == ("coach", 1, 0, part)
         assert not clubadmin.auto_passes(d, lu, A.today_pt().isoformat())
-        assert A.club_role_word(d, d.execute("SELECT * FROM members WHERE id=?", (lu,)).fetchone()) == "Coach lite"
-        assert "Coach lite · schedule and check-in, pays like a member" in A.permissions_html_v3(d)
-    admin.post("/profile/%d/role" % lu, data={"csrf": _csrf(admin), "role": "coach"})
+        assert A.club_role_word(d, m) == "Coach"  # members see Coach
+        assert grouproles.name_of(d, m) == "Part-time coach"
+        assert "Part-time coach · schedule and check-in, pays like a member" in A.permissions_html_v3(d)
+    admin.post("/profile/%d/role" % lu, data={"csrf": _csrf(admin), "role": str(coach)})
     with A.app.app_context():
         d = A.db()
         assert d.execute("SELECT coach_lite FROM members WHERE id=?", (lu,)).fetchone()[0] == 0
         assert clubadmin.auto_passes(d, lu, A.today_pt().isoformat())
+
+
+def test_a_group_defines_its_own_roles():
+    """Manage › Club › Roles: add a role with an access level and pass; turning the pass on updates its people;
+    a role with people in it can't be deleted; default roles keep their access."""
+    import clubadmin, grouproles
+    admin = _admin_client()
+    page = admin.get("/manage/club/roles").get_data(as_text=True)
+    for word in ("Member", "Coach", "Part-time coach", "Admin", "New role"):
+        assert word in page
+    r = admin.post("/manage/club/roles/new", data={"csrf": _csrf(admin), "name": "Guest coach", "access": "coach"})
+    assert r.status_code == 302
+    with A.app.app_context():
+        d = A.db()
+        g = d.execute("SELECT * FROM club_roles WHERE name='Guest coach'").fetchone()
+        assert g["access"] == "coach" and g["coach_pass"] == 0
+        d.execute("INSERT INTO members(first, last, email, role, joined) VALUES('Gi','Guest','gi@example.com','athlete',1)")
+        gi = d.execute("SELECT id FROM members WHERE email='gi@example.com'").fetchone()[0]
+        grouproles.assign(d, gi, g["id"]); d.commit()
+        assert not clubadmin.auto_passes(d, gi, A.today_pt().isoformat())
+    admin.post("/manage/club/roles/%d" % g["id"], data={"csrf": _csrf(admin), "name": "Guest coach", "access": "coach", "coach_pass": "1"})
+    with A.app.app_context():
+        d = A.db()
+        assert d.execute("SELECT coach_lite FROM members WHERE id=?", (gi,)).fetchone()[0] == 0
+        assert clubadmin.auto_passes(d, gi, A.today_pt().isoformat())
+    admin.post("/manage/club/roles/%d" % g["id"], data={"csrf": _csrf(admin), "action": "delete"})
+    with A.app.app_context():
+        assert A.db().execute("SELECT 1 FROM club_roles WHERE id=?", (g["id"],)).fetchone()  # still held: not deleted
+        member = A.db().execute("SELECT id FROM club_roles WHERE builtin='member'").fetchone()[0]
+    admin.post("/manage/club/roles/%d" % member, data={"csrf": _csrf(admin), "name": "Player", "access": "admin"})
+    with A.app.app_context():
+        row = A.db().execute("SELECT name, access FROM club_roles WHERE id=?", (member,)).fetchone()
+        assert (row["name"], row["access"]) == ("Player", "member")  # renamed; a default role keeps its access
