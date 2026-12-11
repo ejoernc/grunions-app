@@ -2884,6 +2884,7 @@ html body .rg-ck .rg-metrics{margin:0}
 html body .rg-ck .rg-seg{margin:0}
 html body .rg-cklist{display:flex;flex-direction:column;gap:8px}
 html body .rg-cklist>form,html body .rg-cklist>form>.rg-toggle{margin:0}
+html body [data-reqtoggle]>.rg-toggle{margin:0}
 html body .rg-cklist>*{margin:0}
 /* List row as a check-in row: the row link covers the row; the meta button sits above it (44 hit area) */
 html body .rg-ckrow{position:relative}
@@ -3024,3 +3025,6 @@ html body dialog.botsheet.rg-shell.rg-menu.rg-pop{position:fixed;left:auto;botto
 html body dialog.botsheet.rg-shell.rg-pop .sheet{max-height:70vh;overflow:auto;padding:var(--gap-related) !important;border-radius:var(--radius-lg);box-shadow:inset 0 0 0 1px var(--border-subtle),var(--shadow-overlay)}
 html body dialog.rg-pop .rg-shhandle{display:none}
 html body dialog.rg-panel .rg-shbody{flex:1 1 auto}
+/* Nav bar · Place=Visiting (D-091): the group's tone + initials with a dashed ring */
+nav.nav3[data-place="visiting"] .nav3-crest-face{background:var(--crest-tone,var(--team-sun));color:var(--fixed-ink);font:var(--style-small-strong);border:1.5px dashed var(--text-primary);box-sizing:border-box}
+nav.nav3[data-place="visiting"] .nav3-initials{display:block}

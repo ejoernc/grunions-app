@@ -275,6 +275,14 @@ Eli said yes to Q-023's stand-ins: the overview + opens Fit the schedule, a team
 - **Decision:** The approval switch stays at the top of Manage › Intake questions; rename the page "Joining" if it grows.
 - **Eli:** picked "Intake questions page" · **Decided:** 2026-12-11
 
+### D-091 · Public team page: on/off per group; custom domains later
+- **Decision:** Each group turns its public team page (A10 Guest · Group page about / schedule, 58:1294 · 58:1576) on or off in Manage › Website & sharing; off by default. When on, it lives at a Regulars link (/t/<group>). **LATER:** "Use your own domain" (the club points a subdomain such as team.club.org at Regulars with a CNAME; we add it on Render, which issues the certificate; the app picks the group from the domain). With it, the team's own domain would still carry Regulars navigation, so visitors can discover other teams in the network (e.g. other masters teams) and see stats or engage with other teams. Not designed or built now.
+- **Eli:** "A team should be able to turn that on or not.. but idk how custom domains work tbh with that" · "Let's log it as something for later then" · "it would be so cool that have regulars navigation in a custom domain URL to allow teams to discover other teams in network or even other masters teams etc.. but not for now" · "And even have stats or engagement with other teams etc" · **Decided:** 2026-12-11
+
+### D-092 · Threads: Allow requests
+- **Decision:** Every thread (Coaches, Board, new threads) has an **Allow requests** toggle under Roles in it. Off: nobody can send it a request and it doesn't show in Ask the club. On: it shows "Ask …" in Ask the club, and **Who answers** appears (the roles in it that get the requests; with nobody ticked, everyone in it answers). New threads start with requests off. Board-to-board threads have no requests. Replaces the always-visible "Who members can ask" list.
+- **Eli:** "When you create a new thread area like coaches or board. You should be able to enable a setting to allow for those to request this group.. and that's the requests" · **Decided:** 2026-12-11
+
 ### D-086 · Each group has its own public schedule and QR codes
 - **Decision:** A group's website schedule is /widget?g=<slug> (Grunions keeps /widget so existing embeds don't change). The ?g= also works on its event pages (/e/…) and images, and links inside them keep it, so a visitor stays on that group without signing in. Website & sharing gives that group's embed code and share link; Tools › QR codes adds "Download schedule QR code" and "Copy schedule link" once the schedule is published, next to the join QR (which already opens /join/<slug>).
 - **Decided:** 2026-12-11 (from the build list, "each group's public site / QR page")

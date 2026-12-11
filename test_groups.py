@@ -367,3 +367,29 @@ def test_group_profile_saves_to_the_group_card():
     assert (row["city"], row["tone"], row["description"]) == ("Huntington Beach", "sky", "Adult water polo. All levels.")
     assert "Huntington Beach" in c.get("/manage/club/profile").get_data(as_text=True)
     assert "ATTENDANCE" in c.get("/manage").get_data(as_text=True).upper() and c.get("/manage/attendance").status_code == 200
+
+
+def test_public_team_page_turns_on_per_group():
+    """D-091: a group's public team page (A10 Guest Group page) is off until Website & sharing turns it on; then
+    /t/<slug> shows About (name, practices, who, board, Join), Schedule and Lineup to a signed-out visitor."""
+    visitor = A.app.test_client()
+    assert visitor.get("/t/harbor-seals").status_code == 404
+    c, _ = _board_member("harbor-seals", "seals.board@example.com", "Sam")
+    assert "Team page" in c.get("/manage/widget").get_data(as_text=True)
+    tok = csrf(c, "/manage/widget")
+    r = c.post("/manage/widget", data={"csrf": tok, "field": "team_page", "team_page": "1"}, headers={"X-Autosave": "1"})
+    assert r.get_json()["ok"]
+    with A.app.test_request_context():
+        conn = A.open_group_db("harbor-seals")
+        conn.execute("INSERT INTO practices(date, start, end, location) VALUES(date('now','+1 days'),'18:30','20:00','Seal Cove Pool')")
+        conn.commit(); conn.close()
+    about = visitor.get("/t/harbor-seals")
+    html = about.get_data(as_text=True)
+    assert about.status_code == 200 and 'data-place="visiting"' in html and "Board" in html and "Sam Board" in html
+    assert "/join/harbor-seals" in html and "WHO" in html
+    sched = visitor.get("/t/harbor-seals/schedule").get_data(as_text=True)
+    assert "Seal Cove Pool" in sched and "Join to say Going" in sched and "/e/p-" in sched and "?g=harbor-seals" in sched
+    assert visitor.get("/t/harbor-seals/lineup").status_code == 200
+    assert "Share" in c.get("/manage/widget").get_data(as_text=True) and "/t/harbor-seals" in c.get("/manage/widget").get_data(as_text=True)
+    c.post("/manage/widget", data={"csrf": tok, "field": "team_page", "team_page": "0"}, headers={"X-Autosave": "1"})
+    assert visitor.get("/t/harbor-seals").status_code == 404

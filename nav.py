@@ -236,6 +236,8 @@ for _ep, _t in (("competition_teams", "Teams"), ("competition_schedule", "Schedu
 route("discover", "Discover", None, "public", "root")
 route("find_team", "Discover", "discover", "public", "redirect")
 route("join", "Join", "discover", "public")
+route("team_page", "Team page", "discover", "public")
+route("team_page_events", "Team page", "team_page", "public")
 route("join_group_link", "Join", "join", "public", "redirect")
 route("join_questions", "A few questions", "join", "public")
 route("group_join_signed_in", "Join", "discover", "manage")

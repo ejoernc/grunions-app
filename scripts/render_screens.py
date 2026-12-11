@@ -13,7 +13,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUT = pathlib.Path("/tmp/screens-comp")
 
 
-def render(paths, admin=False, going=False, as_email="", guest=False, poll=False, xb=False, email=False, series=False):
+def render(paths, admin=False, going=False, as_email="", guest=False, poll=False, xb=False, email=False, series=False, team=False):
     data = tempfile.mkdtemp()
     os.environ.update(DATA_DIR=data, ADMIN_EMAIL="boss@example.com", DEV_SHOW_LINKS="0")
     os.environ.pop("GRUNIONS_DB", None); os.environ.pop("GRUNIONS_UPLOADS", None)
@@ -156,6 +156,12 @@ def render(paths, admin=False, going=False, as_email="", guest=False, poll=False
                 sc.execute("INSERT OR IGNORE INTO rsvps(practice_id, member_id, going) VALUES(?,?,1)", (pid_, mid_))
         sc.execute("INSERT OR IGNORE INTO series_skips(series_id, date) VALUES(1,?)", ((tue + dt.timedelta(days=14)).isoformat(),))
         sc.commit(); sc.close()
+    if team:  # --team: the public team page on (D-091), Figma A10 Guest Group page: About text, a board member, practice days
+        with A.app.test_request_context():
+            xp = A.pf(); xp.execute("UPDATE groups SET public_page=1, city='Huntington Beach', description='Adults 18+, every level' WHERE slug='grunions'"); xp.commit()
+        tc = sqlite3.connect(A.DB)
+        tc.execute("UPDATE members SET board_member=1 WHERE email IN ('p0@example.com','p1@example.com')")
+        tc.commit(); tc.close()
     if email:  # --email: a draft (Header · Text · Practice, id 1) and a sent email with opens and a bounce (id 2), Figma A9 Email
         import clubemail as CE, json as _j
         ec = sqlite3.connect(A.DB); ec.row_factory = sqlite3.Row; CE.ensure(ec)
@@ -370,7 +376,8 @@ if __name__ == "__main__":
     ap.add_argument("--xb", action="store_true", help="add a board-to-board thread (xb:1)")
     ap.add_argument("--email", action="store_true", help="add a draft (1) and a sent email (2)")
     ap.add_argument("--series", action="store_true", help="add a Tuesday series (1) with a skipped date")
+    ap.add_argument("--team", action="store_true", help="turn the public team page on (/t/grunions)")
     ap.add_argument("--click", default="", help="CSS selector to click before the screenshot")
     ap.add_argument("--size", default="390x844", help="viewport, e.g. 1280x800 (desktop) or 1112x834 (tablet)")
     a = ap.parse_args()
-    asyncio.run(shoot(render(a.paths, a.admin, a.going, a.who, a.guest, a.poll, a.xb, a.email, a.series), a.selector, a.wait, a.full, a.open, tuple(int(x) for x in a.size.split("x")), a.click))
+    asyncio.run(shoot(render(a.paths, a.admin, a.going, a.who, a.guest, a.poll, a.xb, a.email, a.series, a.team), a.selector, a.wait, a.full, a.open, tuple(int(x) for x in a.size.split("x")), a.click))

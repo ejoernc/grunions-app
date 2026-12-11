@@ -27,7 +27,10 @@
     "Live block": "An email block that fills in when the email goes, then stays as sent: Schedule, Birthdays this week, Lineup events. (D-084)",
     "Weekly roundup": "Email template: this week's schedule, birthdays and Lineup events; can repeat weekly. (D-084)",
     "Repeat": "Email · Send every week: off by default; when on, a copy goes out at its day and time. (D-084)",
-    "Thread": "A role-based chat set in Manage › Club › Threads: Coaches chat, Board chat. Roles in it, and which of them members can ask. (D-080)"
+    "Thread": "A role-based chat set in Manage › Club › Threads: Coaches chat, Board chat, new threads. Roles in it; Allow requests and Who answers. (D-080, D-092)",
+    "Allow requests": "Thread setting: on, the thread shows “Ask …” in Ask the club and Who answers picks the roles that get the requests. (D-092)",
+    "Team page": "A group's public page for visitors (About · Schedule · Lineup · Join) at /t/<group>, turned on in Website & sharing. (D-091)",
+    "Visiting": "The nav place on a team page you're not in: the group's crest with a dashed ring, About · Schedule · Lineup · Join. (D-091)"
   },
   "banned": [
     {

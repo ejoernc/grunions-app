@@ -54,7 +54,7 @@ Figma App A10 (`1:166`) › Guest row. Code: `/login`, `/join`, `T["login"]`, `T
 | Join · under 18 `58:818` | POST `/join` | DOB error, nothing stored | ✅ |
 | Unsubscribe / done `144:20562` | `/e/u/<token>` | | not re-measured here |
 | Discover `58:1012` / Discover · competitions `74:7107` | `/discover` | all, Teams, Events, Competitions; signed in or out | ✅ measured (chips 82, sections 138); "Shared with your network" LATER; Explore nav not shown to guests; the Discover tab stays hidden in the nav (`SHOW_DISCOVER = False`, live setting) |
-| Team page · about / schedule `58:1294` · `58:1576` (Visiting nav) | none | | ☐ no public team page route yet |
+| Team page · about / schedule `58:1294` · `58:1576` (Visiting nav) | `/t/<slug>`, `/t/<slug>/schedule`, `/t/<slug>/lineup` | off (404) · on; schedule empty | ✅ Dec 11 (D-091): measured at 390 (eyebrow 12, title 30, content 82, gaps 24). Differences: cards show the day with the time and counts without initials (public pages never name athletes); board rows have no chevron (public coach pages not drawn); Message the coaches / board rows wait on a decision; Lineup tab reuses the Schedule pattern (no frame) |
 | Pending onboarding 1–6 (linked from A2) | `/join` → `/setup/week` … | | ☐ not rebuilt here (Q-027) |
 | Crest menu `81:81770` | `ui.TABS #crestMenu` | Competitions section added (Hosting · Registered) | ◐ Competitions rows only; Leagues and Saved sections not built |
 | Start a team (LATER) | none | | ☐ LATER in Figma |
@@ -111,8 +111,8 @@ Figma App file page A8 · Create (`1:140`): Coach `1:145` (8 screens; Board, Adm
 | 4 | New event · 3 custom price | step 3 reveal | same | Price · Memberships still cover it · Charged | ✅ Dec 8 (practices.price_mode/price_cents/members_covered/charge_on) |
 | 5 | New event · assign coaches | `#assignSheet` inside the form | same | Sheet · People pick · Head coach | ✅ Dec 8 (head coach is a radio list under the people) |
 | 6 | New event · when & where sheet | — | same | Sheet with Apply to (This · Following · All) | ☐ editing an existing event: A1 event page edit, not rebuilt here |
-| 7 | Manage series | `/practices/series/<id>` | Admin, Board, Owner | List rows · Edit dates · Cancel dates · Skipped | ☐ old screen |
-| 8 | Manage series · skip dates | `/practices/series/<id>` | same | Month calendar multi-pick | ☐ old screen |
+| 7 | Manage series | `/practices/series/<id>` | Admin, Board, Owner | List rows · Edit dates · Cancel dates · Skipped | ✅ Dec 11 (`series_manage_html`) |
+| 8 | Manage series · skip dates | `/practices/series/<id>` | same | Month calendar multi-pick | ✅ Dec 11 (`calendar_multi`) |
 
 ## Inventory · Check-in (A7, Dec 8, 2026)
 
@@ -126,7 +126,7 @@ Figma App file page A7 · Check-in (`1:129`): Coach `1:130` (6 screens), Board /
 | 4 | Check-in · person | `/chat/person/<id>?sheet=1&ck=&ev=` (data-push) · `components.person_sheet(manage=…)` | coaches, admins (admins: Edit, Change payment; emergency contact) | Recipe / Person · Admin: About · Manage tabs, event row (Check in / Undo, time · by whom), Membership, Season, Status pill (`components.status_pill`, new) | ✅ Dec 8 (Attendance counts all practices until seasons exist, D-061; staff notes and emergency contact are new columns, the contact entered in Edit profile (D-064); Edit opens the member page) |
 | 5 | Check-in sheet (not in Figma) | `#ckSheet` | coaches, admins | Sheet · Option rows (Drop-in / Guest) · flag rows | ✅ kept from v2: flagged or non-member check-in, D-064 |
 | 6 | Expiring | `/expiring?days=` · `expiring_html` | admins | Segmented 30/60/90 · List rows (item · days left, Check) · Callout | ✅ Dec 8 |
-| 7 | Requirements | `/requirements` → club programs | admins | List rows · Add a rule form | ☐ moves to A9 with the requirements builder (D-054) |
+| 7 | Requirements | `/requirements` → club programs | admins | List rows · Add a rule form | ✅ Dec 11 in A9 (`/manage/club/programs/<slug>/requirements`) |
 | 8 | Check-in · pending request | `checkin_html` (pending `plan_applications`) | coaches (plans coaches approve), Board/Admin/Owner | List row “Pending · plan · Review” → review | ✅ Dec 8 |
 | 9 | Check-in · review request | `/plan-requests/<id>` (pushed) · Change plan `?change=1` | coaches (D-024), Board/Admin/Owner | Sheet: answers, Note, Change plan · Approve | ✅ Dec 8 (the note goes to the person as a direct message) |
 | 10 | Staff notes (pushed) | `/members/<id>/notes` · `components.pushed_view` (new) | coaches, admins | Pushed view · Text area · Save | ✅ Dec 8 |

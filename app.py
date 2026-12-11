@@ -564,6 +564,18 @@ def _competition_nav(m, c):
             "team": "", "switch_title": c["name"], "switch_sub": "Competition", "chat_unread": 0,
             "everything_href": "/discover" if SHOW_DISCOVER else "/home", "everything_sub": "Discover · map · chat" if SHOW_DISCOVER else "Map · chat",
             "show_find": SHOW_FIND_TEAM and bool(m), "show_everything": SHOW_EVERYTHING and bool(m)}
+def _visiting_nav(m, v):
+    """Nav bar · Place=Visiting (library 121:17947): crest = the group's tone + initials with a dashed ring, then
+    About · Schedule · Lineup · Join (no Chat). The public team page (D-091); shown signed out too."""
+    base = "/t/%s" % v["slug"]
+    tabs = [("info", "About", base, v["tab"] == "about"), ("calendar", "Schedule", base + "/schedule", v["tab"] == "schedule"),
+            ("ticket", "Lineup", base + "/lineup", v["tab"] == "lineup"), ("plus", "Join", v["join"], False)]
+    name = ("%s %s" % (display_first(m), m["last"] or "")).strip() if m else ""
+    return {"show": True, "place": "visiting", "tabs": tabs, "crest": v["crest"], "crest_tone": v["tone"], "name": name, "role": "",
+            "competitions": _crest_competitions(m) if m else [],
+            "team": "", "switch_title": v["name"], "switch_sub": "Visiting", "chat_unread": 0,
+            "everything_href": "/discover" if SHOW_DISCOVER else "/home", "everything_sub": "Discover · map · chat" if SHOW_DISCOVER else "Map · chat",
+            "show_find": SHOW_FIND_TEAM and bool(m), "show_everything": SHOW_EVERYTHING and bool(m)}
 def _role_in(path, email):
     """Member · Coach · Admin · Board in another group's database, read without migrating it."""
     try:
@@ -601,6 +613,9 @@ def nav_context():
     cmp_nav = getattr(g, "cmp_nav", None)
     if cmp_nav:
         return _competition_nav(m, cmp_nav)
+    visit = getattr(g, "visit_nav", None)
+    if visit:
+        return _visiting_nav(m, visit)
     if (request.endpoint or "").startswith("competition"):  # A11: setup, workspace tools and Join have no nav bar
         return {"show": False}
     if not m:
@@ -1721,6 +1736,106 @@ def discover():
         out += [components.section("Open for registration"), '<div class=cmp-list>%s</div>' % "".join(str(r) for r in rows) if rows else
                 components.empty("Nothing open for registration", "Tournaments and leagues taking teams show up here.", "New competition" if m else "", "/competitions/new")]
     return page('<div class=cmp>%s</div>' % "".join(str(x) for x in out), tab="competitions")
+def _team_visit(slug, tab):
+    """The public team page's group (D-091), or None when it doesn't exist or its page is off. Sets the Visiting nav."""
+    row = platform_groups.get(pf(), slug)
+    if not row or not row["public_page"]:
+        return None
+    join = "/join/%s" % slug + ("" if row["listed"] or not row["join_code"] else "?code=%s" % row["join_code"])
+    g.visit_nav = {"slug": slug, "name": row["name"], "tone": row["tone"] or "sun", "tab": tab, "join": join,
+                   "crest": org_short()[:1] if slug == DEFAULT_GROUP else platform_groups.initials(row["name"])}
+    return row
+def _team_db(slug):
+    return db() if slug == current_group_slug() else open_group_db(slug)
+def _team_page(row, body):
+    """Group page (A10 Guest 58:1294 · 58:1576): Top bar · Large (sport · city over the name), then the tab's content."""
+    eyebrow = " · ".join(x for x in (row["sport_line"], row["city"]) if x).upper()
+    bar = components.top_bar("large", row["name"], eyebrow=eyebrow)
+    return _cmp_page(str(bar) + "".join(str(x) for x in body), tab="visiting")
+def _team_not_found():
+    bar = components.top_bar("compact", "Discover", back_href="/discover", back_label="Discover")
+    resp = _cmp_page(str(bar) + str(components.empty("We can’t find that team", "The link may be old, or the team took its page down.", icon_name="info")))
+    resp.status_code = 404
+    return resp
+def _team_leaders(d):
+    """Board members, each with the roles they hold (board roles first): Treasurer · head coach."""
+    out = []
+    for r in d.execute("""SELECT * FROM members WHERE COALESCE(board_member,0)=1 AND COALESCE(approval,'')!='pending' ORDER BY first, last""").fetchall():
+        names = [x["name"] for x in d.execute("""SELECT l.name FROM leadership_roles l JOIN leadership_members lm ON lm.role_id=l.id
+            WHERE lm.member_id=? ORDER BY COALESCE(l.board,0) DESC, l.program_id IS NOT NULL, l.sort, l.name""", (r["id"],)).fetchall()]
+        sub = " · ".join([n for n in names[:1]] + [n[:1].lower() + n[1:] for n in names[1:]]) or "Board"
+        out.append((("%s %s" % (display_first(r), r["last"] or "")).strip(), sub))
+    return out
+@app.route("/t/<slug>")
+def team_page(slug):
+    """Public team page · About (A10 Guest 58:1294): practice times, who it's for, the board, then Join (D-091)."""
+    row = _team_visit(slug, "about")
+    if not row:
+        return _team_not_found()
+    import clubadmin
+    d = _team_db(slug)
+    try:
+        clubadmin.ensure(d)
+        blocks = []
+        progs = [p for p in clubadmin.programs(d, active_only=True) if clubadmin.schedule_days(d, p["id"])]
+        for p in progs:
+            sched = clubadmin.schedule_for(d, p["id"])
+            line = " · ".join(x for x in (clubadmin.schedule_phrase(clubadmin.schedule_days(d, p["id"])), (sched["venue"] or "").strip() if sched else "") if x)
+            blocks.append(components.info_block("PRACTICES" if len(progs) == 1 else "%s PRACTICES" % p["name"].upper(), line, "pin"))
+        blocks.append(components.info_block("WHO", (row["description"] or "").strip() or "Adults 18+", "pin"))
+        body = ['<div class=cmp-info>%s</div>' % "".join(str(b) for b in blocks)]
+        leaders = _team_leaders(d)
+        if leaders:
+            body += [components.section("Board"), _cmp_list([components.row(n, sub, chevron=False) for n, sub in leaders])]
+    finally:
+        if d is not g.get("db"): d.close()
+    body.append(components.button("Join %s" % row["name"], "primary full", href=g.visit_nav["join"]))
+    return _team_page(row, body)
+@app.route("/t/<slug>/schedule")
+@app.route("/t/<slug>/lineup")
+def team_page_events(slug):
+    """Public team page · Schedule (A10 Guest 58:1576) and Lineup: the next week's practices, or upcoming published
+    Lineup events, as Event cards without the RSVP bar, then Join to say Going. Counts only, never names (D-091)."""
+    tab = request.path.rsplit("/", 1)[-1]
+    row = _team_visit(slug, tab)
+    if not row:
+        return _team_not_found()
+    q = "" if slug == DEFAULT_GROUP else "?g=%s" % slug
+    today = today_pt(); cards = []
+    d = _team_db(slug)
+    try:
+        if tab == "schedule":
+            for p in d.execute("""SELECT p.*, (SELECT COUNT(*) FROM rsvps r WHERE r.practice_id=p.id AND r.going=1) AS n FROM practices p
+                    WHERE p.date BETWEEN ? AND ? AND COALESCE(p.cancelled,0)=0 AND COALESCE(p.skipped,0)=0 ORDER BY p.date, p.start""",
+                    (today.isoformat(), (today + dt.timedelta(days=6)).isoformat())).fetchall():
+                clk = fmt_clock(p["start"]).split(" ") if p["start"] else [""]
+                kind = (p["activity_type"] or "practice").lower()
+                cards.append(components.event_card("/e/p-%d%s" % (p["id"], q), (p["sport"] or "Water polo").upper(), practice_title(p),
+                                                   ("%s %s" % (practice_tile(p)["wd"].capitalize(), clk[0])).strip(), clk[1] if len(clk) > 1 else "",
+                                                   venue=p["location"] or "", going_n=p["n"], tone=components.event_tone(kind, False, components.row_color(p))))
+        else:
+            try:
+                evs = d.execute("""SELECT e.*, (SELECT COUNT(*) FROM lineup_rsvps r WHERE r.event_id=e.id AND r.state IN ('going','registered')) AS n
+                    FROM lineup_events e WHERE e.status='published' AND e.date>=? ORDER BY e.date, e.start LIMIT 12""", (today.isoformat(),)).fetchall()
+            except sqlite3.OperationalError:
+                evs = []
+            for e in evs:
+                clk = fmt_clock(e["start"]).split(" ") if e["start"] else []
+                day = dt.date.fromisoformat(str(e["date"])[:10]).strftime("%a")
+                kind = (e["event_type"] or "lineup").lower()
+                sport = (e["sport"] if "sport" in e.keys() and e["sport"] else lineupfeed.EVENT_TYPE_LABELS.get(kind, "Event"))
+                cards.append(components.event_card("/e/e-%d%s" % (e["id"], q), sport.split(",")[0].upper(), e["title"],
+                                                   ("%s %s" % (day, clk[0])) if clk else day, clk[1] if len(clk) > 1 else "",
+                                                   venue=" · ".join(x for x in (e["venue"], e["city"]) if x), going_n=e["n"],
+                                                   tone=components.event_tone(kind, False, components.row_color(e))))
+    finally:
+        if d is not g.get("db"): d.close()
+    if not cards:
+        cards = [components.empty("Nothing this week" if tab == "schedule" else "No Lineup events yet",
+                                  "Practices for the next 7 days show here." if tab == "schedule" else "Games, tournaments and trips show here once they’re posted.")]
+    cards.append(components.notice("Join to say Going", "Visitors can browse the schedule and Lineup. Going, chat and rides are for members.",
+                                   tone="neutral", icon_name="calendar", dismiss=False))
+    return _team_page(row, cards)
 @app.route("/inbox")
 @login_required
 def inbox():
@@ -11084,6 +11199,10 @@ def _widget_autosave(d):
     data = publicfeed.load(d)
     w = dict(data.get("widget") or publicfeed.widget_blank())
     field = request.form.get("field") or ""
+    if field == "team_page":  # D-091: the public team page, saved on the platform
+        on = request.form.get("team_page") == "1"
+        xp = pf(); xp.execute("UPDATE groups SET public_page=? WHERE slug=?", (1 if on else 0, current_group_slug())); xp.commit()
+        return jsonify(ok=True, toast="Team page on" if on else "Team page off", reload=True)
     if field in _WIDGET_TOGGLES:
         key = "enabled" if field == "widget_on" else field
         w[key] = request.form.get(field) == "1"
@@ -11180,7 +11299,8 @@ def manage_widget():
         chip_choices=publicfeed.CHIPS, tabs_label=_tabs_label(w), accent_label=dict(components.EVENT_COLORS).get(w.get("accent") or "lime", "Lime"), opens_label=dict(publicfeed.CHIPS).get(w.get("default_chip"), "All"),
         embed=publicfeed.embed_snippet() if current_group_slug() == DEFAULT_GROUP else publicfeed.embed_snippet().replace(
             publicfeed.WIDGET_URL, publicfeed.WIDGET_URL + "?g=" + current_group_slug()), platforms=WIDGET_PLATFORMS, platform_steps=WIDGET_STEPS, share_url=public_schedule_url(),
-        group_listed=bool(current_group()["listed"]))
+        group_listed=bool(current_group()["listed"]), team_on=bool(current_group()["public_page"]),
+        team_url=app_base() + "/t/" + current_group_slug())
 @app.route("/manage/club/group-search", methods=["GET", "POST"])
 @admin_required
 def club_group_search():
@@ -13982,10 +14102,22 @@ def club_thread_invite(key):
     form = '<form method=post class=mesform>%s%s%s%s</form>' % (csrf_field(), picks,
             components.text_field("code", "Join code", "", "", "text", "123 456", "inputmode=numeric maxlength=7"), components.button("Invite", "primary full"))
     return page(components.screen("rg-meset", search + form), tab="admin", bar_self=True, bar_title="Invite a club")
+def _thread_requests_keys(d, key):
+    import clubadmin
+    return ["board_requests"] if key == "board" else ["leads_requests:" + p["slug"] for p in clubadmin.programs(d)]
+def _thread_requests_on(d, key):
+    """Allow requests on the Coaches / Board chat (D-092): the same switches Ask the club reads (any sport on = on)."""
+    import leaders
+    return any(leaders.flag(d, k) for k in _thread_requests_keys(d, key))
+def _thread_requests_set(d, key, on):
+    import leaders
+    for k in _thread_requests_keys(d, key):
+        leaders.set_flag(d, k, on)
 _THREAD_FORM_JS = """<script>(function(){var f=document.querySelector('form[data-threadform]');if(!f)return;
 function sync(){var w=f.querySelector('input[name=who]:checked');var open=!!(w&&w.value==='everyone');var boards=!!(w&&w.value==='boards');var rg=f.querySelector('[data-rolesgroup]');if(rg&&w)rg.hidden=open||boards;
 f.querySelectorAll('input[name=chat]').forEach(function(i){var a=f.querySelector('[data-asked="'+i.value+'"]');if(a)a.hidden=!(open||i.checked);});
-var any=open||[].some.call(f.querySelectorAll('input[name=chat]'),function(i){return i.checked});var g=f.querySelector('[data-askgroup]');if(g)g.hidden=!any||boards;
+var any=open||[].some.call(f.querySelectorAll('input[name=chat]'),function(i){return i.checked});var rq=f.querySelector('input[name=requests]');var on=!!(rq&&rq.checked);
+var rt=f.querySelector('[data-reqtoggle]');if(rt)rt.hidden=boards;var g=f.querySelector('[data-askgroup]');if(g)g.hidden=!any||boards||!on;
 var bn=f.querySelector('[data-boardsnote]');if(bn)bn.hidden=!boards;var rn=f.querySelector('[data-rolesnote]');if(rn)rn.hidden=boards;}
 f.addEventListener('change',sync);sync();})();</script>"""
 @app.route("/manage/club/threads/<key>", methods=["GET", "POST"])
@@ -14016,26 +14148,35 @@ def club_thread(key):
                 key = grouproles.create_thread(d, request.form.get("name"), me()["id"], request.form.get("about"), open_)
             elif custom:
                 grouproles.rename_thread(d, key, request.form.get("name"), request.form.get("about"), open_)
-            chat = set(request.form.getlist("chat")); asked = set(request.form.getlist("asked"))
+            chat = set(request.form.getlist("chat"))
+            # Allow requests (D-092): off = nobody is asked; on with no one ticked = everyone in it answers.
+            asked = set(request.form.getlist("asked")) if request.form.get("requests") == "1" else set()
+            if request.form.get("requests") == "1" and not (asked & (chat | ({str(r["id"]) for r in roles} if open_ else set()))):
+                asked = {str(r["id"]) for r in roles} if open_ else set(chat)
             for r in roles:
                 grouproles.set_threads(d, r["id"], {key: (str(r["id"]) in chat, str(r["id"]) in asked)})
+            if not custom:  # the Coaches and Board chats keep their requests switch where Ask the club reads it (Club › Staff)
+                _thread_requests_set(d, key, request.form.get("requests") == "1")
             d.commit(); flash("Saved", "toast")
             return redirect("/manage/club/threads")
         except ValueError as exc:
             d.rollback(); flash(str(exc), "toast")
             return redirect(request.path)
     title = "New thread" if new else found[1]
-    ask = "Who members can ask" if custom else found[2]
+    ask = "Who answers"
     now = {r["id"]: ((False, False) if new else grouproles.threads_of(d, r["id"]).get(key, (False, False))) for r in roles}
     rules = {} if new else grouproles.thread_rules(d, key)
     is_open = bool(rules.get("open"))
     inn = components.field_group("Roles in it", [components.choice("chat", str(r["id"]), r["name"], "%s access" % grouproles.ACCESS_WORDS[r["access"]],
                                                                    checked=now[r["id"]][0], type="checkbox") for r in roles], attrs="data-rolesgroup")
-    asked = components.field_group(ask, [components.choice("asked", str(r["id"]), r["name"], "Gets requests from members", checked=now[r["id"]][1],
+    req_on = any(v[1] for v in now.values()) if custom else _thread_requests_on(d, key)
+    req = Markup('<div data-reqtoggle>%s</div>' % components.toggle("requests", "Allow requests", ("Members can send it requests from Ask the club" if new else
+                                                                          "Shows “%s” in Ask the club" % found[2]), req_on))
+    asked = components.field_group(ask, [components.choice("asked", str(r["id"]), r["name"], "Gets the requests", checked=now[r["id"]][1],
                                                            type="checkbox", label_attrs=' data-asked="%d"' % r["id"]) for r in roles], attrs="data-askgroup")
     if custom:
         name = "" if new else found[1]
-        note = ("Shows in Chat for who’s in", "Tick someone to ask and members get “Ask %s” in Ask the club." % (name or "this thread"))
+        note = ("Shows in Chat for who’s in", "With requests on, members get “Ask %s” in Ask the club." % (name or "this thread"))
     else:
         note = _THREAD_NOTES[key]
     who = components.field_group("Who's in", [
@@ -14044,7 +14185,7 @@ def club_thread(key):
         ([components.choice("who", "boards", "Boards of other clubs", "A board-to-board thread with clubs you invite", type="radio")] if new else []))
     body = ([components.text_field("name", "Name", "" if new else found[1], "", "text", "", "maxlength=40 required" + (" autofocus" if new else "")),
              components.text_field("about", "About", rules.get("about", ""), "", "text", "Optional", "maxlength=80"), who] if custom else []) + \
-        [inn, asked, Markup('<div data-rolesnote>%s</div>' % components.notice(note[0], note[1], tone="neutral", icon_name="calendar", dismiss=False)),
+        [inn, req, asked, Markup('<div data-rolesnote>%s</div>' % components.notice(note[0], note[1], tone="neutral", icon_name="calendar", dismiss=False)),
          Markup('<div data-boardsnote hidden>%s</div>' % components.notice("Only board roles from each club", _XB_NOTE, tone="neutral", icon_name="calendar", dismiss=False)) if new else "",
          components.button("Create thread" if new else "Save", "primary full")]
     form = '<form method=post class=mesform data-threadform>%s%s</form>' % (csrf_field(), "".join(str(x) for x in body))

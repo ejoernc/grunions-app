@@ -204,7 +204,7 @@ def test_board_is_a_role_and_threads_hold_several_roles():
         assert A._request_visible({"member_id": 0, "audience": "coaches", "sport": ""}, pm) is False
     # Ask the coaches: tick Part-time coach too
     admin.post("/manage/club/threads/coaches", data={"csrf": _csrf(admin), "chat": [str(ids["coach"]), str(ids["Part-time coach"])],
-                                                    "asked": [str(ids["coach"]), str(ids["Part-time coach"])]})
+                                                    "requests": "1", "asked": [str(ids["coach"]), str(ids["Part-time coach"])]})
     with A.app.app_context():
         d = A.db()
         pm = d.execute("SELECT * FROM members WHERE id=?", (pat,)).fetchone()
@@ -224,7 +224,7 @@ def test_new_thread_for_chosen_roles_with_ask():
         mo = d.execute("SELECT id FROM members WHERE email='mo.thread@example.com'").fetchone()[0]
         grouproles.assign(d, ed, ids["board"]); d.commit()
     r = admin.post("/manage/club/threads/new", data={"csrf": _csrf(admin), "name": "Events team",
-                                                     "chat": [str(ids["board"])], "asked": [str(ids["board"])]})
+                                                     "chat": [str(ids["board"])], "requests": "1", "asked": [str(ids["board"])]})
     assert r.status_code == 302
     assert "Events team" in admin.get("/manage/club/threads").get_data(as_text=True)
     with A.app.app_context():
@@ -269,3 +269,24 @@ def test_open_thread_and_board_relabel():
         assert ("board", "Leadership chat", "Ask the leadership") in grouproles.all_threads(d)
         bea = d.execute("SELECT * FROM members WHERE email='bea@example.com'").fetchone()
         assert A.club_role_word(d, bea) == "Leadership"
+
+
+def test_thread_allow_requests_toggle():
+    """D-092: a thread takes requests only with Allow requests on; on with nobody ticked = everyone in it answers."""
+    import grouproles
+    admin = _admin_client()
+    with A.app.app_context():
+        ids = {r["builtin"] or r["name"]: r["id"] for r in grouproles.all_roles(A.db())}
+    page_html = admin.get("/manage/club/threads/new").get_data(as_text=True)
+    assert "Allow requests" in page_html and "Who answers" in page_html
+    admin.post("/manage/club/threads/new", data={"csrf": _csrf(admin), "name": "Socials", "chat": [str(ids["board"])],
+                                                 "asked": [str(ids["board"])]})  # toggle off: the tick is ignored
+    with A.app.app_context():
+        d = A.db()
+        key = next(k for k, t, _a in grouproles.all_threads(d) if t == "Socials")
+        assert grouproles.threads_of(d, ids["board"]).get(key) == (True, False)
+    admin.post("/manage/club/threads/%s" % key, data={"csrf": _csrf(admin), "name": "Socials", "chat": [str(ids["board"])], "requests": "1"})
+    with A.app.app_context():
+        d = A.db()
+        assert grouproles.threads_of(d, ids["board"]).get(key) == (True, True)
+        assert key in [t[0] for t in grouproles.askable_threads(d)]

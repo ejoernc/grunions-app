@@ -26,6 +26,9 @@ def connect(path):
     d = sqlite3.connect(path, timeout=10)
     d.row_factory = sqlite3.Row
     d.executescript(SCHEMA)
+    if "public_page" not in [r[1] for r in d.execute("PRAGMA table_info(groups)")]:
+        d.execute("ALTER TABLE groups ADD COLUMN public_page INTEGER NOT NULL DEFAULT 0")  # D-091: off until the group turns it on
+        d.commit()
     return d
 
 
