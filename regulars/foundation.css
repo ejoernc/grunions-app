@@ -3009,4 +3009,6 @@ body.waiting .rg-rsvp,body.waiting .rg-rsvpopt{display:none}
 .rg-fgroup{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;border:0;min-width:0}
 .rg-fgroup>legend{display:block;float:left;width:100%;margin:0 0 0;padding:0;line-height:20px;color:var(--text-primary);font:var(--style-small-strong)}
 .rg-fgroup .rg-choice{margin:0}
+.rg-shbody .rg-fgroup{gap:12px}
+.rg-shbody .rg-fgroup>legend{font:var(--style-caps);letter-spacing:var(--style-caps-tracking);text-transform:var(--style-caps-case);color:var(--text-secondary)}
 .rg-fgroup[hidden],.rg-choice[hidden]{display:none}

@@ -8559,16 +8559,19 @@ T["website"] = """<div class="rg-screen rg-ck rg-website">
 </script>"""
 T["email_home"] = """<div class="rg-screen rg-ck rg-email">
 {# Figma A9 · Activities · Email 81:33210: New email, Drafts, Sent, then the note about automatic emails. #}
-<form method=post>{{ csrf_field() }}{{ rg_button('New email', 'primary full') }}</form>
+<button type=button class="rg-btn primary full" data-open-dialog=startFrom>New email</button>
 {% for label, items in sections if items %}{{ rg_section_count(label) }}
 <div class=rg-cklist>{% for it in items %}{{ rg_row(it.title, it.sub, it.href) }}{% endfor %}</div>
 {% else %}{{ rg_empty('No emails yet', 'Write one to everyone, or to the people going to a practice.', icon_name='tray') }}{% endfor %}
 {{ rg_notice('Automatic emails aren’t listed', 'Sign-in links, reminders and receipts send themselves.', 'neutral', 'info', False) }}
-</div>"""
+</div>
+{# Figma Email · New email · start from 229:26135: one choice, Cancel · Continue. #}
+{{ rg_sheet('startFrom', 'New email', rg_field_group('Start from', start_from_rows), rg_sheet_footer('Continue'), eyebrow='Email', form_action='/manage/email', hidden=csrf_field()) }}"""
 T["email_builder"] = """<div class="rg-screen rg-ck rg-email">
 {# Figma A9 · Email · New email 81:33211: To, Subject (saves as you go), Blocks · tap to edit, Add block, Preview · Send…, Delete draft. #}
 <form method=post data-autosave>{{ csrf_field() }}{{ rg_select_field('audience', 'To', auds, row.audience) }}</form>
 <form method=post data-autosave>{{ csrf_field() }}{{ rg_text_field('subject', 'Subject', row.subject, 'Holiday schedule', 'text', 'Saved as a draft as you go. ✕ keeps the draft.', 'maxlength=200 autocomplete=off') }}</form>
+<div class=rg-cklist>{{ rg_row('Repeat', repeat_line, '/manage/email/%d/repeat' % row.id) }}</div>
 {{ rg_section_count('Blocks · tap to edit') }}
 <div class=rg-cklist>{% for b in blocks %}{{ rg_row(b.label, b.summary, '#', extra=' data-open-dialog=block' ~ b.i) }}{% endfor %}</div>
 <button type=button class="rg-btn secondary full" data-open-dialog=addBlock>Add block</button>
@@ -8595,6 +8598,13 @@ T["email_builder"] = """<div class="rg-screen rg-ck rg-email">
 <p class=rg-note>Type {first name} and each person sees their own name.</p>
 {% elif b.kind == 'practice' %}
 <label class=rg-field><span>PRACTICE</span><select name=practice_id><option value="">Pick a practice</option>{% for pr in practices %}<option value="{{ pr.id }}"{% if b.b.practice_id == pr.id %} selected{% endif %}>{{ pr.label }}</option>{% endfor %}</select></label>
+{% elif b.kind == 'schedule' %}
+<div class=rg-cklist>{{ rg_choice('range', 'week', 'This week', 'The next 7 days', (b.b.range or 'week') == 'week') }}{{ rg_choice('range', 'month', 'This month', 'From today to the end of the month', b.b.range == 'month') }}</div>
+<p class=rg-note>Fills in when the email goes, so it’s always up to date.</p>
+{% elif b.kind == 'birthdays' %}
+<p class=ty-muted>First name, last initial and the day, for the next 7 days. Never a year or an age. If no one has a birthday, this block is left out.</p>
+{% elif b.kind == 'lineup' %}
+<p class=ty-muted>Published Lineup events in the next 30 days. Fills in when the email goes.</p>
 {% elif b.kind == 'image' %}
 {% if b.b.src %}<img class=rg-emimg src="{{ b.b.src }}" alt="">{% endif %}
 <label class=rg-field><span>{{ 'REPLACE PHOTO' if b.b.src else 'PHOTO' }}</span><input type=file name=image accept="image/*"></label>

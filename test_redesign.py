@@ -434,6 +434,42 @@ def test_email_builder_preview_send_and_tracking():
     assert sql("SELECT news_opt_out FROM members WHERE email=?", (sent[0][0],))[0][0] == 1
 
 
+def test_weekly_roundup_template_live_blocks_and_repeat():
+    """D-084: New email › Weekly roundup has live blocks (schedule, birthdays, Lineup). Repeat is off until set; when
+    set, a copy goes out at its day and time once, with the live blocks kept as sent; the draft stays the template."""
+    import clubemail, datetime as _dt
+    home = boss.get("/manage/email").get_data(as_text=True)
+    assert "Weekly roundup" in home and "Start from" in home
+    r = boss.post("/manage/email", data={"csrf": csrf(boss, "/manage/email"), "template": "weekly"})
+    eid = int(r.headers["Location"].rsplit("/", 1)[1])
+    page = boss.get("/manage/email/%d" % eid).get_data(as_text=True)
+    assert "This week’s schedule" in page and "Birthdays this week" in page and "Lineup events" in page and "Off · you send it yourself" in page
+    today = A.today_pt()
+    bd = today + _dt.timedelta(days=1)
+    sql("UPDATE members SET birth_date=? WHERE email='boss@example.com'", ("1980-%02d-%02d" % (bd.month, bd.day),))
+    tok = csrf(boss, "/manage/email/%d/repeat" % eid)
+    boss.post("/manage/email/%d" % eid, data={"csrf": tok, "field": "subject", "subject": "This week"}, headers={"X-Autosave": "1"})
+    boss.post("/manage/email/%d/repeat" % eid, data={"csrf": tok, "on": "1", "day": str(today.weekday()), "time": "08:00"})
+    sent = []
+    old_ready, old_send = A.smtp_ready, A.send_email
+    os.environ["CLUB_EMAIL_SYNC"] = "1"
+    A.smtp_ready = lambda: True
+    A.send_email = lambda to, subject, text, html=None, ics=None: sent.append((to, subject, html))
+    try:
+        with A.app.app_context():
+            d = A.db()
+            at = _dt.datetime.combine(today, _dt.time(8, 30), tzinfo=A.PT)
+            A.run_repeat_emails(d, at); A.run_repeat_emails(d, at + _dt.timedelta(minutes=15))
+            copies = d.execute("SELECT * FROM club_emails WHERE subject='This week' AND id!=?", (eid,)).fetchall()
+            assert len(copies) == 1 and copies[0]["status"] == "sent"
+            kept = [b for b in clubemail.blocks_of(copies[0]) if b.get("kind") == "birthdays"][0]
+            assert any(t.startswith("Boss") for t, _l in kept["items"])
+            assert clubemail.get(d, eid)["status"] == "draft"
+    finally:
+        A.smtp_ready, A.send_email = old_ready, old_send
+    assert sent and "BIRTHDAYS THIS WEEK" in sent[0][2] and "1980" not in sent[0][2]
+
+
 def test_join_asks_gender_and_usawp_entry_asks_membership_sex():
     c = A.app.test_client()
     page = c.get("/join/grunions", follow_redirects=True).get_data(as_text=True)  # a group's link opens step 2

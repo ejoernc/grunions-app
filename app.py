@@ -11143,7 +11143,47 @@ def _email_people(d, key):
 def _email_render(d, row, first="Eli", dark=True, link=None, pixel="", unsub=""):
     return clubemail.render(clubemail.blocks_of(row), first=first, practice_lookup=_email_practice_lookup(d),
                             link=link or (lambda u: u if u.startswith("http") else app_base() + u), pixel=pixel, unsub=unsub,
-                            club=org_name(), address=(os.environ.get("CLUB_ADDRESS") or "").strip(), dark=dark)
+                            club=org_name(), address=(os.environ.get("CLUB_ADDRESS") or "").strip(), dark=dark, live=_email_live(d))
+def _email_live(d):
+    """Live blocks (D-084): what's true now. Schedule = practices this week or this month; Birthdays = first name, last
+    initial and the day in the next 7 days (never a year or an age); Lineup = published events in the next 30 days."""
+    today = today_pt()
+    def day_word(iso, long=False):
+        x = dt.date.fromisoformat(str(iso)[:10])
+        return "%s, %s %d" % (x.strftime("%A" if long else "%a"), x.strftime("%b"), x.day)
+    def provide(b):
+        k = b.get("kind")
+        if k == "schedule":
+            end = (today.replace(day=28) + dt.timedelta(days=4)).replace(day=1) - dt.timedelta(days=1) if b.get("range") == "month" else today + dt.timedelta(days=6)
+            rows = d.execute("""SELECT * FROM practices WHERE date>=? AND date<=? AND COALESCE(cancelled,0)=0 ORDER BY date, start LIMIT 40""",
+                             (today.isoformat(), end.isoformat())).fetchall()
+            def clock(t):
+                h, mi = [int(x) for x in t.split(":")[:2]]
+                return "%d:%02d %s" % ((h - 1) % 12 + 1, mi, "AM" if h < 12 else "PM")
+            return [(practice_title(r), " · ".join(x for x in (day_word(r["date"]), clock(r["start"]) if r["start"] else "", r["location"] or "") if x)) for r in rows]
+        if k == "birthdays":
+            out = []
+            for m in d.execute("""SELECT * FROM members WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1 AND COALESCE(birth_date,'')!=''""").fetchall():
+                try:
+                    bd = dt.date.fromisoformat(str(m["birth_date"])[:10])
+                except ValueError:
+                    continue
+                for off in range(7):
+                    x = today + dt.timedelta(days=off)
+                    import calendar
+                    if (x.month, x.day) == (bd.month, bd.day) or (bd.month, bd.day) == (2, 29) and (x.month, x.day) == (2, 28) and not calendar.isleap(x.year):
+                        out.append((off, "%s %s." % (display_first(m), (m["last"] or "")[:1]), day_word(x.isoformat(), True)))
+                        break
+            return [(n, w) for _o, n, w in sorted(out)]
+        if k == "lineup":
+            try:
+                rows = d.execute("""SELECT * FROM lineup_events WHERE status='published' AND date>=? AND date<=? ORDER BY date LIMIT 12""",
+                                 (today.isoformat(), (today + dt.timedelta(days=30)).isoformat())).fetchall()
+            except sqlite3.OperationalError:
+                return []
+            return [(r["title"], " · ".join(x for x in (day_word(r["date"]), ", ".join(y for y in (r["venue"], r["city"]) if y)) if x)) for r in rows]
+        return []
+    return provide
 def _email_sig(token, url):
     import hmac, hashlib
     return hmac.new((app.secret_key or "x").encode() if isinstance(app.secret_key, str) else (app.secret_key or b"x"), ("%s|%s" % (token, url)).encode(), hashlib.sha256).hexdigest()[:20]
@@ -11155,7 +11195,7 @@ def _email_send_one(d, row, rcpt, member, base=None):
         return "%s/e/c/%s?u=%s&s=%s" % (base, tok, urllib.parse.quote(full, safe=""), _email_sig(tok, full))
     first = display_first(member) if member else ""
     html = _email_render(d, row, first=first, link=link, pixel="%s/e/o/%s.gif" % (base, tok), unsub="%s/e/u/%s" % (base, tok))
-    text = clubemail.plain_text(clubemail.blocks_of(row), first, _email_practice_lookup(d)) + "\n\nUnsubscribe: %s/e/u/%s" % (base, tok)
+    text = clubemail.plain_text(clubemail.blocks_of(row), first, _email_practice_lookup(d), _email_live(d)) + "\n\nUnsubscribe: %s/e/u/%s" % (base, tok)
     send_email(rcpt["address"], row["subject"] or "News from %s" % org_name(), text, html)
 def _email_deliver(eid, only_ids=None, base=None):
     """Send to everyone staged and not yet sent. Runs off the request so a big list doesn't time out."""
@@ -11186,14 +11226,49 @@ def _email_start(eid):
         _email_deliver(eid, base=base); return
     import threading
     start_bg(_email_deliver, eid, base=base)
+def _email_send_now(d, row, people, by):
+    """Send now. An email set to repeat stays as the template: a copy goes out (D-084). Live blocks are kept as sent."""
+    eid = row["id"]
+    if row["repeat_on"]:
+        eid = clubemail.duplicate(d, row["id"], by)
+    clubemail.freeze(d, eid, _email_live(d))
+    clubemail.stage_recipients(d, eid, people)
+    clubemail.save(d, eid, status="sending"); d.commit()
+    _email_start(eid)
+    return eid
 def run_scheduled_emails(d):
     clubemail.ensure(d)
     now = clubemail._now()
     for row in d.execute("SELECT * FROM club_emails WHERE status='scheduled' AND scheduled_for IS NOT NULL AND scheduled_for<=?", (now,)).fetchall():
         label, people = _email_people(d, row["audience"])
+        clubemail.freeze(d, row["id"], _email_live(d))
         clubemail.stage_recipients(d, row["id"], people)
         d.execute("UPDATE club_emails SET status='sending' WHERE id=?", (row["id"],)); d.commit()
         _email_deliver(row["id"])
+    run_repeat_emails(d)
+def run_repeat_emails(d, now_local=None):
+    """D-084: drafts set to repeat send a copy once a week at their day and time (Pacific), within 6 hours of it."""
+    now_local = now_local or dt.datetime.now(PT)
+    for row in d.execute("SELECT * FROM club_emails WHERE status='draft' AND COALESCE(repeat_on,0)=1").fetchall():
+        slot = clubemail.next_slot(row, now_local)
+        if not slot or now_local < slot or now_local - slot > dt.timedelta(hours=6):
+            continue
+        if row["last_auto"] and row["last_auto"] >= slot.isoformat():
+            continue
+        if not smtp_ready() or not (row["subject"] or "").strip():
+            continue
+        label, people = _email_people(d, row["audience"])
+        clubemail.save(d, row["id"], last_auto=slot.isoformat()); d.commit()
+        if people:
+            _email_send_now(d, clubemail.get(d, row["id"]), people, row["created_by"])
+def _clock12(t):
+    try:
+        h, mi = [int(x) for x in (t or "08:00").split(":")[:2]]
+    except ValueError:
+        h, mi = 8, 0
+    return "%d:%02d %s" % ((h - 1) % 12 + 1, mi, "AM" if h < 12 else "PM")
+def _email_repeat_line(row):
+    return ("Every %s · %s" % (clubemail.WEEKDAYS[int(row["repeat_day"] or 0)], _clock12(row["repeat_time"]))) if row["repeat_on"] else "Off · you send it yourself"
 def _email_date(raw):
     try:
         w = dt.datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
@@ -11228,11 +11303,14 @@ def email_home():
             if r["status"] == "scheduled":
                 day, _full = _email_date(r["scheduled_for"])
                 sub = "Scheduled · %s · %s" % (day, who)
+            elif r["repeat_on"]:
+                sub = "Every %s · %s · %s" % (clubemail.WEEKDAYS[int(r["repeat_day"] or 0)], _clock12(r["repeat_time"]), who)
             else:
                 ago = short_ago(r["updated_at"])
                 sub = "Draft · %s · %s" % (who, ("edited " + ago + (" ago" if ago[-1:] in "mh" and ago != "just now" else "")) if ago else "draft")
             drafts.append({"href": "/manage/email/%d" % r["id"], "title": r["subject"] or "Untitled", "sub": sub})
-    return page(T["email_home"], tab="admin", bar_self=True, sections=[("Drafts", drafts), ("Sent", sent)])
+    return page(T["email_home"], tab="admin", bar_self=True, sections=[("Drafts", drafts), ("Sent", sent)],
+                start_from_rows=[components.choice("template", k, name, line, checked=(i == 0), type="radio") for i, (k, name, line) in enumerate(clubemail.START_FROM)])
 @app.route("/manage/email/<int:eid>", methods=["GET", "POST"])
 @admin_required
 def email_builder(eid):
@@ -11264,7 +11342,7 @@ def email_builder(eid):
                 elif action == "down" and i < len(blocks) - 1: blocks[i + 1], blocks[i] = blocks[i], blocks[i + 1]
                 elif action == "edit_block":
                     b = blocks[i]
-                    for key in ("kicker", "big", "title", "body", "label", "url", "tone", "alt"):
+                    for key in ("kicker", "big", "title", "body", "label", "url", "tone", "alt", "range"):
                         if key in request.form: b[key] = (request.form.get(key) or "")[:2000]
                     up = request.files.get("image") if request.files else None
                     if b.get("kind") == "image" and up and up.filename:
@@ -11284,11 +11362,38 @@ def email_builder(eid):
         return redirect("/manage/email/%d" % eid)
     auds = [(k, "%s · %d %s" % (l, len(p), "person" if len(p) == 1 else "people")) for k, l, p in _email_audiences(d)]
     look = _email_practice_lookup(d)
-    blocks = [{"i": i, "kind": b.get("kind"), "label": dict((k, l) for k, l, _d in clubemail.BLOCK_KINDS).get(b.get("kind"), "Block"),
-               "summary": clubemail.block_summary(b, look), "b": b} for i, b in enumerate(clubemail.blocks_of(row))]
+    live = _email_live(d)
+    blocks = [{"i": i, "kind": b.get("kind"), "label": clubemail.live_title(b),
+               "summary": clubemail.block_summary(b, look, live), "b": b} for i, b in enumerate(clubemail.blocks_of(row))]
     tname = dict((t[0], t[1]) for t in clubemail.TEMPLATES).get(row["template"], "Blank")
-    return page(T["email_builder"], tab="flow", row=row, auds=auds, blocks=blocks, template_name=tname, templates=clubemail.TEMPLATES,
+    return page(T["email_builder"], tab="flow", row=row, auds=auds, blocks=blocks, repeat_line=_email_repeat_line(row), template_name=tname, templates=clubemail.TEMPLATES,
                 kinds=clubemail.BLOCK_KINDS, practices=_email_practices(d), tones=list(clubemail.TONES.keys()))
+@app.route("/manage/email/<int:eid>/repeat", methods=["GET", "POST"])
+@admin_required
+def email_repeat(eid):
+    """Repeat (Figma Email · Repeat 229:26354): Send every week (off by default), Day, Time. A copy goes out each week;
+    this email stays as the template (D-084)."""
+    d = db(); clubemail.ensure(d)
+    row = clubemail.get(d, eid)
+    if not row or row["status"] != "draft": abort(404)
+    if request.method == "POST":
+        day = request.form.get("day", type=int)
+        tm = (request.form.get("time") or "08:00").strip()
+        if day is None or not 0 <= day <= 6 or not re.match(r"^\d{2}:\d{2}$", tm): abort(400)
+        on = request.form.get("on") == "1"
+        clubemail.save(d, eid, repeat_on=int(on), repeat_day=day, repeat_time=tm, **({"last_auto": None} if on and not row["repeat_on"] else {}))
+        d.commit(); flash("Saved", "toast")
+        return redirect("/manage/email/%d" % eid)
+    times = [("%02d:%02d" % (h, m), _clock12("%02d:%02d" % (h, m))) for h in range(6, 22) for m in (0, 30)]
+    body = [components.choice("on", "1", "Send every week", "On · it goes out on its own" if row["repeat_on"] else "Off · you send it yourself",
+                              checked=bool(row["repeat_on"]), type="checkbox"),
+            components.select_field("day", "Day", list(enumerate(clubemail.WEEKDAYS)), int(row["repeat_day"] or 0)),
+            components.select_field("time", "Time", times, row["repeat_time"] or "08:00"),
+            components.notice("Sends a copy each week", "This email stays as the template. Live blocks fill in when it goes. Off by default: you send it yourself.",
+                              tone="neutral", icon_name="calendar", dismiss=False),
+            components.button("Save", "primary full")]
+    form = '<form method=post class=mesform>%s%s</form>' % (csrf_field(), "".join(str(x) for x in body))
+    return page(components.screen("rg-meset", form), tab="admin", bar_self=True, bar_title="Repeat")
 @app.route("/manage/email/<int:eid>/preview", methods=["GET", "POST"])
 @admin_required
 def email_preview(eid):
@@ -11324,11 +11429,9 @@ def email_preview(eid):
         if action == "send":
             if not people:
                 flash("No one is in that audience."); return redirect("/manage/email/%d" % eid)
-            clubemail.stage_recipients(d, eid, people)
-            clubemail.save(d, eid, status="sending"); d.commit()
-            _email_start(eid)
+            out = _email_send_now(d, row, people, me()["id"])
             flash("Sending to %d %s" % (len(people), "person" if len(people) == 1 else "people"), "toast")
-            return redirect("/manage/email/%d/report" % eid)
+            return redirect("/manage/email/%d/report" % out)
     mode = request.args.get("mode") or "phone"
     html = _email_render(d, row, first=display_first(me()), dark=(mode != "light"))
     return page(T["email_preview"], tab="admin", row=row, n=len(people), audience=label, mode=mode, email_html=html, smtp=smtp_ready())

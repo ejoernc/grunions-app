@@ -161,6 +161,11 @@ def render(paths, admin=False, going=False, as_email="", guest=False, poll=False
         for i_, r_ in enumerate(rec):
             ec.execute("UPDATE club_email_recipients SET sent_at='2026-12-01T18:00:00', opened_at=?, clicked_at=?, bounced=? WHERE id=?",
                        ("2026-12-01T19:00:00" if i_ < 12 else None, "2026-12-01T19:05:00" if i_ < 5 else None, "mailbox full" if i_ == 17 else "", r_[0]))
+        e3 = CE.create(ec, 1, "weekly")  # Weekly roundup (3): two birthdays this week
+        CE.save(ec, e3, subject="This week at Grunions", repeat_on=1, repeat_day=0, repeat_time="08:00")
+        for off_, em_ in ((2, "p0@example.com"), (5, "p2@example.com")):
+            bd_ = t + dt.timedelta(days=off_)
+            ec.execute("UPDATE members SET birth_date=? WHERE email=?", ("1988-%02d-%02d" % (bd_.month, bd_.day), em_))
         ec.commit(); ec.close()
     if xb:  # --xb: a board-to-board thread (D-083) Grunions started with Surf City Masters joined and Harbor Seals invited
         os.environ["REGULARS_DEMO_GROUPS"] = "1"
