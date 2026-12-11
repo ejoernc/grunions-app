@@ -247,3 +247,25 @@ def test_new_thread_for_chosen_roles_with_ask():
     admin.post("/manage/club/threads/th:events-team", data={"csrf": _csrf(admin), "action": "delete"})
     with A.app.app_context():
         assert not A.db().execute("SELECT 1 FROM chat_channels WHERE slug='events-team'").fetchone()
+
+
+def test_open_thread_and_board_relabel():
+    """D-082: a thread can be open to everyone in the club, with an About; the Board role can be renamed (Leadership)
+    but not deleted, and its labels follow."""
+    import grouproles
+    admin = _admin_client()
+    admin.post("/manage/club/threads/new", data={"csrf": _csrf(admin), "name": "Open water", "about": "Swims and carpools", "who": "everyone"})
+    with A.app.app_context():
+        d = A.db()
+        mm = d.execute("SELECT * FROM members WHERE email='mo.thread@example.com'").fetchone()
+        assert grouproles.in_thread(d, mm, "th:open-water") and A.thread_blurb(d, "th:open-water") == "Swims and carpools"
+        board = d.execute("SELECT id FROM club_roles WHERE builtin='board'").fetchone()[0]
+    assert "Everyone in the club" in admin.get("/manage/club/threads").get_data(as_text=True)
+    admin.post("/manage/club/roles/%d" % board, data={"csrf": _csrf(admin), "name": "Leadership", "access": "admin"})
+    admin.post("/manage/club/roles/%d" % board, data={"csrf": _csrf(admin), "action": "delete"})
+    with A.app.app_context():
+        d = A.db()
+        assert d.execute("SELECT name FROM club_roles WHERE id=?", (board,)).fetchone()[0] == "Leadership"
+        assert ("board", "Leadership chat", "Ask the leadership") in grouproles.all_threads(d)
+        bea = d.execute("SELECT * FROM members WHERE email='bea@example.com'").fetchone()
+        assert A.club_role_word(d, bea) == "Leadership"

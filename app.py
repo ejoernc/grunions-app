@@ -1010,6 +1010,14 @@ def my_threads(d, m, kind="chat"):
         return grouproles.my_threads(d, m, kind) if m else []
     except sqlite3.OperationalError:
         return []
+def thread_blurb(d, ch):
+    """A new thread's line before its first message: its About, else who it's for."""
+    import grouproles
+    rules = grouproles.thread_rules(d, ch)
+    return rules.get("about") or ("Open to the club" if rules.get("open") else "For the roles in it")
+def board_label(d):
+    import grouproles
+    return grouproles.board_name(d)
 def my_thread_people(d, ch):
     import grouproles
     try:
@@ -3506,7 +3514,7 @@ def club_role_word(d, m):
     if clubadmin.member_has_permission(d, m["id"], "admin_lite"):
         return "Admin lite"
     if m["board_member"]:
-        return "Board"
+        return board_label(d)  # D-082: the Board role's label (e.g. Leadership)
     if m["role"] == "coach":
         return "Coach"  # D-078: outside Manage every coach-access role is Coach
     if d.execute("SELECT 1 FROM practice_coaches WHERE member_id=? LIMIT 1", (m["id"],)).fetchone():
@@ -5418,7 +5426,7 @@ def personal_chat_html(d, m):
     if is_board(None, d) and chat_enabled(d, "board"):
         n = chat_unread_n(d, mid, "board")
         preview, when = channel_preview(d, "board")
-        board = _chat_row("/chat?c=board&place=%s" % place, "B", "Board room", preview or "Private to board members", when, n, "avatar", chat_muted(d, mid, "board"))
+        board = _chat_row("/chat?c=board&place=%s" % place, "B", "%s room" % escape(board_label(d)), preview or "Private to board members", when, n, "avatar", chat_muted(d, mid, "board"))
     for channel, n, latest in _dm_unread(d, mid)[1]:
         if _hidden_row(d, mid, channel) or _dm_blocked(d, mid, channel):
             continue
@@ -5457,7 +5465,7 @@ def personal_chat_html(d, m):
         "No messages yet", "Message someone on your teams, or start a group.", icon_name="chat"))
     if board:
         body += str(components.group("Board room · board members only", board))
-    threads = "".join(_chat_row("/chat?c=%s&place=%s" % (escape(k), place), escape(t[:1].upper()), escape(t), channel_preview(d, k)[0] or "For the roles in it",
+    threads = "".join(_chat_row("/chat?c=%s&place=%s" % (escape(k), place), escape(t[:1].upper()), escape(t), channel_preview(d, k)[0] or thread_blurb(d, k),
                                 channel_preview(d, k)[1], chat_unread_n(d, mid, k), "avatar", chat_muted(d, mid, k)) for k, t in my_threads(d, m))
     if threads:
         body += str(components.group("Threads", threads))
@@ -6023,7 +6031,7 @@ def _inbox_role_sections(d, m):
     admin_rows = []
     if is_board(m, d) and chat_enabled(d, "board"):
         preview, when = channel_preview(d, "board")
-        admin_rows.append(_chat_row("/chat?c=board", "B", "Board room", preview or "Private to board members", when, chat_unread_n(d, m["id"], "board"), "grape", chat_muted(d, m["id"], "board")))
+        admin_rows.append(_chat_row("/chat?c=board", "B", "%s room" % escape(board_label(d)), preview or "Private to board members", when, chat_unread_n(d, m["id"], "board"), "grape", chat_muted(d, m["id"], "board")))
         n = _open_scoped(d, m, "board")
         admin_rows.append(_chat_row("/chat?c=requests&audience=board", "R", "Board requests",
                                     "%d open" % n if n else "No open requests — nice.", "", n, "grape", False))
@@ -6032,7 +6040,7 @@ def _inbox_role_sections(d, m):
     asked_keys = {k for k, _t in my_threads(d, m, "asked")}
     for key, title in my_threads(d, m):  # D-081: the group's new threads this member's role is in
         preview, when = channel_preview(d, key)
-        thread_rows.append(_chat_row("/chat?c=%s" % escape(key), escape(title[:1].upper()), escape(title), preview or "For the roles in it", when,
+        thread_rows.append(_chat_row("/chat?c=%s" % escape(key), escape(title[:1].upper()), escape(title), preview or thread_blurb(d, key), when,
                                      chat_unread_n(d, m["id"], key), "grape", chat_muted(d, m["id"], key)))
         if key in asked_keys:
             n = _open_scoped(d, m, key)
@@ -6055,7 +6063,7 @@ def _thread_title(d, m, ch):
     if ch == "team":
         return "#everyone"
     if ch == "board":
-        return "Board room"
+        return "%s room" % board_label(d)
     if ch.startswith("th:"):
         return thread_name(d, ch)
     if ch == "coaches":
@@ -13373,7 +13381,7 @@ def _club_role_form(role_id):
             components.field_group("Access", opts),
             components.choice("coach_pass", "1", "Coaches' pass", "On, so they don't pay" if (role and role["coach_pass"]) else "Off, so they pay like a member",
                               checked=bool(role and role["coach_pass"]), type="checkbox", label_attrs=" data-coach-only" + (" hidden" if board else "")),
-            components.notice("Members see Board", "A board title in Staff (Treasurer, Secretary) puts someone in this role.", tone="neutral",
+            components.notice("Members see %s" % (name or "Board"), "A board title in Staff (Treasurer, Secretary) puts someone in this role. You can rename it; it can't be removed.", tone="neutral",
                               icon_name="calendar", dismiss=False) if board else
             components.notice("Members see %s" % shown, ("Only Manage shows %s. " % name if name and name != shown else "") +
                               "Access decides what they can do; the pass decides what they pay.", tone="neutral", icon_name="calendar", dismiss=False),
@@ -13400,7 +13408,8 @@ def club_threads():
     for key, title, _ask in grouproles.all_threads(d):
         inn = [r["name"] for r in roles if grouproles.threads_of(d, r["id"]).get(key, (False, False))[0]]
         asked = [r["name"] for r in roles if grouproles.threads_of(d, r["id"]).get(key, (False, False))[1]]
-        sub = (", ".join(inn) or "No roles yet") + ((" · asked: " + ", ".join(asked)) if asked else "")
+        who = "Everyone in the club" if grouproles.key_is_open(d, key) else (", ".join(inn) or "No roles yet")
+        sub = who + ((" · asked: " + ", ".join(asked)) if asked else "")
         rows.append(components.row(title, sub, "/manage/club/threads/" + key))
     menu = components.menu("threadsMore", [components.menu_item("New thread", "plus", href="/manage/club/threads/new")])
     return page(components.screen("rg-ck", str(components.row_stack(rows))) + str(menu), tab="admin", bar_self=True,
@@ -13408,8 +13417,9 @@ def club_threads():
 _THREAD_NOTES = {"coaches": ("One chat per sport", "Coaches see the chat for each sport they coach."),
                  "board": ("Only the roles ticked here", "Admins aren’t in it unless you tick Admin.")}
 _THREAD_FORM_JS = """<script>(function(){var f=document.querySelector('form[data-threadform]');if(!f)return;
-function sync(){f.querySelectorAll('input[name=chat]').forEach(function(i){var a=f.querySelector('[data-asked="'+i.value+'"]');if(a)a.hidden=!i.checked;});
-var any=[].some.call(f.querySelectorAll('input[name=chat]'),function(i){return i.checked});var g=f.querySelector('[data-askgroup]');if(g)g.hidden=!any;}
+function sync(){var w=f.querySelector('input[name=who]:checked');var open=!!(w&&w.value==='everyone');var rg=f.querySelector('[data-rolesgroup]');if(rg&&w)rg.hidden=open;
+f.querySelectorAll('input[name=chat]').forEach(function(i){var a=f.querySelector('[data-asked="'+i.value+'"]');if(a)a.hidden=!(open||i.checked);});
+var any=open||[].some.call(f.querySelectorAll('input[name=chat]'),function(i){return i.checked});var g=f.querySelector('[data-askgroup]');if(g)g.hidden=!any;}
 f.addEventListener('change',sync);sync();})();</script>"""
 @app.route("/manage/club/threads/<key>", methods=["GET", "POST"])
 @admin_required
@@ -13428,10 +13438,11 @@ def club_thread(key):
             if request.form.get("action") == "delete" and custom and not new:
                 grouproles.delete_thread(d, key); d.commit(); flash("Deleted", "toast")
                 return redirect("/manage/club/threads")
+            open_ = request.form.get("who") == "everyone"
             if new:
-                key = grouproles.create_thread(d, request.form.get("name"), me()["id"])
+                key = grouproles.create_thread(d, request.form.get("name"), me()["id"], request.form.get("about"), open_)
             elif custom:
-                grouproles.rename_thread(d, key, request.form.get("name"))
+                grouproles.rename_thread(d, key, request.form.get("name"), request.form.get("about"), open_)
             chat = set(request.form.getlist("chat")); asked = set(request.form.getlist("asked"))
             for r in roles:
                 grouproles.set_threads(d, r["id"], {key: (str(r["id"]) in chat, str(r["id"]) in asked)})
@@ -13443,16 +13454,22 @@ def club_thread(key):
     title = "New thread" if new else found[1]
     ask = "Who members can ask" if custom else found[2]
     now = {r["id"]: ((False, False) if new else grouproles.threads_of(d, r["id"]).get(key, (False, False))) for r in roles}
+    rules = {} if new else grouproles.thread_rules(d, key)
+    is_open = bool(rules.get("open"))
     inn = components.field_group("Roles in it", [components.choice("chat", str(r["id"]), r["name"], "%s access" % grouproles.ACCESS_WORDS[r["access"]],
-                                                                   checked=now[r["id"]][0], type="checkbox") for r in roles])
+                                                                   checked=now[r["id"]][0], type="checkbox") for r in roles], attrs="data-rolesgroup")
     asked = components.field_group(ask, [components.choice("asked", str(r["id"]), r["name"], "Gets requests from members", checked=now[r["id"]][1],
                                                            type="checkbox", label_attrs=' data-asked="%d"' % r["id"]) for r in roles], attrs="data-askgroup")
     if custom:
         name = "" if new else found[1]
-        note = ("Shows in Chat for the roles ticked", "Tick someone to ask and members get “Ask %s” in Ask the club." % (name or "this thread"))
+        note = ("Shows in Chat for who’s in", "Tick someone to ask and members get “Ask %s” in Ask the club." % (name or "this thread"))
     else:
         note = _THREAD_NOTES[key]
-    body = ([components.text_field("name", "Name", "" if new else found[1], "", "text", "", "maxlength=40 required" + (" autofocus" if new else ""))] if custom else []) + \
+    who = components.field_group("Who's in", [
+        components.choice("who", "everyone", "Everyone in the club", "An open thread anyone can read and post in", checked=is_open, type="radio"),
+        components.choice("who", "roles", "Only some roles", "Pick the roles below", checked=not is_open, type="radio")])
+    body = ([components.text_field("name", "Name", "" if new else found[1], "", "text", "", "maxlength=40 required" + (" autofocus" if new else "")),
+             components.text_field("about", "About", rules.get("about", ""), "", "text", "Optional", "maxlength=80"), who] if custom else []) + \
         [inn, asked, components.notice(note[0], note[1], tone="neutral", icon_name="calendar", dismiss=False),
          components.button("Create thread" if new else "Save", "primary full")]
     form = '<form method=post class=mesform data-threadform>%s%s</form>' % (csrf_field(), "".join(str(x) for x in body))

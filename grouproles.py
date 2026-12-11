@@ -176,6 +176,8 @@ def in_thread(d, m, thread, kind="chat"):
     """Whether a member's role is in a thread (kind='chat') or is asked there (kind='asked')."""
     if not m:
         return False
+    if kind == "chat" and key_is_open(d, thread):
+        return True  # D-082: Everyone in the club
     try:
         r = effective(d, m)
     except Exception:
@@ -190,6 +192,10 @@ def in_thread(d, m, thread, kind="chat"):
         if row and row[kind]:
             return True
     return False
+
+
+def key_is_open(d, key):
+    return key.startswith("th:") and bool(thread_rules(d, key).get("open"))
 
 
 def in_coach_thread(d, m, kind="chat"):
@@ -250,9 +256,32 @@ def custom_threads(d):
         return []
 
 
+def board_name(d):
+    """The Board role's label (D-082: it can be renamed, e.g. Leadership, never removed)."""
+    try:
+        r = d.execute("SELECT name FROM club_roles WHERE builtin='board'").fetchone()
+    except Exception:
+        r = None
+    return r[0] if r else "Board"
+
+
 def all_threads(d):
-    """(key, title, ask title): the coaches and board chats, then the group's new threads (key th:<slug>)."""
-    return list(THREADS) + [("th:" + r["slug"], r["title"], "Ask %s" % r["title"]) for r in custom_threads(d)]
+    """(key, title, ask title): the coaches and board chats, then the group's new threads (key th:<slug>).
+    The board chat follows the Board role's label."""
+    b = board_name(d)
+    builtins = [("coaches", "Coaches chat", "Ask the coaches"), ("board", "%s chat" % b, "Ask the %s" % b.lower())]
+    return builtins + [("th:" + r["slug"], r["title"], "Ask %s" % r["title"]) for r in custom_threads(d)]
+
+
+def thread_rules(d, key):
+    import json
+    if not key.startswith("th:"):
+        return {}
+    try:
+        row = d.execute("SELECT rules FROM chat_channels WHERE slug=? AND kind='thread'", (key[3:],)).fetchone()
+        return json.loads(row[0] or "{}") if row else {}
+    except Exception:
+        return {}
 
 
 def thread_title(d, key):
@@ -278,7 +307,12 @@ def askable_threads(d):
     return out
 
 
-def create_thread(d, title, by):
+def _rules(about, open_):
+    import json
+    return json.dumps({"about": " ".join((about or "").split())[:80], "open": bool(open_)})
+
+
+def create_thread(d, title, by, about="", open_=False):
     import re, datetime
     title = " ".join((title or "").split())[:40]
     slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:40]
@@ -286,16 +320,16 @@ def create_thread(d, title, by):
         raise ValueError("Name the thread.")
     if slug in ("coaches", "board") or d.execute("SELECT 1 FROM chat_channels WHERE slug=?", (slug,)).fetchone():
         raise ValueError("There's already a chat called %s." % title)
-    d.execute("INSERT INTO chat_channels(slug, title, kind, created_by, created_at) VALUES(?,?,'thread',?,?)",
-              (slug, title, by, datetime.datetime.now(datetime.timezone.utc).isoformat()))
+    d.execute("INSERT INTO chat_channels(slug, title, kind, created_by, created_at, rules) VALUES(?,?,'thread',?,?,?)",
+              (slug, title, by, datetime.datetime.now(datetime.timezone.utc).isoformat(), _rules(about, open_)))
     return "th:" + slug
 
 
-def rename_thread(d, key, title):
+def rename_thread(d, key, title, about="", open_=False):
     title = " ".join((title or "").split())[:40]
     if len(title) < 2:
         raise ValueError("Name the thread.")
-    d.execute("UPDATE chat_channels SET title=? WHERE slug=? AND kind='thread'", (title, key[3:]))
+    d.execute("UPDATE chat_channels SET title=?, rules=? WHERE slug=? AND kind='thread'", (title, _rules(about, open_), key[3:]))
 
 
 def delete_thread(d, key):
