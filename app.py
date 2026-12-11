@@ -11211,21 +11211,28 @@ def email_home():
         eid = clubemail.create(d, me()["id"], (request.form.get("template") or "").strip())
         d.commit()
         return redirect("/manage/email/%d" % eid)
-    f = request.args.get("f") or "sent"
-    if f not in ("sent", "scheduled", "drafts"): f = "sent"
-    status = {"sent": ("sent", "sending"), "scheduled": ("scheduled",), "drafts": ("draft",)}[f]
-    rows = d.execute("SELECT * FROM club_emails WHERE status IN (%s) ORDER BY COALESCE(sent_at, scheduled_for, updated_at) DESC, id DESC" % ",".join("?" * len(status)), status).fetchall()
-    counts = {k: d.execute("SELECT COUNT(*) FROM club_emails WHERE status IN (%s)" % ",".join("?" * len(v)), v).fetchone()[0]
-              for k, v in (("sent", ("sent", "sending")), ("scheduled", ("scheduled",)), ("drafts", ("draft",)))}
+    # Figma 81:33210: Drafts ("Draft · everyone · edited 2h ago"), then Sent ("Dec 1 · 46 sent · 31 opened").
+    # Scheduled emails sit with the drafts until they go ("Scheduled · Dec 12 · everyone").
     labels = {k: l for k, l, _p in _email_audiences(d)}
-    items = []
+    rows = d.execute("SELECT * FROM club_emails ORDER BY COALESCE(sent_at, scheduled_for, updated_at) DESC, id DESC").fetchall()
+    drafts, sent = [], []
     for r in rows:
-        day, _full = _email_date(r["sent_at"] or r["scheduled_for"] or r["updated_at"])
-        st = clubemail.stats(d, r["id"])
-        href = "/manage/email/%d/report" % r["id"] if r["status"] in ("sent", "sending") else "/manage/email/%d" % r["id"]
-        chip = ("%d%% open" % st["rate"]) if r["status"] in ("sent", "sending") else ("Scheduled" if r["status"] == "scheduled" else "Draft")
-        items.append({"href": href, "title": r["subject"] or "Untitled", "sub": "%s · %s" % (labels.get(r["audience"], "Everyone"), day), "chip": chip})
-    return page(T["email_home"], tab="admin", items=items, f=f, counts=counts, templates=clubemail.TEMPLATES)
+        who = labels.get(r["audience"], "Everyone")
+        who = who[:1].lower() + who[1:]
+        if r["status"] in ("sent", "sending"):
+            st = clubemail.stats(d, r["id"])
+            day, _full = _email_date(r["sent_at"] or r["updated_at"])
+            sub = "Sending · %d sent" % st["sent"] if r["status"] == "sending" else "%s · %d sent · %d opened" % (day, st["sent"], st["opened"])
+            sent.append({"href": "/manage/email/%d/report" % r["id"], "title": r["subject"] or "Untitled", "sub": sub})
+        else:
+            if r["status"] == "scheduled":
+                day, _full = _email_date(r["scheduled_for"])
+                sub = "Scheduled · %s · %s" % (day, who)
+            else:
+                ago = short_ago(r["updated_at"])
+                sub = "Draft · %s · %s" % (who, ("edited " + ago + (" ago" if ago[-1:] in "mh" and ago != "just now" else "")) if ago else "draft")
+            drafts.append({"href": "/manage/email/%d" % r["id"], "title": r["subject"] or "Untitled", "sub": sub})
+    return page(T["email_home"], tab="admin", bar_self=True, sections=[("Drafts", drafts), ("Sent", sent)])
 @app.route("/manage/email/<int:eid>", methods=["GET", "POST"])
 @admin_required
 def email_builder(eid):
@@ -11275,7 +11282,7 @@ def email_builder(eid):
         if request.headers.get("X-Autosave") == "1":
             return jsonify(ok=True, toast="Draft saved")
         return redirect("/manage/email/%d" % eid)
-    auds = [(k, "%s · %d" % (l, len(p))) for k, l, p in _email_audiences(d)]
+    auds = [(k, "%s · %d %s" % (l, len(p), "person" if len(p) == 1 else "people")) for k, l, p in _email_audiences(d)]
     look = _email_practice_lookup(d)
     blocks = [{"i": i, "kind": b.get("kind"), "label": dict((k, l) for k, l, _d in clubemail.BLOCK_KINDS).get(b.get("kind"), "Block"),
                "summary": clubemail.block_summary(b, look), "b": b} for i, b in enumerate(clubemail.blocks_of(row))]
@@ -11355,8 +11362,20 @@ def email_report(eid):
             LEFT JOIN members m ON m.id=r.member_id WHERE r.email_id=? AND %s ORDER BY m.last, m.first""" % q, (eid,)).fetchall()]
     unopened = names("r.sent_at IS NOT NULL AND r.opened_at IS NULL")
     bounced = names("r.bounced!=''")
-    return page(T["email_report"], tab="admin", row=row, st=st, audience=label, when=full, unopened=unopened, bounced=bounced,
-                email_html=_email_render(d, row, first=display_first(me())), sending=row["status"] == "sending")
+    unsub = d.execute("""SELECT COUNT(*) FROM club_email_recipients r JOIN members m ON m.id=r.member_id
+        WHERE r.email_id=? AND COALESCE(m.news_opt_out,0)=1""", (eid,)).fetchone()[0]
+    return page(T["email_report"], tab="admin", bar_self=True, bar_title=row["subject"] or "Sent", row=row, est=st, audience=label, when=full,
+                unopened=unopened, bounced=bounced, unsubscribed=unsub, sending=row["status"] == "sending", people_html=_email_people_html)
+def _email_people_html(rows, bounce):
+    """Didn't open / Bounced sheets (Figma 144:19214, 144:19577, Recipe / Seen by): Avatar S · name over the address,
+    or the address over why it bounced."""
+    out = []
+    for r in rows:
+        name = ("%s %s" % (r["preferred_first"] or r["first"] or "", r["last"] or "")).strip() if r["first"] else ""
+        ini = ("".join(p[:1] for p in name.split()[:2]) or (r["address"] or "?")[:2]).upper()
+        title, sub = (r["address"], r["bounced"]) if bounce else (name or r["address"], r["address"] if name else "")
+        out.append(components.row(title, sub, lead=ini, lead_tone="avatar", chevron=False))
+    return components.people_list(out)
 _PIXEL = base64.b64decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
 @app.route("/e/o/<token>.gif")
 def email_open(token):

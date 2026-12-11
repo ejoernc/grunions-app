@@ -13,7 +13,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUT = pathlib.Path("/tmp/screens-comp")
 
 
-def render(paths, admin=False, going=False, as_email="", guest=False, poll=False, xb=False):
+def render(paths, admin=False, going=False, as_email="", guest=False, poll=False, xb=False, email=False):
     data = tempfile.mkdtemp()
     os.environ.update(DATA_DIR=data, ADMIN_EMAIL="boss@example.com", DEV_SHOW_LINKS="0")
     os.environ.pop("GRUNIONS_DB", None); os.environ.pop("GRUNIONS_UPLOADS", None)
@@ -145,6 +145,23 @@ def render(paths, admin=False, going=False, as_email="", guest=False, poll=False
         for i_, who in enumerate(people[:7]):
             con.execute("INSERT INTO poll_votes(question_id, option_id, member_id, at) VALUES(?,?,?,?)", (qid_, opts_[0 if i_ < 4 else (1 if i_ < 6 else 2)], who, t.isoformat()))
     con.commit(); con.close()
+    if email:  # --email: a draft (Header · Text · Practice, id 1) and a sent email with opens and a bounce (id 2), Figma A9 Email
+        import clubemail as CE, json as _j
+        ec = sqlite3.connect(A.DB); ec.row_factory = sqlite3.Row; CE.ensure(ec)
+        e1 = CE.create(ec, 1, "")
+        CE.save(ec, e1, subject="December newsletter", blocks=_j.dumps([{"kind": "header", "tone": "lime", "kicker": "NEWS", "title": "Happy holidays, Grunions"},
+                {"kind": "text", "body": "Thanks for a great season. Here's what's coming."}, {"kind": "practice", "practice_id": 1}]))
+        e2 = CE.create(ec, 1, "")
+        CE.save(ec, e2, subject="Holiday party", status="sent", sent_at=(t - dt.timedelta(days=10)).isoformat() + "T18:00:00+00:00",
+                blocks=_j.dumps([{"kind": "text", "body": "See you there."}]))
+        ec.execute("UPDATE club_emails SET sent_at=? WHERE id=?", ((t - dt.timedelta(days=10)).isoformat() + "T18:00:00+00:00", e2))
+        mem = ec.execute("SELECT * FROM members WHERE email LIKE 'p%@example.com' ORDER BY id").fetchall()
+        CE.stage_recipients(ec, e2, mem)
+        rec = ec.execute("SELECT id FROM club_email_recipients WHERE email_id=? ORDER BY id", (e2,)).fetchall()
+        for i_, r_ in enumerate(rec):
+            ec.execute("UPDATE club_email_recipients SET sent_at='2026-12-01T18:00:00', opened_at=?, clicked_at=?, bounced=? WHERE id=?",
+                       ("2026-12-01T19:00:00" if i_ < 12 else None, "2026-12-01T19:05:00" if i_ < 5 else None, "mailbox full" if i_ == 17 else "", r_[0]))
+        ec.commit(); ec.close()
     if xb:  # --xb: a board-to-board thread (D-083) Grunions started with Surf City Masters joined and Harbor Seals invited
         os.environ["REGULARS_DEMO_GROUPS"] = "1"
         import xthreads, platform_groups as PG
@@ -332,7 +349,8 @@ if __name__ == "__main__":
     ap.add_argument("--guest", action="store_true", help="render signed out")
     ap.add_argument("--poll", action="store_true", help="add a poll to #everyone (7 voted)")
     ap.add_argument("--xb", action="store_true", help="add a board-to-board thread (xb:1)")
+    ap.add_argument("--email", action="store_true", help="add a draft (1) and a sent email (2)")
     ap.add_argument("--click", default="", help="CSS selector to click before the screenshot")
     ap.add_argument("--size", default="390x844", help="viewport, e.g. 1280x800 (desktop) or 1112x834 (tablet)")
     a = ap.parse_args()
-    asyncio.run(shoot(render(a.paths, a.admin, a.going, a.who, a.guest, a.poll, a.xb), a.selector, a.wait, a.full, a.open, tuple(int(x) for x in a.size.split("x")), a.click))
+    asyncio.run(shoot(render(a.paths, a.admin, a.going, a.who, a.guest, a.poll, a.xb, a.email), a.selector, a.wait, a.full, a.open, tuple(int(x) for x in a.size.split("x")), a.click))

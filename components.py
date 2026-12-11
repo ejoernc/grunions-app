@@ -488,6 +488,11 @@ def _ps_rows(rows, keep_sub=False):
     return "".join(out)
 
 
+def people_list(rows):
+    """Body / People · Mode=Seen (Recipe / Seen by): raised rows 8 apart, Avatar S · name · line. rows from row(..., lead_tone="avatar")."""
+    return Markup('<div class="rg-list seenlist">%s</div>' % "".join(str(r) for r in rows))
+
+
 def person_rows(rows):
     """Raised _Rows as in a person sheet group (also the check-in sheet's flag rows)."""
     return Markup(_ps_rows(rows, keep_sub=True))

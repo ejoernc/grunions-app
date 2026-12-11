@@ -8557,44 +8557,24 @@ T["website"] = """<div class="rg-screen rg-ck rg-website">
  document.querySelectorAll('form[data-autosave]').forEach(function(f){ f.addEventListener('autosaved', function(ev){ var j=ev.detail||{}; if(j.reload) location.reload(); }); });
 })();
 </script>"""
-T["email_home"] = ADMIN_NAV + """<div class="rg-screen rg-email">
-{# Figma 62 · E2 Email ‹ Activities #}
-{{ rg_page_title('Email', 'Send news to members. See what went out.') }}
-<form method=post>{{ csrf_field() }}<button class="rg-btn primary" style="width:100%">New email</button></form>
-<div style="margin-top:12px">{{ rg_filters([('sent', 'Sent', '?f=sent'), ('scheduled', 'Scheduled · ' ~ counts.scheduled, '?f=scheduled'), ('drafts', 'Drafts · ' ~ counts.drafts, '?f=drafts')], f) }}</div>
-{{ rg_section_count({'sent': 'Sent', 'scheduled': 'Scheduled', 'drafts': 'Drafts'}[f], items|length) }}
-{% for it in items %}{{ rg_row(it.title, it.sub, it.href, rg_icon('tray'), 'sun', '', it.chip, 'going' if 'open' in it.chip else 'neutral') }}{% else %}<p class=rg-note>{% if f == 'sent' %}Nothing sent yet.{% elif f == 'scheduled' %}Nothing scheduled.{% else %}No drafts.{% endif %}</p>{% endfor %}
-{{ rg_section_count('Templates', templates|length) }}
-<div class=rg-stack8>
-{% for t in templates %}<form method=post>{{ csrf_field() }}<input type=hidden name=template value="{{ t[0] }}"><button type=submit class="rg-srow" style="width:100%"><span class=rg-srlabel>{{ t[1] }}</span><span class=rg-srvalue>Use</span>{{ rg_icon('chevron_right', 'sm') }}</button></form>{% endfor %}
-</div>
-<p class=rg-note>Automatic emails (sign-in links, reminders, receipts) aren't listed here — they send themselves.</p>
+T["email_home"] = """<div class="rg-screen rg-ck rg-email">
+{# Figma A9 · Activities · Email 81:33210: New email, Drafts, Sent, then the note about automatic emails. #}
+<form method=post>{{ csrf_field() }}{{ rg_button('New email', 'primary full') }}</form>
+{% for label, items in sections if items %}{{ rg_section_count(label) }}
+<div class=rg-cklist>{% for it in items %}{{ rg_row(it.title, it.sub, it.href) }}{% endfor %}</div>
+{% else %}{{ rg_empty('No emails yet', 'Write one to everyone, or to the people going to a practice.', icon_name='tray') }}{% endfor %}
+{{ rg_notice('Automatic emails aren’t listed', 'Sign-in links, reminders and receipts send themselves.', 'neutral', 'info', False) }}
 </div>"""
-T["email_builder"] = """<div class="rg-screen rg-email rg-task">
-{# Figma 62 · E3 New email ✕ (builder). Saves as a draft as you go. #}
-{{ rg_page_title('New email' if row.status == 'draft' else 'Scheduled email', 'Pick who, start from a template, edit the blocks.') }}
-<form method=post data-autosave>{{ csrf_field() }}
-<h3 class=rg-day>TO</h3>
-{{ rg_choice_chips('audience', auds, row.audience) }}
-</form>
-{{ rg_settings_row('Template', template_name, '#', 'data-open-dialog=templateSheet') }}
-<form method=post data-autosave>{{ csrf_field() }}
-<label class=rg-field style="margin-top:12px"><span>SUBJECT</span><input name=subject value="{{ row.subject }}" maxlength=200 placeholder="Holiday schedule" autocomplete=off></label>
-</form>
-<h3 class=rg-day>BLOCKS — TAP TO EDIT</h3>
-{% for b in blocks %}{{ rg_block_row(b.label, b.summary, 'Edit', 'data-open-dialog=block' ~ b.i) }}{% endfor %}
-<button type=button class="rg-btn secondary" style="width:100%" data-open-dialog=addBlock>+ Add block</button>
-<div class=rg-btnrow style="margin-top:12px"><a class="rg-btn secondary" href="/manage/email/{{ row.id }}/preview">Preview</a><a class="rg-btn primary" href="/manage/email/{{ row.id }}/preview#send">Send…</a></div>
-<p class=rg-note>Saved as a draft as you go. ✕ keeps the draft.</p>
-<form method=post style="margin-top:8px">{{ csrf_field() }}<button class="rg-btn ghost" name=action value=discard style="width:100%">Delete draft</button></form>
+T["email_builder"] = """<div class="rg-screen rg-ck rg-email">
+{# Figma A9 · Email · New email 81:33211: To, Subject (saves as you go), Blocks · tap to edit, Add block, Preview · Send…, Delete draft. #}
+<form method=post data-autosave>{{ csrf_field() }}{{ rg_select_field('audience', 'To', auds, row.audience) }}</form>
+<form method=post data-autosave>{{ csrf_field() }}{{ rg_text_field('subject', 'Subject', row.subject, 'Holiday schedule', 'text', 'Saved as a draft as you go. ✕ keeps the draft.', 'maxlength=200 autocomplete=off') }}</form>
+{{ rg_section_count('Blocks · tap to edit') }}
+<div class=rg-cklist>{% for b in blocks %}{{ rg_row(b.label, b.summary, '#', extra=' data-open-dialog=block' ~ b.i) }}{% endfor %}</div>
+<button type=button class="rg-btn secondary full" data-open-dialog=addBlock>Add block</button>
+<div class=rg-btnrow><a class="rg-btn secondary" href="/manage/email/{{ row.id }}/preview">Preview</a><a class="rg-btn primary" href="/manage/email/{{ row.id }}/preview#send">Send…</a></div>
+<form method=post>{{ csrf_field() }}<button class="rg-btn ghost destructive full" name=action value=discard>Delete draft</button></form>
 </div>
-<dialog id=templateSheet class="botsheet modal"><form method=post class=sheet>{{ csrf_field() }}<div class=grab aria-hidden=true></div>
-<input type=hidden name=action value=template>
-<h2>Template.</h2><p class=ty-muted>Starting from a template replaces the blocks. The audience stays.</p>
-{% for t in templates %}{{ rg_choice('template', t[0], t[1], t[4], row.template == t[0]) }}{% endfor %}
-{{ rg_choice('template', '', 'Blank', 'Header, a paragraph and the footer', row.template == '') }}
-<button class="rg-btn primary">Use this template</button>
-</form></dialog>
 <dialog id=addBlock class="botsheet modal"><form method=post class=sheet>{{ csrf_field() }}<div class=grab aria-hidden=true></div>
 <input type=hidden name=action value=add_block>
 <h2>Add a block.</h2>
@@ -8650,22 +8630,19 @@ T["email_preview"] = ADMIN_NAV + """<div class="rg-screen rg-email">
 <label class=rg-field><span>WHEN</span><input type=datetime-local name=when required data-native></label>
 <button class="rg-btn primary" name=action value=schedule>Schedule</button>
 </form></dialog>"""
-T["email_report"] = ADMIN_NAV + """<div class="rg-screen rg-email">
-{# Figma 62 · E5 Sent ‹ Email #}
-{{ rg_page_title('Sending' if sending else 'Sent', (row.subject or 'Untitled') ~ ' · ' ~ when ~ ' · ' ~ audience) }}
-<div class=rg-metrics3>{{ rg_metric(st.sent, 'Sent', 'carbon') }}{{ rg_metric(st.opened, 'Opened', 'lime') }}{{ rg_metric(st.clicked, 'Clicked', 'sky') }}</div>
-<div class=rg-stack8 style="margin-top:12px">
-{{ rg_settings_row("Didn't open", unopened|length ~ ' ' ~ ('person' if unopened|length == 1 else 'people'), '#' if unopened else '', 'data-open-dialog=unopenedSheet' if unopened else '') }}
-{{ rg_settings_row('Bounced', bounced|length|string, '#' if bounced else '', 'data-open-dialog=bouncedSheet' if bounced else '') }}
+T["email_report"] = """<div class="rg-screen rg-ck rg-email">
+{# Figma A9 · Email · report 81:33239; Didn't open 144:19214 and Bounced 144:19577 are sheets over it. #}
+{{ rg_metric_row(rg_metric(est.sent, 'SENT', 'surface'), rg_metric(est.opened, 'OPENED', 'surface'), rg_metric(est.clicked, 'CLICKED', 'surface')) }}
+<div class=rg-cklist>
+{{ rg_row("Didn’t open", unopened|length ~ (' person' if unopened|length == 1 else ' people'), '#' if unopened else '', chevron=unopened|length > 0, extra=' data-open-dialog=unopenedSheet' if unopened else '') }}
+{{ rg_row('Bounced', bounced|length|string, '#' if bounced else '', chevron=bounced|length > 0, extra=' data-open-dialog=bouncedSheet' if bounced else '') }}
+{{ rg_row('Unsubscribed from news', unsubscribed|string, '', chevron=False) }}
 </div>
-<div class=rg-emailthumb style="margin-top:12px"><iframe title="The email" srcdoc="{{ email_html|e }}" tabindex=-1></iframe></div>
-<form method=post class=rg-btnrow style="margin-top:12px">{{ csrf_field() }}<button class="rg-btn secondary" name=action value=duplicate>Duplicate</button><button class="rg-btn primary" name=action value=resend{% if not unopened %} disabled{% endif %}>Resend to {{ unopened|length }}</button></form>
-<p class=rg-note>Opens are counted when someone's email app loads images, so the real number is usually a bit higher.</p>
+<form method=post>{{ csrf_field() }}<button class="rg-btn secondary full" name=action value=duplicate>Duplicate</button></form>
+<form method=post>{{ csrf_field() }}<button class="rg-btn primary full" name=action value=resend{% if not unopened %} disabled{% endif %}>Resend to {{ unopened|length }}</button></form>
 </div>
-<dialog id=unopenedSheet class="botsheet modal"><div class=sheet><div class=grab aria-hidden=true></div><h2>Didn't open.</h2>
-<div class=rg-namelist>{% for r in unopened %}<div>{{ (r.preferred_first or r.first or '') ~ ' ' ~ (r.last or '') if r.first else r.address }}<small>{{ r.address }}</small></div>{% endfor %}</div></div></dialog>
-<dialog id=bouncedSheet class="botsheet modal"><div class=sheet><div class=grab aria-hidden=true></div><h2>Bounced.</h2>
-<div class=rg-namelist>{% for r in bounced %}<div>{{ r.address }}<small>{{ r.bounced }}</small></div>{% endfor %}</div></div></dialog>
+{{ rg_sheet('unopenedSheet', "Didn’t open · %d" % unopened|length, people_html(unopened, False)) }}
+{{ rg_sheet('bouncedSheet', 'Bounced · %d' % bounced|length, people_html(bounced, True)) }}
 {% if sending %}<script>setTimeout(function(){ location.reload(); }, 4000);</script>{% endif %}"""
 T["email_unsub"] = """<div class=rg-screen style="padding-top:40px">
 {% if done %}{{ rg_page_title('Unsubscribed', "You won't get club news by email. Practice and account emails still come through.") }}

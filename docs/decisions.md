@@ -86,6 +86,10 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 - **Blocks:** Grunions' city on the Group card; groups other than the preview samples.
 - **Raised:** 2026-12-10 by Claude (Join groups build)
 
+### Q-054 · Email templates and scheduled emails in the new Email pages
+- **Question:** Figma 81:33210 / 81:33211 have no template picker and no Scheduled list. The rebuild follows Figma: New email starts blank (Add block builds it), and a scheduled email sits under Drafts as "Scheduled · Dec 12 · everyone". The templates (Schedule change, Practice cancelled, Welcome a new member, Dues reminder) are still in the code but no longer offered. Bring templates back (where?), or drop them?
+- **Raised:** 2026-12-11 · NEEDS DECISION
+
 ### Q-001 · Short question
 - **Context:** feature / screen, and what's unclear
 - **Options:** A) … B) … C) …

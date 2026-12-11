@@ -400,7 +400,7 @@ def test_email_builder_preview_send_and_tracking():
     r = boss.post("/manage/email", data={"csrf": csrf(boss, "/manage/email"), "template": "schedule_change"})
     eid = int(r.headers["Location"].rsplit("/", 1)[1])
     page = boss.get("/manage/email/%d" % eid).get_data(as_text=True)
-    assert "Everyone ·" in page and "BLOCKS" in page and "Add block" in page
+    assert "Everyone ·" in page and "Blocks · tap to edit" in page and "Add block" in page and "Delete draft" in page
     tok = csrf(boss, "/manage/email/%d" % eid)
     assert boss.post("/manage/email/%d" % eid, data={"csrf": tok, "field": "subject", "subject": "Holiday schedule"}, headers={"X-Autosave": "1"}).get_json()["ok"]
     boss.post("/manage/email/%d" % eid, data={"csrf": tok, "action": "edit_block", "index": "1", "body": "Hi {first name}, see you Tuesday."})
@@ -424,7 +424,7 @@ def test_email_builder_preview_send_and_tracking():
     assert A.app.test_client().get("/" + path).status_code == 302
     assert A.app.test_client().get("/e/c/%s?u=https://evil.example&s=bad" % token).headers["Location"].endswith("/")
     rep = boss.get("/manage/email/%d/report" % eid).get_data(as_text=True)
-    assert "Opened" in rep and "Clicked" in rep and "Didn&#39;t open" in rep or "Didn't open" in rep
+    assert "OPENED" in rep and "CLICKED" in rep and "Didn’t open" in rep and "Unsubscribed from news" in rep
     with A.app.app_context():
         st = clubemail.stats(A.db(), eid)
     assert st["sent"] == len(sent) and st["opened"] >= 1 and st["clicked"] >= 1
