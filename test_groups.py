@@ -424,19 +424,42 @@ def test_visitor_messages_a_club_with_a_regulars_account():
     assert "msgSheet" in sheet and "Message the board" in sheet
     r = v.post("/t/harbor-seals/message?to=board", data={"csrf": csrf(v, "/t/harbor-seals/message?to=board"), "to": "board",
                                                        "subject": "Trying a practice first?", "message": "Can I come before I join?"})
-    rid = int(r.headers["Location"].rsplit("/", 1)[1])
+    rid = int(r.headers["Location"].rsplit("/", 1)[1].split("?")[0])
     assert "Message sent" in v.get("/messages/%d" % rid).get_data(as_text=True)
     assert _member(_group_path("harbor-seals"), "jamie.visitor@example.com") is None  # not a member of the club
     reqs = board.get("/chat?c=requests").get_data(as_text=True)
-    assert "Trying a practice first?" in reqs and "Visitor" in reqs
+    assert "Trying a practice first?" in reqs and "Visitor" in reqs and "rg-count" in reqs  # unread for who answers
+    with A.app.test_request_context():
+        conn = A.open_group_db("harbor-seals")
+        assert conn.execute("SELECT COUNT(*) FROM notices WHERE body LIKE '%Trying a practice first?%'").fetchone()[0] >= 1
+        conn.close()
     t = board.get("/manage/visitor/%d" % rid).get_data(as_text=True)
     assert "Can I come before I join?" in t and "From Jamie Rivera · visitor" in t
     board.post("/manage/visitor/%d" % rid, data={"csrf": csrf(board, "/manage/visitor/%d" % rid), "body": "Come Tuesday at 6:30."})
     mine = v.get("/messages/%d" % rid).get_data(as_text=True)
     assert "Come Tuesday at 6:30." in mine and "picked this up" in mine
-    assert "Trying a practice first?" in v.get("/messages").get_data(as_text=True)
+    inbox = v.get("/messages").get_data(as_text=True)  # no club: Me › Chat with just Chat, unread reply
+    assert "Trying a practice first?" in inbox and 'data-place="me"' in inbox and "Requests" in inbox
     assert A.app.test_client().get("/messages/%d" % rid).status_code == 302  # signed out: sign in first
     other = A.app.test_client()
     with other.session_transaction() as s_:
         s_["acct"] = "someone.else@example.com"
     assert other.get("/messages/%d" % rid).status_code in (302, 404)
+
+
+
+def test_member_sees_visitor_messages_and_requests_in_me_chat():
+    """D-093: someone in a club sees their messages to other clubs under Requests in Me › Chat, with unread replies."""
+    import visitors
+    c, mid = _board_member("grunions", "roaming.member@example.com", "Rae")
+    with A.app.test_request_context():
+        xp = A.pf()
+        rid = visitors.create(xp, "harbor-seals", "board", "roaming.member@example.com", "Rae Board", "Guest pass?", "Can I drop in?")
+        visitors.reply(xp, rid, "club", "Bea Board", "Yes, Thursday.")
+    html = c.get("/inbox?place=me").get_data(as_text=True)
+    assert "Requests" in html and "Guest pass?" in html and "Bea: Yes, Thursday." in html
+    assert c.get("/messages").status_code == 302  # in a club: Me › Chat is home for these
+    t = c.get("/messages/%d" % rid).get_data(as_text=True)
+    assert "Yes, Thursday." in t and "/inbox?place=me" in t and 'data-place="me"' in t
+    with A.app.test_request_context():
+        assert visitors.unread(A.pf(), rid, visitors.visitor_reader("roaming.member@example.com"), "visitor") == 0

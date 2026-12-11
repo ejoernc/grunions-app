@@ -3028,3 +3028,8 @@ html body dialog.rg-panel .rg-shbody{flex:1 1 auto}
 /* Nav bar · Place=Visiting (D-091): the group's tone + initials with a dashed ring */
 nav.nav3[data-place="visiting"] .nav3-crest-face{background:var(--crest-tone,var(--team-sun));color:var(--fixed-ink);font:var(--style-small-strong);border:1.5px dashed var(--text-primary);box-sizing:border-box}
 nav.nav3[data-place="visiting"] .nav3-initials{display:block}
+/* Nav bar · Place=Me with one tab (a Regulars account with no club, D-093): the pill hugs crest + Chat, centered */
+@media (max-width:599px){
+ nav.nav3:has(.nav3-tabs>a:only-of-type){left:50%;right:auto;transform:translateX(-50%)}
+ nav.nav3:has(.nav3-tabs>a:only-of-type) .nav3-tabs,nav.nav3:has(.nav3-tabs>a:only-of-type) .nav3-tabs>a{flex:none}
+}

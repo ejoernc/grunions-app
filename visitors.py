@@ -20,6 +20,8 @@ CREATE TABLE IF NOT EXISTS vreqs(
   status TEXT NOT NULL DEFAULT 'open', created TEXT, updated TEXT, last_side TEXT NOT NULL DEFAULT 'visitor', picked_by TEXT);
 CREATE TABLE IF NOT EXISTS vmsgs(
   id INTEGER PRIMARY KEY, vreq_id INTEGER NOT NULL, side TEXT NOT NULL, author TEXT, body TEXT NOT NULL, at TEXT);
+CREATE TABLE IF NOT EXISTS vreads(
+  vreq_id INTEGER NOT NULL, reader TEXT NOT NULL, last_id INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(vreq_id, reader));
 """
 
 LINK_MINUTES = 30
@@ -112,3 +114,31 @@ def for_email(xp, email):
 def for_group(xp, slug):
     ensure(xp)
     return xp.execute("SELECT * FROM vreqs WHERE slug=? ORDER BY updated DESC", (slug,)).fetchall()
+
+
+# ---- Unread (D-093): reader = "e:<email>" for the visitor, "m:<group>:<member id>" for someone in the club ----
+def visitor_reader(email):
+    return "e:" + (email or "").lower()
+
+
+def club_reader(slug, mid):
+    return "m:%s:%d" % (slug, mid)
+
+
+def mark_read(xp, rid, reader):
+    ensure(xp)
+    last = xp.execute("SELECT COALESCE(MAX(id),0) FROM vmsgs WHERE vreq_id=?", (rid,)).fetchone()[0]
+    xp.execute("""INSERT INTO vreads(vreq_id, reader, last_id) VALUES(?,?,?)
+        ON CONFLICT(vreq_id, reader) DO UPDATE SET last_id=excluded.last_id""", (rid, reader, last))
+    xp.commit()
+
+
+def unread(xp, rid, reader, side):
+    """Messages from the other side since this reader last opened the thread."""
+    ensure(xp)
+    row = xp.execute("SELECT last_id FROM vreads WHERE vreq_id=? AND reader=?", (rid, reader)).fetchone()
+    return xp.execute("SELECT COUNT(*) FROM vmsgs WHERE vreq_id=? AND side!=? AND id>?", (rid, side, row[0] if row else 0)).fetchone()[0]
+
+
+def last_message(xp, rid):
+    return xp.execute("SELECT * FROM vmsgs WHERE vreq_id=? ORDER BY id DESC LIMIT 1", (rid,)).fetchone()

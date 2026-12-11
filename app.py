@@ -565,6 +565,14 @@ def _competition_nav(m, c):
             "team": "", "switch_title": c["name"], "switch_sub": "Competition", "chat_unread": 0,
             "everything_href": "/discover" if SHOW_DISCOVER else "/home", "everything_sub": "Discover · map · chat" if SHOW_DISCOVER else "Map · chat",
             "show_find": SHOW_FIND_TEAM and bool(m), "show_everything": SHOW_EVERYTHING and bool(m)}
+def _account_nav():
+    """Nav bar · Place=Me for a Regulars account with no club (D-093): your crest and Chat (your messages to clubs)."""
+    a = visitors.account(pf(), session.get("acct"))
+    name = ("%s %s" % ((a["preferred_first"] or a["first"]) if a else "", a["last"] if a else "")).strip()
+    letters = "".join(w[:1] for w in name.split()[:2]).upper() or "?"
+    return {"show": True, "place": "me", "tabs": [("chat", "Chat", "/messages", True)], "crest": letters, "name": name, "role": "",
+            "competitions": [], "team": "", "switch_title": name, "switch_sub": "Chat", "chat_unread": 0,
+            "everything_href": "/discover" if SHOW_DISCOVER else "/home", "everything_sub": "", "show_find": False, "show_everything": False}
 def _visiting_nav(m, v):
     """Nav bar · Place=Visiting (library 121:17947): crest = the group's tone + initials with a dashed ring, then
     About · Schedule · Lineup · Join (no Chat). The public team page (D-091); shown signed out too."""
@@ -619,6 +627,8 @@ def nav_context():
         return _visiting_nav(m, visit)
     if (request.endpoint or "").startswith("competition"):  # A11: setup, workspace tools and Join have no nav bar
         return {"show": False}
+    if not m and session.get("acct") and (request.path or "").startswith("/messages"):
+        return _account_nav()
     if not m:
         return {"show": False}
     path = request.path or "/"
@@ -631,6 +641,8 @@ def nav_context():
         place = "me"
     elif _route_area() in ("schedule", "lineup", "chat", "manage") and path not in ("/home",):
         place = "team"
+    elif path.startswith("/messages"):  # your messages to other clubs are personal chats (D-093)
+        place = "me"
     elif path.startswith("/calendar") or path.startswith("/profile") or path.startswith("/notifications") or path.startswith("/privacy") or path.startswith("/appearance") or path.startswith("/rides") or path.startswith("/availability"):
         # Me is Calendar, Chat, Profile. The older Schedule · Settings · Lineup brief is not used.
         place = "me"
@@ -659,7 +671,7 @@ def nav_context():
         switch = ("Everything", "Discover · map · chat" if SHOW_DISCOVER else "Map · chat")
     elif place == "me":
         # Calendar, Chat, Profile. Calendar is the first tab and the default.
-        on_personal = (path.startswith("/inbox") and forced == "me") or (path.startswith("/chat") and forced == "me")
+        on_personal = (path.startswith("/inbox") and forced == "me") or (path.startswith("/chat") and forced == "me") or path.startswith("/messages")
         tabs = [
             ("calendar", "Calendar", "/calendar", _route_area() == "calendar"),
             ("chat", "Chat", "/inbox?place=me", on_personal),
@@ -1846,7 +1858,7 @@ def team_message(slug):
         subject = (request.form.get("subject") or "").strip()[:80] or text.split("\n", 1)[0][:80]
         rid = visitors.create(pf(), slug, to, who["email"], who["name"], subject, text)
         _vreq_tell_club(slug, rid, "New message from %s" % who["name"])
-        return redirect("/messages/%d" % rid)
+        return redirect("/messages/%d?from=team" % rid)
     fields = (str(components.text_field("subject", "Subject", "", "", "text", "Optional", "maxlength=80"))
               + str(components.text_area("message", "Message", "", "", "", 2000)))
     sheet = components.sheet("msgSheet", pick[1], fields, components.sheet_footer("Send"), form_action=here,
@@ -1884,21 +1896,61 @@ def _vreq_dest(slug, audience):
             if conn is not g.get("db"): conn.close()
     return "%s coaches" % club
 def _vreq_tell_club(slug, rid, line):
-    """Email who answers that a visitor wrote (D-093)."""
+    """Tell who answers that a visitor wrote (D-093): a notice and an app notification like a request, then email."""
     v = visitors.get(pf(), rid)
-    if not v or not smtp_ready():
+    if not v:
         return
     conn = _team_db(slug)
+    emails = []
     try:
-        people = [p["email"] for p in _vreq_people(conn, v["audience"]) if p["email"]]
+        for p in _vreq_people(conn, v["audience"]):
+            conn.execute("INSERT INTO notices(member_id, body) VALUES(?,?)", (p["id"], "%s: %s" % (line, v["subject"])))
+            try:
+                push_member(conn, p, "request", "Requests", "%s: %s" % (line, v["subject"]), "/manage/visitor/%d" % rid)
+            except Exception:
+                pass
+            if p["email"]:
+                emails.append(p["email"])
+        conn.commit()
     finally:
         if conn is not g.get("db"): conn.close()
+    if not smtp_ready():
+        return
     link = (PUBLIC_URL.rstrip("/") if PUBLIC_URL else request.host_url.rstrip("/")) + "/manage/visitor/%d" % rid
-    for to in people:
+    for to in emails:
         try:
             send_email(to, "%s: %s" % (line, v["subject"]), "%s\n\n%s\n\nReply: %s" % (line, v["subject"], link))
         except Exception as e:
             app.logger.error("visitor message email failed: %s", e.__class__.__name__)
+def _vreq_tell_visitor(v, text):
+    """Tell the visitor the club replied (D-093): an app notification on each club they're in, then email."""
+    dest = _vreq_dest(v["slug"], v["audience"])
+    for row in platform_groups.groups_for(pf(), v["email"]):
+        try:
+            gd = open_group_db(row["slug"])
+        except Exception:
+            continue
+        try:
+            push_member(gd, row["member_id"], "request", dest, text[:140], "/groups/%s/switch?next=/messages/%d" % (row["slug"], v["id"]))
+        except Exception:
+            pass
+        finally:
+            gd.close()
+    if smtp_ready():
+        link = (PUBLIC_URL.rstrip("/") if PUBLIC_URL else request.host_url.rstrip("/")) + "/messages/%d" % v["id"]
+        try:
+            send_email(v["email"], "%s replied: %s" % (dest, v["subject"]), "%s\n\nRead and reply: %s" % (text, link))
+        except Exception as e:
+            app.logger.error("visitor reply email failed: %s", e.__class__.__name__)
+def _vreq_unread_mine(email):
+    """Unread replies across your messages to clubs (D-093)."""
+    xp = pf(); r = visitors.visitor_reader(email)
+    return sum(visitors.unread(xp, v["id"], r, "visitor") for v in visitors.for_email(xp, email))
+def _vreq_unread_club(d, m):
+    """Unread visitor messages in threads you answer, in this club (D-093)."""
+    xp = pf(); slug = current_group_slug(); r = visitors.club_reader(slug, m["id"])
+    return sum(visitors.unread(xp, v["id"], r, "club") for v in visitors.for_group(xp, slug)
+               if v["status"] != "resolved" and _can_answer_vreq(d, m, v["audience"]))
 def _vreq_items(rows, v, side):
     """Divider + messages for a visitor thread, from one side's view (A10 241:48196 · A5 37 241:48431)."""
     def clock(at):
@@ -1934,15 +1986,18 @@ def visitor_messages():
     if not who:
         session["next"] = "/messages"
         return redirect("/login?next=/messages")
-    rows = visitors.for_email(pf(), who["email"])
-    out = [components.top_bar("large", "Messages", eyebrow="YOU")]
-    if rows:
-        out.append(_cmp_list([components.row(v["subject"] or "Message", "To %s · %s" % (_vreq_dest(v["slug"], v["audience"]), _vreq_status(v, "visitor")),
-                                             "/messages/%d" % v["id"], lead="?" if v["status"] != "resolved" else "✓", lead_tone="avatar", kind="chat")
-                              for v in rows]))
-    else:
-        out.append(components.empty("No messages yet", "Message a club from its team page.", icon_name="chat"))
-    return _cmp_page("".join(str(x) for x in out), tab="visiting")
+    if me():  # in a club: your requests live in Me › Chat
+        return redirect("/inbox?place=me")
+    xp = pf(); reader = visitors.visitor_reader(who["email"])
+    rows = []
+    for v in visitors.for_email(xp, who["email"]):
+        last = visitors.last_message(xp, v["id"])
+        line = ("%s: %s" % ((last["author"] or "").split(" ")[0], last["body"])) if last and last["side"] == "club" else (last["body"] if last else "")
+        rows.append(_chat_row("/messages/%d" % v["id"], "?" if v["status"] != "resolved" else "✓", escape(v["subject"] or "Message"),
+                              escape(line or "To %s" % _vreq_dest(v["slug"], v["audience"])), chat_clock(v["updated"]), visitors.unread(xp, v["id"], reader, "visitor"), "avatar"))
+    body = str(components.group("Requests", "".join(rows))) if rows else str(components.empty(
+        "No messages yet", "Message a club from its team page.", icon_name="chat"))
+    return page("{{ mbody|safe }}", tab="visiting", mbody=_chat_title("direct", "Me", plus=False) + '<div class="chatlistpage rg-personal">%s</div>' % body)
 @app.route("/messages/<int:rid>", methods=["GET", "POST"])
 def visitor_thread(rid):
     """A visitor's message thread (A10 Group page · message thread 241:48196)."""
@@ -1959,9 +2014,13 @@ def visitor_thread(rid):
             visitors.reply(pf(), rid, "visitor", who["name"], text)
             _vreq_tell_club(v["slug"], rid, "%s replied" % who["name"])
         return redirect(request.path)
-    if _team_visit(v["slug"], "") is None:
-        g.pop("visit_nav", None)
-    back = "/t/%s" % v["slug"] if getattr(g, "visit_nav", None) else "/messages"
+    visitors.mark_read(pf(), rid, visitors.visitor_reader(who["email"]))
+    if me():  # in a club: it's one of your personal chats (Me › Chat)
+        back = "/inbox?place=me"
+    else:
+        back = "/messages"
+    if request.args.get("from") == "team" and _team_visit(v["slug"], "") is not None:
+        back = "/t/%s" % v["slug"]
     bar = components.chat_bar(back, v["subject"] or "Message", "To %s · %s" % (_vreq_dest(v["slug"], v["audience"]), _vreq_status(v, "visitor")))
     tok = str(csrf_field())
     view = components.thread_view(_vreq_items(visitors.messages(pf(), rid), v, "visitor"), request.path, tok,
@@ -1986,13 +2045,9 @@ def club_visitor_thread(rid):
         text = (request.form.get("body") or "").strip()[:2000]
         if text:
             visitors.reply(pf(), rid, "club", _vreq_author(), text)
-            if smtp_ready():
-                link = (PUBLIC_URL.rstrip("/") if PUBLIC_URL else request.host_url.rstrip("/")) + "/messages/%d" % rid
-                try:
-                    send_email(v["email"], "%s replied: %s" % (_vreq_dest(v["slug"], v["audience"]), v["subject"]), "%s\n\nRead and reply: %s" % (text, link))
-                except Exception as e:
-                    app.logger.error("visitor reply email failed: %s", e.__class__.__name__)
+            _vreq_tell_visitor(v, text)
         return redirect(request.path)
+    visitors.mark_read(pf(), rid, visitors.club_reader(current_group_slug(), me()["id"]))
     bar = components.chat_bar("/chat?c=requests", v["subject"] or "Message", "From %s · visitor" % (v["name"] or "someone"))
     tok = str(csrf_field())
     view = components.thread_view(_vreq_items(visitors.messages(pf(), rid), v, "club"), request.path, tok,
@@ -5492,6 +5547,8 @@ def chat_tab_unread(d, mid, staff):
             continue
         seen.add(channel)
         total += chat_unread_n(d, mid, channel)
+    if person:  # D-093: visitor messages you answer, and replies to your messages to other clubs
+        total += _vreq_unread_club(d, person) + _vreq_unread_mine(person["email"] or "")
     return total
 def _dm_unread(d, mid):
     total = 0
@@ -5618,13 +5675,13 @@ def _joined_people(d, mid):
         WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1 AND id!=?
           AND COALESCE(show_in_picker,1)=1
         ORDER BY first, last""", (mid,)).fetchall()
-def _chat_title(mode, eye=""):
+def _chat_title(mode, eye="", plus=True):
     # Nov 13: everyone gets the +. Members: message someone on their teams, ask the coaches, ask the board.
     # Top bar · Large (Figma A5 · 1, 23): caps eyebrow = the place (team / ME / EVERYTHING), Display/M "Chat", primary +.
     eye = eye or ("Me" if mode == "direct" else "Grunions")
     return ('<div class="chathead rg-tbl"><span class=rg-tbltitles><span class=rg-tbleye>%s</span><h1 class=chatdisplay>Chat</h1></span>'
-            '<button type=button class="chatplus rg-plus rg-tblplus" data-scope="%s" aria-label="New chat">%s</button></div>') % (
-                escape(eye), mode, components.icon("plus"))
+            '%s</div>') % (escape(eye), ('<button type=button class="chatplus rg-plus rg-tblplus" data-scope="%s" aria-label="New chat">%s</button>'
+                                         % (mode, components.icon("plus"))) if plus else "")
 def _person_tone(n):
     return ("sun", "sky", "bubble", "grape", "mango", "aqua")[n % 6]
 def _ask_rows(d, m):
@@ -5886,6 +5943,27 @@ def chat_sheets(d, m, mode):
     if mode == "team":
         html += _request_dialog(d)
     return html + _actions_bundle() + _CHAT_PLUS_JS
+def _personal_requests(d, m):
+    """Me › Chat · Requests (D-093): your requests to this club and your messages to clubs you're not in, newest first,
+    each with its last line, time and unread count, like Direct."""
+    rows = []
+    try:
+        mine = d.execute("SELECT * FROM club_requests WHERE member_id=? ORDER BY updated_at DESC LIMIT 20", (m["id"],)).fetchall()
+    except sqlite3.OperationalError:
+        mine = []
+    for r in mine:
+        ch = "req:%d" % r["id"]
+        preview, when = channel_preview(d, ch)
+        rows.append((str(r["updated_at"] or r["created_at"] or ""), _chat_row("/chat?c=%s&place=me" % ch, "?" if r["status"] != "resolved" else "✓",
+                     escape(r["subject"] or "Request"), escape(preview or ("To %s" % request_dest(d, r))), when, chat_unread_n(d, m["id"], ch), "avatar")))
+    xp = pf(); reader = visitors.visitor_reader(m["email"] or "")
+    for v in visitors.for_email(xp, m["email"] or "")[:20]:
+        last = visitors.last_message(xp, v["id"])
+        line = ("%s: %s" % ((last["author"] or "").split(" ")[0], last["body"])) if last and last["side"] == "club" else (last["body"] if last else "")
+        rows.append((str(v["updated"] or ""), _chat_row("/messages/%d" % v["id"], "?" if v["status"] != "resolved" else "✓", escape(v["subject"] or "Message"),
+                     escape(line or "To %s" % _vreq_dest(v["slug"], v["audience"])), chat_clock(v["updated"]), visitors.unread(xp, v["id"], reader, "visitor"), "avatar")))
+    rows.sort(key=lambda x: x[0], reverse=True)
+    return "".join(html for _k, html in rows)
 def personal_chat_html(d, m):
     """YOUR TEAMS, then DIRECT. Grunions is the only live team."""
     mid = m["id"]
@@ -5942,11 +6020,9 @@ def personal_chat_html(d, m):
                                 channel_preview(d, k)[1], chat_unread_n(d, mid, k), "avatar", chat_muted(d, mid, k)) for k, t in my_threads(d, m))
     if threads:
         body += str(components.group("Threads", threads))
-    mine_out = visitors.for_email(pf(), (m["email"] or "").lower())  # D-093: messages to clubs you're not in
-    if mine_out:
-        body += str(components.group("Messages to other clubs", "".join(
-            _chat_row("/messages/%d" % v["id"], "?", escape(v["subject"] or "Message"), escape("To %s" % _vreq_dest(v["slug"], v["audience"])), "", 0, "avatar")
-            for v in mine_out[:5])))
+    reqs = _personal_requests(d, m)
+    if reqs:
+        body += str(components.group("Requests", reqs))
     if place != "me":
         body = str(components.group("Your teams", teams)) + body
     return (_chat_title("direct", "Me" if place == "me" else "Everything")
@@ -7198,7 +7274,8 @@ def requests_list_html(d, m):
         name = v["name"] or "someone"
         html = str(components.row(v["subject"] or "Message", "From %s · Visitor · %s" % (name.split(" ")[0], "Resolved" if v["status"] == "resolved" else (
             "Waiting on you" if v["last_side"] == "visitor" else "Waiting on them")), "/manage/visitor/%d" % v["id"],
-            lead="".join(x[:1] for x in name.split()[:2]).upper() or "?", lead_tone="avatar", trail=_day_word(v["updated"]), kind="chat"))
+            lead="".join(x[:1] for x in name.split()[:2]).upper() or "?", lead_tone="avatar", trail=_day_word(v["updated"]), kind="chat",
+            badge=str(visitors.unread(pf(), v["id"], visitors.club_reader(current_group_slug(), m["id"]), "club") or "")))
         (v_done if v["status"] == "resolved" else v_open).append(html)
     if open_rows or v_open:
         body = str(components.group("Open · %d" % (len(open_rows) + len(v_open)), "".join(one(row) for row in open_rows) + "".join(v_open)))
