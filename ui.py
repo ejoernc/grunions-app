@@ -8029,21 +8029,18 @@ T["practice"] = """{% set p = x.p %}
  fetch('/api/messages?c='+encodeURIComponent(f.getAttribute('data-pqcompose')),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF':(window.PUSH_CSRF||'')},body:JSON.stringify({body:v})}).then(function(r){ if(r.ok) location.reload(); }); });})();</script>
 <script>document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-seeall]'); if(!b) return; e.preventDefault(); var l=document.getElementById(b.getAttribute('data-seeall')); if(!l) return; l.querySelectorAll('[data-more]').forEach(function(r){ r.hidden=false; }); document.querySelectorAll('button[data-seeall="'+b.getAttribute('data-seeall')+'"]').forEach(function(x){ x.hidden=true; });});</script>
 {% if admin %}
-<dialog id=pqWhen class="botsheet modal"><form method=post action="/practices/{{ p.id }}" class=sheet>{{ csrf_field() }}<div class=grab aria-hidden=true></div><input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page>
-<h2>When &amp; where.</h2><p class=ty-muted>{{ practice_title(p) }}{% if p.series_id %} · changes only this date{% endif %}</p>
-<label class=rg-field><span>DATE</span><input type=date name=date value="{{ p.date }}" required></label>
-<div class=rg-fieldpair><label class=rg-field><span>START</span><input type=time name=start value="{{ p.start }}" required></label><label class=rg-field><span>END</span><input type=time name=end value="{{ p.end }}" required></label></div>
-<label class=rg-field><span>VENUE</span><input name=location value="{{ p.location or '' }}" autocomplete=off></label>
-<button class="rg-btn primary" name=action value=when>Save</button></form></dialog>
-<dialog id=pqLevels class="botsheet modal"><form method=post action="/practices/{{ p.id }}" class=sheet>{{ csrf_field() }}<div class=grab aria-hidden=true></div><input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page>
-<h2>Skill level.</h2><p class=ty-muted>Who this practice is for. Pick any that fit.</p>
-{% for id_, name, short, on in level_opts %}{{ rg_choice('level', id_, name, short, on, 'checkbox') }}{% endfor %}
-<button class="rg-btn primary" name=action value=levels>Save</button></form></dialog>
-<dialog id=pqDivs class="botsheet modal"><form method=post action="/practices/{{ p.id }}" class=sheet>{{ csrf_field() }}<div class=grab aria-hidden=true></div><input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page>
-<h2>Division.</h2><p class=ty-muted>Shown on the practice and used for filters.</p>
-{% for id_, name, on in div_opts %}{{ rg_choice('division', id_, name, '', on, 'checkbox', 'data-divcustom' if id_ == 'custom' else '') }}{% endfor %}
-<label class=rg-field data-divtext{% if not p.division_custom %} hidden{% endif %}><span>CUSTOM DIVISION</span><input name=division_custom value="{{ p.division_custom or '' }}" maxlength=80 placeholder="e.g. 18U girls"></label>
-<button class="rg-btn primary" name=action value=divisions>Save</button></form></dialog>
+{# A1 · when & where (80:12415): Date · Start · End · Venue, then Apply to (This event · Following · All) on a series. #}
+{% set when_body %}{{ rg_text_field('date', 'Date', p.date, '', 'date', '', 'required', trail_icon='chevron_right') }}
+<div class=cmp-two>{{ rg_text_field('start', 'Start', p.start, '', 'time', '', 'required', trail_icon='chevron_right') }}{{ rg_text_field('end', 'End', p.end, '', 'time', '', 'required', trail_icon='chevron_right') }}</div>
+{{ rg_text_field('location', 'Venue', p.location or '', '', 'text', 'Verified address' if p.lat else '', 'autocomplete=off', lead_icon='pin') }}
+{% if p.series_id %}<div class=rg-input><span>Apply to</span>{{ rg_seg_choice('apply_to', [('this', 'This event'), ('following', 'Following'), ('all', 'All')], 'this') }}</div>{% endif %}{% endset %}
+{% set when_hidden %}{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page>{% endset %}
+{{ rg_sheet('pqWhen', 'When & where', when_body, rg_sheet_footer('Save', 'when'), eyebrow=practice_title(p)|upper, form_action='/practices/' ~ p.id, hidden=when_hidden) }}
+{% set lv_body %}{% for id_, name, short, on in level_opts %}{{ rg_choice('level', id_, name, short, on, 'checkbox') }}{% endfor %}{% endset %}
+{{ rg_sheet('pqLevels', 'Skill level', lv_body, rg_sheet_footer('Save', 'levels'), eyebrow=practice_title(p)|upper, form_action='/practices/' ~ p.id, hidden=when_hidden, sub='Who this practice is for. Pick any that fit.') }}
+{% set dv_body %}{% for id_, name, on in div_opts %}{{ rg_choice('division', id_, name, '', on, 'checkbox', 'data-divcustom' if id_ == 'custom' else '') }}{% endfor %}
+<div data-divtext{% if not p.division_custom %} hidden{% endif %}>{{ rg_text_field('division_custom', 'Custom division', p.division_custom or '', 'e.g. 18U girls', 'text', '', 'maxlength=80') }}</div>{% endset %}
+{{ rg_sheet('pqDivs', 'Division', dv_body, rg_sheet_footer('Save', 'divisions'), eyebrow=practice_title(p)|upper, form_action='/practices/' ~ p.id, hidden=when_hidden, sub='Shown on the practice and used for filters.') }}
 <script>document.addEventListener('change',function(e){var i=e.target; if(i.matches&&i.matches('[data-divcustom]')){var t=document.querySelector('[data-divtext]'); if(t) t.hidden=!i.checked;}});</script>
 {% endif %}
 

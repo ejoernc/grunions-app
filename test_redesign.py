@@ -526,7 +526,7 @@ def test_practice_page_sheets_edit_when_coaches_notes_and_link_check_in():
 def test_practice_page_level_and_division_sheets_save():
     pid = _practice("Level Practice", 3)
     page = boss.get("/practices/%d" % pid).get_data(as_text=True)
-    assert "id=pqLevels" in page and "id=pqDivs" in page and "Skill level" in page
+    assert 'id="pqLevels"' in page and 'id="pqDivs"' in page and "Skill level" in page  # v3 Sheet (A1)
     tok = csrf(boss, "/practices/%d" % pid)
     lv = re.search(r'name="?level"? value="?([\w-]+)', page).group(1)
     boss.post("/practices/%d" % pid, data=dict(csrf=tok, pid=pid, back="page", action="levels", level=[lv]))
@@ -1265,3 +1265,29 @@ def test_chat_shows_who_is_typing():
     assert (a.get("/api/messages?c=team&after=0").headers.get("X-Chat-Typing") or "[]") == "[]"
     a.post("/api/messages?c=team", json={"body": "On my way"}, headers={"X-CSRF": "tok"})
     assert (b.get("/api/messages?c=team&after=0").headers.get("X-Chat-Typing") or "[]") == "[]"
+
+
+def test_when_and_where_applies_to_following_dates():
+    """A1 · when & where (80:12415): on a series, Apply to Following moves the time and venue of this date and the ones
+    after it (and the series); This event changes only this date and detaches it."""
+    import datetime as _dt
+    today = A.today_pt()
+    tue = today + _dt.timedelta(days=(1 - today.weekday()) % 7 or 7)
+    days = [(tue + _dt.timedelta(days=7 * k)).isoformat() for k in range(3)]
+    with A.app.app_context():
+        d = A.db()
+        sid = d.execute("INSERT INTO practice_series(weekdays, start, end, location, start_date) VALUES('1','19:00','20:30','Apply Pool',?)", (days[0],)).lastrowid
+        pids = [d.execute("INSERT INTO practices(date, start, end, location, series_id) VALUES(?,?,?,?,?)", (day, "19:00", "20:30", "Apply Pool", sid)).lastrowid for day in days]
+        d.commit()
+    page = boss.get("/practices/%d" % pids[1]).get_data(as_text=True)
+    assert "When &amp; where" in page and "Apply to" in page and "Following" in page
+    tok = csrf(boss, "/practices/%d" % pids[1])
+    boss.post("/practices/%d" % pids[1], data={"csrf": tok, "action": "when", "pid": pids[1], "back": "page", "date": days[1],
+                                              "start": "18:00", "end": "19:30", "location": "Apply Pool", "apply_to": "following"})
+    assert sql("SELECT start FROM practices WHERE id=?", (pids[0],))[0][0] == "19:00"
+    assert [r[0] for r in sql("SELECT start FROM practices WHERE id IN (?,?) ORDER BY id", (pids[1], pids[2]))] == ["18:00", "18:00"]
+    assert sql("SELECT start FROM practice_series WHERE id=?", (sid,))[0][0] == "18:00"
+    boss.post("/practices/%d" % pids[2], data={"csrf": tok, "action": "when", "pid": pids[2], "back": "page", "date": days[2],
+                                              "start": "17:00", "end": "18:30", "location": "Apply Pool", "apply_to": "this"})
+    assert sql("SELECT start, series_detached FROM practices WHERE id=?", (pids[2],))[0][:] == ("17:00", 1)
+    assert sql("SELECT start FROM practice_series WHERE id=?", (sid,))[0][0] == "18:00"

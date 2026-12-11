@@ -112,7 +112,7 @@ Figma App file page A8 · Create (`1:140`): Coach `1:145` (8 screens; Board, Adm
 | 3 | New event · 3 coaches & details | step 3 · `apply_create_extras` | same | Section header Assign · rows · Details (Skill level chips, Division, Season, D-066) · Pricing option rows · Notify toggle · Publish | ✅ Dec 8 |
 | 4 | New event · 3 custom price | step 3 reveal | same | Price · Memberships still cover it · Charged | ✅ Dec 8 (practices.price_mode/price_cents/members_covered/charge_on) |
 | 5 | New event · assign coaches | `#assignSheet` inside the form | same | Sheet · People pick · Head coach | ✅ Dec 8 (head coach is a radio list under the people) |
-| 6 | New event · when & where sheet | — | same | Sheet with Apply to (This · Following · All) | ☐ editing an existing event: A1 event page edit, not rebuilt here |
+| 6 | New event · when & where sheet | — | same | Sheet with Apply to (This · Following · All) | ✅ Dec 11 on the practice page: When & where sheet (A1 80:12415) with Apply to This event · Following · All on a series (time and venue go to the series and the dates after; a new date stays on this one); Skill level and Division sheets moved to the v3 Sheet. Native date/time text (not "Thu, Dec 11"); Venue has no place-search chevron |
 | 7 | Manage series | `/practices/series/<id>` | Admin, Board, Owner | List rows · Edit dates · Cancel dates · Skipped | ✅ Dec 11 (`series_manage_html`) |
 | 8 | Manage series · skip dates | `/practices/series/<id>` | same | Month calendar multi-pick | ✅ Dec 11 (`calendar_multi`) |
 

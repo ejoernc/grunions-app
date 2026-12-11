@@ -9627,13 +9627,25 @@ def handle_practice_post(d):
         date = parse_date(request.form.get("date") or "")
         start, end = (request.form.get("start") or old["start"])[:5], (request.form.get("end") or old["end"])[:5]
         loc = " ".join((request.form.get("location") or old["location"] or "").split())[:120]
+        apply_to = request.form.get("apply_to") if old["series_id"] and request.form.get("apply_to") in ("following", "all") else "this"
         if not date: flash("Enter the practice date.")
         else:
             try:
                 moved = loc != (old["location"] or "")
-                d.execute("UPDATE practices SET date=?, start=?, end=?, location=?" + (", lat=NULL, lng=NULL" if moved else "") + (", series_detached=1" if old["series_id"] else "") + " WHERE id=?",
+                d.execute("UPDATE practices SET date=?, start=?, end=?, location=?" + (", lat=NULL, lng=NULL" if moved else "") + (", series_detached=1" if old["series_id"] and apply_to == "this" else "") + " WHERE id=?",
                           (date.isoformat(), start, end, loc, pid))
                 if (old["date"], old["start"], old["end"], old["location"]) != (date.isoformat(), start, end, loc): flag_practice(d, pid, "change", me()["id"])
+                if apply_to != "this":
+                    # A1 when & where · Apply to Following / All: time and venue go to the series and its other dates
+                    # (from this date on, or every date still to come); a new date stays on this one only.
+                    since = old["date"] if apply_to == "following" else today_pt().isoformat()
+                    for other in d.execute("""SELECT * FROM practices WHERE series_id=? AND id!=? AND date>=? AND COALESCE(series_detached,0)=0""",
+                                           (old["series_id"], pid, since)).fetchall():
+                        if (other["start"], other["end"], other["location"]) != (start, end, loc):
+                            d.execute("UPDATE practices SET start=?, end=?, location=?" + (", lat=NULL, lng=NULL" if loc != (other["location"] or "") else "") + " WHERE id=?",
+                                      (start, end, loc, other["id"]))
+                            flag_practice(d, other["id"], "change", me()["id"])
+                    d.execute("UPDATE practice_series SET start=?, end=?, location=? WHERE id=?", (start, end, loc, old["series_id"]))
             except sqlite3.IntegrityError:
                 d.rollback(); flash("A practice already exists at that place on that date.")
     elif a in ("levels", "divisions") and pid:
