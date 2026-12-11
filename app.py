@@ -11065,12 +11065,20 @@ def manage_widget():
     events = []
     for item in payload.get("events") or []:
         kind = (item.get("activity") or "").lower()
-        events.append({"kicker": item.get("sport") if item.get("chip") == "schedule" else item.get("category"),
+        pid = str(item.get("id") or "")
+        when = item.get("date") or ""
+        span = item.get("time") or ""
+        if "–" in span:  # Figma 81:33217 shows the start only: 7:00 PM
+            start, end = span.split("–", 1)
+            span = start.strip() + ((" " + end.rsplit(" ", 1)[-1]) if not start.strip().endswith(("AM", "PM")) and end.rsplit(" ", 1)[-1] in ("AM", "PM") else "")
+        events.append({"href": ("/practices/%s" % pid[2:]) if pid.startswith("p-") else "/widget?preview=1",
+                       "line": " · ".join(x for x in (when, span, item.get("place")) if x),
+                       "kicker": item.get("sport") if item.get("chip") == "schedule" else item.get("category"),
                        "title": item.get("title"), "count": item.get("count"),
                        "meta": " · ".join(x for x in (item.get("when"), item.get("place"), item.get("price")) if x),
                        "tone": "graphite" if item.get("cancelled") else tones.get(kind) or tones.get(item.get("chip"), "sun")})
     host = (urllib.parse.urlparse(publicfeed.WIDGET_URL).netloc or "").strip() or "your website"
-    return page(ui.T["website"], tab="admin", w=w, events=events, host=host, changed=_changed_label(d),
+    return page(ui.T["website"], tab="admin", bar_self=True, bar_title="Website", w=w, events=events, host=host, changed=_changed_label(d),
         chip_choices=publicfeed.CHIPS, tabs_label=_tabs_label(w), accent_label=dict(components.EVENT_COLORS).get(w.get("accent") or "lime", "Lime"), opens_label=dict(publicfeed.CHIPS).get(w.get("default_chip"), "All"),
         embed=publicfeed.embed_snippet(), platforms=WIDGET_PLATFORMS, platform_steps=WIDGET_STEPS, share_url=public_schedule_url(),
         group_listed=bool(current_group()["listed"]))

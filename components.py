@@ -343,7 +343,7 @@ def event_card(href, sport, title, clock, meridiem="", duration="", venue="", pe
 
 
 def row(title, sub="", href="", lead="", lead_tone="", trail="", chip_label="", chip_status="neutral",
-        chevron=True, kind="settings", badge="", muted=False, extra=""):
+        chevron=True, kind="settings", badge="", muted=False, extra="", live=""):
     """2.0 / List row (02 D). kind = settings (label/value/chevron) · person (52 avatar) · chat (avatar + time/badge)."""
     lead_html = ""
     if lead:
@@ -356,7 +356,7 @@ def row(title, sub="", href="", lead="", lead_tone="", trail="", chip_label="", 
     if chip_label:
         side += str(chip(chip_label, chip_status))
     if trail or badge:
-        side += '<span class=rg-side>%s%s</span>' % (('<span class=rg-trail>%s</span>' % _e(trail)) if trail else "",
+        side += '<span class=rg-side>%s%s</span>' % (('<span class=rg-trail%s>%s</span>' % ((' data-live="%s"' % _e(live)) if live else "", _e(trail))) if trail else "",
                                                     ('<span class=rg-count>%s</span>' % _e(badge)) if badge else "")
     opens = (not href) and ("data-open-dialog" in (extra or "") or "data-open-request" in (extra or ""))  # opens a sheet: a button
     if (href or opens) and chevron and (kind == "settings" or (kind == "chat" and chevron == "always")):

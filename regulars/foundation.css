@@ -2590,8 +2590,9 @@ html body .rg-pollsettings>*{margin:0}
 /* Toggle (library 42:69): 52×32 track. Off = surface/raised with an inset border/control line, 24 knob in
    icon/secondary at 4. On = action/primary, knob text/on-color at 24. A toggle row is the library _Row (raised,
    min 56, 10/16, gap 12, radius md; Body/Strong title over Small secondary). plain rows keep no fill. */
-html body .rg-toggle:not(.plain){gap:12px;box-sizing:border-box;min-height:56px;padding:10px 16px;border-radius:var(--radius-md);background:var(--surface-raised)}
+html body .rg-toggle:not(.plain){gap:var(--gap-item);box-sizing:border-box;min-height:56px;padding:var(--inset-compact) var(--inset-default);border-radius:var(--radius-md);background:var(--surface-raised)}
 html body .rg-toggle>span{gap:0}
+html body .rg-toggle:not(.plain)>span{gap:var(--gap-hairline)}  /* same text stack as List row (81:33217: 72 with a subtitle) */
 html body .rg-toggle b{color:var(--text-primary);font:var(--style-body-strong)}
 html body .rg-toggle:not(.plain) small{color:var(--text-secondary);font:var(--style-small)}
 html body .rg-toggle i{box-sizing:border-box;width:52px;height:32px;border-radius:var(--radius-full);background:var(--surface-raised);box-shadow:inset 0 0 0 1px var(--border-control)}
@@ -2881,6 +2882,7 @@ html body .rg-ck .rg-filters a{flex:none}
 html body .rg-ck .rg-metrics{margin:0}
 html body .rg-ck .rg-seg{margin:0}
 html body .rg-cklist{display:flex;flex-direction:column;gap:8px}
+html body .rg-cklist>form,html body .rg-cklist>form>.rg-toggle{margin:0}
 html body .rg-cklist>*{margin:0}
 /* List row as a check-in row: the row link covers the row; the meta button sits above it (44 hit area) */
 html body .rg-ckrow{position:relative}

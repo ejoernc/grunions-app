@@ -8472,42 +8472,43 @@ T["requirements_page"] = ADMIN_NAV + """{{ admin_page('Rules', 'Cleared to play 
 <div class=row><label>Applies to<select name=applies_to><option>all</option><option>athlete</option><option>coach</option></select></label><label>Keywords<input name=keywords placeholder="cpr,firstaid"></label></div>
 <label><input type=checkbox name=expires checked>Has an expiration date</label><button class="rg-btn secondary full" name=action value=add>Add</button></form></details>"""
 
-T["website"] = ADMIN_NAV + """<div class="rg-screen rg-website">
-{# Figma 62 · W1 Website & sharing: status first, small preview, settings that save themselves, code in a sheet. #}
-{{ rg_page_title('Website', 'Your public schedule, on your site.') }}
+T["website"] = """<div class="rg-screen rg-ck rg-website">
+{# Figma A9 · Club · Website & sharing 81:33217: status + group search, preview rows, what visitors see, add to your site. #}
+<div class=rg-cklist>
 <form method=post action="/manage/widget" data-autosave>{{ csrf_field() }}
-{{ rg_status_toggle('widget_on', w.enabled, host, ('Published · last change ' ~ changed) if w.enabled else 'Not published · visitors see nothing yet') }}
+{{ rg_toggle('widget_on', 'Website schedule', ('Live · changed ' ~ changed) if w.enabled else 'Off · visitors see nothing yet', w.enabled) }}
 </form>
 {{ rg_row('Group search', 'People find ' ~ org_short() ~ ' by name, sport and city' if group_listed else 'Private · people join with your code or QR', '/manage/club/group-search', trail='Listed' if group_listed else 'Private') }}
-{{ rg_section_count('Preview', events|length) }}
-<div class=rg-miniprev>
-{% for ev in events[:2] %}{{ rg_event_row('', ev.kicker, ev.title, ev.meta, ev.count, 'GOING', ev.tone) }}{% else %}<p class=rg-note>Nothing coming up yet. Published practices and Lineup events show here.</p>{% endfor %}
-<a class="rg-btn secondary" href="/widget?preview=1" target=_blank rel=noopener>Open full preview</a>
 </div>
-{{ rg_section_count('What visitors see', 7) }}
-<div class=rg-stack8>
-{{ rg_settings_row('Tabs', tabs_label, '#', 'data-open-dialog=tabsSheet', 'tabs') }}
-{{ rg_settings_row('Opens on', opens_label, '#', 'data-open-dialog=opensSheet', 'opens') }}
-{{ rg_settings_row('Color', accent_label, '#', 'data-open-dialog=colorSheet', 'accent') }}
-{{ rg_settings_row('Message', ((w.message_title or w.message)[:28] ~ ('…' if (w.message_title or w.message)|length > 28 else '')) if (w.message_title or w.message) else 'None', '#', 'data-open-dialog=msgSheet') }}
-<form method=post action="/manage/widget" data-autosave class=rg-stack8>{{ csrf_field() }}
+{{ rg_section_count('Preview · %d' % (events[:3]|length)) }}
+<div class=rg-cklist>
+{% for ev in events[:3] %}{{ rg_row(ev.title, ev.line, ev.href) }}{% else %}<p class=rg-note>Nothing coming up yet. Published practices and Lineup events show here.</p>{% endfor %}
+</div>
+<a class="rg-btn secondary full" href="/widget?preview=1" target=_blank rel=noopener>Open full preview</a>
+{{ rg_section_count('What visitors see · 7') }}
+<div class=rg-cklist>
+{{ rg_row('Tabs', '', '#', trail=tabs_label, extra=' data-open-dialog=tabsSheet', live='tabs') }}
+{{ rg_row('Opens on', '', '#', trail=opens_label, extra=' data-open-dialog=opensSheet', live='opens') }}
+{{ rg_row('Color', '', '#', trail=accent_label, extra=' data-open-dialog=colorSheet', live='accent') }}
+{{ rg_row('Message', '', '#', trail=(((w.message_title or w.message)[:28] ~ ('…' if (w.message_title or w.message)|length > 28 else '')) if (w.message_title or w.message) else 'None'), extra=' data-open-dialog=msgSheet') }}
+<form method=post action="/manage/widget" data-autosave class=rg-cklist>{{ csrf_field() }}
 {{ rg_toggle('include_schedule', 'Practices', 'Upcoming practices, scrimmages, and games', w.include_schedule) }}
-{{ rg_toggle('show_weekly', 'Weekly schedule', "Each sport's usual times", w.show_weekly if w.show_weekly is defined else true) }}
+{{ rg_toggle('show_weekly', 'Weekly schedule', "Each sport’s usual times", w.show_weekly if w.show_weekly is defined else true) }}
 {{ rg_toggle('show_pricing', 'Practice dues', 'Passes you choose to show', w.show_pricing) }}
 {{ rg_toggle('show_trial', 'Free-trial message', '', w.show_trial) }}
 {{ rg_toggle('show_counts', 'How many are going', 'Numbers only — never names or photos', w.show_counts) }}
 </form>
 </div>
-<div class=rg-stack8 style="margin-top:8px">
-{{ rg_settings_row('Set weekly times', 'Weekly schedule', '/manage/usual-schedule') }}
-{{ rg_settings_row('Choose passes to show', 'Plans & payments', '/manage/club/plans') }}
+<div class=rg-cklist>
+{{ rg_row('Set weekly times', 'Weekly schedule', '/manage/usual-schedule') }}
+{{ rg_row('Choose passes to show', 'Plans & payments', '/manage/club/plans') }}
 </div>
-{{ rg_section_count('Add to your site', 2) }}
-<div class=rg-stack8>
-{{ rg_settings_row('Embed code', 'Copy', '#', 'data-open-dialog=embedSheet') }}
-{% if share_url %}{{ rg_settings_row('Share link', 'Share', '#', 'data-share-url="' ~ share_url ~ '" data-share-title="Schedule"') }}{% else %}{{ rg_settings_row('Share link', 'Publish first') }}{% endif %}
+{{ rg_section_count('Add to your site · 2') }}
+<div class=rg-cklist>
+{{ rg_row('Embed code', '', '#', trail='Copy', extra=' data-open-dialog=embedSheet') }}
+{% if share_url %}{{ rg_row('Share link', '', '#', trail='Share', extra=' data-share-url="' ~ share_url ~ '" data-share-title="Schedule"') }}{% else %}{{ rg_row('Share link', '', '', trail='Publish first', chevron=False) }}{% endif %}
 </div>
-<p class=rg-note>Changes save as you make them. Your embed updates on its own — paste it once.</p>
+{{ rg_notice('Changes save as you make them', 'Your embed updates on its own — paste it once.', 'neutral', 'info', False) }}
 </div>
 <dialog id=msgSheet class="botsheet modal"><form method=post action="/manage/widget" class=sheet>{{ csrf_field() }}<div class=grab aria-hidden=true></div>
 <input type=hidden name=action value=message>
