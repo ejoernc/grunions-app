@@ -3026,15 +3026,15 @@ html body dialog.botsheet.rg-shell.rg-menu.rg-pop{position:fixed;left:auto;botto
 html body dialog.botsheet.rg-shell.rg-pop .sheet{max-height:70vh;overflow:auto;padding:var(--gap-related) !important;border-radius:var(--radius-lg);box-shadow:inset 0 0 0 1px var(--border-subtle),var(--shadow-overlay)}
 html body dialog.rg-pop .rg-shhandle{display:none}
 html body dialog.rg-panel .rg-shbody{flex:1 1 auto}
-/* Nav bar · Place=Visiting (D-091): the group's tone + initials with a dashed ring */
+/* D-091 */
 nav.nav3[data-place="visiting"] .nav3-crest-face{background:var(--crest-tone,var(--team-sun));color:var(--fixed-ink);font:var(--style-small-strong);border:1.5px dashed var(--text-primary);box-sizing:border-box}
 nav.nav3[data-place="visiting"] .nav3-initials{display:block}
-/* Nav bar · Place=Me with one tab (a Regulars account with no club, D-093): the pill hugs crest + Chat, centered */
+/* D-093 */
 @media (max-width:599px){
  nav.nav3:has(.nav3-tabs>a:only-of-type){left:50%;right:auto;transform:translateX(-50%)}
  nav.nav3:has(.nav3-tabs>a:only-of-type) .nav3-tabs,nav.nav3:has(.nav3-tabs>a:only-of-type) .nav3-tabs>a{flex:none}
 }
-/* Someone typing (A5 · 6b): laid out like a Chat message · Them, with a … bubble */
+/* D-094 */
 html body #chat .typingrow{display:flex;flex-direction:row;align-items:flex-start;gap:8px;margin:0;padding:0}
 html body #chat .typingrow .mav{display:grid;flex:none;place-items:center;box-sizing:border-box;width:24px;height:24px;margin-top:28px;border:2px solid var(--surface-bg);border-radius:var(--radius-full);background:var(--surface-raised);color:var(--text-primary);font:var(--style-caption-strong)}
 html body #chat .typingrow .mstack{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
@@ -3044,8 +3044,7 @@ html body #chat .typingrow .txt{box-sizing:border-box;padding:8px 12px;border-ra
 html body #chat .typingrow .typingdots{letter-spacing:2px}
 @media (prefers-reduced-motion:no-preference){html body #chat .typingrow .typingdots{animation:rg-typing 1.2s ease-in-out infinite}}
 @keyframes rg-typing{0%,100%{opacity:.4}50%{opacity:1}}
-/* Desktop list-detail (D-090): from Expanded, a page under a list (Manage areas, People, Club lists) shows that list
-   in a 360 pane after the sidebar; the open item has the lime ring (selection rule). */
+/* D-090 list pane */
 @media (min-width:840px){
  html body:has(aside.listpane:not([hidden])){--rail-w:calc(260px + var(--pane-list));padding-left:calc(260px + var(--pane-list))}
  html body aside.listpane:not([hidden]){position:fixed;z-index:5;top:0;bottom:0;left:260px;width:var(--pane-list);box-sizing:border-box;overflow-y:auto;
@@ -3054,10 +3053,10 @@ html body #chat .typingrow .typingdots{letter-spacing:2px}
  html body aside.listpane{padding-top:16px}
  html body aside.listpane a.rg-row.on,html body aside.listpane a.on{outline:2px solid var(--action-primary);outline-offset:-2px}
 }
-/* Event in the side panel (D-090): the event page fills the panel body */
+/* D-090 event panel */
 html body #evPanel .rg-shbody{padding:0;overflow:hidden}
 html body #evPanel iframe.evframe{display:block;width:100%;height:100%;min-height:60vh;border:0;background:var(--surface-bg)}
-/* Body / Team color (library 405:82) */
+/* library 405:82: tone swatches and tag preview */
 html body .rg-tcolor{display:flex;flex-direction:column;gap:12px;margin:0;padding:0;border:0;min-width:0}
 html body .rg-tcolor legend{margin:0 0 8px;padding:0;color:var(--text-primary);font:var(--style-small-strong)}
 html body .rg-tswatches{display:flex;flex-wrap:wrap;gap:12px}
