@@ -1673,10 +1673,37 @@ def ui_theme():
         v = "dark"
     return v if v in APPEARANCES else "dark"
 
+# Desktop list-detail (D-090): a page under one of these lists shows the list beside it from Expanded (840) up.
+LIST_PANES = ("manage_area", "members", "club_programs", "club_plans", "club_venues", "club_documents", "club_roles",
+              "club_threads", "email_home", "manage_requests")
+_LIST_PANE_JS = """<script>(function(){var a=document.querySelector('aside[data-listpane]');if(!a||!window.matchMedia('(min-width:840px)').matches)return;
+var href=a.getAttribute('data-listpane'),key='listpane:'+href;
+function fill(html){var doc=new DOMParser().parseFromString(html,'text/html'),m=doc.querySelector('main');if(!m)return;
+m.querySelectorAll('script,dialog,aside[data-listpane]').forEach(function(x){x.remove()});a.innerHTML=m.innerHTML;a.hidden=false;
+var here=location.pathname;
+a.querySelectorAll('a[href]').forEach(function(l){var h=(l.getAttribute('href')||'').split('?')[0];if(h&&h!=='#'&&(here===h||here.indexOf(h+'/')===0))l.classList.add('on')})}
+try{var c=sessionStorage.getItem(key);if(c)fill(c)}catch(e){}
+fetch(href,{headers:{'X-Grunions-Nav':'1'},credentials:'same-origin'}).then(function(r){return r.ok?r.text():''}).then(function(t){if(!t)return;try{sessionStorage.setItem(key,t)}catch(e){}fill(t)}).catch(function(){})})();</script>"""
+def _list_pane_href():
+    try:
+        ep = request.endpoint or ""
+        if not me() or not nav.entry(ep) or ep in LIST_PANES:  # a list itself stays one column
+            return ""
+        args = nav_args()
+        if nav.kind(ep, args) != "page":
+            return ""
+        par = nav.parent(ep, args)
+        return (nav.parent_url(ep, args, url_for) or "") if par and par[0] in LIST_PANES else ""
+    except Exception:
+        return ""
 def page(body, tab="", **kw):
     """Full documents carry the shell. In-app navigation asks for the page only.
     Both are private and uncached so RSVP, chat, and profile data stay fresh."""
     partial = request.headers.get("X-Grunions-Nav") == "1"
+    pane = _list_pane_href()
+    if pane:  # the list it belongs to, beside it on desktop (filled by the script, from the list's own page)
+        kw["list_pane_html"] = Markup('<aside class=listpane data-listpane="%s" aria-label="List" hidden></aside>' % escape(pane) + _LIST_PANE_JS)
+        body = "{{ list_pane_html }}" + body
     template = (_NAV_DOC + body + _TABS_NAV) if partial else (ui.BASE + body + ui.TABS)
     kw.setdefault("ui_theme", ui_theme())
     html = render_template_string(template, tab=tab, **kw)

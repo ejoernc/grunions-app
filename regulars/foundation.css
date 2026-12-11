@@ -3044,3 +3044,13 @@ html body #chat .typingrow .txt{box-sizing:border-box;padding:8px 12px;border-ra
 html body #chat .typingrow .typingdots{letter-spacing:2px}
 @media (prefers-reduced-motion:no-preference){html body #chat .typingrow .typingdots{animation:rg-typing 1.2s ease-in-out infinite}}
 @keyframes rg-typing{0%,100%{opacity:.4}50%{opacity:1}}
+/* Desktop list-detail (D-090): from Expanded, a page under a list (Manage areas, People, Club lists) shows that list
+   in a 360 pane after the sidebar; the open item has the lime ring (selection rule). */
+@media (min-width:840px){
+ html body:has(aside.listpane:not([hidden])){--rail-w:calc(260px + var(--pane-list));padding-left:calc(260px + var(--pane-list))}
+ html body aside.listpane:not([hidden]){position:fixed;z-index:5;top:0;bottom:0;left:260px;width:var(--pane-list);box-sizing:border-box;overflow-y:auto;
+   padding:0 16px 24px;background:var(--surface-bg);box-shadow:inset -1px 0 0 var(--border-subtle)}
+ html body aside.listpane .rg-topbar{padding-left:0;padding-right:0}
+ html body aside.listpane{padding-top:16px}
+ html body aside.listpane a.rg-row.on,html body aside.listpane a.on{outline:2px solid var(--action-primary);outline-offset:-2px}
+}

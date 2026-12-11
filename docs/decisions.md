@@ -260,7 +260,7 @@ Eli said yes to Q-023's stand-ins: the overview + opens Fit the schedule, a team
 
 ### D-090 · Tablet and desktop: size classes, side panels, popover menus
 - **Decision:** The app now follows the window size classes already decided (Compact < 600 · Medium 600–839 · Expanded 840–1199 · Large ≥ 1200): the bottom bar becomes the rail at 600 (was 768) and the sidebar at 840 (was 1280); the 4-column team grid waits for 1200. From Medium, every v3 sheet opens as a side panel on the right (400; 440 from Expanded), floating 12 from the edges, full height, footer pinned, no backdrop, page still usable; one panel at a time; Esc closes. ⋯ menus are a 256 popover under their button, closing on an outside tap. Confirm stays a centered dialog.
-- **Next:** list-detail (list pane 360) for Chat, Manage areas and People from Expanded; event cards opening the event as a side panel (Recipe / Event details).
+- **Built (Dec 11):** list-detail from Expanded (840): a page under a Manage area, People, or a Club list (Sports, Plans, Venues, Documents, Roles, Threads, Email, Requests) shows that list in a 360 pane after the sidebar, loaded from the list's own page; the open item gets the lime ring. Chat already had its pane. **Next:** event cards opening the event as a side panel (Recipe / Event details).
 - **Decided:** 2026-12-11 (Eli: "Go" on tablet/desktop)
 
 ### D-087 · Attendance tile on Manage (was Q-043)
