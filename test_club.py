@@ -1053,7 +1053,7 @@ def test_permissions_lists_admins_and_does_not_raise_access_on_its_own():
         nia = d.execute("SELECT id FROM members WHERE email='nia.perm@example.com'").fetchone()["id"]
         bea = d.execute("SELECT id FROM members WHERE email='bea.perm@example.com'").fetchone()["id"]
         before = d.execute("SELECT is_admin FROM members WHERE id=?", (nia,)).fetchone()["is_admin"]
-    page = admin.get("/manage/club/permissions").get_data(as_text=True)
+    page = admin.get("/manage/club/permissions?classic=1").get_data(as_text=True)
     assert "Nia" in page and "Admin" in page and "Assign" in page and "Bea" not in page
     with A.app.app_context():
         d = A.db()

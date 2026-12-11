@@ -6649,12 +6649,13 @@ _PEOPLE_PICK_JS = ('<script>(function(){if(window.grunionsPeoplePick)return;wind
     'box.querySelectorAll(".rg-choice").forEach(function(r){var on=!t||(r.dataset.name||"").indexOf(t)>=0;r.hidden=!on;if(on)n++;});'
     'box.querySelectorAll(".chatsec").forEach(function(s){s.hidden=!s.querySelector(".rg-choice:not([hidden])");});'
     'box.querySelector(".peoplenone").hidden=n>0;});})();</script>')
-def _people_pick(name, groups, chosen):
+def _people_pick(name, groups, chosen, kind="checkbox"):
     """Body / People · Mode=Pick (library 119:2335): Search, then caps groups of person rows (Avatar S · name · role)
-    with checkboxes, chosen first. groups = [(label, [(member row, line)])]; rows filter as you type."""
+    with checkboxes (kind="radio" for exactly one person), chosen first. groups = [(label, [(member row, line)])];
+    rows filter as you type."""
     def rows(people):
         return "".join(str(components.choice(name, r["id"], ("%s %s" % (display_first(r), r["last"] or "")).strip(), line,
-                                             checked=r["id"] in chosen, type="checkbox", lead=("/avatar/%d?v=%s" % (r["id"], r["photo"])) if r["photo"] else initials(r),
+                                             checked=r["id"] in chosen, type=kind, lead=("/avatar/%d?v=%s" % (r["id"], r["photo"])) if r["photo"] else initials(r),
                                              label_attrs='data-name="%s"' % escape(("%s %s" % (display_first(r), r["last"] or "")).lower())))
                        for r, line in sorted(people, key=lambda item: item[0]["id"] not in chosen))
     return '<div class=peoplepick>%s%s<p class=peoplenone hidden>No one by that name.</p></div>' % (
@@ -13169,11 +13170,42 @@ def club_permissions():
     import clubadmin
     d = db()
     clubadmin.ensure(d)
+    if request.args.get("classic") != "1":
+        return page(permissions_html_v3(d) + str(components.menu("permMore", [components.menu_item("Add person", "plus", href="/manage/club/permissions/new")])),
+                    tab="admin", bar_self=True, bar_action=components.more_button("permMore", "Permissions menu"))
     # Leadership + Permissions merged (Figma 61 · M3): club roles first, then who can manage what.
     return page(ui.ADMIN_NAV + "{{ admin_page('Roles & permissions', 'Club roles, who holds them, and who can manage the club, sports and schedule.') }}"
                 "<section id=roles>{{ rg_label('Club roles') }}{{ roles_body|safe }}</section>"
                 "<section id=access>{{ rg_label('Who can manage') }}<div style=\"padding-bottom:120px\">{{ club_body|safe }}</div></section>",
         tab="admin", club_body=clubadmin.permissions_html(d), roles_body=clubadmin.leadership_list_html(d))
+PERMISSION_WORDS = {"admin": ("Admin", "everything in Manage"), "admin_lite": ("Admin lite", "activities, club, tools"),
+                    "coach": ("Coach", "schedule and check-in")}
+def permissions_html_v3(d):
+    """A9 · Club · Permissions (Figma 81:33243): one row per person who can change something in Manage, with what
+    they can change: Admin · everything in Manage, Admin lite · activities, club, tools (never pricing or charges),
+    Sport admin · the sport, Coach · schedule and check-in. Each opens their access. A title alone gives none."""
+    import clubadmin
+    best = {}
+    order = {"admin": 0, "admin_lite": 1, "sport_admin": 2, "coach": 3}
+    for r in d.execute("""SELECT m.id, r.permission, p.name AS program_name FROM leadership_members lm
+            JOIN leadership_roles r ON r.id=lm.role_id JOIN members m ON m.id=lm.member_id LEFT JOIN programs p ON p.id=r.program_id
+            WHERE r.permission IN ('admin','admin_lite','sport_admin') AND COALESCE(m.role,'')!='system'""").fetchall():
+        cur = best.get(r["id"])
+        if cur is None or order[r["permission"]] < order[cur[0]]:
+            best[r["id"]] = (r["permission"], r["program_name"] or "")
+    for r in d.execute("SELECT id FROM members WHERE is_admin=1 AND COALESCE(role,'')!='system'").fetchall():
+        best[r["id"]] = ("admin", "")
+    for r in d.execute("""SELECT id FROM members WHERE COALESCE(role,'')!='system' AND (role='coach' OR id IN (SELECT member_id FROM coaching_list))""").fetchall():
+        best.setdefault(r["id"], ("coach", ""))
+    people = {r["id"]: r for r in d.execute("SELECT * FROM members WHERE id IN (%s)" % ",".join(str(i) for i in best) or "0")} if best else {}
+    rows = []
+    for mid, (level, sport) in sorted(best.items(), key=lambda kv: (order[kv[1][0]], display_first(people[kv[0]]).lower()) if kv[0] in people else (9, "")):
+        m = people.get(mid)
+        if not m: continue
+        word, what = PERMISSION_WORDS.get(level, ("Sport admin", sport or "one sport"))
+        rows.append(components.row(("%s %s" % (display_first(m), m["last"] or "")).strip(), "%s · %s" % (word, what),
+                                   "/manage/club/permissions/%d" % mid))
+    return components.screen("rg-ck", str(components.row_stack(rows, "Only admins so far.")))
 @app.route("/manage/club/permissions/new", methods=["GET", "POST"])
 @admin_required
 def club_permission_new():
@@ -13229,6 +13261,53 @@ def sport_leadership_new(slug):
 @admin_required
 def sport_leadership_edit(slug, role_id):
     return _leadership_form(role_id, slug)
+def staff_role_page(d, role, program):
+    """A9 · Club · Staff role (Figma 81:33242): Title, Held by (one person, picked in a sheet with search), Board member
+    (joins the board chat; always on for board titles), the note that a title alone gives no access (→ Permissions),
+    Save. Saves to leadership_roles / leadership_members through leaders.py."""
+    import leaders
+    holder = d.execute("SELECT member_id FROM leadership_members WHERE role_id=? LIMIT 1", (role["id"],)).fetchone() if role else None
+    held = holder["member_id"] if holder else None
+    if request.method == "POST":
+        name = " ".join((request.form.get("title") or "").split())[:80]
+        pick = request.form.get("held") or ""
+        try:
+            if len(name) < 2:
+                raise ValueError("Add a title.")
+            if role is None:
+                rid = leaders.add_role(d, name, program["id"] if program else None, board=bool(request.form.get("board")))
+            else:
+                rid = role["id"]
+                if name != role["name"]:
+                    d.execute("UPDATE leadership_roles SET name=? WHERE id=?", (name, rid))
+                if program is not None and bool(role["board"]) != bool(request.form.get("board")):
+                    leaders.set_board(d, rid, bool(request.form.get("board")))
+            if pick.isdigit() and int(pick) != held:
+                leaders.assign(d, rid, int(pick))
+            elif pick == "" and held:
+                leaders.clear(d, rid, held)
+            d.commit(); flash("Saved", "toast")
+            return redirect("/manage/club/leaders")
+        except ValueError as exc:
+            d.rollback(); flash(str(exc), "toast")
+            return redirect(request.path)
+    people = d.execute("SELECT * FROM members WHERE COALESCE(role,'')!='system' AND COALESCE(joined,1)=1 ORDER BY lower(first), lower(last)").fetchall()
+    who = next((p for p in people if p["id"] == held), None)
+    board_title = program is None
+    pick = str(components.choice("held", "", "No one", checked=not held, type="radio", label_attrs='data-name="no one"'))
+    sheet = components.sheet("heldBy", "Held by", Markup(pick) + Markup(_people_pick("held", [("", [(r, "") for r in people])], {held} if held else set(), kind="radio")),
+                             '<button type=button class="rg-btn primary" onclick="this.closest(\'dialog\').close()">Done</button>',
+                             eyebrow=role["name"] if role else "New title")
+    body = [components.text_field("title", "Title", role["name"] if role else "", "", "text", "", "maxlength=80 required" + ("" if role else " autofocus")),
+            components.row("Held by", ("%s %s" % (display_first(who), who["last"] or "")).strip() if who else "Not filled", extra=" data-open-dialog=heldBy"),
+            components.choice("board", "1", "Board member", "Joins the board chat", checked=bool(role["board"]) if role else board_title, type="checkbox",
+                              attrs="disabled" if board_title else ""),
+            components.notice("A title alone doesn’t give access", "Set what they can change in Permissions.", tone="neutral", icon_name="calendar",
+                              href="/manage/club/permissions"),
+            components.button("Save", "primary full")]
+    form = '<form method=post class=mesform>%s%s%s</form>' % (csrf_field(), "".join(str(x) for x in body), sheet)
+    return page(components.screen("rg-meset", form) + _PEOPLE_PICK_JS, tab="admin", bar_self=True,
+                bar_title=(role["name"] if role else "New title"))
 def _leadership_form(role_id, slug):
     import clubadmin
     d = db()
@@ -13242,6 +13321,8 @@ def _leadership_form(role_id, slug):
         if not role:
             abort(404)
     back = ("/manage/club/programs/" + program["slug"]) if program else "/manage/club/leadership"
+    if request.args.get("classic") != "1":
+        return staff_role_page(d, role, program)
     if request.method == "POST":
         try:
             clubadmin.save_leadership_role(d, role["id"] if role else None, request.form, program["id"] if program else None)

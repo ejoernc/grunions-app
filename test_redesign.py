@@ -1145,3 +1145,23 @@ def test_a9_club_sports_venues_documents_staff_and_reminders():
     con = sqlite3.connect(A.DB); con.row_factory = sqlite3.Row
     assert clubadmin.reminder_settings(con)["when"] == "day"; con.close()
     boss.post("/manage/club/reminders", data=dict(csrf=tok, field="when", when="3h"))
+
+
+def test_a9_permissions_and_staff_role():
+    """A9 · Club · Permissions (81:33243): one row per person with what they can change; Staff role (81:33242): Title,
+    Held by (one person), Board member, the access note, Save."""
+    page = boss.get("/manage/club/permissions").get_data(as_text=True)
+    assert "Admin · everything in Manage" in page and "Add person" in page and "<h1 class=rg-tbtitle>Permissions</h1>" in page
+    tok = csrf(boss, "/profile/edit")
+    form = boss.get("/manage/club/leadership/new").get_data(as_text=True)
+    assert "Held by" in form and "Board member" in form and "A title alone doesn’t give access" in form and "No one" in form
+    mid = sql("SELECT id FROM members WHERE COALESCE(role,'')!='system' ORDER BY id LIMIT 1")[0][0]
+    boss.post("/manage/club/leadership/new", data=dict(csrf=tok, title="Club historian", held=str(mid)))
+    rid = sql("SELECT id FROM leadership_roles WHERE name='Club historian' AND program_id IS NULL")[0][0]
+    assert sql("SELECT member_id FROM leadership_members WHERE role_id=?", (rid,))[0][0] == mid
+    staff = boss.get("/manage/club/leaders").get_data(as_text=True)
+    assert "Club historian" in staff
+    edit = boss.get("/manage/club/leadership/%d" % rid).get_data(as_text=True)
+    assert "<h1 class=rg-tbtitle>Club historian</h1>" in edit
+    boss.post("/manage/club/leadership/%d" % rid, data=dict(csrf=tok, title="Club historian", held=""))
+    assert not sql("SELECT 1 FROM leadership_members WHERE role_id=?", (rid,))
