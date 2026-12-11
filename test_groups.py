@@ -336,3 +336,20 @@ def test_board_to_board_thread_across_clubs():
     assert m.get("/api/messages?c=%s" % key).status_code == 403
     b.post("/manage/club/threads/%s" % key, data=dict(csrf=csrf(b, "/manage/club/threads/new"), action="leave"))
     assert b.get("/api/messages?c=%s" % key).status_code == 403
+
+
+def test_each_group_has_its_own_public_schedule():
+    """D-086: /widget?g=<slug> shows that group's published schedule to a signed-out visitor, its links stay on
+    that group, and Website & sharing gives that group's embed and link."""
+    import publicfeed
+    with A.app.test_request_context():
+        conn = A.open_group_db("harbor-seals")
+        conn.execute("INSERT INTO practices(date, start, end, location) VALUES(date('now','+2 days'),'18:00','19:30','Seal Cove Pool')")
+        w = dict(publicfeed.load(conn).get("widget") or {}, enabled=True, include_schedule=True)
+        publicfeed.save_sections(conn, widget=w)
+        conn.commit(); conn.close()
+    c = A.app.test_client()
+    r = c.get("/widget?g=harbor-seals")
+    html = r.get_data(as_text=True)
+    assert r.status_code == 200 and "Seal Cove Pool" in html and "/join/harbor-seals" in html and '+"?g=harbor-seals"' in html
+    assert "Seal Cove Pool" not in c.get("/widget").get_data(as_text=True)

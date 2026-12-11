@@ -200,9 +200,21 @@ def group_db_path(slug):
         return DB
     row = platform_groups.get(pf(), slug)
     return row["db_file"] if row else DB
+_PUBLIC_GROUP_PATHS = ("/widget", "/e/", "/public-image/")
+def _public_group_arg():
+    """Public pages (the website schedule, its event pages and images) name their group with ?g=<slug>, since a
+    visitor has no session (each group's own public schedule, D-086)."""
+    try:
+        if has_request_context() and request.path.startswith(_PUBLIC_GROUP_PATHS):
+            raw = (request.args.get("g") or "").strip().lower()
+            if raw and re.fullmatch(r"[a-z0-9-]{1,60}", raw):
+                return raw
+    except RuntimeError:
+        pass
+    return ""
 def current_group_slug():
     try:
-        slug = session.get("group") or DEFAULT_GROUP
+        slug = _public_group_arg() or session.get("group") or DEFAULT_GROUP
     except RuntimeError:
         return DEFAULT_GROUP
     if slug != DEFAULT_GROUP and not platform_groups.get(pf(), slug):
@@ -11166,7 +11178,8 @@ def manage_widget():
     host = (urllib.parse.urlparse(publicfeed.WIDGET_URL).netloc or "").strip() or "your website"
     return page(ui.T["website"], tab="admin", bar_self=True, bar_title="Website", w=w, events=events, host=host, changed=_changed_label(d),
         chip_choices=publicfeed.CHIPS, tabs_label=_tabs_label(w), accent_label=dict(components.EVENT_COLORS).get(w.get("accent") or "lime", "Lime"), opens_label=dict(publicfeed.CHIPS).get(w.get("default_chip"), "All"),
-        embed=publicfeed.embed_snippet(), platforms=WIDGET_PLATFORMS, platform_steps=WIDGET_STEPS, share_url=public_schedule_url(),
+        embed=publicfeed.embed_snippet() if current_group_slug() == DEFAULT_GROUP else publicfeed.embed_snippet().replace(
+            publicfeed.WIDGET_URL, publicfeed.WIDGET_URL + "?g=" + current_group_slug()), platforms=WIDGET_PLATFORMS, platform_steps=WIDGET_STEPS, share_url=public_schedule_url(),
         group_listed=bool(current_group()["listed"]))
 @app.route("/manage/club/group-search", methods=["GET", "POST"])
 @admin_required
@@ -15142,7 +15155,20 @@ def public_schedule_url():
         if not (publicfeed.load(db()).get("widget") or {}).get("enabled"): return ""
     except Exception:
         return ""
-    return app_base() + "/widget"
+    slug = current_group_slug()
+    return app_base() + "/widget" + ("" if slug == DEFAULT_GROUP else "?g=" + slug)
+@app.after_request
+def _public_group_links(resp):
+    """Keep a group's public pages on that group: links to its event pages and images carry ?g=<slug> (D-086)."""
+    slug = _public_group_arg()
+    if not slug or slug == DEFAULT_GROUP or resp.status_code != 200 or not (resp.mimetype or "").startswith("text/html") or resp.direct_passthrough:
+        return resp
+    html = resp.get_data(as_text=True)
+    q = "?g=" + slug
+    html = re.sub(r'(["\'])(/(?:e|public-image)/[A-Za-z0-9_./-]+)(["\'])', lambda mm: mm.group(1) + mm.group(2) + q + mm.group(3), html)
+    html = html.replace('"/e/"+encodeURIComponent(id)', '"/e/"+encodeURIComponent(id)+"%s"' % q)
+    resp.set_data(html)
+    return resp
 @app.route("/manage/tools/qr")
 @admin_required
 def tools_qr():
@@ -15153,6 +15179,11 @@ def tools_qr():
     body = [components.notice("Join %s" % org_short(), "Print it at the pool. Scanning opens sign-up for this club.", tone="neutral", icon_name="calendar", dismiss=False),
             components.button("Download QR code", "primary full", href="/qr.svg?for=join&download=1", attrs='download="join-qr.svg"'),
             components.button("Copy join link", "secondary full", submit=False, attrs='data-copy="%s"' % escape(signup_url()))]
+    sched = public_schedule_url()
+    if sched:  # D-086: each group's own public schedule
+        body += [components.section("Website schedule"),
+                 components.button("Download schedule QR code", "secondary full", href="/qr.svg?for=schedule&download=1", attrs='download="schedule-qr.svg"'),
+                 components.button("Copy schedule link", "secondary full", submit=False, attrs='data-copy="%s"' % escape(sched))]
     return page(components.screen("rg-ck", "".join(str(x) for x in body)) + COPY_JS, tab="admin", bar_self=True)
 COPY_JS = ("<script>document.addEventListener('click',function(e){var b=e.target.closest('[data-copy]');if(!b||!navigator.clipboard)return;"
            "navigator.clipboard.writeText(b.getAttribute('data-copy'));var s=b.querySelector('span')||b;s.textContent='Copied';});</script>")
