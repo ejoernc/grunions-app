@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 import qrcode, qrcode.image.svg
 from markupsafe import Markup, escape
 import lineupfeed
+import visitors
 import mailhtml
 import publicfeed
 import sportspay
@@ -1578,6 +1579,8 @@ def safe_return_path(raw):
         return ""
     if raw.startswith("/register?event="):
         return raw
+    if re.fullmatch(r"/t/[a-z0-9-]{1,60}/message\?to=[A-Za-z0-9:_-]{1,80}", raw) or re.fullmatch(r"/messages(/\d+)?", raw):
+        return raw  # D-093: a visitor messaging a club from its team page
     if re.fullmatch(r"/practices/\d+(/event\.ics)?", raw) or re.fullmatch(r"/lineup/\d+(\?rsvp=(going|interested))?", raw):
         return raw
     return ""
@@ -1766,12 +1769,26 @@ def _team_leaders(d):
         sub = " · ".join([n for n in names[:1]] + [n[:1].lower() + n[1:] for n in names[1:]]) or "Board"
         out.append((("%s %s" % (display_first(r), r["last"] or "")).strip(), sub))
     return out
-@app.route("/t/<slug>")
-def team_page(slug):
-    """Public team page · About (A10 Guest 58:1294): practice times, who it's for, the board, then Join (D-091)."""
-    row = _team_visit(slug, "about")
-    if not row:
-        return _team_not_found()
+def _visitor_threads(d):
+    """Threads a visitor can message from a team page (D-093): the ones that allow requests (D-092).
+    (key, row title, row subtitle, who it goes to)."""
+    import leaders, clubadmin, grouproles
+    out = []
+    try:
+        progs = clubadmin.programs(d)
+    except Exception:
+        progs = []
+    if any(leaders.leads_requests_on(d, p["slug"]) and leaders.sport_coaches(d, p["id"]) for p in progs):
+        out.append(("coaches", "Message the coaches", "Questions before you join", "coaches"))
+    if leaders.board_requests_on(d) and leaders.board_people(d):
+        b = grouproles.board_name(d).lower()
+        out.append(("board", "Message the %s" % b, "Anything else", b))
+    for key, title, _ask in _askable(d):
+        out.append((key, "Message %s" % title, grouproles.thread_rules(d, key).get("about", ""), title))
+    return out
+def _team_about(slug, row):
+    """Group page · about (A10 Guest 58:1294): practice times, who it's for, the board, the threads a visitor can
+    message (D-093), then Join. Returns (body, threads)."""
     import clubadmin
     d = _team_db(slug)
     try:
@@ -1787,10 +1804,208 @@ def team_page(slug):
         leaders = _team_leaders(d)
         if leaders:
             body += [components.section("Board"), _cmp_list([components.row(n, sub, chevron=False) for n, sub in leaders])]
+        threads = _visitor_threads(d)
     finally:
         if d is not g.get("db"): d.close()
+    member = bool(me()) and slug == current_group_slug()  # in the club already: Ask the club, not a visitor message
+    if threads:
+        body.append(_cmp_list([components.row(t, sub, "/chat?c=requests" if member else "/t/%s/message?to=%s" % (slug, urllib.parse.quote(k, safe=":")))
+                               for k, t, sub, _w in threads]))
     body.append(components.button("Join %s" % row["name"], "primary full", href=g.visit_nav["join"]))
-    return _team_page(row, body)
+    return body, threads
+@app.route("/t/<slug>")
+def team_page(slug):
+    """Public team page · About (A10 Guest 58:1294), D-091."""
+    row = _team_visit(slug, "about")
+    if not row:
+        return _team_not_found()
+    return _team_page(row, _team_about(slug, row)[0])
+@app.route("/t/<slug>/message", methods=["GET", "POST"])
+def team_message(slug):
+    """Message a thread from a team page (D-093, A10 Group page · message 241:48023): needs a Regulars account, not
+    the club. Signed out → Sign in (New here? makes a Regulars account), then back here with the sheet open."""
+    row = _team_visit(slug, "about")
+    if not row:
+        return _team_not_found()
+    to = request.values.get("to") or ""
+    body, threads = _team_about(slug, row)
+    pick = next((t for t in threads if t[0] == to), None)
+    if not pick:
+        abort(404)
+    if me() and slug == current_group_slug():
+        return redirect("/chat?c=requests")
+    who = visitor_me()
+    here = "/t/%s/message?to=%s" % (slug, to)
+    if not who:
+        session["next"] = here
+        return redirect("/login?next=" + urllib.parse.quote(here, safe="/"))
+    if request.method == "POST":
+        text = (request.form.get("message") or "").strip()[:2000]
+        if not text:
+            flash("Write a message.", "toast"); return redirect(here)
+        subject = (request.form.get("subject") or "").strip()[:80] or text.split("\n", 1)[0][:80]
+        rid = visitors.create(pf(), slug, to, who["email"], who["name"], subject, text)
+        _vreq_tell_club(slug, rid, "New message from %s" % who["name"])
+        return redirect("/messages/%d" % rid)
+    fields = (str(components.text_field("subject", "Subject", "", "", "text", "Optional", "maxlength=80"))
+              + str(components.text_area("message", "Message", "", "", "", 2000)))
+    sheet = components.sheet("msgSheet", pick[1], fields, components.sheet_footer("Send"), form_action=here,
+                             hidden=str(csrf_field()) + '<input type=hidden name=to value="%s">' % escape(to))
+    opener = "<script>(function(){var d=document.getElementById('msgSheet');if(!d)return;if(window.grunionsOpenSheet)grunionsOpenSheet(d);else if(d.showModal)d.showModal();})();</script>"
+    return _team_page(row, body + [sheet, opener])
+def _vreq_people(d, audience):
+    """Who answers a visitor message: the roles ticked under Who answers for that thread (D-092)."""
+    import grouproles
+    if audience.startswith("th:"):
+        return grouproles.people_in(d, audience, "asked")
+    rows = d.execute("SELECT * FROM members WHERE COALESCE(role,'')!='system' AND COALESCE(joined,1)=1").fetchall()
+    if audience == "board":
+        return [p for p in rows if asked_as_board(d, p)]
+    return [p for p in rows if grouproles.in_coach_thread(d, p, "asked")]
+def _can_answer_vreq(d, m, audience):
+    return bool(m) and bool(m["is_admin"] or any(p["id"] == m["id"] for p in _vreq_people(d, audience)))
+def _vreq_dest(slug, audience):
+    row = platform_groups.get(pf(), slug)
+    club = (row["name"] if row else "") or org_short()
+    if audience.startswith("th:"):
+        conn = _team_db(slug)
+        try:
+            import grouproles
+            title = next((t for k, t, _a in grouproles.all_threads(conn) if k == audience), "the club")
+        finally:
+            if conn is not g.get("db"): conn.close()
+        return "%s · %s" % (club, title)
+    if audience == "board":
+        conn = _team_db(slug)
+        try:
+            import grouproles
+            return "%s %s" % (club, grouproles.board_name(conn).lower())
+        finally:
+            if conn is not g.get("db"): conn.close()
+    return "%s coaches" % club
+def _vreq_tell_club(slug, rid, line):
+    """Email who answers that a visitor wrote (D-093)."""
+    v = visitors.get(pf(), rid)
+    if not v or not smtp_ready():
+        return
+    conn = _team_db(slug)
+    try:
+        people = [p["email"] for p in _vreq_people(conn, v["audience"]) if p["email"]]
+    finally:
+        if conn is not g.get("db"): conn.close()
+    link = (PUBLIC_URL.rstrip("/") if PUBLIC_URL else request.host_url.rstrip("/")) + "/manage/visitor/%d" % rid
+    for to in people:
+        try:
+            send_email(to, "%s: %s" % (line, v["subject"]), "%s\n\n%s\n\nReply: %s" % (line, v["subject"], link))
+        except Exception as e:
+            app.logger.error("visitor message email failed: %s", e.__class__.__name__)
+def _vreq_items(rows, v, side):
+    """Divider + messages for a visitor thread, from one side's view (A10 241:48196 · A5 37 241:48431)."""
+    def clock(at):
+        try:
+            moment = dt.datetime.fromisoformat(str(at).replace("Z", "+00:00"))
+            return fmt_clock(moment.astimezone(PT).strftime("%H:%M"))
+        except (TypeError, ValueError):
+            return ""
+    dest = _vreq_dest(v["slug"], v["audience"])
+    items = [{"kind": "ev", "body": ("Message sent · to %s" % dest) if side == "visitor" else ("Visitor · not in the club · to %s" % dest)}]
+    picked = False
+    for r in rows:
+        if r["side"] == "club" and not picked:
+            picked = True
+            items.append({"kind": "ev", "body": "%s picked this up" % ("You" if side == "club" and r["author"] == _vreq_author() else (r["author"] or "Someone").split(" ")[0])})
+        name = r["author"] or ""
+        items.append({"kind": "msg", "mine": r["side"] == side, "who": name + (" · Visitor" if r["side"] == "visitor" else ""),
+                      "initials": "".join(x[:1] for x in name.split()[:2]).upper() or "?", "time": clock(r["at"]), "body": r["body"]})
+    if v["status"] == "resolved":
+        items.append({"kind": "ev", "body": "Resolved"})
+    return items
+def _vreq_author():
+    m = me()
+    return ("%s %s" % (display_first(m), m["last"] or "")).strip() if m else ""
+def _vreq_status(v, side):
+    if v["status"] == "resolved":
+        return "resolved"
+    return "waiting" if v["last_side"] == side else "answered"
+@app.route("/messages")
+def visitor_messages():
+    """Your messages to clubs you're not in (D-093)."""
+    who = visitor_me()
+    if not who:
+        session["next"] = "/messages"
+        return redirect("/login?next=/messages")
+    rows = visitors.for_email(pf(), who["email"])
+    out = [components.top_bar("large", "Messages", eyebrow="YOU")]
+    if rows:
+        out.append(_cmp_list([components.row(v["subject"] or "Message", "To %s · %s" % (_vreq_dest(v["slug"], v["audience"]), _vreq_status(v, "visitor")),
+                                             "/messages/%d" % v["id"], lead="?" if v["status"] != "resolved" else "✓", lead_tone="avatar", kind="chat")
+                              for v in rows]))
+    else:
+        out.append(components.empty("No messages yet", "Message a club from its team page.", icon_name="chat"))
+    return _cmp_page("".join(str(x) for x in out), tab="visiting")
+@app.route("/messages/<int:rid>", methods=["GET", "POST"])
+def visitor_thread(rid):
+    """A visitor's message thread (A10 Group page · message thread 241:48196)."""
+    who = visitor_me()
+    v = visitors.get(pf(), rid)
+    if not who:
+        session["next"] = "/messages/%d" % rid
+        return redirect("/login?next=/messages/%d" % rid)
+    if not v or v["email"] != who["email"]:
+        abort(404)
+    if request.method == "POST":
+        text = (request.form.get("body") or "").strip()[:2000]
+        if text:
+            visitors.reply(pf(), rid, "visitor", who["name"], text)
+            _vreq_tell_club(v["slug"], rid, "%s replied" % who["name"])
+        return redirect(request.path)
+    if _team_visit(v["slug"], "") is None:
+        g.pop("visit_nav", None)
+    back = "/t/%s" % v["slug"] if getattr(g, "visit_nav", None) else "/messages"
+    bar = components.chat_bar(back, v["subject"] or "Message", "To %s · %s" % (_vreq_dest(v["slug"], v["audience"]), _vreq_status(v, "visitor")))
+    tok = str(csrf_field())
+    view = components.thread_view(_vreq_items(visitors.messages(pf(), rid), v, "visitor"), request.path, tok,
+                                  resolve_action=("/messages/%d/resolve" % rid) if v["status"] != "resolved" else "")
+    return page("{{ vbody|safe }}", tab="visiting", vbody=str(bar) + str(view))
+@app.route("/messages/<int:rid>/resolve", methods=["POST"])
+def visitor_thread_resolve(rid):
+    who = visitor_me(); v = visitors.get(pf(), rid)
+    if not who or not v or v["email"] != who["email"]:
+        abort(404)
+    visitors.resolve(pf(), rid)
+    return redirect("/messages/%d" % rid)
+@app.route("/manage/visitor/<int:rid>", methods=["GET", "POST"])
+@login_required
+def club_visitor_thread(rid):
+    """A visitor's message, as the club answers it (A5 · 37 Visitor request 241:48431). Who answers only (D-092)."""
+    v = visitors.get(pf(), rid)
+    d = db()
+    if not v or v["slug"] != current_group_slug() or not _can_answer_vreq(d, me(), v["audience"]):
+        abort(404)
+    if request.method == "POST":
+        text = (request.form.get("body") or "").strip()[:2000]
+        if text:
+            visitors.reply(pf(), rid, "club", _vreq_author(), text)
+            if smtp_ready():
+                link = (PUBLIC_URL.rstrip("/") if PUBLIC_URL else request.host_url.rstrip("/")) + "/messages/%d" % rid
+                try:
+                    send_email(v["email"], "%s replied: %s" % (_vreq_dest(v["slug"], v["audience"]), v["subject"]), "%s\n\nRead and reply: %s" % (text, link))
+                except Exception as e:
+                    app.logger.error("visitor reply email failed: %s", e.__class__.__name__)
+        return redirect(request.path)
+    bar = components.chat_bar("/chat?c=requests", v["subject"] or "Message", "From %s · visitor" % (v["name"] or "someone"))
+    tok = str(csrf_field())
+    view = components.thread_view(_vreq_items(visitors.messages(pf(), rid), v, "club"), request.path, tok,
+                                  resolve_action=("/manage/visitor/%d/resolve" % rid) if v["status"] != "resolved" else "")
+    return page("{{ vbody|safe }}", tab="chat", vbody=str(bar) + str(view))
+@app.route("/manage/visitor/<int:rid>/resolve", methods=["POST"])
+@login_required
+def club_visitor_resolve(rid):
+    v = visitors.get(pf(), rid)
+    if not v or v["slug"] != current_group_slug() or not _can_answer_vreq(db(), me(), v["audience"]):
+        abort(404)
+    visitors.resolve(pf(), rid)
+    return redirect("/manage/visitor/%d" % rid)
 @app.route("/t/<slug>/schedule")
 @app.route("/t/<slug>/lineup")
 def team_page_events(slug):
@@ -3257,7 +3472,7 @@ if(q) q.addEventListener('input',function(){ var v=q.value.trim().toLowerCase(),
 document.addEventListener('click',function(e){ var a=e.target.closest('[data-join-showcode]'); if(!a) return; var r=document.querySelector('[data-join-coderow]'); if(!r) return; e.preventDefault(); a.hidden=true; r.hidden=false; if(code) code.focus(); });
 if(code&&chk) code.addEventListener('input',function(){ chk.disabled=code.value.replace(/\D/g,'').length!==6; });
 })();</script>"""
-def _join_page(form, errors=None):
+def _join_page(form, errors=None, title=None, eyebrow=None, crests=None):
     """A10 Join · create account (58:568) / under 18 (58:818). Keeps what was typed; errors sit on their field."""
     t = today_pt()
     keys = ("first", "preferred_first", "last", "email", "phone", "birth_date", "gender_identity", "gender_self")
@@ -3265,13 +3480,15 @@ def _join_page(form, errors=None):
     rows = [platform_groups.get(pf(), sl) for sl in _join_slugs()]
     rows = [r for r in rows if r]
     if len(rows) > 1:  # Join 2 groups (191:5685): each crest, the names as the eyebrow
-        title, eyebrow = "Join %d groups" % len(rows), " · ".join(r["name"] for r in rows)
+        page_title, page_eyebrow = "Join %d groups" % len(rows), " · ".join(r["name"] for r in rows)
     else:  # one group: today's Join screen (58:568) for that group
         name = rows[0]["name"] if rows and rows[0]["slug"] != DEFAULT_GROUP else org_short()
-        title, eyebrow = "Join " + name, "ON REGULARS"
-    crests = [(platform_groups.initials(r["name"]) if r["slug"] != DEFAULT_GROUP else org_short()[:1], r["tone"]) for r in rows] or [(org_short()[:1], "sun")]
+        page_title, page_eyebrow = "Join " + name, "ON REGULARS"
+    if title is not None:  # the Regulars account form (D-093)
+        page_title, page_eyebrow = title, eyebrow
+    marks = [(platform_groups.initials(r["name"]) if r["slug"] != DEFAULT_GROUP else org_short()[:1], r["tone"]) for r in rows] or [(org_short()[:1], "sun")]
     return page(T["join"], tab="auth", f=f, errors=errors or {}, dob_max="%04d-%02d-%02d" % (t.year - 18, t.month, min(t.day, 28)),
-                join_title=title, join_eyebrow=eyebrow, join_crests=crests)
+                join_title=page_title, join_eyebrow=page_eyebrow, join_crests=marks if crests is None else crests, account_form=crests is not None)
 
 def smtp_ready(): return all(SMTP.values())
 class MailError(Exception):
@@ -3354,9 +3571,14 @@ def send_link(email):
     group_for_email(email)
     m = db().execute("SELECT id, first, preferred_first FROM members WHERE email=? AND COALESCE(role,'')!='system'", (email,)).fetchone()
     link = None
-    if _ip_throttled() or (m and _email_throttled(m["id"])):
+    throttled = _ip_throttled()
+    if throttled or (m and _email_throttled(m["id"])):
         app.logger.warning("login link throttled")
         m = None
+    if not m and not throttled and visitors.account(pf(), email):  # D-093: a Regulars account with no club
+        link = (PUBLIC_URL.rstrip("/") if PUBLIC_URL else request.host_url.rstrip("/")) + "/a/" + visitors.new_token(
+            pf(), email, safe_return_path(session.get("next") or ""))
+        _send_account_link(email, link, "Your Regulars sign-in link", "Tap to sign in to Regulars")
     if m:
         tok = secrets.token_urlsafe(32)
         db().execute("INSERT INTO login_tokens(token_hash, member_id, expires, used, next_path) VALUES(?,?,?,0,?)",
@@ -3379,6 +3601,73 @@ def send_link(email):
     session["dev_link"] = link if (DEV_SHOW_LINKS and link) else ""
     return redirect("/login?sent=1")
 
+def _send_account_link(email, link, subject, lead):
+    if smtp_ready():
+        try:
+            send_email(email, subject, "%s:\n%s\n\nThis link works once and expires in %d minutes. If you didn't ask for it, ignore this email.\n\nRegulars"
+                       % (lead, link, visitors.LINK_MINUTES))
+        except Exception as e:
+            app.logger.error("account email failed: %s", e.__class__.__name__)
+    elif DEV_SHOW_LINKS:
+        app.logger.warning("ACCOUNT LINK for %s: %s", email, link)
+    session["dev_link"] = link if DEV_SHOW_LINKS else ""
+def visitor_me():
+    """Who is messaging a club from its team page (D-093): a club member, or a Regulars account with no club."""
+    m = me()
+    if m:
+        return {"email": (m["email"] or "").lower(), "name": ("%s %s" % (display_first(m), m["last"] or "")).strip()}
+    email = session.get("acct")
+    a = visitors.account(pf(), email) if email else None
+    if a:
+        return {"email": a["email"], "name": ("%s %s" % (a["preferred_first"] or a["first"], a["last"])).strip()}
+    return None
+app.jinja_env.globals.update(visitor_me=visitor_me)
+@app.route("/a/<tok>")
+def account_auth(tok):
+    """A Regulars account's sign-in (or sign-up) link (D-093)."""
+    email, nxt = visitors.use_token(pf(), tok)
+    if not email:
+        flash("That login link is invalid or expired. Request a new one."); return redirect("/login")
+    session.clear(); session.permanent = True; session["acct"] = email; csrf_token()  # a fresh session, like start_session
+    return redirect(safe_return_path(nxt) or "/messages")
+@app.route("/account/new", methods=["GET", "POST"])
+def account_new():
+    """A Regulars account without a club (A10 Regulars account · create, 241:48286): the Join fields, 18+, confirmed by
+    an email link. An address already on Regulars gets a sign-in link instead, on the same Check your email screen."""
+    nxt = safe_return_path(request.args.get("next") or session.get("next") or "")
+    if nxt:
+        session["next"] = nxt
+    club = ""
+    hit = re.match(r"/t/([a-z0-9-]+)/", nxt or "")
+    if hit:
+        row = platform_groups.get(pf(), hit.group(1))
+        club = row["name"] if row else ""
+    title, eyebrow = "Make your account", ("TO MESSAGE %s" % club.upper()) if club else "ON REGULARS"
+    if request.method == "POST":
+        keys = ("first", "preferred_first", "last", "email", "phone", "birth_date", "gender_identity", "gender_self")
+        f = {k: (request.form.get(k) or "").strip() for k in keys}
+        if not all(f[k] for k in ("first", "last", "email", "phone")) or not re.match(r"[^@\s]+@[^@\s]+\.[^@\s]+$", f["email"]):
+            flash("Please fill in every field with a valid email.")
+            return _join_page(request.form, title=title, eyebrow=eyebrow, crests=[])
+        birth = flows2.parse_birth(f["birth_date"])
+        if not birth:
+            return _join_page(request.form, {"birth_date": "Add your date of birth"}, title=title, eyebrow=eyebrow, crests=[])
+        if not flows2.is_adult(birth, today_pt()):
+            return _join_page(request.form, {"birth_date": "You must be 18 or older to join"}, title=title, eyebrow=eyebrow, crests=[])
+        email = f["email"].lower()
+        if visitors.account(pf(), email) or platform_groups.groups_for(pf(), email) or \
+                db().execute("SELECT 1 FROM members WHERE email=?", (email,)).fetchone():
+            return send_link(email)  # already on Regulars: a sign-in link, same screen
+        if _ip_throttled():  # same screen, no email: sign-ups share the sign-in link limit
+            session["sent_to"] = email[:200]; session["dev_link"] = ""
+            return redirect("/login?sent=1")
+        f.update(email=email, birth_date=birth.isoformat(), preferred_first=clean_preferred(f["preferred_first"]) or "",
+                 gender_identity=flows2.clean_choice(f["gender_identity"], flows2.GENDER_IDENTITIES) or "", gender_self=f["gender_self"][:40])
+        link = (PUBLIC_URL.rstrip("/") if PUBLIC_URL else request.host_url.rstrip("/")) + "/a/" + visitors.new_token(pf(), email, nxt, f)
+        _send_account_link(email, link, "Confirm your Regulars account", "Tap to confirm your email and finish your Regulars account")
+        session["sent_to"] = email[:200]
+        return redirect("/login?sent=1")
+    return _join_page({}, title=title, eyebrow=eyebrow, crests=[])
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "GET":
@@ -5653,6 +5942,11 @@ def personal_chat_html(d, m):
                                 channel_preview(d, k)[1], chat_unread_n(d, mid, k), "avatar", chat_muted(d, mid, k)) for k, t in my_threads(d, m))
     if threads:
         body += str(components.group("Threads", threads))
+    mine_out = visitors.for_email(pf(), (m["email"] or "").lower())  # D-093: messages to clubs you're not in
+    if mine_out:
+        body += str(components.group("Messages to other clubs", "".join(
+            _chat_row("/messages/%d" % v["id"], "?", escape(v["subject"] or "Message"), escape("To %s" % _vreq_dest(v["slug"], v["audience"])), "", 0, "avatar")
+            for v in mine_out[:5])))
     if place != "me":
         body = str(components.group("Your teams", teams)) + body
     return (_chat_title("direct", "Me" if place == "me" else "Everything")
@@ -6894,12 +7188,24 @@ def requests_list_html(d, m):
         hidden += '<input type=hidden name=audience value="%s">' % escape(audience)
     head = ('<div class="chathead rg-tbl"><span class=rg-tbltitles><span class=rg-tbleye>Ask the club</span><h1 class=chatdisplay>Requests</h1></span>%s</div>') % (
         "" if staff_list else '<button type=button class="chatplus rg-plus rg-tblplus" data-open-request aria-label="New request">%s</button>' % components.icon("plus"))
-    if open_rows:
-        body = str(components.group("Open · %d" % len(open_rows), "".join(one(row) for row in open_rows)))
+    # Visitor messages (D-093): people not in the club, to a thread you answer
+    v_open, v_done = [], []
+    for v in visitors.for_group(pf(), current_group_slug()):
+        if (sport or audience) and v["audience"] != (audience or "coaches"):
+            continue
+        if not _can_answer_vreq(d, m, v["audience"]) or (q and q not in ("%s %s" % (v["subject"], v["name"])).lower()):
+            continue
+        name = v["name"] or "someone"
+        html = str(components.row(v["subject"] or "Message", "From %s · Visitor · %s" % (name.split(" ")[0], "Resolved" if v["status"] == "resolved" else (
+            "Waiting on you" if v["last_side"] == "visitor" else "Waiting on them")), "/manage/visitor/%d" % v["id"],
+            lead="".join(x[:1] for x in name.split()[:2]).upper() or "?", lead_tone="avatar", trail=_day_word(v["updated"]), kind="chat"))
+        (v_done if v["status"] == "resolved" else v_open).append(html)
+    if open_rows or v_open:
+        body = str(components.group("Open · %d" % (len(open_rows) + len(v_open)), "".join(one(row) for row in open_rows) + "".join(v_open)))
     else:
         body = str(components.empty("No open requests", "Questions you send to the coaches or the board show up here.", icon_name="chat"))
-    if done:
-        body += str(components.group("Resolved", "".join(one(row) for row in done)))
+    if done or v_done:
+        body += str(components.group("Resolved", "".join(one(row) for row in done) + "".join(v_done)))
     if not staff_list:
         body += '<button type=button class="rg-btn primary rg-wide" data-open-request>%s<span>New request</span></button>' % components.icon("plus")
     staff = bool(m["is_admin"] or (m["role"] or "") == "coach" or is_board(m, d))

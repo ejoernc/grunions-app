@@ -5317,7 +5317,7 @@ APPEARANCE_PAGE = """
 T = {}
 T["auth_notices"] = """{% for cat, msg in get_flashed_messages(with_categories=true) %}{% set m = msg|string %}{% if 'login link is on its way' in m %}{{ rg_notice('Check your email', m.replace('If that email is on the team, a login link is on its way (valid 15 minutes). If it does not arrive, try again in a few minutes.', "If that email is on the team, a login link is on its way. It's valid for 15 minutes. If it doesn't arrive, try again in a few minutes.")|safe, 'lime', 'check') }}{% elif 'invalid or expired' in m %}{{ rg_notice('That link expired', 'That login link is invalid or expired. Request a new one.', 'sun', 'close') }}{% elif 'Google sign-in' in m or 'Google account' in m %}{{ rg_notice("Google sign-in didn’t work", m|safe, 'tangerine', 'close') }}{% elif 'already have an account' in m %}{{ rg_notice("You're already on the team", 'We sent a login link to that email instead.', 'lime', 'check') }}{% elif cat == 'toast' %}{{ rg_notice(m, '', 'lime', 'check') }}{% else %}{{ rg_notice('Check this', m|safe, 'sun', 'close') }}{% endif %}{% endfor %}"""
 T["join"] = """<div class=rg-auth>
-{{ rg_auth_head(join_title or ('Join ' ~ org_short()), join_eyebrow or 'ON REGULARS', join_crests or org_short()[:1]) }}
+{{ rg_auth_head(join_title or ('Join ' ~ org_short()), join_eyebrow or 'ON REGULARS', join_crests if account_form else (join_crests or org_short()[:1])) }}
 """ + T["auth_notices"] + """
 <form method=post class=rg-authform>{{csrf_field()}}
 {{ rg_text_field('first', 'Legal first name', f.first, '', 'text', '', 'required autocomplete=given-name') }}
@@ -5345,7 +5345,7 @@ T["login"] = """<div class=rg-auth>
 <form method=post class=rg-authform>{{csrf_field()}}
 {{ rg_text_field('email', 'Email', '', 'you@club.com', 'email', 'We’ll email you a one-time login link', 'required autocomplete=email') }}
 {{ rg_button('Send login link', 'primary full') }}</form>
-{{ rg_row('New here?', 'Join a team', '/join') }}{% endif %}
+{% if (session.get('next') or '').startswith('/t/') %}{{ rg_row('New here?', 'Make a Regulars account', '/account/new') }}{% else %}{{ rg_row('New here?', 'Join a team', '/join') }}{% endif %}{% endif %}
 </div>"""
 
 T["home"] = """{% if (tab=='home' or sched_home) and pins %}

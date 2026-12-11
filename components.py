@@ -1472,3 +1472,31 @@ def screen(name, inner):
     """Screen body wrapper for Me pages: `rg-screen` plus the page's own class (e.g. "rg-meset").
     Plain str, not Markup: page() concatenates onto it, and Markup would escape what is added."""
     return '<div class="rg-screen %s">%s</div>' % (name, inner)
+
+
+def thread_view(items, reply_action="", csrf="", placeholder="Reply", resolve_action=""):
+    """A request thread drawn on the server (library Chat divider + Chat message, Figma A5 · 26 Request thread): the
+    same marks as Chat, for threads outside a club's chat (visitor messages, D-093). items = dicts with kind 'ev'
+    (a divider line) or 'msg' (mine, who, initials, time, body). Then Mark resolved and the Reply composer."""
+    out = []
+    for it in items:
+        if it.get("kind") == "ev":
+            out.append('<div class="m ev"><div class=evline>%s</div></div>' % _e(it.get("body")))
+            continue
+        mine = bool(it.get("mine"))
+        who = ('<div class=who>%s<span>%s</span></div>' % ("" if mine else '<b>%s</b>' % _e(it.get("who")), _e(it.get("time"))))
+        av = "" if mine else '<span class=mav aria-hidden=true>%s</span>' % _e(it.get("initials"))
+        out.append('<div class="m%s">%s<div class=mstack>%s<div class=txt>%s</div></div></div>' % (
+            " mine" if mine else "", av, who, _e(it.get("body"))))
+    resolve = ('<div class="resolvebar rg-resolve"><form method=post action="%s">%s%s</form></div>' % (
+        _e(resolve_action), csrf, button("Mark resolved", "secondary"))) if resolve_action else ""
+    composer = ('<div class="composer noprint"><form id=f method=post action="%s">%s<textarea id=body name=body rows=1 maxlength=2000 '
+                'placeholder="%s" aria-label="%s" required></textarea><button class="iconbtn sendbtn" id=sendBtn aria-label="Send">%s</button>'
+                '</form></div>') % (_e(reply_action), csrf, _e(placeholder), _e(placeholder), icon("arrow_right")) if reply_action else ""
+    return Markup('<div class=chat id=chat><div class=chatin>%s</div></div><div class=chatpad></div>%s%s' % ("".join(out), resolve, composer))
+
+
+def chat_bar(back_href, title, sub="", mark="#"):
+    """Top bar · Type=Chat (library 19:8) for threads drawn on the server: ‹ back · mark · name over its detail line."""
+    return Markup('<div class=chead><a class=cheadback href="%s" aria-label="Back">%s</a><span class=cheadmark>%s</span>'
+                  '<span class=cheadname><b>%s</b><small>%s</small></span></div>' % (_e(back_href), icon("chevron_left"), _e(mark), _e(title), _e(sub)))

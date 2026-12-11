@@ -393,3 +393,50 @@ def test_public_team_page_turns_on_per_group():
     assert "Share" in c.get("/manage/widget").get_data(as_text=True) and "/t/harbor-seals" in c.get("/manage/widget").get_data(as_text=True)
     c.post("/manage/widget", data={"csrf": tok, "field": "team_page", "team_page": "0"}, headers={"X-Autosave": "1"})
     assert visitor.get("/t/harbor-seals").status_code == 404
+
+
+def test_visitor_messages_a_club_with_a_regulars_account():
+    """D-093: someone in no club makes a Regulars account from a team page, messages the board (a thread that allows
+    requests), the board answers from Requests, and the reply shows in the visitor's thread. Never a member row."""
+    import visitors
+    A.DEV_SHOW_LINKS = True
+    board, _ = _board_member("harbor-seals", "seals.board2@example.com", "Bea")
+    tok = csrf(board, "/manage/widget")
+    board.post("/manage/widget", data={"csrf": tok, "field": "team_page", "team_page": "1"}, headers={"X-Autosave": "1"})
+    v = A.app.test_client()
+    about = v.get("/t/harbor-seals").get_data(as_text=True)
+    assert "Message the board" in about and "/t/harbor-seals/message?to=board" in about
+    r = v.get("/t/harbor-seals/message?to=board")
+    assert r.status_code == 302 and "/login" in r.headers["Location"]
+    assert "Make a Regulars account" in v.get("/login").get_data(as_text=True)
+    page_ = v.get("/account/new").get_data(as_text=True)
+    assert "Make your account" in page_ and "TO MESSAGE" in page_
+    form = dict(csrf=csrf(v, "/account/new"), first="Jamie", last="Rivera", email="jamie.visitor@example.com", phone="1",
+                birth_date="1992-05-06", gender_identity="woman")
+    young = dict(form, birth_date=(A.today_pt().replace(year=A.today_pt().year - 16)).isoformat())
+    assert "18 or older" in v.post("/account/new", data=young).get_data(as_text=True)
+    assert v.post("/account/new", data=form).status_code == 302
+    with v.session_transaction() as s_:
+        link = s_["dev_link"]
+    r = v.get(link[link.index("/a/"):])
+    assert r.status_code == 302 and r.headers["Location"].endswith("/t/harbor-seals/message?to=board")
+    sheet = v.get("/t/harbor-seals/message?to=board").get_data(as_text=True)
+    assert "msgSheet" in sheet and "Message the board" in sheet
+    r = v.post("/t/harbor-seals/message?to=board", data={"csrf": csrf(v, "/t/harbor-seals/message?to=board"), "to": "board",
+                                                       "subject": "Trying a practice first?", "message": "Can I come before I join?"})
+    rid = int(r.headers["Location"].rsplit("/", 1)[1])
+    assert "Message sent" in v.get("/messages/%d" % rid).get_data(as_text=True)
+    assert _member(_group_path("harbor-seals"), "jamie.visitor@example.com") is None  # not a member of the club
+    reqs = board.get("/chat?c=requests").get_data(as_text=True)
+    assert "Trying a practice first?" in reqs and "Visitor" in reqs
+    t = board.get("/manage/visitor/%d" % rid).get_data(as_text=True)
+    assert "Can I come before I join?" in t and "From Jamie Rivera · visitor" in t
+    board.post("/manage/visitor/%d" % rid, data={"csrf": csrf(board, "/manage/visitor/%d" % rid), "body": "Come Tuesday at 6:30."})
+    mine = v.get("/messages/%d" % rid).get_data(as_text=True)
+    assert "Come Tuesday at 6:30." in mine and "picked this up" in mine
+    assert "Trying a practice first?" in v.get("/messages").get_data(as_text=True)
+    assert A.app.test_client().get("/messages/%d" % rid).status_code == 302  # signed out: sign in first
+    other = A.app.test_client()
+    with other.session_transaction() as s_:
+        s_["acct"] = "someone.else@example.com"
+    assert other.get("/messages/%d" % rid).status_code in (302, 404)

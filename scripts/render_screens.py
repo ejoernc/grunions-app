@@ -13,7 +13,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUT = pathlib.Path("/tmp/screens-comp")
 
 
-def render(paths, admin=False, going=False, as_email="", guest=False, poll=False, xb=False, email=False, series=False, team=False):
+def render(paths, admin=False, going=False, as_email="", guest=False, poll=False, xb=False, email=False, series=False, team=False, visitor=False):
     data = tempfile.mkdtemp()
     os.environ.update(DATA_DIR=data, ADMIN_EMAIL="boss@example.com", DEV_SHOW_LINKS="0")
     os.environ.pop("GRUNIONS_DB", None); os.environ.pop("GRUNIONS_UPLOADS", None)
@@ -201,6 +201,17 @@ def render(paths, admin=False, going=False, as_email="", guest=False, poll=False
             s_["mid"] = sqlite3.connect(A.DB).execute("SELECT id FROM members WHERE email=?", (as_email,)).fetchone()[0]
     if guest:  # --guest: signed out
         c = A.app.test_client()
+    if visitor:  # --visitor: a Regulars account with no club (D-093) wrote to the board; the board answered (vreq 1)
+        import visitors as V
+        with A.app.test_request_context():
+            xp = A.pf(); V.ensure(xp)
+            xp.execute("INSERT OR IGNORE INTO accounts(email, first, last) VALUES('jamie.visitor@example.com','Jamie','Rivera')")
+            rid = V.create(xp, "grunions", "board", "jamie.visitor@example.com", "Jamie Rivera", "Trying a practice first?",
+                           "I played in college. Can I come to a practice before I join?")
+            V.reply(xp, rid, "club", "Marcus Ruiz", "Of course! Come Tuesday at 6:30. Bring a dark and a light cap.")
+        if guest:
+            with c.session_transaction() as s_:
+                s_["acct"] = "jamie.visitor@example.com"
     OUT.mkdir(exist_ok=True)
     (OUT / "static").unlink(missing_ok=True); (OUT / "static").symlink_to(ROOT / "static")
     names = []
@@ -377,7 +388,8 @@ if __name__ == "__main__":
     ap.add_argument("--email", action="store_true", help="add a draft (1) and a sent email (2)")
     ap.add_argument("--series", action="store_true", help="add a Tuesday series (1) with a skipped date")
     ap.add_argument("--team", action="store_true", help="turn the public team page on (/t/grunions)")
+    ap.add_argument("--visitor", action="store_true", help="a visitor message to the board (1); with --guest, signed in as that visitor")
     ap.add_argument("--click", default="", help="CSS selector to click before the screenshot")
     ap.add_argument("--size", default="390x844", help="viewport, e.g. 1280x800 (desktop) or 1112x834 (tablet)")
     a = ap.parse_args()
-    asyncio.run(shoot(render(a.paths, a.admin, a.going, a.who, a.guest, a.poll, a.xb, a.email, a.series, a.team), a.selector, a.wait, a.full, a.open, tuple(int(x) for x in a.size.split("x")), a.click))
+    asyncio.run(shoot(render(a.paths, a.admin, a.going, a.who, a.guest, a.poll, a.xb, a.email, a.series, a.team, a.visitor), a.selector, a.wait, a.full, a.open, tuple(int(x) for x in a.size.split("x")), a.click))
