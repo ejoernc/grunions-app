@@ -72,6 +72,13 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 - **Blocks:** nothing.
 - **Raised:** 2026-12-08 by Claude (A9 Manage)
 
+### Q-052 · Where the "Approve new members" switch lives
+- **Context:** D-074 makes approval a group setting, but no frame shows the switch. Built as the closest pattern: a checkbox Option row at the top of Manage › Intake questions (like Reminders and Group search), "On · new members wait for an admin · approving adds the club fee". Join requests show in Manage's Reviews needed ("1 join request · 3 not cleared") and open /manage/join-requests, each with the review sheet (192:15429).
+- **Options:** A) keep it on Intake questions (everything about joining in one place); B) on Group search; C) its own row in Club.
+- **Recommendation:** A, and rename the page "Joining" if it grows.
+- **Blocks:** nothing.
+- **Raised:** 2026-12-10 by Claude (Join groups build)
+
 ### Q-001 · Short question
 - **Context:** feature / screen, and what's unclear
 - **Options:** A) … B) … C) …

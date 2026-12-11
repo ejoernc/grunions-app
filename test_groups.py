@@ -172,3 +172,64 @@ def test_manage_intake_questions_page_and_editor():
     c.post("/manage/club/intake/new", data=dict(csrf=csrf(c, "/manage/club/intake/new"), prompt="How did you hear about Grunions?", kind="choice", choices="A friend\nInstagram", required="1"))
     page = c.get("/manage/club/intake").get_data(as_text=True)
     assert "How did you hear about Grunions?" in page and "Pick from a list · required" in page
+
+
+def _admin_client(email):
+    c = A.app.test_client()
+    with A.app.app_context():
+        d = A.db()
+        if not d.execute("SELECT 1 FROM members WHERE email=?", (email,)).fetchone():
+            d.execute("INSERT INTO members(first,last,email,is_admin,joined) VALUES('Ad','Min',?,1,1)", (email,)); d.commit()
+        mid = d.execute("SELECT id FROM members WHERE email=?", (email,)).fetchone()[0]
+    with c.session_transaction() as s:
+        s["mid"] = mid
+    return c
+
+
+def test_group_search_goes_private_with_a_code_and_back():
+    c = _admin_client("search.admin@example.com")
+    page = c.get("/manage/club/group-search").get_data(as_text=True)
+    assert "List Grunions in group search" in page and "On · anyone can find you by name, sport and city" in page and "Listed groups stay private" in page
+    c.post("/manage/club/group-search", data=dict(csrf=csrf(c, "/manage/club/group-search"), action="listed"))
+    page = c.get("/manage/club/group-search").get_data(as_text=True)
+    assert "Off · people join with your code or QR" in page and "Join code" in page and "Copy code" in page
+    con = platform_groups.connect(os.environ["REGULARS_PLATFORM_DB"])
+    code = platform_groups.get(con, "grunions")["join_code"]
+    assert code and len(code) == 6 and "Grunions" not in A.app.test_client().get("/join").get_data(as_text=True).split("Have a code?")[0].split("Search groups")[1]
+    c.post("/manage/club/group-search", data=dict(csrf=csrf(c, "/manage/club/group-search"), action="new_code"))
+    assert platform_groups.get(con, "grunions")["join_code"] != code
+    c.post("/manage/club/group-search", data=dict(csrf=csrf(c, "/manage/club/group-search"), action="listed", listed="1"))
+    assert platform_groups.get(con, "grunions")["listed"] == 1
+    con.close()
+    assert "Group search" in c.get("/manage/widget").get_data(as_text=True)
+
+
+def test_a_group_that_approves_new_members_keeps_them_read_only_until_approved():
+    admin = _admin_client("approve.admin@example.com")
+    admin.post("/manage/club/intake", data=dict(csrf=csrf(admin, "/manage/club/intake"), approve_new="1"))
+    with A.app.app_context():
+        d = A.db()
+        pid = d.execute("INSERT INTO payment_plans(name, kind, active) VALUES('Club fee','fee',1)").lastrowid
+        d.execute("INSERT INTO payment_prices(plan_id, amount_cents, effective_on) VALUES(?,6000,'2020-01-01')", (pid,))
+        d.commit()
+    c = A.app.test_client()
+    with c.session_transaction() as s:
+        s["join_groups"] = ["grunions"]
+    _account(c, "waits@example.com", "Wes")
+    home = c.get("/practices").get_data(as_text=True)
+    assert "Waiting for approval" in home and "class=\"" in home and " waiting" in home
+    r = c.get("/chat")
+    assert r.status_code == 302
+    hub = admin.get("/manage").get_data(as_text=True)
+    assert "1 join request" in hub and "/manage/join-requests" in hub
+    with A.app.app_context():
+        mid = A.db().execute("SELECT id FROM members WHERE email='waits@example.com'").fetchone()[0]
+    sheet = admin.get("/manage/join-requests/%d" % mid).get_data(as_text=True)
+    assert "Join request" in sheet and "Approve" in sheet and "Decline" in sheet and "$60" in sheet
+    admin.post("/manage/join-requests/%d" % mid, data=dict(csrf=csrf(admin, "/manage/join-requests/%d" % mid), action="approve"))
+    with A.app.app_context():
+        d = A.db()
+        assert d.execute("SELECT approval FROM members WHERE id=?", (mid,)).fetchone()[0] == "approved"
+        assert d.execute("SELECT amount_cents FROM charges WHERE member_id=? AND reason='club_fee'", (mid,)).fetchone()[0] == 6000
+        d.execute("INSERT OR REPLACE INTO club_meta(key, value) VALUES('approve_new','0')"); d.commit()
+    assert "Waiting for approval" not in c.get("/practices").get_data(as_text=True)

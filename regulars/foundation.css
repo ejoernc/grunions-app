@@ -2998,3 +2998,5 @@ html body .rg-shacts>.rg-btn{flex:1 1 0}
 .rg-question>legend{float:left;width:100%;margin:0 0 var(--gap-related);padding:0;color:var(--text-primary);font:var(--style-small-strong)}
 .rg-question>.rg-choice{margin:0}
 .rg-question.error>small{color:var(--status-danger,var(--text-danger));font:var(--style-caption)}
+/* 192:15070, D-075: a member not yet approved sees cards without the answer bars. */
+body.waiting .rg-rsvp,body.waiting .rg-rsvpopt{display:none}

@@ -27,7 +27,7 @@ assert _PANEL_AT in T["practice"], "practice template anchor moved"
 T["practice"] = T["practice"].replace(_PANEL_AT, _PANEL_AT + flows2.PRACTICE_PANEL, 1)
 _WEEK_AT = '<div class=weekhead><h2>'
 assert _WEEK_AT in T["home"], "home template anchor moved"
-T["home"] = T["home"].replace(_WEEK_AT, '{% set setup = setup_card() %}' + flows2.SETUP_CARD + _WEEK_AT, 1)
+T["home"] = T["home"].replace(_WEEK_AT, '{% if waiting_approval() %}{{ rg_notice("Waiting for approval", org_short() ~ " approves new members. Look around for now; chats and Going open once you’re approved.", "neutral", "calendar", dismiss=False) }}{% endif %}{% set setup = setup_card() %}' + flows2.SETUP_CARD + _WEEK_AT, 1)
 from flask import (Flask, request, redirect, url_for, session, g, render_template_string, Response, abort, flash, jsonify, send_from_directory)
 
 DATA_DIR = os.environ.get("DATA_DIR") or os.path.dirname(os.path.abspath(__file__))  # persistent disk in production
@@ -334,7 +334,9 @@ def migrate_members(d):
                  ("share_exact_location", "INTEGER DEFAULT 1"), ("pronouns", "TEXT"), ("other_clubs", "TEXT"),
                  ("appearance", "TEXT DEFAULT 'dark'"), ("lineup_email", "INTEGER"), ("chat_email", "INTEGER"),
                  ("ride_ask", "INTEGER DEFAULT 0"),  # ride_ask: A6 · 10 Ask me each time
-                 ("staff_notes", "TEXT"), ("emergency_name", "TEXT"), ("emergency_phone", "TEXT")):  # A7 person sheet, staff only
+                 ("staff_notes", "TEXT"), ("emergency_name", "TEXT"), ("emergency_phone", "TEXT"),  # A7 person sheet, staff only
+                 ("approval", "TEXT")):  # D-074: 'pending' until a group that approves new members says yes; NULL = in
+
         if c not in cols: d.execute(f"ALTER TABLE members ADD COLUMN {c} {t}")
     # /join always stores a phone. Existing registrations keep Google sign-in; a blank phone is not one.
     cols = [r[1] for r in d.execute("PRAGMA table_info(members)")]
@@ -2633,6 +2635,9 @@ def join():
             conn = db() if sl == current_group_slug() else open_group_db(sl)
             try:
                 mid = _create_member(conn, f, email, pref, birth, gid, gself)
+                if approves_new_members(conn):  # D-074: they're in, read only, until an admin approves
+                    conn.execute("UPDATE members SET approval='pending' WHERE id=?", (mid,))
+                    notify_join_request(conn, mid)
                 if sl == DEFAULT_GROUP and email in ADMIN_EMAILS:
                     conn.execute("UPDATE members SET is_admin=1 WHERE id=?", (mid,))
                 conn.commit()
@@ -2664,6 +2669,39 @@ def join():
     if request.args.get("step") == "account" and session.get("join_groups"):
         return _join_page({})
     return join_pick_page("open" if request.args.get("code") else None)
+def approves_new_members(d):
+    row = d.execute("SELECT value FROM club_meta WHERE key='approve_new'").fetchone() if _has_table(d, "club_meta") else None
+    return bool(row and row["value"] == "1")
+def waiting_approval():
+    """D-074/D-075: a member a group hasn't approved yet sees the group read only (no chats, no Going or Interested)."""
+    m = me()
+    return bool(m and "approval" in m.keys() and m["approval"] in ("pending", "declined"))
+app.jinja_env.globals.update(waiting_approval=waiting_approval)
+_WAITING_OK = ("/chat/person", "/join", "/logout", "/login", "/auth", "/profile", "/me", "/setup", "/static", "/avatar", "/media", "/groups")
+@app.before_request
+def _waiting_is_read_only():
+    if not session.get("mid") or request.path.startswith(_WAITING_OK):
+        return
+    if request.method == "GET" and not request.path.startswith("/chat"):
+        return
+    try:
+        waiting = waiting_approval()
+    except Exception:
+        return
+    if waiting:
+        flash("You’re waiting for approval. Chats and Going open once you’re approved.", "toast")
+        back = request.referrer or ""
+        return redirect(back if safe_return_path(urllib.parse.urlparse(back).path) else "/practices")
+def notify_join_request(d, mid):
+    """Tell the group's admins someone is waiting (Manage › Reviews needed)."""
+    m = d.execute("SELECT * FROM members WHERE id=?", (mid,)).fetchone()
+    for a in d.execute("SELECT * FROM members WHERE is_admin=1 AND COALESCE(role,'')!='system'").fetchall():
+        try:
+            push_member(d, a, "join_request", "Join request", "%s wants to join" % display_first(m), "/manage/join-requests")
+        except Exception:
+            pass
+def club_fee_plan(d):
+    return d.execute("SELECT * FROM payment_plans WHERE kind='fee' AND active=1 AND COALESCE(archived,0)=0 ORDER BY id LIMIT 1").fetchone()
 def _intake_questions(slug):
     conn = db() if slug == current_group_slug() else open_group_db(slug)
     try:
@@ -10592,7 +10630,40 @@ def manage_widget():
     host = (urllib.parse.urlparse(publicfeed.WIDGET_URL).netloc or "").strip() or "your website"
     return page(ui.T["website"], tab="admin", w=w, events=events, host=host, changed=_changed_label(d),
         chip_choices=publicfeed.CHIPS, tabs_label=_tabs_label(w), accent_label=dict(components.EVENT_COLORS).get(w.get("accent") or "lime", "Lime"), opens_label=dict(publicfeed.CHIPS).get(w.get("default_chip"), "All"),
-        embed=publicfeed.embed_snippet(), platforms=WIDGET_PLATFORMS, platform_steps=WIDGET_STEPS, share_url=public_schedule_url())
+        embed=publicfeed.embed_snippet(), platforms=WIDGET_PLATFORMS, platform_steps=WIDGET_STEPS, share_url=public_schedule_url(),
+        group_listed=bool(current_group()["listed"]))
+@app.route("/manage/club/group-search", methods=["GET", "POST"])
+@admin_required
+def club_group_search():
+    """Website & sharing › Group search (192:6269 listed / 192:6385 private, D-069): listed by default; turning it off
+    makes the group private with a 6-digit join code. The note says listing keeps members, schedules and chats private."""
+    row = current_group()
+    if request.method == "POST":
+        if request.form.get("action") == "new_code":
+            platform_groups.new_code(pf(), row["slug"]); flash("New code made. The old one no longer works.", "toast")
+        else:
+            platform_groups.set_listed(pf(), row["slug"], bool(request.form.get("listed")))
+            flash("Saved", "toast")
+        return redirect("/manage/club/group-search")
+    name = row["name"] if row["slug"] != DEFAULT_GROUP else org_short()
+    on = bool(row["listed"])
+    code = platform_groups.format_code(row["join_code"] or "")
+    toggle = '<form method=post class=mesform>%s<input type=hidden name=action value=listed>%s</form>' % (
+        csrf_field(), components.choice("listed", "1", "List %s in group search" % name,
+                                        "On · anyone can find you by name, sport and city" if on else "Off · people join with your code or QR",
+                                        checked=on, type="checkbox", attrs="onchange=this.form.requestSubmit()"))
+    body = [toggle]
+    if not on:
+        body.append(components.row("Join code", "%s · share it with people you invite" % code, extra=" data-open-dialog=newCode", trail="New code"))
+    body.append(components.notice("Listed groups stay private",
+                                  "Only your name, sport and city show in search. Members, schedules and chats are for members only. Listing helps new people find you.",
+                                  tone="neutral", icon_name="calendar", dismiss=False))
+    if not on:
+        body.append(components.button("Copy code", "secondary full", submit=False, attrs='data-copy="%s"' % escape(row["join_code"] or "")))
+        body.append(components.confirm("newCode", "Make a new code?", "<p>The code %s stops working. People who haven’t joined yet will need the new one.</p>" % escape(code),
+                                       "New code", form_action="/manage/club/group-search", hidden=str(csrf_field()), value="new_code", tone="primary"))
+    js = "<script>document.addEventListener('click',function(e){var b=e.target.closest('[data-copy]');if(!b||!navigator.clipboard)return;navigator.clipboard.writeText(b.getAttribute('data-copy'));var s=b.querySelector('span')||b;s.textContent='Copied';});</script>"
+    return page(components.screen("rg-ck", "".join(str(x) for x in body)) + js, tab="admin", bar_self=True)
 # ---- Email (Figma 62 · E1–E5) -------------------------------------------------------------
 def _email_practices(d):
     rows = d.execute("SELECT * FROM practices WHERE date>=? AND COALESCE(cancelled,0)=0 ORDER BY date, start LIMIT 30", (today_pt().isoformat(),)).fetchall()
@@ -12064,8 +12135,11 @@ def manage_hub_html(d):
                "q", "Search", "", "Search settings, people, tools…", type="search", attrs="autocomplete=off enterkeyhint=search")]
     if admin:
         _, needs, people_n = _manage_people_preview(d)
-        if needs:
-            out.append(components.notice("Reviews needed", "%d not cleared" % needs, tone="neutral", icon_name="calendar", href="/members?clear=notcleared"))
+        waiting = len(join_requests(d))
+        if needs or waiting:  # join requests first: they're waiting on you (D-074)
+            parts = (["%d join request%s" % (waiting, "" if waiting == 1 else "s")] if waiting else []) + (["%d not cleared" % needs] if needs else [])
+            out.append(components.notice("Reviews needed", " · ".join(parts), tone="neutral", icon_name="calendar",
+                                         href="/manage/join-requests" if waiting else "/members?clear=notcleared"))
     else:
         people_n = 0
     caps = {"activities": "Schedule, Lineup, requests & email", "people": "Members, coaches, admins & refs",
@@ -13440,21 +13514,85 @@ def read_question_form(form, upload=True):
     kind = form.get("kind") if form.get("kind") in kinds else "short"
     choices = "\n".join(x.strip() for x in (form.get("choices") or "").splitlines() if x.strip())[:1000] if kind == "choice" else ""
     return prompt, kind, choices, 1 if form.get("required") else 0
-@app.route("/manage/club/intake")
+@app.route("/manage/club/intake", methods=["GET", "POST"])
 @admin_required
 def club_intake():
     """A9 · Intake questions (192:6166, D-071): what the group asks everyone who joins, then a note that sport
     questions (insurance, governing body, requirements) come at the first practice and are set in Sports."""
     d = db()
+    if request.method == "POST":  # Approve new members (D-074): one switch, saves itself
+        d.execute("INSERT OR REPLACE INTO club_meta(key, value) VALUES('approve_new', ?)", ("1" if request.form.get("approve_new") else "0",))
+        d.commit(); flash("Saved", "toast"); return redirect("/manage/club/intake")
+    on = approves_new_members(d)
+    fee = club_fee_plan(d)
+    approve = '<form method=post class=mesform>%s<input type=hidden name=field value=approve>%s</form>' % (csrf_field(), components.choice(
+        "approve_new", "1", "Approve new members",
+        ("On · new members wait for an admin" + (" · approving adds the %s" % fee["name"].lower() if fee else "")) if on else "Off · anyone who joins can take part",
+        checked=on, type="checkbox", attrs="onchange=this.form.requestSubmit()"))
     qs = d.execute("SELECT * FROM intake_questions ORDER BY sort, id").fetchall()
     rows = [components.row(q["prompt"], "%s · %s" % (QUESTION_KINDS.get(q["kind"], "Short answer"), "required" if q["required"] else "optional"),
                            "/manage/club/intake/%d" % q["id"]) for q in qs]
-    body = [components.section_count("Asked when someone joins", action_label="Add", action_href="/manage/club/intake/new"),
+    body = [approve, components.section_count("Asked when someone joins", action_label="Add", action_href="/manage/club/intake/new"),
             components.row_stack(rows, "No questions yet. People join with just their profile."),
             components.notice("Sport questions come at the first practice",
                               "Insurance, USA Water Polo and each sport’s other requirements are set in Sports and asked at someone’s first practice of that sport.",
                               tone="neutral", icon_name="calendar", href="/manage/club/programs")]
     return page(components.screen("rg-ck", "".join(str(x) for x in body)), tab="admin", bar_self=True)
+def join_requests(d):
+    return d.execute("SELECT * FROM members WHERE approval='pending' AND COALESCE(role,'')!='system' ORDER BY id").fetchall()
+@app.route("/manage/join-requests")
+@admin_required
+def manage_join_requests():
+    """Reviews needed › Join requests (D-074): everyone waiting; each opens the review sheet (192:15429)."""
+    d = db()
+    rows = [components.row("%s %s" % (display_first(m), m["last"] or ""), "Joined %s" % fmt_d(str(m["created"] or "")[:10]) if m["created"] else "Waiting",
+                           "/manage/join-requests/%d" % m["id"], extra=" data-push") for m in join_requests(d)]
+    return page(components.screen("rg-ck", str(components.row_stack(rows, "No one is waiting."))), tab="admin", bar_self=True)
+@app.route("/manage/join-requests/<int:mid>", methods=["GET", "POST"])
+@admin_required
+def manage_join_request(mid):
+    """Join request (192:15429): their answers to the intake questions, records other groups checked, a note,
+    Decline · Approve. Approve opens chats and Going and adds the club fee to what they owe (D-074)."""
+    d = db()
+    m = d.execute("SELECT * FROM members WHERE id=? AND approval='pending'", (mid,)).fetchone()
+    if not m: abort(404)
+    first = display_first(m)
+    fee = club_fee_plan(d)
+    if request.method == "POST":
+        note = (request.form.get("note") or "").strip()[:1000]
+        if request.form.get("action") == "approve":
+            d.execute("UPDATE members SET approval='approved' WHERE id=?", (mid,))
+            if fee:
+                cents = pricing.plan_price(d, fee["id"], today_pt().isoformat())
+                if cents:
+                    pricing.add_charge(d, mid, cents, "club_fee", fee["name"], plan_id=fee["id"], due_date=today_pt().isoformat(), by_id=me()["id"])
+            try:
+                push_member(d, m, "join_approved", "You’re in", "%s approved you. Chats and Going are open." % org_short(), "/practices")
+            except Exception:
+                pass
+            flash("%s approved" % first, "toast")
+        else:
+            d.execute("UPDATE members SET approval='declined' WHERE id=?", (mid,))
+            flash("%s declined" % first, "toast")
+        if note:
+            d.execute("INSERT INTO messages(member_id, body, channel) VALUES(?,?,?)", (me()["id"], note, dm_channel(me()["id"], mid)))
+        d.commit()
+        return redirect("/manage/join-requests")
+    row = d.execute("SELECT answers FROM intake_answers WHERE member_id=?", (mid,)).fetchone() if _has_table(d, "intake_answers") else None
+    try: answers = json.loads(row["answers"]) if row else {}
+    except ValueError: answers = {}
+    qs = d.execute("SELECT * FROM intake_questions ORDER BY sort, id").fetchall()
+    rows = [(q["prompt"], str(answers.get(str(q["id"]), "")) or "No answer") for q in qs]
+    body = [components.day("Answers"), components.person_rows(rows) if rows else components.note("No intake questions."),
+            components.text_area("note", "Note to %s" % first, "", helper="Optional · sent with your decision", autofocus=False),
+            components.note("Approve opens %s’s chats and Going for %s%s." % (org_short(), first,
+                            (" and adds the %s to what %s owes" % (pricing.money(pricing.plan_price(d, fee["id"], today_pt().isoformat())) + " " + fee["name"].lower(), first)) if fee else ""))]
+    foot = components.sheet_actions(components.button("Decline", "secondary", name="action", value="decline"),
+                                    components.button("Approve", "primary", name="action", value="approve"))
+    view = str(components.pushed_view("%s %s" % (first, m["last"] or ""), "".join(str(x) for x in body), foot, eyebrow="Join request",
+                                      form_action="/manage/join-requests/%d" % mid, hidden=str(csrf_field())))
+    if request.args.get("sheet"): return view
+    return page(components.screen("rg-meset", view), tab="admin")
 @app.route("/manage/club/intake/<qid>", methods=["GET", "POST"])
 @admin_required
 def club_intake_question(qid):
@@ -17994,7 +18132,7 @@ def setup_dismiss():
     return redirect(request.referrer if safe_return_path(urllib.parse.urlparse(request.referrer or "").path) else "/practices")
 def setup_card():
     m = me()
-    if not m or ("setup_dismissed" in m.keys() and m["setup_dismissed"]): return None
+    if not m or ("setup_dismissed" in m.keys() and m["setup_dismissed"]) or waiting_approval(): return None
     # Only for people who joined through the 2.0 sign-up (10.29–10.33), in their first two weeks.
     if not (m["birth_date"] or "") or not m["created"] or str(m["created"])[:10] < (today_pt() - dt.timedelta(days=14)).isoformat(): return None
     has_push = bool(db().execute("SELECT 1 FROM push_subscriptions WHERE member_id=? LIMIT 1", (m["id"],)).fetchone())
