@@ -2770,8 +2770,20 @@ TABS = ("""</main>{% set nav = nav_context() %}{% if nav.show and not (nav_kind 
 {% endfor %}{% endif %}{% if nav.show_find %}<a class="crestgo" href="/join">+ Find or join a group</a>{% endif %}
 <a class="crestout" href="/logout">Log out</a>{% endif %}
 </dialog>{% endif %}
+{% if me() and request.args.get('panel') != '1' %}{{ rg_sheet('evPanel', 'Event', '<iframe class=evframe title="Event"></iframe>', rg_button('Open page', 'secondary full', href='#', attrs='data-evpage')) }}{% endif %}
 <script>
 if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=122');
+// Tablet and desktop (D-090): an event card or row opens the event in the side panel; phones open the page.
+document.addEventListener('click',function(e){
+ if(innerWidth<600||window.self!==window.top) return;
+ var a=e.target.closest&&e.target.closest('a[href]'); if(!a||!a.closest('.rg-ecard,.rg-erow')) return;
+ var h=a.getAttribute('href')||''; if(!/^\/(practices|lineup)\/\d+$/.test(h)) return;
+ var d=document.getElementById('evPanel'); if(!d||!window.grunionsOpenSheet) return;
+ e.preventDefault(); e.stopPropagation();
+ var f=d.querySelector('iframe.evframe'); if(f) f.src=h+'?panel=1';
+ var o=d.querySelector('[data-evpage]'); if(o) o.setAttribute('href',h);
+ grunionsOpenSheet(d);
+},true);
 window.GRUNIONS_MEMBERSHIP={{ 'true' if (membership_maybe or request.args.get('try') == 'membership') else 'false' }};
 window.grunionsDuesGate=function(pid, proceed){
  var cache=window.__memPrompt||(window.__memPrompt={});

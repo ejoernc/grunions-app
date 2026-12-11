@@ -1700,7 +1700,9 @@ def page(body, tab="", **kw):
     """Full documents carry the shell. In-app navigation asks for the page only.
     Both are private and uncached so RSVP, chat, and profile data stay fresh."""
     partial = request.headers.get("X-Grunions-Nav") == "1"
-    pane = _list_pane_href()
+    pane = "" if request.args.get("panel") == "1" else _list_pane_href()
+    if request.args.get("panel") == "1":  # inside the desktop event panel (D-090): the page without the app's nav or back
+        body = "<style>html body{padding-left:0}html body nav.nav3,html body>header,html body header.rg-topbar.compact:not(.rg-sheethead):not(.rg-tbtask){display:none}</style>" + body
     if pane:  # the list it belongs to, beside it on desktop (filled by the script, from the list's own page)
         kw["list_pane_html"] = Markup('<aside class=listpane data-listpane="%s" aria-label="List" hidden></aside>' % escape(pane) + _LIST_PANE_JS)
         body = "{{ list_pane_html }}" + body
