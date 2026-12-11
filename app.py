@@ -13459,7 +13459,7 @@ def club_profile():
     body = [card,
             components.text_field("name", "Name", row["name"], "", "text", "", "maxlength=60 required"),
             components.text_field("city", "City", row["city"] or "", "Huntington Beach", "text", "Shown on your Group card in Join and Discover", "maxlength=60"),
-            components.color_dots("tone", row["tone"] or "sun", "Color"),
+            components.team_color("tone", row["tone"] or "sun", "Color", row["name"]),
             components.text_field("description", "About", row["description"] or "", "Adult water polo in Huntington Beach. All levels.", "text",
                                   "One or two sentences. Shown when someone checks your join code.", "maxlength=240"),
             components.button("Save", "primary full")]

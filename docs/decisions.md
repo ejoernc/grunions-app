@@ -268,7 +268,7 @@ Eli said yes to Q-023's stand-ins: the overview + opens Fit the schedule, a team
 - **Eli:** picked "Attendance tile" · **Decided:** 2026-12-11
 
 ### D-088 · Group profile in Manage › Club (was Q-053)
-- **Decision:** Club › Group profile: the Group card as a live preview, then Name, City, Color and About; saved on the platform so Join, Discover and the join code check use it. Color uses the event color dots for now (Body / Team color's larger swatches and tag preview are a follow-up). Figma: Club · Group profile 236:150216.
+- **Decision:** Club › Group profile: the Group card as a live preview, then Name, City, Color and About; saved on the platform so Join, Discover and the join code check use it. Color uses Body / Team color (library 405:82: the 13 team tones, no lime, with a live tag preview of the group name; Dec 11). Figma: Club · Group profile 236:150216.
 - **Eli:** picked "Group profile page" · **Decided:** 2026-12-11
 
 ### D-089 · "Approve new members" stays on Intake questions (was Q-052)

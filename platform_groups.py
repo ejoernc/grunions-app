@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS group_people(
   email TEXT NOT NULL, slug TEXT NOT NULL, member_id INTEGER NOT NULL, PRIMARY KEY(email, slug));
 """
 
-TONES = ("sun", "sky", "tangerine", "lime", "aqua", "cobalt", "bubblegum", "grape", "cherry", "mango", "lavender", "sage")
+TONES = ("sun", "sky", "tangerine", "lime", "aqua", "cobalt", "bubblegum", "grape", "cherry", "mango", "lavender", "sage", "stone", "blush")
 
 
 def connect(path):
