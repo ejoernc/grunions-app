@@ -755,8 +755,8 @@ body:has(.chead) #chat{-webkit-mask-image:linear-gradient(180deg,transparent 0,#
 .rg-evdetails{border-radius:24px;background:var(--carbon);overflow:hidden}
 
 /* Desktop rail width for fixed map-layer pieces (0 on phones). */
-@media (min-width:768px){body:has(nav.nav3){--rail-w:var(--r2-rail)}}
-@media (min-width:1280px){body:has(nav.nav3){--rail-w:260px}}
+@media (min-width:600px){body:has(nav.nav3){--rail-w:var(--r2-rail)}}
+@media (min-width:840px){body:has(nav.nav3){--rail-w:260px}}
 
 /* Map unavailable (library, D-032): on the page background, under the page title. */
 .rg-mapmiss{position:fixed;z-index:2;top:calc(env(safe-area-inset-top) + 94px);left:calc(var(--rail-w, 0px) + var(--space-4));right:var(--space-4);
@@ -766,8 +766,8 @@ body:has(.chead) #chat{-webkit-mask-image:linear-gradient(180deg,transparent 0,#
 .rg-mapmiss small{font:var(--style-body);color:var(--text-secondary)}
 .rg-mapmiss a{font:var(--style-small-strong);color:var(--text-accent);text-decoration:none}
 body.schedhome:has(.weekdrawer.full) .rg-mapmiss{display:none}
-@media (min-width:768px){.rg-mapmiss{right:auto;width:min(440px, calc(100vw - var(--rail-w, 0px) - 520px))}}
-@media (min-width:768px) and (max-width:1100px){.rg-mapmiss{display:none}}
+@media (min-width:600px){.rg-mapmiss{right:auto;width:min(440px, calc(100vw - var(--rail-w, 0px) - 520px))}}
+@media (min-width:600px) and (max-width:1100px){.rg-mapmiss{display:none}}
 
 /* Month divider (library, D-032) */
 .rg-month{display:flex;align-items:center;height:20px;gap:var(--space-3);margin:var(--space-6) 0 var(--space-3)}
@@ -1024,7 +1024,7 @@ body.profilepage:not(.profile-edit) .infogrid .prow .v{max-width:100%;overflow:h
 .rg-tbhead{display:grid;gap:4px;padding-left:4px}
 .rg-tbeyebrow{margin:0;font:700 11px/1.2 var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--smoke)}
 .rg-topbar.large .rg-tbtitle{margin:0;font:700 clamp(40px,14vw,56px)/.9 var(--font-display);letter-spacing:-.06em}
-@media (min-width:768px){.rg-topbar{padding-left:calc(var(--rail-w, 0px) + 24px);padding-right:24px}}
+@media (min-width:600px){.rg-topbar{padding-left:calc(var(--rail-w, 0px) + 24px);padding-right:24px}}
 /* 2.0 / List row · Settings (02, 350:849): carbon pill, 18/16/18/20 padding. */
 .rg-srow{display:flex;align-items:center;gap:12px;min-height:56px;padding:18px 16px 18px 20px;border-radius:999px;background:var(--carbon);color:var(--paper);text-decoration:none;box-sizing:border-box}
 .rg-srlabel{flex:1;min-width:0;font:700 16px/1.25 var(--font-sans)}
@@ -1070,7 +1070,7 @@ button.rg-srow{width:100%;border:0;text-align:left;font:inherit;cursor:pointer}
 
 /* Tools › QR codes */
 .rg-qrgrid{display:grid;gap:12px}
-@media (min-width:768px){.rg-qrgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:600px){.rg-qrgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .rg-qrcard{display:grid;gap:8px;padding:20px;border-radius:28px;background:var(--carbon);min-width:0}
 .rg-qrimg{justify-self:start;padding:12px;border-radius:16px;background:var(--fixed-paper)}
 .rg-qrimg img{display:block;width:min(46vw,160px);height:auto}
@@ -1705,7 +1705,7 @@ body.schedhome .weekhi .weekplus{opacity:var(--titlefade);pointer-events:none}
 body.schedhome .weekhi .weekplus.on,body.schedhome .weekhi .weekplus.on .rg-plus{pointer-events:auto}
 /* Home map: the original drive-time chip (traffic line from your location to the next practice) */
 body.schedhome .homedrivechip{position:fixed;z-index:3;top:132px;left:calc(var(--rail-w, 0px) + 16px);right:72px;justify-content:flex-start;margin:0;opacity:calc(1 - var(--titlefade, 0))}
-@media (max-width:767px){body.schedhome .homedrivechip{top:16px;right:16px;left:auto;max-width:62vw;justify-content:flex-end}
+@media (max-width:599px){body.schedhome .homedrivechip{top:16px;right:16px;left:auto;max-width:62vw;justify-content:flex-end}
  body.schedhome .homedrivechip .drivechiptext,body.schedhome .homedrivechip .drivechipbtn{height:auto;min-height:0;padding:6px 10px;font:600 12px/1 var(--r2-font-sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:none}
  body.schedhome:has(.homedrivechip) .mappinchip{display:none}}
 .homeptr{position:fixed;left:50%;z-index:60;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--graphite);color:var(--smoke);box-shadow:0 4px 16px rgba(0,0,0,.35);pointer-events:none;opacity:0;transition:opacity .2s,color .15s,background .15s}
@@ -1727,10 +1727,10 @@ input[type=search]::-webkit-search-cancel-button,input[type=search]::-webkit-sea
 html body header.homehead,html body header.profilebar,html body .rg-topbar{box-shadow:0 2px 0 0 var(--color-bg,var(--ink))}
 html body.homefull header.homehead{box-shadow:none}
 /* Tablet/desktop: the next place sits bottom-left of the map, clear of the week panel on the right. */
-@media (min-width:768px){html body .mappinchip{top:auto;right:auto;bottom:24px;left:calc(var(--rail-w, 0px) + 24px)}}
+@media (min-width:600px){html body .mappinchip{top:auto;right:auto;bottom:24px;left:calc(var(--rail-w, 0px) + 24px)}}
 /* Tablet/desktop: the back + title sit against the left edge (beside the rail) and the more menu against the
    right edge, instead of inside the narrow content column. */
-@media (min-width:768px){html body .rg-topbar{max-width:none;width:auto;margin-left:0;margin-right:0;padding-left:24px;padding-right:24px}
+@media (min-width:600px){html body .rg-topbar{max-width:none;width:auto;margin-left:0;margin-right:0;padding-left:24px;padding-right:24px}
 html body .rg-topbar .rg-tbrow{width:100%;max-width:none;margin:0}}
 
 /* Practice page coaches: a grid of tiles, head coach first. */
@@ -2556,7 +2556,7 @@ html body .composer form[hidden]{display:none}
 /* Recipe 19:785 · Body / Attach (A5 · 11), phone: the library Sheet — _Handle, _Header (caps eyebrow
    over Heading/M, Close), Body gap 16: Attach tiles (96 wide, 64 circle surface/raised with a 24 icon in
    text/primary, Small/Strong label, gap 8, spread across the row) · Small secondary limit line · Secondary button. */
-@media (max-width:767px){
+@media (max-width:599px){
 html body dialog#attachSheet{left:0;right:0;width:100%;max-width:none;margin:0 auto;padding:0}
 html body #attachSheet .sheet{box-sizing:border-box;width:100%;max-width:none;margin:0;gap:0;padding:0 0 env(safe-area-inset-bottom);border:0;border-radius:var(--radius-xl) var(--radius-xl) 0 0;background:var(--surface-default);color:var(--text-primary)}
 html body #attachSheet .sheet>.grab{display:flex;align-items:center;justify-content:center;height:20px;margin:0;padding:0;background:transparent}
@@ -2725,7 +2725,7 @@ html body .rg-pcpage .rg-row .rg-lead:has(.rg-datetile){width:auto;height:auto;p
 .rg-input .rg-field.lead input{padding-left:44px;padding-right:var(--inset-default)}
 .rg-input input[type=search]{-webkit-appearance:none;appearance:none}
 html body .rg-pcpage>*{margin:0}
-@media (max-width:767px){html body main:has(.rg-pcpage) .rg-topbar.compact{margin-left:-16px;margin-right:-16px}}
+@media (max-width:599px){html body main:has(.rg-pcpage) .rg-topbar.compact{margin-left:-16px;margin-right:-16px}}
 /* A5 · 31 channel list: note, rows and the primary button, 24 apart */
 html body .rg-channels{display:flex;flex-direction:column;gap:24px;padding-top:8px}
 html body .rg-channels>*{margin:0}
@@ -2744,7 +2744,7 @@ html body .peoplenone{margin:0;color:var(--text-secondary);font:var(--style-smal
 html body .peoplepick .rg-input>span:empty{display:block;min-height:20px}
 /* A5 · Desktop / Tablet: the chat list pane beside the thread (340 on tablet, 360 from 1280), list padding 16 */
 .chatpane{display:none}
-@media (min-width:768px){
+@media (min-width:600px){
   html body:has(.chatpane){--pane-w:340px}
   html body .chatpane{display:flex;flex-direction:column;gap:24px;position:fixed;top:0;bottom:0;left:var(--rail-w,96px);width:var(--pane-w);
     overflow-y:auto;padding:0 16px 24px;background:var(--surface-bg);z-index:5}
@@ -2757,7 +2757,7 @@ html body .peoplepick .rg-input>span:empty{display:block;min-height:20px}
   html body:has(.chatpane):has(nav) .composer{right:0;bottom:env(safe-area-inset-bottom);padding:0 24px 24px}
   html body:has(.chatpane):has(nav) .composer{left:calc(var(--rail-w,96px) + var(--pane-w))}
 }
-@media (min-width:1280px){html body:has(.chatpane){--pane-w:var(--pane-list)}}
+@media (min-width:840px){html body:has(.chatpane){--pane-w:var(--pane-list)}}
 /* A5 · Desktop drop veil: over the thread, 16 in from its edges, scrim fill, 2px dashed edge inside, radius 20 */
 .dropveil{position:fixed;z-index:40;top:72px;right:16px;bottom:16px;left:calc(var(--rail-w,0px) + var(--pane-w,0px) + 16px);
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border-radius:var(--radius-lg);
@@ -3012,3 +3012,15 @@ body.waiting .rg-rsvp,body.waiting .rg-rsvpopt{display:none}
 .rg-shbody .rg-fgroup{gap:12px}
 .rg-shbody .rg-fgroup>legend{font:var(--style-caps);letter-spacing:var(--style-caps-tracking);text-transform:var(--style-caps-case);color:var(--text-secondary)}
 .rg-fgroup[hidden],.rg-choice[hidden]{display:none}
+
+/* Side panel (Medium+, D-064 / overlay-map): floating 12 from the right, full height, footer pinned, no backdrop. */
+html body dialog.botsheet.rg-shell.rg-panel{position:fixed;inset:12px 12px 12px auto;width:400px;max-width:calc(100vw - 24px);height:auto;max-height:none;margin:0;padding:0;background:transparent;border:0;overflow:visible;z-index:60}
+html body dialog.botsheet.rg-shell.rg-panel .sheet{height:100%;max-height:none;overflow:auto;border-radius:var(--radius-xl);box-shadow:inset 0 0 0 1px var(--border-subtle),var(--shadow-overlay);padding-top:8px}
+html body dialog.rg-panel .rg-shhandle{display:none}
+html body dialog.rg-panel .rg-shfoot{margin-top:auto;position:sticky;bottom:0;background:var(--surface-default)}
+@media (min-width:840px){html body dialog.botsheet.rg-shell.rg-panel{width:440px}}
+/* ⋯ menu as a popover at its button (Medium+): 256 wide, under the button, right-aligned to it. */
+html body dialog.botsheet.rg-shell.rg-menu.rg-pop{position:fixed;left:auto;bottom:auto;width:256px;height:auto;max-height:70vh;margin:0;padding:0;background:transparent;border:0;overflow:visible;z-index:61}
+html body dialog.botsheet.rg-shell.rg-pop .sheet{max-height:70vh;overflow:auto;padding:var(--gap-related) !important;border-radius:var(--radius-lg);box-shadow:inset 0 0 0 1px var(--border-subtle),var(--shadow-overlay)}
+html body dialog.rg-pop .rg-shhandle{display:none}
+html body dialog.rg-panel .rg-shbody{flex:1 1 auto}

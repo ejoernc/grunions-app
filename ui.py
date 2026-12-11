@@ -217,7 +217,7 @@ body.schedhome .weekhi .maplegend{position:static;display:flex;gap:10px;margin-t
 
 
 body.schedhome:has(.weekdrawer.full) .homemap{opacity:0}
-@media (max-width:767px){
+@media (max-width:599px){
  body.schedhome .weekdrawer,body.schedhome .weekdrawer .weekbody{touch-action:none}
  body.schedhome .weekdrawer:not(.full) .weekbody{overflow:hidden}
 }
@@ -262,7 +262,7 @@ body.schedhome:has(.weekdrawer.full) .mapcontrols,body.schedhome.mapcovered .map
 .rideback input{position:absolute;opacity:0}
 .previewstates{margin:8px 0 0;color:var(--smoke);font:600 12px/1.4 var(--r2-font-sans)}
 .previewstates a{color:var(--lime);text-decoration:none}
-@media (min-width:768px){
+@media (min-width:600px){
  body.schedhome .weekdrawer{top:16px;right:16px;bottom:16px;left:auto;width:420px;height:auto;border-radius:28px}
  body.schedhome .weekdrawer.peek .weekthis>*:not(.r2-drive){display:block}
  body.schedhome .weekdrawer.peek .weekthis>*{display:flex}
@@ -271,7 +271,7 @@ body.schedhome:has(.weekdrawer.full) .mapcontrols,body.schedhome.mapcovered .map
  body.schedhome.mapcovered .mapcontrols{display:flex}
  body.schedhome .mapcontrols{top:24px;bottom:auto;right:452px;display:flex}
 }
-@media (min-width:1280px){
+@media (min-width:840px){
  body.schedhome .weekdrawer{width:440px;right:24px}
  body.schedhome .mapcontrols{right:480px;top:24px;bottom:auto}
 }
@@ -846,7 +846,7 @@ header.profilebar #profileEdit{display:none !important}
 .btn-tangerine{background:var(--team-tangerine);color:var(--ink);border:0}
 .btn-tangerine:disabled{opacity:.45}
 .privacyform{max-width:400px}
-@media (min-width:768px){
+@media (min-width:600px){
  body.profilepage .privacyform{margin:24px auto}
  dialog.profmenu.popover{position:fixed;width:340px;height:auto;max-height:90dvh;inset:auto;margin:0}
  dialog.profmenu.popover .sheet{border-radius:24px;border:1px solid var(--r2-graphite);max-height:min(90dvh,640px)}
@@ -865,8 +865,8 @@ body.profilepage.profile-edit .infogrid{display:flex;flex-direction:column}
 a.ghostpill{display:flex;align-items:center;justify-content:center;height:56px;margin-top:8px;border-radius:999px;border:1.5px solid var(--r2-graphite);background:transparent;color:var(--r2-paper);font:700 16px/1 var(--r2-font-sans)}
 body.adminpage .pagehead h1{font:700 clamp(36px,8vw,56px)/.9 var(--r2-font-display);letter-spacing:-.04em}
 @media (min-width:476px){.orggrid{gap:16px}}
-@media (min-width:768px){.orggrid{grid-template-columns:repeat(3,minmax(0,1fr))}body.profilepage .profilename{font-size:64px}}
-@media (min-width:1280px){.orggrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (min-width:600px){.orggrid{grid-template-columns:repeat(3,minmax(0,1fr))}body.profilepage .profilename{font-size:64px}}
+@media (min-width:1200px){.orggrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .orgcard .mchev{margin-top:auto;align-self:flex-end}
 .rolechips{display:flex;gap:8px;overflow-x:auto;margin:0 0 8px;scrollbar-width:none}
 .rolechips .chip{flex:none}
@@ -1070,11 +1070,11 @@ body:has(nav.nav3){--nav-clear:104px}
 nav.nav3{position:fixed;z-index:9;left:var(--r2-space-4);right:var(--r2-space-4);bottom:calc(20px + env(safe-area-inset-bottom));height:72px;display:flex;align-items:center;justify-content:flex-start;gap:6px;padding:8px;border:0;border-radius:var(--r2-radius-pill);background:transparent;box-sizing:border-box;overflow:visible;touch-action:pan-y}
 nav.nav3::before{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--r2-nav-translucent);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);z-index:0;pointer-events:none}
 .nav3-crest,.nav3-tabs{z-index:1}
-@media (min-width:476px) and (max-width:767px){
+@media (min-width:476px) and (max-width:599px){
  nav.nav3{bottom:calc(28px + env(safe-area-inset-bottom))}
  body:has(nav.nav3){--nav-clear:120px}
 }
-@media (max-width:767px){
+@media (max-width:599px){
  nav.nav3{background:transparent}
  nav.nav3::before{background:var(--r2-nav-translucent);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
 }
@@ -1246,7 +1246,7 @@ button.switchrow{width:100%;border:0;background:transparent;text-align:left;curs
 .searchpill input{width:100%;height:56px;margin:0;border-radius:999px;border:1.5px solid var(--r2-graphite);background:transparent;text-align:center;color:var(--r2-paper);font:700 16px/1 var(--r2-font-sans)}
 .searchpill input::placeholder{color:var(--r2-paper);opacity:1}
 .chatlist .mark.graphite{background:var(--r2-graphite);color:var(--r2-paper)}
-@media (min-width:768px){
+@media (min-width:600px){
  dialog.newchat,dialog.pickpeople{position:fixed;width:340px;height:auto;max-height:90dvh;inset:auto;margin:0}
  dialog.newchat .sheet,dialog.pickpeople .sheet{border-radius:24px;border:1px solid var(--r2-graphite);max-height:min(90dvh,640px)}
  dialog.newchat .grab,dialog.pickpeople .grab{display:none}
@@ -1267,7 +1267,7 @@ button.switchrow{width:100%;border:0;background:transparent;text-align:left;curs
  body:has(nav.nav3) .composer,body:has(nav.nav3).homefull .homemap{left:var(--r2-rail)}
  dialog.crestmenu{top:24px;left:108px;bottom:auto;width:340px}
 }
-@media (min-width:1280px){
+@media (min-width:840px){
  body:has(nav.nav3){padding-left:260px}
  nav.nav3{width:260px;align-items:stretch;gap:4px;padding:24px 16px}
  .nav3-crest{width:100%;height:auto;justify-content:flex-start;padding:8px 14px 8px 8px;background:var(--r2-graphite)}
@@ -1316,7 +1316,7 @@ button.earlier{width:100%;height:auto;min-height:0;margin:0;padding:8px 0 4px;ba
 .threadbar{display:flex;align-items:center;gap:8px;min-height:48px;margin:0 0 8px}
 .threadbar button{border:0;background:transparent;padding:0;color:var(--r2-paper);font:700 17px/1.2 var(--r2-font-sans);cursor:pointer}
 .threadmore{display:none;margin-left:auto;width:36px;height:36px;border-radius:999px;align-items:center;justify-content:center;font:700 20px/1 var(--r2-font-sans)}
-@media (min-width:768px){.threadmore{display:inline-flex}}
+@media (min-width:600px){.threadmore{display:inline-flex}}
 .chead{display:flex;align-items:center;gap:10px;height:48px;margin:0 0 8px;padding:4px 0;box-sizing:border-box}
 .cheadback,.cheadmore{width:40px;height:40px;flex:none;border:0;border-radius:999px;background:var(--r2-graphite);color:var(--r2-paper);display:inline-flex;align-items:center;justify-content:center;padding:0;text-decoration:none;cursor:pointer}
 .cheadmore{margin-left:0;font:700 13px/1 var(--r2-font-sans);letter-spacing:.12em}
@@ -1326,7 +1326,7 @@ button.earlier{width:100%;height:auto;min-height:0;margin:0;padding:8px 0 4px;ba
 .cheadname{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;border:0;background:transparent;padding:0;text-align:left;cursor:pointer;color:inherit}
 .cheadname b{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 18px/1 var(--r2-font-display);color:var(--r2-paper)}
 .cheadname small{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 12px/1.2 var(--r2-font-sans);color:var(--r2-smoke)}
-@media (min-width:768px){.cheadback{display:none}}
+@media (min-width:600px){.cheadback{display:none}}
 .daydiv{align-self:center;text-align:center;margin:18px auto 6px;color:var(--smoke);font:700 10px/1.3 var(--r2-font-sans);letter-spacing:.08em}
 .exact{display:none;margin-top:3px;color:var(--smoke);font:700 11px/1.2 var(--r2-font-sans)}
 .m.showtime .exact{display:block}
@@ -1355,7 +1355,7 @@ body:has(.resolvebar) .chatpad{height:calc(var(--composer-h, 76px) + var(--nav-c
 .actnote{margin:0;padding:8px 10px;color:var(--r2-smoke);font:600 12px/1.3 var(--r2-font-sans)}
 .newrow.danger{color:var(--team-tangerine)}
 button.newrow.actdanger,button.newrow.actdanger b{background:transparent;color:var(--team-tangerine);box-shadow:none;font-weight:700}
-@media (min-width:768px){
+@media (min-width:600px){
  dialog.botsheet.popover{width:340px;height:auto;max-height:90dvh;inset:auto;margin:0}
  dialog.botsheet.popover .sheet{border-radius:24px;border-bottom:1px solid var(--r2-graphite);max-height:min(90dvh,640px)}
  dialog.botsheet.popover .grab{display:none}
@@ -1400,7 +1400,7 @@ dialog.attachsheet .grab::after{top:0;width:40px;height:5px;margin-left:-20px;ba
 .chat{position:relative}
 .msgfoot{display:flex;align-items:center;gap:8px;margin-top:4px}
 .msgtime{color:var(--r2-smoke);font:600 11px/1.2 var(--r2-font-sans)}
-@media (min-width:768px){
+@media (min-width:600px){
  dialog.attachsheet{width:420px;height:auto;max-height:none;inset:auto;margin:0}
  dialog.attachsheet .sheet{border-radius:28px;padding:20px}
  dialog.attachsheet .grab,dialog.attachsheet .attachphone{display:none}
@@ -1465,7 +1465,7 @@ dialog.botsheet :is(.sheet,.sheet>form,form.sheet)>:is(.btn-secondary,.rg-btn.se
 dialog.botsheet .newcard,dialog.botsheet .newcard>*,dialog.botsheet .actgroup>*{flex-shrink:0}
 dialog.botsheet.profmenu .grab,dialog#chatActions .grab,dialog.msgactions .grab{margin-bottom:14px}
 @media (prefers-reduced-motion:reduce){dialog.botsheet::backdrop,dialog.botsheet .sheet{transition:none}}
-@media (min-width:768px){
+@media (min-width:600px){
  dialog.botsheet.newchat,dialog.botsheet.pickpeople{width:340px;height:auto;max-height:90dvh;inset:auto;margin:0}
  dialog.botsheet.newchat .sheet,dialog.botsheet.pickpeople .sheet{border-radius:24px;border:1px solid var(--r2-graphite);border-bottom:1px solid var(--r2-graphite);max-height:min(90dvh,640px)}
  dialog.botsheet.newchat .grab,dialog.botsheet.pickpeople .grab{display:none}
@@ -2949,7 +2949,7 @@ function nav3Follow(anchor){
  var swipe={x:0,y:0,on:false,used:false};
  document.addEventListener('pointerdown', function(e){
   swipe.used=false; swipe.on=false;
-  if(window.innerWidth>=768 || e.button) return;
+  if(window.innerWidth>=600 || e.button) return;
   var nav=e.target.closest&&e.target.closest('nav.nav3');
   if(!nav) return;
   var menu=document.getElementById('crestMenu');
@@ -3233,8 +3233,11 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
 // Shared: any [data-open-dialog=id] opens that dialog; tapping the backdrop closes it.
 if(!window.grunionsDialogs){window.grunionsDialogs=1;
 if(location.hash==='#cancel'){window.addEventListener('load',function(){var b=document.querySelector('[data-open-dialog^="cancel"]'); if(b) b.click();});}
-document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-open-dialog]');
- if(t){var d=document.getElementById(t.getAttribute('data-open-dialog')); if(d&&d.showModal){e.preventDefault(); var pd=t.closest('dialog'); if(pd&&pd!==d&&pd.open) pd.close(); if(window.grunionsOpenSheet&&d.classList.contains('botsheet')) grunionsOpenSheet(d); else d.showModal();} return;}
+document.addEventListener('click',function(e){
+ var openPop=document.querySelector('dialog.rg-pop[open]');if(openPop&&!openPop.contains(e.target)&&!(e.target.closest&&e.target.closest('[data-open-dialog="'+openPop.id+'"]'))){openPop.close();}
+ var t=e.target.closest&&e.target.closest('[data-open-dialog]');window.grunionsTrigger=t||window.grunionsTrigger;
+ if(t){var d=document.getElementById(t.getAttribute('data-open-dialog')); if(d&&d.showModal){e.preventDefault(); var pd=t.closest('dialog'); if(pd&&pd!==d&&pd.open) pd.close(); if(d.open&&d.classList.contains('rg-pop')){d.close();return;} if(window.grunionsOpenSheet&&d.classList.contains('botsheet')) grunionsOpenSheet(d); else d.showModal();} return;}
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){document.querySelectorAll('dialog.rg-panel[open],dialog.rg-pop[open]').forEach(function(x){if(window.grunionsCloseSheet)grunionsCloseSheet(x);else x.close()})}},true);
  var sh=e.target.closest&&e.target.closest('[data-share-text]');
  if(sh){e.preventDefault(); var txt=sh.getAttribute('data-share-text'), note=sh.parentNode.querySelector('[data-share-note]');
   // Share trip (04.19): the member's own share sheet or clipboard. The club never sends the text.
@@ -3860,12 +3863,17 @@ window.addEventListener('popstate',function(){
  else if(document.querySelector('main')&&!document.body.classList.contains('homefull')) location.reload(); /* left a no-nav task (event create): bring the nav back */
  else if(window.grunionsWakeHome) grunionsWakeHome();
 });
+/* Window size classes (D-064): from Medium (600) a v3 sheet is a side panel on the right and the page stays usable
+   (non-modal, no backdrop); a ⋯ menu is a 256 popover at its button. One overlay at a time. Confirm stays a dialog. */
+window.grunionsWide=function(d){return !!(d&&d.classList.contains('rg-shell')&&!d.classList.contains('rg-confirm')&&window.matchMedia&&matchMedia('(min-width:600px)').matches)};
 window.grunionsOpenSheet=function(d){
  if(!d||d.classList.contains('closing')) return;
- var panel=d.querySelector('.sheet');
- d.classList.remove('closing'); d.classList.add('opening');
- if(panel){panel.style.transition='none';panel.style.transform='translateY(110%)'}
- if(!d.open) d.showModal();
+ var panel=d.querySelector('.sheet'), wide=grunionsWide(d), menu=wide&&d.classList.contains('rg-menu');
+ if(wide){document.querySelectorAll('dialog.rg-shell[open]').forEach(function(o){if(o!==d&&!o.contains(d)&&!o.classList.contains('rg-confirm'))o.close()})}
+ d.classList.remove('closing'); d.classList.add('opening'); d.classList.toggle('rg-panel',wide&&!menu); d.classList.toggle('rg-pop',menu);
+ if(menu){var t=window.grunionsTrigger,r=t&&t.getBoundingClientRect();d.style.top=(r?Math.min(r.bottom+8,innerHeight-80):72)+'px';d.style.right=(r?Math.max(12,innerWidth-r.right):12)+'px';}
+ if(panel){panel.style.transition='none';panel.style.transform=menu?'none':(wide?'translateX(110%)':'translateY(110%)')}
+ if(!d.open){if(wide)d.show();else d.showModal();}
  requestAnimationFrame(function(){requestAnimationFrame(function(){
   d.classList.remove('opening');
   if(panel){panel.style.transition='transform .25s ease-out';panel.style.transform='translateY(0)'}
@@ -3874,9 +3882,9 @@ window.grunionsOpenSheet=function(d){
 window.grunionsCloseSheet=function(d){
  if(!d||!d.open||d.classList.contains('closing')) return;
  d.classList.add('closing');
- var panel=d.querySelector('.sheet');
- if(panel){panel.style.transition='transform .25s ease-out';panel.style.transform='translateY(110%)'}
- setTimeout(function(){d.classList.remove('closing');if(panel){panel.style.transition='';panel.style.transform=''}if(d.open)d.close()},250);
+ var panel=d.querySelector('.sheet'), side=d.classList.contains('rg-panel'), pop=d.classList.contains('rg-pop');
+ if(panel&&!pop){panel.style.transition='transform .25s ease-out';panel.style.transform=side?'translateX(110%)':'translateY(110%)'}
+ setTimeout(function(){d.classList.remove('closing');if(panel){panel.style.transition='';panel.style.transform=''}if(d.open)d.close()},pop?0:250);
 };
 /* Push, don't stack (library Sheet 13:284): a link with data-push loads its ?sheet=1 view into the sheet it sits in.
    The view underneath is only hidden (its listeners stay); the pushed header's Back removes the top view; closing
@@ -5460,7 +5468,7 @@ T["home"] = """{% if (tab=='home' or sched_home) and pins %}
  }
  var scroller=document.getElementById('weekBody');
  var h=0, anim=0, drag=null, wheelT=0, wheelFull=false, wasFull=false;
- function wide(){ return window.innerWidth>=768; }
+ function wide(){ return window.innerWidth>=600; }
  function metrics(){
   var vh=window.innerHeight||document.documentElement.clientHeight||1;
   // 04.01: the default (half) height is the floor. The sheet only grows upward; it never drops to a peek that hides the cards.
@@ -6056,7 +6064,7 @@ T["person"] = """<div class=profilehero>
 <script>
 (function(){
  var more=document.getElementById('profileMore'), menu=document.getElementById('personMenu');
- function place(el){ if(!el) return; if(window.innerWidth<768){ el.style.left=''; el.style.top=''; el.classList.remove('popover'); return; } el.classList.add('popover'); var w=340, r=more.getBoundingClientRect(); el.style.left=Math.max(16, Math.min(window.innerWidth-16-w, r.right-w))+'px'; el.style.top=(r.bottom+8)+'px'; el.style.margin='0'; }
+ function place(el){ if(!el) return; if(window.innerWidth<600){ el.style.left=''; el.style.top=''; el.classList.remove('popover'); return; } el.classList.add('popover'); var w=340, r=more.getBoundingClientRect(); el.style.left=Math.max(16, Math.min(window.innerWidth-16-w, r.right-w))+'px'; el.style.top=(r.bottom+8)+'px'; el.style.margin='0'; }
  function open(el){ if(!el) return; if(window.grunionsOpenSheet) grunionsOpenSheet(el); else el.showModal(); place(el); }
  if(more&&menu) more.onclick=function(){ open(menu); };
  if(menu) menu.addEventListener('click', function(e){ var b=e.target.closest&&e.target.closest('[data-open]'); if(!b) return; var el=document.getElementById(b.getAttribute('data-open')); if(window.grunionsCloseSheet) grunionsCloseSheet(menu); else menu.close(); open(el); });
@@ -6760,7 +6768,7 @@ function takePhotos(list){
  return true;
 }
 function grow(){if(!ta.value){ta.style.height='44px';syncComposer();paintCompose();return}ta.style.height='44px';ta.style.height=Math.max(44, Math.min(ta.scrollHeight,120))+'px';syncComposer();paintCompose()}ta.addEventListener('input',grow);grow();if(window.ResizeObserver){var comp=document.querySelector('.composer');if(comp)new ResizeObserver(syncComposer).observe(comp)}
-function placeAttach(){var sheet=document.getElementById('attachSheet'), anchor=document.getElementById('attach'); if(!sheet||window.innerWidth<768){if(sheet){sheet.style.left='';sheet.style.top=''}return} var panel=sheet.querySelector('.sheet'); var w=420, h=(panel&&panel.offsetHeight)||324; var r=anchor.getBoundingClientRect(); var left=Math.max(16, Math.min(window.innerWidth-16-w, r.right-w)); var top=r.top-12-h; if(top<16) top=Math.min(window.innerHeight-16-h, r.bottom+12); if(top<16) top=16; sheet.style.left=left+'px'; sheet.style.top=top+'px'; sheet.style.margin='0'; }
+function placeAttach(){var sheet=document.getElementById('attachSheet'), anchor=document.getElementById('attach'); if(!sheet||window.innerWidth<600){if(sheet){sheet.style.left='';sheet.style.top=''}return} var panel=sheet.querySelector('.sheet'); var w=420, h=(panel&&panel.offsetHeight)||324; var r=anchor.getBoundingClientRect(); var left=Math.max(16, Math.min(window.innerWidth-16-w, r.right-w)); var top=r.top-12-h; if(top<16) top=Math.min(window.innerHeight-16-h, r.bottom+12); if(top<16) top=16; sheet.style.left=left+'px'; sheet.style.top=top+'px'; sheet.style.margin='0'; }
 function openAttach(){var sheet=document.getElementById('attachSheet');attachError('');if(window.grunionsOpenSheet)grunionsOpenSheet(sheet);else sheet.showModal();requestAnimationFrame(function(){requestAnimationFrame(function(){placeAttach();sheet.tabIndex=-1;sheet.focus()})})}
 function shutAttach(){var sheet=document.getElementById('attachSheet');if(window.grunionsCloseSheet)grunionsCloseSheet(sheet);else sheet.close()}
 document.getElementById('attach').onclick=function(){openAttach();};
@@ -6782,7 +6790,7 @@ prev.addEventListener('click',function(e){var b=e.target.closest('button[data-x]
 function fileDrag(e){return e.dataTransfer&&[].slice.call(e.dataTransfer.types||[]).indexOf('Files')>=0}
 function dragLabel(e){var n=(e.dataTransfer.items&&e.dataTransfer.items.length)||1;return n===1?'1 image':n+' images'}
 var dragDepth=0;
-function showDrag(e){var label=dragLabel(e);var sheet=document.getElementById('attachSheet'), zone=document.getElementById('attachDrop'), count=document.getElementById('attachCount'); if(sheet&&sheet.open&&zone&&window.innerWidth>=768){zone.classList.add('over');if(count)count.textContent=label;return} var veil=document.getElementById('dropveil'); if(veil){veil.hidden=false;var c=document.getElementById('dropCount');if(c)c.textContent=label}}
+function showDrag(e){var label=dragLabel(e);var sheet=document.getElementById('attachSheet'), zone=document.getElementById('attachDrop'), count=document.getElementById('attachCount'); if(sheet&&sheet.open&&zone&&window.innerWidth>=600){zone.classList.add('over');if(count)count.textContent=label;return} var veil=document.getElementById('dropveil'); if(veil){veil.hidden=false;var c=document.getElementById('dropCount');if(c)c.textContent=label}}
 function hideDrag(){var zone=document.getElementById('attachDrop');if(zone)zone.classList.remove('over');var veil=document.getElementById('dropveil');if(veil)veil.hidden=true}
 document.addEventListener('dragenter',function(e){if(!fileDrag(e))return;dragDepth++;showDrag(e)});
 document.addEventListener('dragover',function(e){if(!fileDrag(e))return;e.preventDefault();showDrag(e)});

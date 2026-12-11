@@ -87,7 +87,7 @@ def test_nav_3_lands_on_schedule_and_lists_only_grunions():
     assert "padding:8px;" in schedule.split("nav.nav3{position:fixed", 1)[1].split("}", 1)[0]
     assert "width:68px" in schedule and "flex:0 0 68px" in schedule and "width:58px;min-width:58px" in schedule and "flex:1 1 auto" in schedule.split("nav.nav3:has(.nav3-tabs>a:nth-child(5)) .nav3-tabs a.on{", 1)[1].split("}", 1)[0]
     assert "font:700 9px/normal" in schedule and "font:700 13px/16px" in schedule and "Math.abs(slide.offsetWidth-nextW)>48" in schedule
-    assert "min-width:768px" in schedule and "background:var(--r2-carbon);-webkit-backdrop-filter:none" in schedule
+    assert "min-width:600px" in schedule and "background:var(--r2-carbon);-webkit-backdrop-filter:none" in schedule
     assert 'touch-action:pan-y' in schedule and 'nav3Follow' in schedule
     assert "border-radius:var(--r2-radius-pill)" in schedule
     assert tabs.find(">Schedule<") < tabs.find(">Lineup<")
@@ -121,7 +121,7 @@ def test_nav_3_lands_on_schedule_and_lists_only_grunions():
         assert bar.find(">Calendar<") < bar.find(">Chat<") < bar.find(">Profile<")
         assert ">Schedule<" not in bar and ">Lineup<" not in bar and ">Settings<" not in bar
         assert 'data-tab="%s" class=on' % selected in bar
-    assert "@media (min-width:768px)" in me and "window.innerWidth>=768" in me
+    assert "@media (min-width:600px)" in me and "window.innerWidth>=600" in me
     with A.app.app_context():
         d = A.db()
         d.execute("UPDATE members SET is_admin=1 WHERE email='ada.nav@example.com'")

@@ -341,7 +341,10 @@ async def shoot(names, selector, wait, full=False, open_id="", size=(390, 844), 
             if click:  # --click: tap this element (e.g. a row that opens a sheet), then wait
                 await pg.click(click); await pg.wait_for_timeout(900)
             if open_id:  # --open: show a sheet (dialog id) before the screenshot
-                await pg.evaluate("id => { const d = document.getElementById(id); if (d) d.showModal(); }", open_id)
+                await pg.evaluate("""id => { const d = document.getElementById(id); if (!d) return;
+                    const t = document.querySelector('[data-open-dialog="' + id + '"]'); if (t) { t.click(); return; }
+                    if (window.grunionsOpenSheet && d.classList.contains('botsheet')) grunionsOpenSheet(d); else d.showModal(); }""", open_id)
+                await pg.wait_for_timeout(400)
                 await pg.wait_for_timeout(600)
             await pg.screenshot(path=str(OUT / (n + ".png")), full_page=full)
             rows = await pg.evaluate("""sel => [...document.querySelectorAll(sel)].map(el => { const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
