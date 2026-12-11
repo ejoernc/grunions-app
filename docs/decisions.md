@@ -251,6 +251,8 @@ Eli said yes to Q-023's stand-ins: the overview + opens Fit the schedule, a team
 ### D-054 · Clearance is per sport, built from requirements each sport defines
 - **Decision:** Every sport has its own clearance fields and requirements. SafeSport and background screening are part of USA Water Polo's reporting requirements (they come with the USAWP record), not club-wide. Swimming, Open water and any other sport define their own. A requirement can be a choice from a list, a short answer, a membership number, or a date (with or without an expiry).
 - **Build:** additive fields on requirements (type, options) and member answers; the builder lives in Manage › Sports (A9) and needs a Figma design first. Profile shows each sport's status from these.
+- **Built (2026-12-11):** Sport › Requirements (Figma 81:33245) and Requirement · edit (151:24918) on the existing program_rules: Who (one role, or the roles it already has), When (Before saying Going = enforced · Asked at first Going · Within the days below), Days, Verification, Tracks expiration. The rule page goes back to the sport (nav keeps Manage 4 deep); Save returns to Requirements.
+- **Still open:** answer types for a requirement (a choice from a list, a short answer, a number, a date) aren't in the Figma frames yet; Kind covers membership, waiver, SafeSport and the rest.
 - **Decided:** 2026-12-08 by Eli
 
 ### D-055 · The Membership badge on Profile is the club membership

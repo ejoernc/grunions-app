@@ -1206,3 +1206,17 @@ def test_a9_permissions_and_staff_role():
     assert "<h1 class=rg-tbtitle>Club historian</h1>" in edit
     boss.post("/manage/club/leadership/%d" % rid, data=dict(csrf=tok, title="Club historian", held=""))
     assert not sql("SELECT 1 FROM leadership_members WHERE role_id=?", (rid,))
+
+
+def test_sport_requirements_v3_list_and_edit():
+    """Figma 81:33245 / 151:24918: Sport › Requirements by role; the edit page saves Who · When · Days · Verification."""
+    page = boss.get("/manage/club/programs/water-polo/requirements").get_data(as_text=True)
+    assert "Add requirement" in page
+    tok = csrf(boss, "/manage/club/programs/water-polo/rules/new")
+    r = boss.post("/manage/club/programs/water-polo/rules/new", data={"csrf": tok, "new_name": "Cap color check", "kind": "custom",
+                  "who": "coach", "when": "within", "within_days": "14", "verification": "attest"})
+    assert r.status_code == 302 and r.headers["Location"].endswith("/manage/club/programs/water-polo/requirements")
+    row = sql("""SELECT r.roles, r.timing, r.within_days, r.verification, r.enforced FROM program_rules r JOIN requirements q ON q.id=r.requirement_id
+        WHERE q.name='Cap color check'""")[0]
+    assert tuple(row) == ("coach", "within_days", 14, "attest", 0)
+    assert "Within 14 days" in boss.get("/manage/club/programs/water-polo/requirements").get_data(as_text=True)

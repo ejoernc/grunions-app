@@ -12996,7 +12996,7 @@ def sport_hub_html(d, program):
     venue = program["venue"] or ""
     rows = [components.row("Governing body", "", "/manage/club/programs/%s?classic=1#body" % slug, trail=body),
             components.row("Insurance free trial", trial_line, "/manage/club/plans/%d" % trial["id"] if trial else "/manage/club/plans/new?kind=trial"),
-            components.row("Requirements", ", ".join(reqs) or "None yet", "/manage/club/programs/%s/roles/athlete" % slug, trail=str(len(reqs)) if reqs else ""),
+            components.row("Requirements", ", ".join(reqs) or "None yet", "/manage/club/programs/%s/requirements" % slug, trail=str(len(reqs)) if reqs else ""),
             components.row("Weekly schedule", _weekly_line(weekly), "/manage/usual-schedule/%s" % slug),
             components.row("Divisions & levels", ", ".join(divs) or "Not set", "/manage/club/programs/%s/divisions" % slug),
             components.row("Leads", " · ".join("%s %s%s" % (display_first(r), r["last"] or "", " · head coach" if r["is_lead"] else "") for r in leads[:2]) or "No coaches yet",
@@ -13104,6 +13104,63 @@ def club_program_requirement_new(slug):
     return page(ui.ADMIN_NAV + "{{ admin_page('Add requirement', subtitle) }}{{ club_body|safe }}",
         tab="admin", admin_back="/manage/club/programs/" + slug, subtitle="Starts checked for %s. Check another sport to share it." % program["name"],
         club_body=clubadmin.requirement_edit_html(d, None, None, csrf_field(), preset_ids=[program["id"]], sport=slug, preset_role=role))
+_REQ_VERIFY_WORDS = (("review", "An admin checks by hand"), ("auto", "Checked automatically"), ("attest", "They confirm it themselves"))
+_REQ_WHEN_WORDS = (("going", "Before saying Going"), ("first", "Asked at first Going"), ("within", "Within the days below"))
+def _rule_line(rule, role="athlete"):
+    """Sport · Requirements row line (Figma 81:33245): athletes "Required to say Going · expires" / "Asked at first
+    Going"; coaches and referees "Required · expires"."""
+    req = "Required to say Going" if role == "athlete" else "Required"
+    when = "Within %d days" % rule["within_days"] if rule["timing"] == "within_days" else (req if rule["enforced"] else "Asked at first Going")
+    return when + (" · expires" if rule["tracks_expiration"] else "")
+@app.route("/manage/club/programs/<slug>/requirements", methods=["GET"])
+@admin_required
+def sport_requirements(slug):
+    """Sport › Requirements (Figma A9 81:33245): one section per role (Athletes · Coaches · Referees), a row per
+    requirement; ⋯ › Add requirement."""
+    import clubadmin
+    d = db(); clubadmin.ensure(d)
+    program = clubadmin.program_by_slug(d, slug)
+    if not program: abort(404)
+    parts = []
+    for code, label in clubadmin.REQ_GROUPS:
+        rows = clubadmin.rules_for(d, program["id"], code)
+        if rows:
+            parts.append(str(components.section(label)))
+            parts.append(str(components.row_stack([components.row(r["name"], _rule_line(r, code), "/manage/club/programs/%s/rules/%d?role=%s" % (slug, r["id"], code))
+                                                   for r in rows])))
+    if not parts:
+        parts.append(str(components.empty("No requirements yet", "Add what athletes, coaches or referees need before they practice.", icon_name="check")))
+    menu = components.menu("reqMore", [components.menu_item("Add requirement", "plus", href="/manage/club/programs/%s/rules/new" % slug)])
+    return page(components.screen("rg-ck", "".join(parts)) + str(menu), tab="admin", bar_self=True, bar_title="Requirements",
+                bar_action=components.more_button("reqMore", "Requirements menu"))
+def _rule_form_v3(d, program, row, role):
+    """Requirement · edit (Figma A9 151:24918): Requirement (pick one) · New name · Kind · Who · When · Days ·
+    Verification · Tracks expiration · Save · Remove from this sport."""
+    import clubadmin
+    slug = program["slug"]
+    defs = d.execute("SELECT id, name FROM requirements WHERE active=1 ORDER BY name").fetchall()
+    cur_req = str(row["requirement_id"]) if row else ""
+    roles = clubadmin._csv(row["roles"]) if row else [role]
+    who_opts = [(c, l) for c, l in clubadmin.REQ_GROUPS]
+    if len(roles) > 1:
+        who_opts.append((",".join(roles), ", ".join(dict(clubadmin.REQ_GROUPS).get(c, c) for c in roles)))
+    who_val = ",".join(roles) if len(roles) > 1 else roles[0]
+    when = ("within" if row and row["timing"] == "within_days" else ("going" if (row["enforced"] if row else 1) else "first"))
+    kind = d.execute("SELECT kind FROM requirements WHERE id=?", (row["requirement_id"],)).fetchone()[0] if row else "membership"
+    body = [components.select_field("requirement", "Requirement", [("", "Pick one")] + [(str(x["id"]), x["name"]) for x in defs], cur_req),
+            components.text_field("new_name", "New name", "", "Leave blank to use the requirement above", "text",
+                                  "Or create one. An existing name is reused, not copied.", "maxlength=80 autocomplete=off"),
+            components.select_field("kind", "Kind", [(k, l.replace("Governing-body membership", "Membership")) for k, l in clubadmin.KIND_LABELS], kind),
+            components.select_field("who", "Who", who_opts, who_val),
+            components.select_field("when", "When", list(_REQ_WHEN_WORDS), when),
+            components.text_field("within_days", "Days", str(row["within_days"] or 30) if row else "30", "", "number",
+                                  "How soon after joining it’s needed", "min=1 max=365 inputmode=numeric"),
+            components.select_field("verification", "Verification", list(_REQ_VERIFY_WORDS), row["verification"] if row else "review"),
+            components.toggle("tracks_expiration", "Tracks expiration", "Asks again before it expires", bool(row["tracks_expiration"]) if row else True),
+            components.button("Save", "primary full")]
+    form = '<form method=post class=mesform data-ruleform>%s%s</form>' % (csrf_field(), "".join(str(x) for x in body))
+    remove = ('<form method=post>%s%s</form>' % (csrf_field(), components.button("Remove from this sport", "ghost destructive full", name="action", value="remove"))) if row else ""
+    return components.screen("rg-meset", form + remove)
 @app.route("/manage/club/programs/<slug>/roles/<role>", methods=["GET"])
 @admin_required
 def sport_role_rules(slug, role):
@@ -13141,15 +13198,24 @@ def _sport_rule_form(slug, rule_id):
     role = (request.args.get("role") or (row["roles"].split(",")[0] if row and row["roles"] else "athlete")).strip()
     if role not in dict(clubadmin.REQ_GROUPS):
         role = "athlete"
-    back = "/manage/club/programs/%s/roles/%s" % (slug, role)
+    classic = request.args.get("classic") == "1"
+    back = "/manage/club/programs/%s/roles/%s" % (slug, role) if classic else "/manage/club/programs/%s/requirements" % slug
     if request.method == "POST":
         action = request.form.get("action") or "save"
         try:
             before = d.execute("SELECT COUNT(*) FROM rsvps").fetchone()[0]
+            form = request.form
+            if "who" in form:  # the v3 page: Who / When words onto the rule's fields
+                form = request.form.to_dict()
+                for code in form.pop("who", "").split(","):
+                    form["role_%s" % code] = "1"
+                when = form.pop("when", "going")
+                form["timing"] = "within_days" if when == "within" else "before_first"
+                if when == "going": form["enforced"] = "1"
             if action == "remove" and row:
                 clubadmin.remove_program_rule(d, program, row["id"])
             else:
-                clubadmin.save_program_rule(d, program, row["id"] if row else None, request.form)
+                clubadmin.save_program_rule(d, program, row["id"] if row else None, form)
             d.commit()
             if d.execute("SELECT COUNT(*) FROM rsvps").fetchone()[0] != before:
                 raise RuntimeError("a compliance rule must not change RSVPs")
@@ -13161,6 +13227,8 @@ def _sport_rule_form(slug, rule_id):
     if row:
         named = d.execute("SELECT name FROM requirements WHERE id=?", (row["requirement_id"],)).fetchone()
         title = named["name"] if named else "Edit requirement"
+    if not classic:
+        return page(_rule_form_v3(d, program, row, role), tab="admin", bar_self=True, bar_title=title)
     return page(ui.ADMIN_NAV + "{{ admin_page(title, 'This rule applies to this sport only.') }}{{ club_body|safe }}",
         tab="admin", admin_back=back, title=title, club_body=clubadmin.rule_edit_html(d, program, row, csrf_field(), preset_role=role))
 @app.route("/manage/club/programs/<slug>/divisions", methods=["GET"])

@@ -1654,6 +1654,8 @@ def save_program_rule(d, program, rule_id, form):
             raise ValueError("Choose a requirement.")
     else:
         raise ValueError("Choose a requirement.")
+    if not name and form.get("kind") in dict(KIND_LABELS):
+        d.execute("UPDATE requirements SET kind=? WHERE id=?", (form.get("kind"), req_id))  # Requirement · edit › Kind
     roles = [code for code, _label in REQ_GROUPS if form.get("role_%s" % code)]
     if not roles:
         raise ValueError("Choose who this applies to.")
