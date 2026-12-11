@@ -176,32 +176,36 @@ def test_a_group_defines_its_own_roles():
         assert (row["name"], row["access"]) == ("Player", "member")  # renamed; a default role keeps its access
 
 
-def test_board_is_a_role_with_its_thread():
-    """D-079: Board is a default role (admin access). Its Thread switches are the board chat and Ask the board;
-    a coach role's are the coaches chat and Ask the coaches, and a coach role left out isn't asked."""
-    import grouproles, leaders
+
+def test_board_is_a_role_and_threads_hold_several_roles():
+    """D-079/D-080: Board is a default role (admin access). Manage › Club › Threads sets which roles are in each chat
+    (several per thread) and which of them members can ask; admins aren't in the board chat unless ticked."""
+    import grouproles
     admin = _admin_client()
     with A.app.app_context():
         d = A.db()
-        board = d.execute("SELECT * FROM club_roles WHERE builtin='board'").fetchone()
-        part = d.execute("SELECT id FROM club_roles WHERE name='Part-time coach'").fetchone()[0]
+        ids = {r["builtin"] or r["name"]: r["id"] for r in grouproles.all_roles(d)}
         d.execute("INSERT INTO members(first, last, email, role, joined) VALUES('Bea','Board','bea@example.com','athlete',1)")
         bea = d.execute("SELECT id FROM members WHERE email='bea@example.com'").fetchone()[0]
-        d.commit()
-    assert "Ask the board" in admin.get("/manage/club/roles/%d" % board["id"]).get_data(as_text=True)
-    admin.post("/profile/%d/role" % bea, data={"csrf": _csrf(admin), "role": str(board["id"])})
-    with A.app.app_context():
-        d = A.db()
-        m = d.execute("SELECT * FROM members WHERE id=?", (bea,)).fetchone()
-        assert m["board_member"] == 1 and A.is_club_admin(m) and A.club_role_word(d, m) == "Board"
-        assert grouproles.name_of(d, m) == "Board"
-    admin.post("/manage/club/roles/%d" % board["id"], data={"csrf": _csrf(admin), "name": "Board", "chat": "1"})
-    with A.app.app_context():
-        d = A.db()
-        assert leaders.chat_on(d, "board") and not leaders.board_requests_on(d)
         d.execute("INSERT INTO members(first, last, email, role, joined) VALUES('Pat','Part','pat@example.com','athlete',1)")
         pat = d.execute("SELECT id FROM members WHERE email='pat@example.com'").fetchone()[0]
-        grouproles.assign(d, pat, part); d.commit()
-        m = d.execute("SELECT * FROM members WHERE id=?", (pat,)).fetchone()
-        assert grouproles.in_coach_thread(d, m, "chat") and not grouproles.in_coach_thread(d, m, "asked")
-        assert A._request_visible({"member_id": 0, "audience": "coaches", "sport": ""}, m) is False
+        grouproles.assign(d, pat, ids["Part-time coach"]); d.commit()
+    admin.post("/profile/%d/role" % bea, data={"csrf": _csrf(admin), "role": str(ids["board"])})
+    page = admin.get("/manage/club/threads").get_data(as_text=True)
+    assert "Coaches chat" in page and "Board chat" in page and "Coach, Part-time coach" in page
+    with A.app.app_context():
+        d = A.db()
+        bm = d.execute("SELECT * FROM members WHERE id=?", (bea,)).fetchone()
+        am = d.execute("SELECT * FROM members WHERE is_admin=1 AND COALESCE(board_member,0)=0 LIMIT 1").fetchone()
+        assert bm["board_member"] == 1 and A.club_role_word(d, bm) == "Board" and A.is_board(bm)
+        assert not A.is_board(am)  # admin isn't in the board chat by default
+        pm = d.execute("SELECT * FROM members WHERE id=?", (pat,)).fetchone()
+        assert grouproles.in_coach_thread(d, pm, "chat") and not grouproles.in_coach_thread(d, pm, "asked")
+        assert A._request_visible({"member_id": 0, "audience": "coaches", "sport": ""}, pm) is False
+    # Ask the coaches: tick Part-time coach too
+    admin.post("/manage/club/threads/coaches", data={"csrf": _csrf(admin), "chat": [str(ids["coach"]), str(ids["Part-time coach"])],
+                                                    "asked": [str(ids["coach"]), str(ids["Part-time coach"])]})
+    with A.app.app_context():
+        d = A.db()
+        pm = d.execute("SELECT * FROM members WHERE id=?", (pat,)).fetchone()
+        assert grouproles.in_coach_thread(d, pm, "asked")

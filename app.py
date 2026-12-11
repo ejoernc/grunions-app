@@ -993,9 +993,22 @@ def is_board_member(m=None):
         return bool(m["board_member"])
     except (KeyError, IndexError):
         return False
-def is_board(m=None):
-    """The board chat. Only board members. An admin who is not on the board does not see it."""
-    return is_board_member(m)
+def is_board(m=None, d=None):
+    """The board chat (D-080): the roles ticked for it in Manage › Club › Threads (Board by default). An admin who
+    isn't ticked doesn't see it. Pass d from jobs and threads so no new connection is opened."""
+    m = m or me()
+    if not m: return False
+    import grouproles
+    try:
+        return grouproles.in_thread(d if d is not None else db(), m, "board", "chat")
+    except sqlite3.OperationalError:
+        return is_board_member(m)
+def asked_as_board(d, m):
+    import grouproles
+    try:
+        return grouproles.in_thread(d, m, "board", "asked")
+    except sqlite3.OperationalError:
+        return is_board_member(m)
 def is_club_admin(m=None):
     """Full Manage. Board members are admins. Not every admin is on the board."""
     m = m or me()
@@ -1034,7 +1047,9 @@ def _can_read_coach_chat(ch):
     slug = ch.split(":", 1)[1]
     m = me()
     if m and not is_club_admin(m) and not grouproles.in_coach_thread(db(), m, "chat"):
-        return False  # D-079: this coach role isn't in the coaches chat
+        return False  # D-080: this role isn't in the coaches chat
+    if m and (m["role"] or "") != "coach" and grouproles.in_coach_thread(db(), m, "chat"):
+        return True
     return any(sport["slug"] == slug for sport in coach_sports(db(), m))
 def legacy_coach_slug(d):
     """The sport whose coaches chat is the pre-2.0 coaches room. Its history stays where it was
@@ -1065,7 +1080,9 @@ def coach_room_members(d, slug, include_readers=False):
     out = []
     for m in d.execute("SELECT * FROM members WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1 ORDER BY id"):
         if (m["role"] or "") != "coach":
-            if include_readers and (m["is_admin"] or is_board_member(m)):
+            if _in_coach_chat(d, m):
+                out.append(m)  # D-080: a non-coach role ticked for the coaches chat is in every sport's room
+            elif include_readers and (m["is_admin"] or is_board_member(m)):
                 out.append(m)
             continue
         try:
@@ -4054,7 +4071,7 @@ def compute_unread(d, member):
     coaches = sum(chat_unread_n(d, mid, ch) for ch in rooms)
     rooms = {ch for ch in rooms if chat_enabled(d, ch)}
     coaches = sum(chat_unread_n(d, mid, ch) for ch in rooms)
-    if is_board(member) and chat_enabled(d, "board"):
+    if is_board(member, d) and chat_enabled(d, "board"):
         coaches += chat_unread_n(d, mid, "board")
     rows = d.execute("""SELECT n.practice_id AS practice_id, COUNT(*) AS cnt FROM practice_notices n
         JOIN practices p ON p.id=n.practice_id
@@ -4958,7 +4975,7 @@ def chat_tab_unread(d, mid, staff):
     """Unread across chats the person can see, skipping muted ones."""
     channels = ["team"]
     person = d.execute("SELECT * FROM members WHERE id=?", (mid,)).fetchone()
-    if person and is_board(person) and chat_enabled(d, "board"):
+    if person and is_board(person, d) and chat_enabled(d, "board"):
         channels.append("board")
     if person:
         channels.extend(c for c in (coach_channel(d, sport["slug"]) for sport in coach_sports(d, person)) if c not in channels and chat_enabled(d, c))
@@ -5109,7 +5126,7 @@ def _ask_rows(d, m):
     """Figma 62 · N1 / L6: Ask the club — the board and each sport's leads that take requests."""
     import leaders
     rows = []
-    if not is_board(m) and leaders.board_requests_on(d) and leaders.board_people(d):
+    if not is_board(m, d) and leaders.board_requests_on(d) and leaders.board_people(d):
         rows.append(str(components.row("The board", "Practices, dues, gear", "", lead="B", lead_tone="avatar", kind="chat",
                                        extra=" data-open-request data-to=board data-lock=board data-about=other")))
     coached = {s["slug"] for s in _assigned_sports(d, m)}
@@ -5363,7 +5380,7 @@ def personal_chat_html(d, m):
     teams = _chat_row("/chat?view=list", "G", "Grunions <span class=count>%d</span>" % roster, blurb, when, total, "lime")
     directs = []
     board = ""
-    if is_board() and chat_enabled(d, "board"):
+    if is_board(None, d) and chat_enabled(d, "board"):
         n = chat_unread_n(d, mid, "board")
         preview, when = channel_preview(d, "board")
         board = _chat_row("/chat?c=board&place=%s" % place, "B", "Board room", preview or "Private to board members", when, n, "avatar", chat_muted(d, mid, "board"))
@@ -5751,11 +5768,11 @@ def _request_visible(row, m):
     if m["is_admin"]:
         return True
     if row["audience"] == "coaches":
-        if (m["role"] or "") != "coach":
-            return False
         import grouproles
         if not grouproles.in_coach_thread(db(), m, "asked"):
-            return False  # D-079: this coach role isn't asked
+            return False  # D-080: this role isn't asked in the coaches thread
+        if (m["role"] or "") != "coach":
+            return True  # a non-coach role asked there answers every sport
         sport = ""
         try:
             sport = row["sport"] or ""
@@ -5765,7 +5782,7 @@ def _request_visible(row, m):
             return True
         return any(item["slug"] == sport for item in _assigned_sports(db(), m))
     if row["audience"] == "board":
-        return is_board(m)
+        return asked_as_board(db(), m)
     return False
 def _staff_view(row, m):
     """Staff tools are for someone else looking at a request they can answer."""
@@ -5955,7 +5972,7 @@ def _inbox_role_sections(d, m):
                                         chat_unread_n(d, m["id"], ch), "sky", chat_muted(d, m["id"], ch)))
     parts.append(_section("Coaches", coach_rows))
     admin_rows = []
-    if is_board(m) and chat_enabled(d, "board"):
+    if is_board(m, d) and chat_enabled(d, "board"):
         preview, when = channel_preview(d, "board")
         admin_rows.append(_chat_row("/chat?c=board", "B", "Board room", preview or "Private to board members", when, chat_unread_n(d, m["id"], "board"), "grape", chat_muted(d, m["id"], "board")))
         n = _open_scoped(d, m, "board")
@@ -5963,7 +5980,7 @@ def _inbox_role_sections(d, m):
                                     "%d open" % n if n else "No open requests — nice.", "", n, "grape", False))
     parts.append(_section("Admin", admin_rows))
     ask = []
-    if not is_board(m):
+    if not is_board(m, d):
         if (m["role"] or "") == "coach":
             if leaders.board_requests_on(d) and leaders.board_people(d):  # board chat off (no board yet) = requests off
                 ask.append(str(components.row("Request the board", "Private to board members", "/chat?view=list", lead="B", lead_tone="grape",
@@ -6558,7 +6575,7 @@ def requests_list_html(d, m):
     elif (m["role"] or "") == "coach":
         mine = {item["slug"] for item in _assigned_sports(d, m)}
         rows = [row for row in rows if row["member_id"] == m["id"] or (row["audience"] == "coaches" and ((row["sport"] or "") in mine or not (row["sport"] or "")))]
-    elif is_board(m):
+    elif is_board(m, d):
         rows = [row for row in rows if row["member_id"] == m["id"] or row["audience"] == "board"]
     else:
         rows = [row for row in rows if row["member_id"] == m["id"]]
@@ -6616,7 +6633,7 @@ def requests_list_html(d, m):
         body += str(components.group("Resolved", "".join(one(row) for row in done)))
     if not staff_list:
         body += '<button type=button class="rg-btn primary rg-wide" data-open-request>%s<span>New request</span></button>' % components.icon("plus")
-    staff = bool(m["is_admin"] or (m["role"] or "") == "coach" or is_board(m))
+    staff = bool(m["is_admin"] or (m["role"] or "") == "coach" or is_board(m, d))
     # Coaches and the board can have many: search sits under the lists once there's something to search.
     search = ('<form method=get action=/chat class=searchpill><input type=hidden name=c value=requests>%s'
               '<input name=q value="%s" placeholder="Search all requests" aria-label="Search all requests"></form>' % (hidden, escape(q))) if staff and (open_rows or done or q) else ""
@@ -6846,7 +6863,7 @@ def _nudge_staff(d, rid, text):
     if not row:
         return
     if row["audience"] == "board":
-        people = [person for person in d.execute("SELECT * FROM members WHERE COALESCE(role,'')!='system' AND id!=?", (row["member_id"],)).fetchall() if is_board(person)]
+        people = [person for person in d.execute("SELECT * FROM members WHERE COALESCE(role,'')!='system' AND id!=?", (row["member_id"],)).fetchall() if asked_as_board(d, person)]
     else:
         sport = ""
         try:
@@ -6855,10 +6872,11 @@ def _nudge_staff(d, rid, text):
             sport = ""
         people = []
         for person in d.execute("""SELECT * FROM members WHERE COALESCE(role,'')!='system' AND id!=?
-                AND (is_admin=1 OR role='coach')""", (row["member_id"],)).fetchall():
+                """, (row["member_id"],)).fetchall():
             import grouproles
-            if (person["role"] or "") == "coach" and grouproles.in_coach_thread(d, person, "asked") and \
-                    (not sport or any(item["slug"] == sport for item in _assigned_sports(d, person))):
+            if not grouproles.in_coach_thread(d, person, "asked"):
+                continue
+            if (person["role"] or "") != "coach" or not sport or any(item["slug"] == sport for item in _assigned_sports(d, person)):
                 people.append(person)
     for person in people:
         d.execute("INSERT INTO notices(member_id, body) VALUES(?,?)", (person["id"], text))
@@ -12218,7 +12236,7 @@ def _reminders_meta(d):
 def _manage_catalog(d):
     """Destinations the signed-in person may open. Counts stay off when they are zero."""
     host, staff, admin = can_host_practice(), is_staff(), is_club_admin()
-    board = is_board()
+    board = is_board(None, d)
     rows = []
     def add(area, title, desc, href, icon, keywords, count=0, tone="info", meta=""):
         rows.append({"area": area, "title": title, "desc": desc, "href": href, "icon": icon,
@@ -12245,6 +12263,7 @@ def _manage_catalog(d):
         add("club", "Venues", "Locations, assigned to sports", "/manage/club/venues", "pin", "venue pool location address marina westminster")
         add("club", "Documents", "Waiver and agreements, signed at first Going", "/manage/club/documents", "shield", "waiver liability agreement sign version document code of conduct")
         add("club", "Roles", "Member, coach and admin roles, and what each can do", "/manage/club/roles", "key", "role roles part-time coach access member admin pass")
+        add("club", "Threads", "Which roles are in each chat, and who members can ask", "/manage/club/threads", "tray", "thread threads chat board chat coaches chat ask the board ask the coaches requests")
         add("club", "Staff", "The board, sport leads, coaches and referees", "/manage/club/leaders", "key", "staff coaches coach leaders leadership board president treasurer secretary sport leads head coach captain permission admin admin lite sport admin who can manage role")
         add("club", "Website & sharing", "Public schedule and the website widget", "/manage/widget", "widget", "embed website widget preview")
         add("club", "Intake questions", "What you ask everyone who joins", "/manage/club/intake", "tray", "intake join questions sign up new member",
@@ -13238,9 +13257,8 @@ def club_roles():
         bits = ["%s access" % grouproles.ACCESS_WORDS[r["access"]]]
         if r["access"] == "coach":
             bits.append("coaches' pass" if r["coach_pass"] else "pays like a member")
-        if grouproles.has_thread(r):
-            chat, asked = grouproles.thread(d, r)
-            bits += (["board chat" if r["builtin"] == "board" else "chat"] if chat else []) + (["asked"] if asked else [])
+        if r["builtin"] == "board":
+            bits.append("on the board")
         what = " · ".join(bits)
         rows.append(components.row(r["name"], what, "/manage/club/roles/%d" % r["id"], trail=str(n.get(r["id"], 0))))
     body = components.screen("rg-ck", str(components.row_stack(rows)))
@@ -13269,9 +13287,6 @@ def _club_role_form(role_id):
                 return redirect("/manage/club/roles")
             rid = grouproles.save(d, role["id"] if role else None, request.form.get("name"), request.form.get("access") or (role["access"] if role else ""),
                                   request.form.get("coach_pass") == "1")
-            saved = grouproles.get(d, rid)
-            if grouproles.has_thread(saved):
-                grouproles.set_thread(d, saved, request.form.get("chat") == "1", request.form.get("asked") == "1")
             d.commit(); flash("Saved", "toast")
             return redirect("/manage/club/roles")
         except ValueError as exc:
@@ -13280,13 +13295,6 @@ def _club_role_form(role_id):
     access = role["access"] if role else "coach"
     fixed = bool(role and role["builtin"])
     board = bool(role and role["builtin"] == "board")
-    chat_on, asked_on = grouproles.thread(d, role) if role else (True, False)
-    chat_word, ask_word = grouproles.thread_words(role) if role else ("Coaches chat", "Ask the coaches")
-    chat_sub = "A chat for everyone in this role" if board else "In the coaches chat for their sports"
-    thread = components.field_group("Thread", [
-        components.choice("chat", "1", chat_word, chat_sub, checked=chat_on, type="checkbox"),
-        components.choice("asked", "1", ask_word, "Members can ask this role from Ask the club", checked=asked_on, type="checkbox")],
-        attrs="" if board else "data-coach-only")
     opts = [components.choice("access", a, grouproles.ACCESS_WORDS[a], grouproles.ACCESS_LINES[a], checked=(a == access), type="radio",
                               attrs="disabled" if fixed and a != access else "") for a in grouproles.ACCESS]
     name = role["name"] if role else ""
@@ -13295,7 +13303,6 @@ def _club_role_form(role_id):
             components.field_group("Access", opts),
             components.choice("coach_pass", "1", "Coaches' pass", "On, so they don't pay" if (role and role["coach_pass"]) else "Off, so they pay like a member",
                               checked=bool(role and role["coach_pass"]), type="checkbox", label_attrs=" data-coach-only" + (" hidden" if board else "")),
-            thread,
             components.notice("Members see Board", "A board title in Staff (Treasurer, Secretary) puts someone in this role.", tone="neutral",
                               icon_name="calendar", dismiss=False) if board else
             components.notice("Members see %s" % shown, ("Only Manage shows %s. " % name if name and name != shown else "") +
@@ -13310,6 +13317,52 @@ def _club_role_form(role_id):
         action = components.more_button("roleMore", "Role menu")
     return page(components.screen("rg-meset", form) + extra + _ROLE_FORM_JS, tab="admin", bar_self=True,
                 bar_title=(role["name"] if role else "New role"), **({"bar_action": action} if action else {}))
+# ---- Threads (D-080, Figma A9 · Club · Threads 217:149421, Threads · Coaches chat 217:149479, Board chat 217:149674) ----
+@app.route("/manage/club/threads", methods=["GET"])
+@admin_required
+def club_threads():
+    """Each thread with the roles in it and the roles members can ask."""
+    import grouproles
+    d = db(); grouproles.ensure(d)
+    roles = grouproles.all_roles(d)
+    rows = []
+    for key, title, _ask in grouproles.THREADS:
+        inn = [r["name"] for r in roles if grouproles.threads_of(d, r["id"])[key][0]]
+        asked = [r["name"] for r in roles if grouproles.threads_of(d, r["id"])[key][1]]
+        sub = (", ".join(inn) or "No roles yet") + ((" · asked: " + ", ".join(asked)) if asked else "")
+        rows.append(components.row(title, sub, "/manage/club/threads/" + key))
+    return page(components.screen("rg-ck", str(components.row_stack(rows))), tab="admin", bar_self=True)
+_THREAD_NOTES = {"coaches": ("One chat per sport", "Coaches see the chat for each sport they coach."),
+                 "board": ("Only the roles ticked here", "Admins aren’t in it unless you tick Admin.")}
+_THREAD_FORM_JS = """<script>(function(){var f=document.querySelector('form[data-threadform]');if(!f)return;
+function sync(){f.querySelectorAll('input[name=chat]').forEach(function(i){var a=f.querySelector('[data-asked="'+i.value+'"]');if(a)a.hidden=!i.checked;});
+var any=[].some.call(f.querySelectorAll('input[name=chat]'),function(i){return i.checked});var g=f.querySelector('[data-askgroup]');if(g)g.hidden=!any;}
+f.addEventListener('change',sync);sync();})();</script>"""
+@app.route("/manage/club/threads/<key>", methods=["GET", "POST"])
+@admin_required
+def club_thread(key):
+    """Roles in it (many) and, of those, which ones members can ask. Asked needs being in it."""
+    import grouproles
+    d = db(); grouproles.ensure(d)
+    found = next((t for t in grouproles.THREADS if t[0] == key), None)
+    if not found: abort(404)
+    _k, title, ask = found
+    roles = grouproles.all_roles(d)
+    if request.method == "POST":
+        chat = set(request.form.getlist("chat")); asked = set(request.form.getlist("asked"))
+        for r in roles:
+            grouproles.set_threads(d, r["id"], {key: (str(r["id"]) in chat, str(r["id"]) in asked)})
+        d.commit(); flash("Saved", "toast")
+        return redirect("/manage/club/threads")
+    now = {r["id"]: grouproles.threads_of(d, r["id"])[key] for r in roles}
+    inn = components.field_group("Roles in it", [components.choice("chat", str(r["id"]), r["name"], "%s access" % grouproles.ACCESS_WORDS[r["access"]],
+                                                                   checked=now[r["id"]][0], type="checkbox") for r in roles])
+    asked = components.field_group(ask, [components.choice("asked", str(r["id"]), r["name"], "Gets requests from members", checked=now[r["id"]][1],
+                                                           type="checkbox", label_attrs=' data-asked="%d"' % r["id"]) for r in roles], attrs="data-askgroup")
+    note = _THREAD_NOTES[key]
+    body = [inn, asked, components.notice(note[0], note[1], tone="neutral", icon_name="calendar", dismiss=False), components.button("Save", "primary full")]
+    form = '<form method=post class=mesform data-threadform>%s%s</form>' % (csrf_field(), "".join(str(x) for x in body))
+    return page(components.screen("rg-meset", form) + _THREAD_FORM_JS, tab="admin", bar_self=True, bar_title=title)
 PERMISSION_WORDS = {"admin": ("Admin", "everything in Manage"), "admin_lite": ("Admin lite", "activities, club, tools"),
                     "coach": ("Coach", "schedule and check-in")}
 def permissions_html_v3(d):

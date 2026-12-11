@@ -23,8 +23,8 @@
     "Intake questions": "A group's own questions for new members, asked after the account step on Join. Written in Manage › Intake questions. (D-071)",
     "Join code": "The 6-digit code a private group shares; typed on Join › Pick groups. (D-069)",
     "Part-time coach": "Default group role: coach access, but the coaches' pass doesn't apply, so they pay like a member. Members see Coach. (D-078)",
-    "Roles": "Manage › Club › Roles: the group's own roles, each with a name, access (Member · Coach · Admin), the coaches' pass and a Thread. (D-078, D-079)",
-    "Thread": "On a role: its chat and whether members can ask it (Board chat · Ask the board; Coaches chat · Ask the coaches). (D-079)"
+    "Roles": "Manage › Club › Roles: the group's own roles, each with a name, access (Member · Coach · Admin), and the coaches' pass. (D-078)",
+    "Thread": "A role-based chat set in Manage › Club › Threads: Coaches chat, Board chat. Roles in it, and which of them members can ask. (D-080)"
   },
   "banned": [
     {

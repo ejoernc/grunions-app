@@ -16,6 +16,11 @@ DEFAULTS = (("member", "Member", "member", 0), ("coach", "Coach", "coach", 1),
 
 
 def ensure(d):
+    _ensure_roles(d)
+    ensure_threads(d)
+
+
+def _ensure_roles(d):
     """Additive: the roles table, seeded once with the defaults, and part-time coaches (coach_lite) moved onto it."""
     d.execute("""CREATE TABLE IF NOT EXISTS club_roles(id INTEGER PRIMARY KEY, name TEXT NOT NULL, access TEXT NOT NULL DEFAULT 'member',
         coach_pass INTEGER NOT NULL DEFAULT 0, builtin TEXT NOT NULL DEFAULT '', sort INTEGER NOT NULL DEFAULT 0)""")
@@ -133,47 +138,62 @@ def _has(d, table):
     return bool(d.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone())
 
 
-def has_thread(r):
-    return r["builtin"] == "board" or r["access"] == "coach"
+THREADS = (("coaches", "Coaches chat", "Ask the coaches"), ("board", "Board chat", "Ask the board"))
 
 
-def thread_words(r):
-    """(chat title, ask title) for a role's Thread rows."""
-    return ("Board chat", "Ask the board") if r["builtin"] == "board" else ("Coaches chat", "Ask the coaches")
+def ensure_threads(d):
+    """D-080: which roles are in each thread, and which of them members can ask. Many roles per thread (Coach and
+    Part-time coach in the coaches chat). Seeded once: Coach in + asked, other coach roles in, Board in + asked;
+    Admin and Member in none."""
+    d.execute("""CREATE TABLE IF NOT EXISTS role_threads(role_id INTEGER NOT NULL, thread TEXT NOT NULL,
+        chat INTEGER NOT NULL DEFAULT 0, asked INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(role_id, thread))""")
+    if d.execute("SELECT COUNT(*) FROM role_threads").fetchone()[0]:
+        return
+    for r in all_roles(d):
+        if r["builtin"] == "board":
+            d.execute("INSERT INTO role_threads VALUES(?, 'board', 1, 1)", (r["id"],))
+        elif r["access"] == "coach":
+            d.execute("INSERT INTO role_threads VALUES(?, 'coaches', 1, ?)", (r["id"], 1 if r["builtin"] == "coach" else int(bool(r["asked"]))))
 
 
-def thread(d, r):
-    """(chat on, asked on). Board and the default Coach read the switches Staff also sets (board chat, each sport's
-    coaches chat and requests); other coach roles keep their own."""
-    import leaders
-    if r["builtin"] == "board":
-        return leaders.chat_on(d, "board"), leaders.board_requests_on(d)
-    if r["builtin"] == "coach":
-        slugs = [p[0] for p in d.execute("SELECT slug FROM programs")] if _has(d, "programs") else []
-        if slugs:
-            return any(leaders.chat_on(d, "coach:" + s) for s in slugs), any(leaders.leads_requests_on(d, s) for s in slugs)
-    return bool(r["chat"]), bool(r["asked"])
+def threads_of(d, role_id):
+    """{thread: (in the chat, can be asked)} for one role."""
+    out = {key: (False, False) for key, _c, _a in THREADS}
+    for row in d.execute("SELECT thread, chat, asked FROM role_threads WHERE role_id=?", (role_id,)):
+        out[row["thread"]] = (bool(row["chat"]), bool(row["asked"]))
+    return out
 
 
-def set_thread(d, r, chat, asked):
-    import leaders
-    if r["builtin"] == "board":
-        leaders.set_flag(d, "chat:board", chat); leaders.set_flag(d, "board_requests", asked)
-    elif r["builtin"] == "coach" and _has(d, "programs"):
-        for (s,) in d.execute("SELECT slug FROM programs").fetchall():
-            leaders.set_flag(d, "chat:coach:" + s, chat); leaders.set_flag(d, "leads_requests:" + s, asked)
-    d.execute("UPDATE club_roles SET chat=?, asked=? WHERE id=?", (int(bool(chat)), int(bool(asked)), r["id"]))
+def set_threads(d, role_id, picks):
+    """picks: {thread: (chat, asked)}. Asked needs the chat: you answer where you talk."""
+    for key, (chat, asked) in picks.items():
+        d.execute("""INSERT INTO role_threads(role_id, thread, chat, asked) VALUES(?,?,?,?)
+            ON CONFLICT(role_id, thread) DO UPDATE SET chat=excluded.chat, asked=excluded.asked""",
+                  (role_id, key, int(bool(chat)), int(bool(chat and asked))))
 
 
-def in_coach_thread(d, m, kind="chat"):
-    """Whether a coach is in the coaches chat (kind='chat') or gets coach requests (kind='asked'), by their role."""
+def in_thread(d, m, thread, kind="chat"):
+    """Whether a member's role is in a thread (kind='chat') or is asked there (kind='asked')."""
+    if not m:
+        return False
     try:
         r = effective(d, m)
     except Exception:
-        return True
-    if not r or r["access"] != "coach" or r["builtin"] == "coach":
-        return True
-    return bool(r[kind])
+        r = None
+    ids = [r["id"]] if r else []
+    if (m["role"] or "") == "coach" and (not r or r["access"] != "coach"):
+        # On the board (or an admin) and still coaching: the coach role they'd have counts for threads too.
+        coach = next((x for x in all_roles(d) if _fits(x, m, "coach")), None)
+        if coach: ids.append(coach["id"])
+    for rid in ids:
+        row = d.execute("SELECT chat, asked FROM role_threads WHERE role_id=? AND thread=?", (rid, thread)).fetchone()
+        if row and row[kind]:
+            return True
+    return False
+
+
+def in_coach_thread(d, m, kind="chat"):
+    return in_thread(d, m, "coaches", kind)
 
 
 def save(d, role_id, name, access, coach_pass):
