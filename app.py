@@ -1003,6 +1003,22 @@ def is_board(m=None, d=None):
         return grouproles.in_thread(d if d is not None else db(), m, "board", "chat")
     except sqlite3.OperationalError:
         return is_board_member(m)
+def my_threads(d, m, kind="chat"):
+    """New threads (D-081) a member is in, or asked in: [(th:<slug>, title)]."""
+    import grouproles
+    try:
+        return grouproles.my_threads(d, m, kind) if m else []
+    except sqlite3.OperationalError:
+        return []
+def my_thread_people(d, ch):
+    import grouproles
+    try:
+        return grouproles.people_in(d, ch)
+    except sqlite3.OperationalError:
+        return []
+def thread_name(d, ch):
+    import grouproles
+    return grouproles.thread_title(d, ch) or ch.split(":", 1)[1].replace("-", " ").title()
 def asked_as_board(d, m):
     import grouproles
     try:
@@ -4073,6 +4089,8 @@ def compute_unread(d, member):
     coaches = sum(chat_unread_n(d, mid, ch) for ch in rooms)
     if is_board(member, d) and chat_enabled(d, "board"):
         coaches += chat_unread_n(d, mid, "board")
+    for key, _t in my_threads(d, member):
+        coaches += chat_unread_n(d, mid, key)
     rows = d.execute("""SELECT n.practice_id AS practice_id, COUNT(*) AS cnt FROM practice_notices n
         JOIN practices p ON p.id=n.practice_id
         WHERE n.member_id=? AND n.seen_at IS NULL AND """ + upcoming_where("p") + " GROUP BY n.practice_id", (mid, *upcoming_bounds())).fetchall()
@@ -4165,7 +4183,7 @@ def parse_channel(ch):
         parts = ch.split(":")
         if len(parts) == 3 and parts[1].isdigit() and parts[2].isdigit() and int(parts[1]) < int(parts[2]):
             return ch
-    for prefix in ("ch:", "ask:", "grp:"):
+    for prefix in ("ch:", "ask:", "grp:", "th:"):
         if ch.startswith(prefix) and _CHANNEL_SLUG.match(ch[len(prefix):]):
             return ch
     return ""
@@ -4179,6 +4197,8 @@ def can_read(ch):
         return is_club_admin() or any(m["id"] == me()["id"] for m in coach_room_members(db(), legacy_coach_slug(db())))
     if ch == "board":
         return is_board()
+    if ch.startswith("th:"):
+        return any(k == ch for k, _t in my_threads(db(), me()))
     if ch.startswith("coach:"):
         return _can_read_coach_chat(ch)
     if ch.startswith("grp:"):
@@ -4978,6 +4998,8 @@ def chat_tab_unread(d, mid, staff):
     if person and is_board(person, d) and chat_enabled(d, "board"):
         channels.append("board")
     if person:
+        channels += [key for key, _t in my_threads(d, person)]
+    if person:
         channels.extend(c for c in (coach_channel(d, sport["slug"]) for sport in coach_sports(d, person)) if c not in channels and chat_enabled(d, c))
     channels.extend(row["channel"] for row in d.execute("""SELECT DISTINCT channel FROM messages
             WHERE channel LIKE 'practice:%' OR channel LIKE 'ch:%' OR channel LIKE 'ask:%' OR channel LIKE 'grp:%' OR channel LIKE 'req:%' OR channel LIKE 'coach:%'"""))
@@ -5026,6 +5048,8 @@ def _action_meta(channel):
         return "channel", 1, 0, "", "coaches"
     if channel == "board":
         return "channel", 1, 0, "", "board"
+    if channel.startswith("th:"):
+        return "channel", 1, 0, "", channel
     if channel.startswith("dm:"):
         parts = channel.split(":")
         other = ""
@@ -5141,7 +5165,18 @@ def _ask_rows(d, m):
         name = p["public_name"] or p["name"]
         rows.append(str(components.row("%s coaches" % name.capitalize(), "Practices, gear, teams", "", lead=name[:1].upper(), lead_tone="avatar", kind="chat",
                     extra=' data-open-request data-to=coaches data-lock=sport data-sport="%s" data-about=other' % escape(p["slug"]))))
+    mine = {k for k, _t in my_threads(d, m, "asked")}
+    for key, title, _ask in _askable(d):  # D-081: a new thread with someone to ask
+        if key not in mine:
+            rows.append(str(components.row(title, "Ask the people in it", "", lead=title[:1].upper(), lead_tone="avatar", kind="chat",
+                        extra=' data-open-request data-to="%s" data-lock=thread data-about=other' % escape(key))))
     return rows
+def _askable(d):
+    import grouproles
+    try:
+        return grouproles.askable_threads(d)
+    except sqlite3.OperationalError:
+        return []
 def _pick_people(d, m, ask=False):
     import leaders
     recent = []
@@ -5422,6 +5457,10 @@ def personal_chat_html(d, m):
         "No messages yet", "Message someone on your teams, or start a group.", icon_name="chat"))
     if board:
         body += str(components.group("Board room · board members only", board))
+    threads = "".join(_chat_row("/chat?c=%s&place=%s" % (escape(k), place), escape(t[:1].upper()), escape(t), channel_preview(d, k)[0] or "For the roles in it",
+                                channel_preview(d, k)[1], chat_unread_n(d, mid, k), "avatar", chat_muted(d, mid, k)) for k, t in my_threads(d, m))
+    if threads:
+        body += str(components.group("Threads", threads))
     if place != "me":
         body = str(components.group("Your teams", teams)) + body
     return (_chat_title("direct", "Me" if place == "me" else "Everything")
@@ -5668,6 +5707,8 @@ def chat():
         prompt = "Message the coaches"
     elif ch == "board":
         prompt = "Message the board"
+    elif ch.startswith("th:"):
+        prompt = "Message %s" % thread_name(d, ch)
     elif ch.startswith("practice:"):
         prompt = "Message tonight's practice"
     elif ch.startswith("req:"):
@@ -5783,7 +5824,15 @@ def _request_visible(row, m):
         return any(item["slug"] == sport for item in _assigned_sports(db(), m))
     if row["audience"] == "board":
         return asked_as_board(db(), m)
+    if (row["audience"] or "").startswith("th:"):
+        return any(k == row["audience"] for k, _t in my_threads(db(), m, "asked"))
     return False
+def request_dest(d, row, the=True):
+    """Who a request went to, in words: the board, (the) coaches, or a thread's name (D-081)."""
+    aud = row["audience"] or ""
+    if aud == "board": return "the board"
+    if aud.startswith("th:"): return thread_name(d, aud)
+    return "the coaches" if the else "coaches"
 def _staff_view(row, m):
     """Staff tools are for someone else looking at a request they can answer."""
     return bool(row and m and row["member_id"] != m["id"] and _request_visible(row, m))
@@ -5979,6 +6028,17 @@ def _inbox_role_sections(d, m):
         admin_rows.append(_chat_row("/chat?c=requests&audience=board", "R", "Board requests",
                                     "%d open" % n if n else "No open requests — nice.", "", n, "grape", False))
     parts.append(_section("Admin", admin_rows))
+    thread_rows = []
+    asked_keys = {k for k, _t in my_threads(d, m, "asked")}
+    for key, title in my_threads(d, m):  # D-081: the group's new threads this member's role is in
+        preview, when = channel_preview(d, key)
+        thread_rows.append(_chat_row("/chat?c=%s" % escape(key), escape(title[:1].upper()), escape(title), preview or "For the roles in it", when,
+                                     chat_unread_n(d, m["id"], key), "grape", chat_muted(d, m["id"], key)))
+        if key in asked_keys:
+            n = _open_scoped(d, m, key)
+            thread_rows.append(_chat_row("/chat?c=requests&audience=%s" % escape(key), "R", "%s requests" % escape(title),
+                                         "%d open" % n if n else "No open requests — nice.", "", n, "grape", False))
+    parts.append(_section("Threads", thread_rows))
     ask = []
     if not is_board(m, d):
         if (m["role"] or "") == "coach":
@@ -5996,6 +6056,8 @@ def _thread_title(d, m, ch):
         return "#everyone"
     if ch == "board":
         return "Board room"
+    if ch.startswith("th:"):
+        return thread_name(d, ch)
     if ch == "coaches":
         return _coach_chat_title(d, "coach:" + legacy_coach_slug(d))
     if ch.startswith("coach:"):
@@ -6019,7 +6081,10 @@ def _joined_count(d):
     return d.execute("SELECT COUNT(*) FROM members WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1").fetchone()[0]
 def _thread_people(d, ch):
     if ch == "board":
-        return d.execute("SELECT COUNT(*) FROM members WHERE COALESCE(board_member,0)=1").fetchone()[0]
+        return len([m for m in d.execute("SELECT * FROM members WHERE COALESCE(role,'')!='system'") if is_board(m, d)])
+    if ch.startswith("th:"):
+        import grouproles
+        return len(grouproles.people_in(d, ch))
     if ch == "coaches":
         return len(coach_room_members(d, legacy_coach_slug(d)))
     if ch.startswith("coach:"):
@@ -6035,7 +6100,7 @@ def _thread_subtitle(d, ch):
             return ""
         m = me()
         if row["member_id"] == m["id"]:
-            where = "To the board" if row["audience"] == "board" else "To coaches"
+            where = "To " + request_dest(d, row, the=False)
         else:
             asker = d.execute("SELECT first, last, preferred_first FROM members WHERE id=?", (row["member_id"],)).fetchone()
             where = "From %s" % (display_first(asker) if asker else "someone")
@@ -6079,7 +6144,7 @@ def _thread_mark(d, m, ch):
         letters = ("".join(part[:1] for part in title.split()[:2]) or "G").upper()
         return '<span class="cheadmark sky">%s</span>' % escape(letters)
     tone = "lime"
-    if ch == "board":
+    if ch == "board" or ch.startswith("th:"):
         tone = "grape"
     elif ch == "coaches" or ch.startswith("coach:"):
         tone = "sky"
@@ -6529,7 +6594,7 @@ def _request_dialog(d):
     body = ('<div id=toField class=rg-fieldset><p class=rg-fieldlabel>To</p>%s</div>'
             '<div id=sportField>%s</div>%s%s'
             ) % (
-        components.seg_choice("audience", [("coaches", "Coaches"), ("board", "The board")], "coaches"),
+        components.seg_choice("audience", [("coaches", "Coaches"), ("board", "The board")] + [(k, t) for k, t, _a in _askable(d)], "coaches"),
         components.select_field("sport", "Which coaches", sports, sports[0][0] if sports else ""),
         components.text_field("subject", "Subject", "", "", "text", "Optional", "maxlength=80"),
         str(components.text_area("message", "Message", "", "", "What do you need?", 2000, autofocus=False)).replace("<textarea ", "<textarea required ", 1))
@@ -6538,8 +6603,8 @@ def _request_dialog(d):
     hidden = '%s<input type=hidden name=topic value=other><input type=hidden name=practice value="">' % csrf_field()
     return (str(components.sheet("requestSheet", "Ask the club", body, foot, form_action="/chat/requests", hidden=hidden, form_id="requestForm")) +
             '<script>window.grunionsPaintRequest=function(){var form=document.getElementById("requestForm");if(!form)return;'
-            'var sportField=document.getElementById("sportField");if(sportField)sportField.hidden=form.audience.value==="board"||form.dataset.lock==="sport";'
-            'var toField=document.getElementById("toField");if(toField)toField.hidden=form.dataset.lock==="board"||form.dataset.lock==="sport";};'
+            'var sportField=document.getElementById("sportField");if(sportField)sportField.hidden=form.audience.value!=="coaches"||form.dataset.lock==="sport";'
+            'var toField=document.getElementById("toField");if(toField)toField.hidden=form.dataset.lock==="board"||form.dataset.lock==="sport"||form.dataset.lock==="thread";};'
             'var form=document.getElementById("requestForm");if(form){form.addEventListener("change",function(e){if(e.target.name==="audience"){form.dataset.kept="1";window.grunionsPaintRequest()}});window.grunionsPaintRequest();}</script>'
             )
 def _request_scope():
@@ -6567,8 +6632,8 @@ def requests_list_html(d, m):
     if sport:
         rows = [row for row in rows if row["audience"] == "coaches" and (row["sport"] or "") == sport and row["member_id"] != m["id"]]
         staff_list = True
-    elif audience == "board":
-        rows = [row for row in rows if row["audience"] == "board" and row["member_id"] != m["id"]]
+    elif audience == "board" or audience.startswith("th:"):
+        rows = [row for row in rows if row["audience"] == audience and row["member_id"] != m["id"]]
         staff_list = True
     elif m["is_admin"]:
         pass
@@ -6578,7 +6643,7 @@ def requests_list_html(d, m):
     elif is_board(m, d):
         rows = [row for row in rows if row["member_id"] == m["id"] or row["audience"] == "board"]
     else:
-        rows = [row for row in rows if row["member_id"] == m["id"]]
+        rows = [row for row in rows if row["member_id"] == m["id"] or _request_visible(row, m)]
     if q:
         def _hay(row):
             who = d.execute("SELECT first, last, preferred_first FROM members WHERE id=?", (row["member_id"],)).fetchone()
@@ -6593,7 +6658,7 @@ def requests_list_html(d, m):
         n = chat_unread_n(d, m["id"], ch)
         author = d.execute("SELECT first, last, preferred_first FROM members WHERE id=?", (row["member_id"],)).fetchone()
         mine = row["member_id"] == m["id"]
-        dest = "the board" if row["audience"] == "board" else "coaches"
+        dest = request_dest(d, row, the=False)
         first_body = d.execute("SELECT body FROM messages WHERE channel=? ORDER BY id LIMIT 1", (ch,)).fetchone()
         title = (row["subject"] or "").strip() or ((first_body["body"] or "").strip()[:60] if first_body else "") or "Request"
         where = ("To %s" % dest) if mine else ("From %s" % (display_first(author) if author else "someone"))
@@ -6764,7 +6829,7 @@ def email_request_resolved(d, person, row, resolver):
             body = body[:600].rsplit(" ", 1)[0] + "…"
         when = _msg_utc(x["at"])
         items.append((who, when.astimezone(PT).strftime("%I:%M %p").lstrip("0") if when else "", body))
-    dest = "the board" if row["audience"] == "board" else "the coaches"
+    dest = request_dest(d, row)
     url = app_base().rstrip("/") + "/chat?c=" + ch
     first = display_first(person)
     subject = "Your request was resolved · %s" % (row["subject"] or "Request")[:60]
@@ -6820,7 +6885,7 @@ def _load_request(d, rid):
 @login_required
 def chat_request_create():
     audience = request.form.get("audience") or "coaches"
-    if audience not in ("coaches", "board"):
+    if audience not in ("coaches", "board") and not (audience.startswith("th:") and audience in {k for k, _t, _a in _askable(db())}):
         abort(400)
     topic = request.form.get("topic") or "other"
     if topic not in dict(REQUEST_TOPICS):
@@ -6847,11 +6912,13 @@ def chat_request_create():
         if not leaders.leads_requests_on(d, sport):
             flash("That sport's leads aren't taking requests in the app right now.")
             return redirect("/chat?view=list")
-    else:
+    elif audience == "board":
         sport = ""
         if not leaders.board_requests_on(d):
             flash("The board isn't taking requests in the app right now.")
             return redirect("/chat?view=list")
+    else:
+        sport = ""
     rid = d.execute("""INSERT INTO club_requests(member_id, audience, topic, subject, practice_id, sport, status, created_at, updated_at, last_side, staff_replied)
         VALUES(?,?,?,?,?,?, 'open', ?, ?, 'member', 0)""", (me()["id"], audience, topic, subject, practice_id, sport, now, now)).lastrowid
     d.execute("INSERT INTO messages(member_id, body, channel) VALUES(?,?,?)", (me()["id"], body, "req:%d" % rid))
@@ -6864,6 +6931,9 @@ def _nudge_staff(d, rid, text):
         return
     if row["audience"] == "board":
         people = [person for person in d.execute("SELECT * FROM members WHERE COALESCE(role,'')!='system' AND id!=?", (row["member_id"],)).fetchall() if asked_as_board(d, person)]
+    elif (row["audience"] or "").startswith("th:"):
+        import grouproles
+        people = [p for p in grouproles.people_in(d, row["audience"], "asked") if p["id"] != row["member_id"]]
     else:
         sport = ""
         try:
@@ -13317,21 +13387,24 @@ def _club_role_form(role_id):
         action = components.more_button("roleMore", "Role menu")
     return page(components.screen("rg-meset", form) + extra + _ROLE_FORM_JS, tab="admin", bar_self=True,
                 bar_title=(role["name"] if role else "New role"), **({"bar_action": action} if action else {}))
-# ---- Threads (D-080, Figma A9 · Club · Threads 217:149421, Threads · Coaches chat 217:149479, Board chat 217:149674) ----
+# ---- Threads (D-080, D-081; Figma A9 · Club · Threads 217:149421, Coaches chat 217:149479, Board chat 217:149674,
+# New thread 218:25705) ----
 @app.route("/manage/club/threads", methods=["GET"])
 @admin_required
 def club_threads():
-    """Each thread with the roles in it and the roles members can ask."""
+    """Each thread with the roles in it and the roles members can ask. ⋯ › New thread."""
     import grouproles
     d = db(); grouproles.ensure(d)
     roles = grouproles.all_roles(d)
     rows = []
-    for key, title, _ask in grouproles.THREADS:
-        inn = [r["name"] for r in roles if grouproles.threads_of(d, r["id"])[key][0]]
-        asked = [r["name"] for r in roles if grouproles.threads_of(d, r["id"])[key][1]]
+    for key, title, _ask in grouproles.all_threads(d):
+        inn = [r["name"] for r in roles if grouproles.threads_of(d, r["id"]).get(key, (False, False))[0]]
+        asked = [r["name"] for r in roles if grouproles.threads_of(d, r["id"]).get(key, (False, False))[1]]
         sub = (", ".join(inn) or "No roles yet") + ((" · asked: " + ", ".join(asked)) if asked else "")
         rows.append(components.row(title, sub, "/manage/club/threads/" + key))
-    return page(components.screen("rg-ck", str(components.row_stack(rows))), tab="admin", bar_self=True)
+    menu = components.menu("threadsMore", [components.menu_item("New thread", "plus", href="/manage/club/threads/new")])
+    return page(components.screen("rg-ck", str(components.row_stack(rows))) + str(menu), tab="admin", bar_self=True,
+                bar_action=components.more_button("threadsMore", "Threads menu"))
 _THREAD_NOTES = {"coaches": ("One chat per sport", "Coaches see the chat for each sport they coach."),
                  "board": ("Only the roles ticked here", "Admins aren’t in it unless you tick Admin.")}
 _THREAD_FORM_JS = """<script>(function(){var f=document.querySelector('form[data-threadform]');if(!f)return;
@@ -13341,28 +13414,56 @@ f.addEventListener('change',sync);sync();})();</script>"""
 @app.route("/manage/club/threads/<key>", methods=["GET", "POST"])
 @admin_required
 def club_thread(key):
-    """Roles in it (many) and, of those, which ones members can ask. Asked needs being in it."""
+    """Roles in it (many) and, of those, which ones members can ask. Asked needs being in it. New threads also have a
+    name, and can be deleted (D-081)."""
     import grouproles
     d = db(); grouproles.ensure(d)
-    found = next((t for t in grouproles.THREADS if t[0] == key), None)
-    if not found: abort(404)
-    _k, title, ask = found
+    new = key == "new"
+    found = None if new else next((t for t in grouproles.all_threads(d) if t[0] == key), None)
+    if not new and not found: abort(404)
+    custom = new or key.startswith("th:")
     roles = grouproles.all_roles(d)
     if request.method == "POST":
-        chat = set(request.form.getlist("chat")); asked = set(request.form.getlist("asked"))
-        for r in roles:
-            grouproles.set_threads(d, r["id"], {key: (str(r["id"]) in chat, str(r["id"]) in asked)})
-        d.commit(); flash("Saved", "toast")
-        return redirect("/manage/club/threads")
-    now = {r["id"]: grouproles.threads_of(d, r["id"])[key] for r in roles}
+        try:
+            if request.form.get("action") == "delete" and custom and not new:
+                grouproles.delete_thread(d, key); d.commit(); flash("Deleted", "toast")
+                return redirect("/manage/club/threads")
+            if new:
+                key = grouproles.create_thread(d, request.form.get("name"), me()["id"])
+            elif custom:
+                grouproles.rename_thread(d, key, request.form.get("name"))
+            chat = set(request.form.getlist("chat")); asked = set(request.form.getlist("asked"))
+            for r in roles:
+                grouproles.set_threads(d, r["id"], {key: (str(r["id"]) in chat, str(r["id"]) in asked)})
+            d.commit(); flash("Saved", "toast")
+            return redirect("/manage/club/threads")
+        except ValueError as exc:
+            d.rollback(); flash(str(exc), "toast")
+            return redirect(request.path)
+    title = "New thread" if new else found[1]
+    ask = "Who members can ask" if custom else found[2]
+    now = {r["id"]: ((False, False) if new else grouproles.threads_of(d, r["id"]).get(key, (False, False))) for r in roles}
     inn = components.field_group("Roles in it", [components.choice("chat", str(r["id"]), r["name"], "%s access" % grouproles.ACCESS_WORDS[r["access"]],
                                                                    checked=now[r["id"]][0], type="checkbox") for r in roles])
     asked = components.field_group(ask, [components.choice("asked", str(r["id"]), r["name"], "Gets requests from members", checked=now[r["id"]][1],
                                                            type="checkbox", label_attrs=' data-asked="%d"' % r["id"]) for r in roles], attrs="data-askgroup")
-    note = _THREAD_NOTES[key]
-    body = [inn, asked, components.notice(note[0], note[1], tone="neutral", icon_name="calendar", dismiss=False), components.button("Save", "primary full")]
+    if custom:
+        name = "" if new else found[1]
+        note = ("Shows in Chat for the roles ticked", "Tick someone to ask and members get “Ask %s” in Ask the club." % (name or "this thread"))
+    else:
+        note = _THREAD_NOTES[key]
+    body = ([components.text_field("name", "Name", "" if new else found[1], "", "text", "", "maxlength=40 required" + (" autofocus" if new else ""))] if custom else []) + \
+        [inn, asked, components.notice(note[0], note[1], tone="neutral", icon_name="calendar", dismiss=False),
+         components.button("Create thread" if new else "Save", "primary full")]
     form = '<form method=post class=mesform data-threadform>%s%s</form>' % (csrf_field(), "".join(str(x) for x in body))
-    return page(components.screen("rg-meset", form) + _THREAD_FORM_JS, tab="admin", bar_self=True, bar_title=title)
+    extra, action = "", None
+    if custom and not new:
+        extra = str(components.menu("threadMore", [], destructive=components.menu_item("Delete thread", "trash", attrs="data-open-dialog=delThread", destructive=True))) + \
+            str(components.confirm("delThread", "Delete %s?" % found[1], "<p>The chat and its messages go away for everyone.</p>", "Delete",
+                                   form_action=request.path, hidden=str(csrf_field()), value="delete"))
+        action = components.more_button("threadMore", "Thread menu")
+    return page(components.screen("rg-meset", form) + extra + _THREAD_FORM_JS, tab="admin", bar_self=True, bar_title=title,
+                **({"bar_action": action} if action else {}))
 PERMISSION_WORDS = {"admin": ("Admin", "everything in Manage"), "admin_lite": ("Admin lite", "activities, club, tools"),
                     "coach": ("Coach", "schedule and check-in")}
 def permissions_html_v3(d):
@@ -16763,7 +16864,9 @@ def chat_push_recipients(d, channel, sender_id):
             OR id IN (SELECT member_id FROM chat_follows WHERE practice_id=?)
             OR id IN (SELECT member_id FROM practice_coaches WHERE practice_id=?))""", (sender_id, pid, pid, pid)).fetchall()
     if ch == "board":
-        return [m for m in d.execute(base, (sender_id,)) if is_board_member(m)]
+        return [m for m in d.execute(base, (sender_id,)) if is_board(m, d)]
+    if ch.startswith("th:"):
+        return [m for m in my_thread_people(d, ch) if m["id"] != sender_id]
     if ch.startswith("req:"):
         try: row = d.execute("SELECT * FROM club_requests WHERE id=?", (int(ch.split(":", 1)[1]),)).fetchone()
         except ValueError: row = None

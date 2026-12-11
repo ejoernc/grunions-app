@@ -240,3 +240,65 @@ def delete(d, role_id):
     if n:
         raise ValueError("Give %s another role first." % ("the 1 person in it" if n == 1 else "the %d people in it" % n))
     d.execute("DELETE FROM club_roles WHERE id=?", (role_id,))
+
+
+# ---- New threads (D-081): a chat for the roles ticked, channel th:<slug>; optionally asked from Ask the club ----
+def custom_threads(d):
+    try:
+        return d.execute("SELECT slug, title FROM chat_channels WHERE kind='thread' ORDER BY title").fetchall()
+    except Exception:
+        return []
+
+
+def all_threads(d):
+    """(key, title, ask title): the coaches and board chats, then the group's new threads (key th:<slug>)."""
+    return list(THREADS) + [("th:" + r["slug"], r["title"], "Ask %s" % r["title"]) for r in custom_threads(d)]
+
+
+def thread_title(d, key):
+    return next((t for k, t, _a in all_threads(d) if k == key), "")
+
+
+def people_in(d, key, kind="chat"):
+    return [m for m in d.execute("SELECT * FROM members WHERE COALESCE(role,'')!='system' AND COALESCE(joined,1)=1")
+            if in_thread(d, m, key, kind)]
+
+
+def my_threads(d, m, kind="chat"):
+    """New threads this member is in (kind='chat') or asked in (kind='asked')."""
+    return [(k, t) for k, t, _a in all_threads(d) if k.startswith("th:") and in_thread(d, m, k, kind)]
+
+
+def askable_threads(d):
+    """New threads someone can be asked in: at least one role ticked to answer."""
+    out = []
+    for k, t, a in all_threads(d):
+        if k.startswith("th:") and d.execute("SELECT 1 FROM role_threads WHERE thread=? AND asked=1", (k,)).fetchone():
+            out.append((k, t, a))
+    return out
+
+
+def create_thread(d, title, by):
+    import re, datetime
+    title = " ".join((title or "").split())[:40]
+    slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:40]
+    if len(title) < 2 or not slug:
+        raise ValueError("Name the thread.")
+    if slug in ("coaches", "board") or d.execute("SELECT 1 FROM chat_channels WHERE slug=?", (slug,)).fetchone():
+        raise ValueError("There's already a chat called %s." % title)
+    d.execute("INSERT INTO chat_channels(slug, title, kind, created_by, created_at) VALUES(?,?,'thread',?,?)",
+              (slug, title, by, datetime.datetime.now(datetime.timezone.utc).isoformat()))
+    return "th:" + slug
+
+
+def rename_thread(d, key, title):
+    title = " ".join((title or "").split())[:40]
+    if len(title) < 2:
+        raise ValueError("Name the thread.")
+    d.execute("UPDATE chat_channels SET title=? WHERE slug=? AND kind='thread'", (title, key[3:]))
+
+
+def delete_thread(d, key):
+    d.execute("DELETE FROM chat_channels WHERE slug=? AND kind='thread'", (key[3:],))
+    d.execute("DELETE FROM role_threads WHERE thread=?", (key,))
+    d.execute("DELETE FROM messages WHERE channel=?", (key,))

@@ -209,3 +209,41 @@ def test_board_is_a_role_and_threads_hold_several_roles():
         d = A.db()
         pm = d.execute("SELECT * FROM members WHERE id=?", (pat,)).fetchone()
         assert grouproles.in_coach_thread(d, pm, "asked")
+
+
+def test_new_thread_for_chosen_roles_with_ask():
+    """D-081: Manage › Club › Threads › New thread: a chat for the roles ticked, and an Ask option when a role answers."""
+    import grouproles
+    admin = _admin_client()
+    with A.app.app_context():
+        d = A.db()
+        ids = {r["builtin"] or r["name"]: r["id"] for r in grouproles.all_roles(d)}
+        d.execute("INSERT INTO members(first, last, email, role, joined) VALUES('Ed','Events','ed@example.com','athlete',1)")
+        ed = d.execute("SELECT id FROM members WHERE email='ed@example.com'").fetchone()[0]
+        d.execute("INSERT INTO members(first, last, email, role, joined) VALUES('Mo','Member','mo.thread@example.com','athlete',1)")
+        mo = d.execute("SELECT id FROM members WHERE email='mo.thread@example.com'").fetchone()[0]
+        grouproles.assign(d, ed, ids["board"]); d.commit()
+    r = admin.post("/manage/club/threads/new", data={"csrf": _csrf(admin), "name": "Events team",
+                                                     "chat": [str(ids["board"])], "asked": [str(ids["board"])]})
+    assert r.status_code == 302
+    assert "Events team" in admin.get("/manage/club/threads").get_data(as_text=True)
+    with A.app.app_context():
+        d = A.db()
+        em = d.execute("SELECT * FROM members WHERE id=?", (ed,)).fetchone()
+        mm = d.execute("SELECT * FROM members WHERE id=?", (mo,)).fetchone()
+        assert grouproles.in_thread(d, em, "th:events-team") and not grouproles.in_thread(d, mm, "th:events-team")
+        pushed = [m["id"] for m in A.chat_push_recipients(d, "th:events-team", 0)]
+        assert ed in pushed and mo not in pushed
+    member = _as(mo)
+    assert member.get("/chat?c=th:events-team").status_code in (302, 403, 404)
+    r = member.post("/chat/requests", data={"csrf": _csrf(member), "audience": "th:events-team", "message": "Can I help at the meet?"})
+    assert r.status_code == 302
+    with A.app.app_context():
+        d = A.db()
+        row = d.execute("SELECT * FROM club_requests WHERE audience='th:events-team'").fetchone()
+        em = d.execute("SELECT * FROM members WHERE id=?", (ed,)).fetchone()
+        assert row and A._request_visible(row, em)
+        assert A.request_dest(d, row) == "Events team"
+    admin.post("/manage/club/threads/th:events-team", data={"csrf": _csrf(admin), "action": "delete"})
+    with A.app.app_context():
+        assert not A.db().execute("SELECT 1 FROM chat_channels WHERE slug='events-team'").fetchone()
