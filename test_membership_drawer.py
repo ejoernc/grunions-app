@@ -246,7 +246,7 @@ def test_new_thread_for_chosen_roles_with_ask():
         assert A.request_dest(d, row) == "Events team"
     admin.post("/manage/club/threads/th:events-team", data={"csrf": _csrf(admin), "action": "delete"})
     with A.app.app_context():
-        assert not A.db().execute("SELECT 1 FROM chat_channels WHERE slug='events-team'").fetchone()
+        assert not A.db().execute("SELECT 1 FROM chat_channels WHERE slug='events-team' AND kind='thread'").fetchone()  # deleted, messages kept
 
 
 def test_open_thread_and_board_relabel():
@@ -290,3 +290,29 @@ def test_thread_allow_requests_toggle():
         d = A.db()
         assert grouproles.threads_of(d, ids["board"]).get(key) == (True, True)
         assert key in [t[0] for t in grouproles.askable_threads(d)]
+
+
+def test_deleting_a_thread_keeps_its_messages():
+    """D-081 (Eli, Dec 11): deleting a thread takes it out of Chat and Threads, but its messages stay in the club's
+    data; a new thread with the same name starts empty."""
+    import grouproles
+    admin = _admin_client()
+    with A.app.app_context():
+        ids = {r["builtin"] or r["name"]: r["id"] for r in grouproles.all_roles(A.db())}
+    admin.post("/manage/club/threads/new", data={"csrf": _csrf(admin), "name": "Gear swap", "chat": [str(ids["board"])]})
+    with A.app.app_context():
+        d = A.db()
+        key = next(k for k, t, _a in grouproles.all_threads(d) if t == "Gear swap")
+        d.execute("INSERT INTO messages(member_id, body, channel) VALUES(1, 'Spare fins here', ?)", (key,)); d.commit()
+    page = admin.get("/manage/club/threads/%s" % key).get_data(as_text=True)
+    assert "Its messages are kept." in page
+    admin.post("/manage/club/threads/%s" % key, data={"csrf": _csrf(admin), "action": "delete"})
+    with A.app.app_context():
+        d = A.db()
+        assert key not in [k for k, _t, _a in grouproles.all_threads(d)]
+        assert d.execute("SELECT COUNT(*) FROM messages WHERE channel=?", (key,)).fetchone()[0] == 1
+    admin.post("/manage/club/threads/new", data={"csrf": _csrf(admin), "name": "Gear swap", "chat": [str(ids["board"])]})
+    with A.app.app_context():
+        d = A.db()
+        again = next(k for k, t, _a in grouproles.all_threads(d) if t == "Gear swap")
+        assert again != key and d.execute("SELECT COUNT(*) FROM messages WHERE channel=?", (again,)).fetchone()[0] == 0

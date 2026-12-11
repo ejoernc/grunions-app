@@ -318,8 +318,11 @@ def create_thread(d, title, by, about="", open_=False):
     slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:40]
     if len(title) < 2 or not slug:
         raise ValueError("Name the thread.")
-    if slug in ("coaches", "board") or d.execute("SELECT 1 FROM chat_channels WHERE slug=?", (slug,)).fetchone():
+    if slug in ("coaches", "board") or d.execute("SELECT 1 FROM chat_channels WHERE slug=? AND kind!='thread_deleted'", (slug,)).fetchone():
         raise ValueError("There's already a chat called %s." % title)
+    base, n = slug, 2
+    while d.execute("SELECT 1 FROM chat_channels WHERE slug=?", (slug,)).fetchone():  # a deleted thread keeps its name's slug
+        slug = "%s-%d" % (base[:36], n); n += 1
     d.execute("INSERT INTO chat_channels(slug, title, kind, created_by, created_at, rules) VALUES(?,?,'thread',?,?,?)",
               (slug, title, by, datetime.datetime.now(datetime.timezone.utc).isoformat(), _rules(about, open_)))
     return "th:" + slug
@@ -333,6 +336,5 @@ def rename_thread(d, key, title, about="", open_=False):
 
 
 def delete_thread(d, key):
-    d.execute("DELETE FROM chat_channels WHERE slug=? AND kind='thread'", (key[3:],))
-    d.execute("DELETE FROM role_threads WHERE thread=?", (key,))
-    d.execute("DELETE FROM messages WHERE channel=?", (key,))
+    """Deleting a thread takes it out of Chat and Threads for everyone; its messages and settings are kept (D-081)."""
+    d.execute("UPDATE chat_channels SET kind='thread_deleted' WHERE slug=? AND kind='thread'", (key[3:],))

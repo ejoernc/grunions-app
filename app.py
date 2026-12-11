@@ -14662,7 +14662,7 @@ def club_thread(key):
     extra, action = "", None
     if custom and not new:
         extra = str(components.menu("threadMore", [], destructive=components.menu_item("Delete thread", "trash", attrs="data-open-dialog=delThread", destructive=True))) + \
-            str(components.confirm("delThread", "Delete %s?" % found[1], "<p>The chat and its messages go away for everyone.</p>", "Delete",
+            str(components.confirm("delThread", "Delete %s?" % found[1], "<p>It leaves Chat for everyone in it. Its messages are kept.</p>", "Delete",
                                    form_action=request.path, hidden=str(csrf_field()), value="delete"))
         action = components.more_button("threadMore", "Thread menu")
     return page(components.screen("rg-meset", form) + extra + _THREAD_FORM_JS, tab="admin", bar_self=True, bar_title=title,
