@@ -291,3 +291,48 @@ def test_scheduled_jobs_run_once_per_group_against_its_own_database():
             assert A.org_name() == "Harbor Seals"
         finally:
             A._bg.slug = None
+
+
+def _board_member(slug, email, first):
+    """A Board-role person in one group's own database, and a client signed in there."""
+    import grouproles
+    with A.app.test_request_context():
+        conn = A.open_group_db(slug)
+        if not conn.execute("SELECT 1 FROM members WHERE email=?", (email,)).fetchone():
+            conn.execute("INSERT INTO members(first, last, email, role, joined, is_admin) VALUES(?,?,?,?,1,1)", (first, "Board", email, "athlete"))
+        mid = conn.execute("SELECT id FROM members WHERE email=?", (email,)).fetchone()[0]
+        grouproles.ensure(conn)
+        grouproles.assign(conn, mid, conn.execute("SELECT id FROM club_roles WHERE builtin='board'").fetchone()[0])
+        conn.commit(); conn.close()
+    c = A.app.test_client()
+    with c.session_transaction() as s:
+        s["mid"] = mid; s["group"] = slug
+    return c, mid
+
+
+def test_board_to_board_thread_across_clubs():
+    """D-083: a club's board starts a thread, invites another club; that club's board joins; both boards chat in one
+    thread, each message names its club; members of either club can't open it; a club can leave."""
+    a, _ = _board_member("grunions", "boarda@example.com", "Ana")
+    b, _ = _board_member("harbor-seals", "boardb@example.com", "Ben")
+    r = a.post("/manage/club/threads/new", data=dict(csrf=csrf(a, "/manage/club/threads/new"), name="Bay Area boards",
+                                                     about="League dates", who="boards"))
+    key = r.headers["Location"].rsplit("/", 1)[1]
+    assert key.startswith("xb:")
+    a.post("/manage/club/threads/%s/invite" % key, data=dict(csrf=csrf(a, "/manage/club/threads/new"), club="harbor-seals"))
+    assert "Invited · your board decides" in b.get("/manage/club/threads").get_data(as_text=True)
+    assert b.get("/chat?c=%s" % key).status_code in (302, 403)  # not joined yet
+    b.post("/manage/club/threads/%s" % key, data=dict(csrf=csrf(b, "/manage/club/threads/new"), action="accept"))
+    a.post("/api/messages?c=%s" % key, json={"body": "Pool time Saturday?"}, headers={"X-CSRF": csrf(a, "/manage/club/threads/new")})
+    got = b.get("/api/messages?c=%s" % key).get_json()
+    assert got and got[-1]["body"] == "Pool time Saturday?" and " · " in got[-1]["who"] and not got[-1]["mine"]
+    m = A.app.test_client()
+    with A.app.test_request_context():
+        conn = A.open_group_db("harbor-seals")
+        conn.execute("INSERT OR IGNORE INTO members(first, last, email, role, joined) VALUES('Max','Member','maxm@example.com','athlete',1)")
+        mid = conn.execute("SELECT id FROM members WHERE email='maxm@example.com'").fetchone()[0]; conn.commit(); conn.close()
+    with m.session_transaction() as s:
+        s["mid"] = mid; s["group"] = "harbor-seals"
+    assert m.get("/api/messages?c=%s" % key).status_code == 403
+    b.post("/manage/club/threads/%s" % key, data=dict(csrf=csrf(b, "/manage/club/threads/new"), action="leave"))
+    assert b.get("/api/messages?c=%s" % key).status_code == 403

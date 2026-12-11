@@ -28,7 +28,7 @@ T["practice"] = T["practice"].replace(_PANEL_AT, _PANEL_AT + flows2.PRACTICE_PAN
 _WEEK_AT = '<div class=weekhead><h2>'
 assert _WEEK_AT in T["home"], "home template anchor moved"
 T["home"] = T["home"].replace(_WEEK_AT, '{% if waiting_approval() %}{{ rg_notice("Waiting for approval", org_short() ~ " approves new members. Look around for now; chats and Going open once you’re approved.", "neutral", "calendar", dismiss=False) }}{% endif %}{% set setup = setup_card() %}' + flows2.SETUP_CARD + _WEEK_AT, 1)
-from flask import (Flask, request, redirect, url_for, session, g, render_template_string, Response, abort, flash, jsonify, send_from_directory, has_request_context)
+from flask import (Flask, request, redirect, url_for, session, g, render_template_string, Response, abort, flash, jsonify, send_from_directory, has_request_context, has_app_context)
 
 DATA_DIR = os.environ.get("DATA_DIR") or os.path.dirname(os.path.abspath(__file__))  # persistent disk in production
 os.makedirs(DATA_DIR, exist_ok=True)
@@ -1004,12 +1004,42 @@ def is_board(m=None, d=None):
     except sqlite3.OperationalError:
         return is_board_member(m)
 def my_threads(d, m, kind="chat"):
-    """New threads (D-081) a member is in, or asked in: [(th:<slug>, title)]."""
+    """New threads (D-081) a member is in, or asked in: [(th:<slug>, title)], then, for the club's board chat, the
+    board-to-board threads the club has joined (D-083): [(xb:<id>, title)]."""
     import grouproles
     try:
-        return grouproles.my_threads(d, m, kind) if m else []
+        out = grouproles.my_threads(d, m, kind) if m else []
     except sqlite3.OperationalError:
+        out = []
+    if m and kind == "chat":
+        out += xb_threads(d, m)
+    return out
+def _xpf():
+    """The platform connection, inside a request; jobs and threads open their own."""
+    import xthreads
+    if has_app_context() and has_request_context():
+        conn = pf()
+    else:
+        conn = platform_groups.connect(PLATFORM_DB)
+    xthreads.ensure(conn)
+    return conn
+def _my_slug():
+    try:
+        return getattr(_bg, "slug", None) or (current_group_slug() if has_request_context() else DEFAULT_GROUP)
+    except RuntimeError:
+        return DEFAULT_GROUP
+def xb_threads(d, m):
+    """Board-to-board threads this club joined, for people in its board chat (D-083)."""
+    import xthreads
+    try:
+        if not is_board(m, d):
+            return []
+        return [(xthreads.key(t["id"]), t["title"]) for t in xthreads.for_group(_xpf(), _my_slug(), ("joined",))]
+    except Exception:
         return []
+def _xb_ok(ch, m=None):
+    m = m or me()
+    return bool(m) and any(k == ch for k, _t in xb_threads(db(), m))
 def thread_blurb(d, ch):
     """A new thread's line before its first message: its About, else who it's for."""
     import grouproles
@@ -2868,16 +2898,19 @@ def join_questions():
 @app.route("/groups/<slug>/switch")
 @login_required
 def switch_group(slug):
-    """Crest menu › a group: sign in as this person's member there and open its Schedule."""
+    """Crest menu › a group: sign in as this person's member there and open its Schedule (or ?next=, a local path,
+    e.g. a board-to-board thread from a push)."""
+    nxt = request.args.get("next") or ""
+    dest = nxt if nxt.startswith("/") and not nxt.startswith("//") else "/practices"
     if slug == current_group_slug():
-        return redirect("/practices")
+        return redirect(dest)
     email = me()["email"]
     row = next((r for r in platform_groups.groups_for(pf(), email) if r["slug"] == slug), None)
     if not row:
         abort(404)
     use_group(slug)
     start_session(row["member_id"])
-    return redirect("/practices")
+    return redirect(dest)
 @app.route("/groups/<slug>", methods=["GET", "POST"])
 @login_required
 def group_join_signed_in(slug):
@@ -4048,6 +4081,10 @@ def seed_chat_reads(d):
         d.execute("""INSERT OR IGNORE INTO chat_reads(member_id, channel, last_read)
             SELECT id, ?, ? FROM members WHERE COALESCE(role,'')!='system'""", (ch, mx))
 def mark_chat_read(d, mid, channel):
+    if (channel or "").startswith("xb:"):
+        import xthreads
+        conn = _xpf(); xthreads.mark_read(conn, xthreads.tid_of(channel), _my_slug(), mid); conn.commit()
+        return
     mx = d.execute("SELECT COALESCE(MAX(id),0) FROM messages WHERE COALESCE(NULLIF(channel,''),'team')=?", (channel,)).fetchone()[0]
     had = d.execute("SELECT last_read FROM chat_reads WHERE member_id=? AND channel=?", (mid, channel)).fetchone()
     if mx and (not had or mx > int(had["last_read"] or 0)):
@@ -4058,6 +4095,10 @@ def mark_chat_read(d, mid, channel):
         (mid, channel, mx))
     d.commit()
 def chat_unread_n(d, mid, channel):
+    if (channel or "").startswith("xb:"):
+        import xthreads
+        try: return xthreads.unread(_xpf(), xthreads.tid_of(channel), _my_slug(), mid)
+        except Exception: return 0
     row = d.execute("SELECT last_read FROM chat_reads WHERE member_id=? AND channel=?", (mid, channel)).fetchone()
     if not row: return 0
     return d.execute("SELECT COUNT(*) FROM messages WHERE COALESCE(NULLIF(channel,''),'team')=? AND id>? AND member_id!=?", (channel, row["last_read"], mid)).fetchone()[0]
@@ -4191,6 +4232,8 @@ def parse_channel(ch):
         parts = ch.split(":")
         if len(parts) == 3 and parts[1].isdigit() and parts[2].isdigit() and int(parts[1]) < int(parts[2]):
             return ch
+    if ch.startswith("xb:") and ch[3:].isdigit():
+        return ch
     for prefix in ("ch:", "ask:", "grp:", "th:"):
         if ch.startswith(prefix) and _CHANNEL_SLUG.match(ch[len(prefix):]):
             return ch
@@ -4207,6 +4250,8 @@ def can_read(ch):
         return is_board()
     if ch.startswith("th:"):
         return any(k == ch for k, _t in my_threads(db(), me()))
+    if ch.startswith("xb:"):
+        return _xb_ok(ch)
     if ch.startswith("coach:"):
         return _can_read_coach_chat(ch)
     if ch.startswith("grp:"):
@@ -4870,6 +4915,8 @@ def api_reactions():
     return jsonify(reactions_for(db(), ch))
 def chat_page_messages(d, ch, limit=50):
     """The same first page the thread would fetch, so chat can paint without a second round trip."""
+    if ch.startswith("xb:"):
+        return xb_messages(ch, limit=limit)
     info = latest_seen(d, ch)
     rows = d.execute("""SELECT m.*, p.first, p.last, p.is_admin, p.preferred_first,
       rm.body AS reply_body, rm.deleted AS reply_deleted, rm.image AS reply_image,
@@ -4896,6 +4943,11 @@ def chat_clock(at):
         return local.strftime("%a")
     return "%s %d" % (local.strftime("%b"), local.day)
 def channel_preview(d, channel):
+    if (channel or "").startswith("xb:"):
+        import xthreads
+        try: last = xthreads.latest(_xpf(), xthreads.tid_of(channel))
+        except Exception: last = None
+        return (("%s: %s" % (last["who"].split(" · ")[0].split(" ")[0], last["body"])) if last else "", chat_clock(last["at"]) if last else "")
     row = d.execute("""SELECT m.body, m.at, p.first, p.preferred_first FROM messages m
         LEFT JOIN members p ON p.id=m.member_id
         WHERE COALESCE(NULLIF(m.channel,''),'team')=? AND COALESCE(m.deleted,0)=0 ORDER BY m.id DESC LIMIT 1""", (channel,)).fetchone()
@@ -5056,7 +5108,7 @@ def _action_meta(channel):
         return "channel", 1, 0, "", "coaches"
     if channel == "board":
         return "channel", 1, 0, "", "board"
-    if channel.startswith("th:"):
+    if channel.startswith(("th:", "xb:")):
         return "channel", 1, 0, "", channel
     if channel.startswith("dm:"):
         parts = channel.split(":")
@@ -5717,6 +5769,8 @@ def chat():
         prompt = "Message the board"
     elif ch.startswith("th:"):
         prompt = "Message %s" % thread_name(d, ch)
+    elif ch.startswith("xb:"):
+        prompt = "Message the boards"
     elif ch.startswith("practice:"):
         prompt = "Message tonight's practice"
     elif ch.startswith("req:"):
@@ -6066,6 +6120,10 @@ def _thread_title(d, m, ch):
         return "%s room" % board_label(d)
     if ch.startswith("th:"):
         return thread_name(d, ch)
+    if ch.startswith("xb:"):
+        import xthreads
+        t = xthreads.get(_xpf(), xthreads.tid_of(ch))
+        return t["title"] if t else "Thread"
     if ch == "coaches":
         return _coach_chat_title(d, "coach:" + legacy_coach_slug(d))
     if ch.startswith("coach:"):
@@ -6093,6 +6151,8 @@ def _thread_people(d, ch):
     if ch.startswith("th:"):
         import grouproles
         return len(grouproles.people_in(d, ch))
+    if ch.startswith("xb:"):
+        return len(xb_people(xb_thread_id(ch)))
     if ch == "coaches":
         return len(coach_room_members(d, legacy_coach_slug(d)))
     if ch.startswith("coach:"):
@@ -6152,7 +6212,7 @@ def _thread_mark(d, m, ch):
         letters = ("".join(part[:1] for part in title.split()[:2]) or "G").upper()
         return '<span class="cheadmark sky">%s</span>' % escape(letters)
     tone = "lime"
-    if ch == "board" or ch.startswith("th:"):
+    if ch == "board" or ch.startswith(("th:", "xb:")):
         tone = "grape"
     elif ch == "coaches" or ch.startswith("coach:"):
         tone = "sky"
@@ -7186,6 +7246,8 @@ def chat_viewers(d, ch, within=15):
 def api_messages():
     d = db(); ch = parse_channel(request.args.get("c", "team"))
     if not can_read(ch): abort(403)
+    if ch.startswith("xb:"):
+        return xb_api(d, ch)
     if request.method == "GET" and request.args.get("v") == "1":
         mark_chat_present(d, me()["id"], ch)
     if request.method == "POST" and practice_chat_locked(d, ch):
@@ -7250,6 +7312,84 @@ def api_messages():
                          (after, ch, deleted_cutoff(), limit)).fetchall()
     return messages_json(with_seen(d, ch, _own_board(list(reversed(rows)), ch), info), info)
 
+def xb_thread_id(ch):
+    import xthreads
+    return xthreads.tid_of(ch)
+def xb_messages(ch, after=0, before=0, limit=80):
+    """A board-to-board thread's messages in the chat client's shape (D-083). Text only; names carry their club."""
+    import xthreads
+    conn = _xpf(); slug = _my_slug(); m = me()
+    out = []
+    for r in xthreads.messages(conn, xthreads.tid_of(ch), after, before, limit):
+        mine = bool(m) and r["group_slug"] == slug and r["member_id"] == m["id"]
+        out.append({"id": r["id"], "uid": -1 if not mine else m["id"], "body": r["body"], "ann": False, "at": _utc_iso(r["at"]), "ev": False,
+                    "who": r["who"], "ini": r["initials"], "mine": mine, "admin": False, "edited": False, "deleted": False, "deleted_at": None,
+                    "can_delete": False, "reply": None, "image": None, "rx": {}})
+    return out
+def xb_people(tid):
+    """Everyone in the board chats of the clubs that joined: [(slug, member row)]."""
+    import xthreads
+    conn = _xpf(); out = []
+    for row in conn.execute("SELECT group_slug FROM xthread_groups WHERE thread_id=? AND status='joined'", (tid,)).fetchall():
+        try:
+            gd = open_group_db(row[0])
+        except Exception:
+            continue
+        try:
+            out += [(row[0], m) for m in gd.execute("SELECT * FROM members WHERE COALESCE(role,'')!='system'") if is_board(m, gd)]
+        finally:
+            gd.close()
+    return out
+def _xb_push(tid, sender_slug, sender_id, title, text):
+    import xthreads
+    conn = platform_groups.connect(PLATFORM_DB); xthreads.ensure(conn)
+    for row in conn.execute("SELECT group_slug FROM xthread_groups WHERE thread_id=? AND status='joined'", (tid,)).fetchall():
+        try:
+            gd = open_group_db(row[0])
+        except Exception:
+            continue
+        try:
+            for m in gd.execute("SELECT * FROM members WHERE COALESCE(role,'')!='system'").fetchall():
+                if (row[0], m["id"]) != (sender_slug, sender_id) and is_board(m, gd) and not chat_muted(gd, m["id"], "xb:%d" % tid):
+                    try: push_member(gd, m, "chat", title, text, "/groups/%s/switch?next=/chat%%3Fc%%3Dxb:%d" % (row[0], tid))
+                    except Exception: pass
+        finally:
+            gd.close()
+def _xb_invite_push(tid, slug, from_name, title):
+    """Tell the invited club's board (D-083)."""
+    try:
+        gd = open_group_db(slug)
+    except Exception:
+        return
+    try:
+        for m in gd.execute("SELECT * FROM members WHERE COALESCE(role,'')!='system'").fetchall():
+            if is_board(m, gd):
+                try: push_member(gd, m, "chat", "%s invited your board" % from_name, title,
+                                 "/groups/%s/switch?next=/manage/club/threads/xb:%d" % (slug, tid))
+                except Exception: pass
+    finally:
+        gd.close()
+def xb_api(d, ch):
+    import xthreads
+    conn = _xpf(); tid = xthreads.tid_of(ch); slug = _my_slug(); m = me()
+    if request.method == "POST":
+        if request.files.get("image"):
+            return jsonify(error="Photos aren't in board-to-board threads yet."), 400
+        j = request.get_json(silent=True) or {}
+        body = (j.get("body") or "").strip()[:2000]
+        if not body: abort(400)
+        club = (platform_groups.get(conn, slug) or {"name": org_name()})["name"]
+        who = "%s %s. · %s" % (display_first(m), (m["last"] or "")[:1], club)
+        xthreads.post(conn, tid, slug, m["id"], who, initials(m), body); conn.commit()
+        xthreads.mark_read(conn, tid, slug, m["id"]); conn.commit()
+        t = xthreads.get(conn, tid)
+        start_bg(_xb_push, tid, slug, m["id"], t["title"] if t else "Thread", "%s: %s" % (who.split(" · ")[0], body[:120]))
+        return jsonify(ok=True)
+    xthreads.mark_read(conn, tid, slug, m["id"]); conn.commit()
+    if request.args.get("sync") == "1":
+        return messages_json(xb_messages(ch), None)
+    limit = max(1, min(request.args.get("limit", type=int) or 200, 200))
+    return messages_json(xb_messages(ch, after=request.args.get("after", 0, type=int), before=request.args.get("before", 0, type=int) or 0, limit=limit), None)
 def save_last_location(d, m, lat, lng):
     """Keep the member's last location, rounded to ~100 m, for leave-by alerts and travel time. Never shown to anyone."""
     if not m or ("save_location" in m.keys() and not m["save_location"]): return
@@ -13411,15 +13551,101 @@ def club_threads():
         who = "Everyone in the club" if grouproles.key_is_open(d, key) else (", ".join(inn) or "No roles yet")
         sub = who + ((" · asked: " + ", ".join(asked)) if asked else "")
         rows.append(components.row(title, sub, "/manage/club/threads/" + key))
+    import xthreads
+    xp = _xpf()
+    for t in xthreads.for_group(xp, current_group_slug()):
+        others = [c["name"] for c in xthreads.clubs(xp, t["id"]) if c["slug"] != current_group_slug() and c["xstatus"] == "joined"]
+        sub = "Invited · your board decides" if t["xstatus"] == "invited" else "Boards · " + (", ".join(others) or "no other club yet")
+        rows.append(components.row(t["title"], sub, "/manage/club/threads/xb:%d" % t["id"]))
     menu = components.menu("threadsMore", [components.menu_item("New thread", "plus", href="/manage/club/threads/new")])
     return page(components.screen("rg-ck", str(components.row_stack(rows))) + str(menu), tab="admin", bar_self=True,
                 bar_action=components.more_button("threadsMore", "Threads menu"))
 _THREAD_NOTES = {"coaches": ("One chat per sport", "Coaches see the chat for each sport they coach."),
                  "board": ("Only the roles ticked here", "Admins aren’t in it unless you tick Admin.")}
+_XB_NOTE = "Each club’s board accepts the invite. Members never see it, and each club can leave."
+def _xb_manage(key):
+    """Board-to-board thread (D-083, Figma Threads · New thread · boards 219:25983): name and About (the club that started
+    it), the clubs and where each stands, Invite a club; an invited club's board accepts or declines; others can leave."""
+    import xthreads
+    xp = _xpf(); tid = xthreads.tid_of(key); slug = current_group_slug()
+    t = xthreads.get(xp, tid)
+    mine = xthreads.status(xp, tid, slug)
+    if not t or mine not in ("joined", "invited"): abort(404)
+    owner = t["owner"] == slug
+    if request.method == "POST":
+        act = request.form.get("action") or "save"
+        try:
+            if act == "accept": xthreads.answer(xp, tid, slug, True); msg = "Joined"
+            elif act == "decline": xthreads.answer(xp, tid, slug, False); msg = "Declined"
+            elif act == "leave": xthreads.leave(xp, tid, slug); msg = "Left"
+            elif act == "delete": xthreads.delete(xp, tid, slug); msg = "Deleted"
+            elif owner: xthreads.update(xp, tid, request.form.get("name"), request.form.get("about")); msg = "Saved"
+            else: abort(403)
+            xp.commit(); flash(msg, "toast")
+        except ValueError as exc:
+            flash(str(exc), "toast")
+            return redirect(request.path)
+        return redirect("/manage/club/threads" if act in ("decline", "leave", "delete", "save") else "/chat?c=%s" % key)
+    status_rows = [components.row(c["name"], xthreads.STATUS_WORDS.get(c["xstatus"], c["xstatus"]), chevron=False)
+                   for c in xthreads.clubs(xp, tid) if c["xstatus"] in ("joined", "invited")]
+    if mine == "joined":
+        status_rows.append(components.row("Invite a club", "Search Regulars or enter a join code", "/manage/club/threads/%s/invite" % key))
+    clubs = components.field_group("Clubs", status_rows)
+    if mine == "invited":
+        starter = (platform_groups.get(xp, t["owner"]) or {"name": "Another club"})["name"]
+        body = [components.notice("%s invited your board" % starter, (t["about"] + ". " if t["about"] else "") + _XB_NOTE, tone="neutral",
+                                  icon_name="calendar", dismiss=False), clubs,
+                Markup('<div class=rg-shacts>%s%s</div>' % (components.button("Decline", "secondary", attrs="name=action value=decline"),
+                                                             components.button("Join", "primary", attrs="name=action value=accept")))]
+    else:
+        fields = [components.text_field("name", "Name", t["title"], "", "text", "", "maxlength=40 required"),
+                  components.text_field("about", "About", t["about"], "", "text", "Optional", "maxlength=80")] if owner else []
+        body = fields + [clubs, components.notice("Only board roles from each club", _XB_NOTE, tone="neutral", icon_name="calendar", dismiss=False)] + \
+            ([components.button("Save", "primary full")] if owner else [])
+    form = '<form method=post class=mesform>%s%s</form>' % (csrf_field(), "".join(str(x) for x in body))
+    extra, action = "", None
+    if mine == "joined":
+        word = "Delete thread" if owner else "Leave thread"
+        extra = str(components.menu("xbMore", [components.menu_item("Open the chat", "chat", href="/chat?c=%s" % key)],
+                                    destructive=components.menu_item(word, "trash", attrs="data-open-dialog=xbEnd", destructive=True))) + \
+            str(components.confirm("xbEnd", "%s?" % word, "<p>%s</p>" % ("The thread and its messages go away for every club." if owner else
+                                   "Your board stops seeing it. The other clubs keep talking."), "Delete" if owner else "Leave",
+                                   form_action=request.path, hidden=str(csrf_field()), value="delete" if owner else "leave"))
+        action = components.more_button("xbMore", "Thread menu")
+    return page(components.screen("rg-meset", form) + extra, tab="admin", bar_self=True, bar_title=t["title"], **({"bar_action": action} if action else {}))
+@app.route("/manage/club/threads/<key>/invite", methods=["GET", "POST"])
+@admin_required
+def club_thread_invite(key):
+    """Invite a club: search Regulars (listed clubs) or a 6-digit join code."""
+    import xthreads
+    xp = _xpf(); tid = xthreads.tid_of(key); slug = current_group_slug()
+    t = xthreads.get(xp, tid)
+    if not key.startswith("xb:") or not t or xthreads.status(xp, tid, slug) != "joined": abort(404)
+    if request.method == "POST":
+        target = request.form.get("club") or ""
+        found = platform_groups.by_code(xp, request.form.get("code")) if request.form.get("code") else platform_groups.get(xp, target)
+        try:
+            if not found or found["slug"] == slug: raise ValueError("There's no club with that code.")
+            xthreads.invite(xp, tid, found["slug"], slug); xp.commit()
+            start_bg(_xb_invite_push, tid, found["slug"], org_name(), t["title"])
+            flash("Invited %s" % found["name"], "toast")
+            return redirect("/manage/club/threads/%s" % key)
+        except ValueError as exc:
+            flash(str(exc), "toast"); return redirect(request.path)
+    q = (request.args.get("q") or "").strip()
+    taken = {c["slug"] for c in xthreads.clubs(xp, tid) if c["xstatus"] in ("joined", "invited")}
+    found = [r for r in platform_groups.listed(xp, q) if r["slug"] not in taken][:20]
+    search = '<form method=get class=mesform>%s</form>' % components.text_field("q", "Search Regulars", q, "", "search", "Club name, sport or city", "")
+    picks = components.field_group("Clubs", [components.choice("club", r["slug"], r["name"], " · ".join(x for x in (r["sport_line"], r["city"]) if x), type="radio")
+                                            for r in found]) if found else components.empty("No clubs found", "Try another name, or use their join code.", icon_name="search")
+    form = '<form method=post class=mesform>%s%s%s%s</form>' % (csrf_field(), picks,
+            components.text_field("code", "Join code", "", "", "text", "123 456", "inputmode=numeric maxlength=7"), components.button("Invite", "primary full"))
+    return page(components.screen("rg-meset", search + form), tab="admin", bar_self=True, bar_title="Invite a club")
 _THREAD_FORM_JS = """<script>(function(){var f=document.querySelector('form[data-threadform]');if(!f)return;
-function sync(){var w=f.querySelector('input[name=who]:checked');var open=!!(w&&w.value==='everyone');var rg=f.querySelector('[data-rolesgroup]');if(rg&&w)rg.hidden=open;
+function sync(){var w=f.querySelector('input[name=who]:checked');var open=!!(w&&w.value==='everyone');var boards=!!(w&&w.value==='boards');var rg=f.querySelector('[data-rolesgroup]');if(rg&&w)rg.hidden=open||boards;
 f.querySelectorAll('input[name=chat]').forEach(function(i){var a=f.querySelector('[data-asked="'+i.value+'"]');if(a)a.hidden=!(open||i.checked);});
-var any=open||[].some.call(f.querySelectorAll('input[name=chat]'),function(i){return i.checked});var g=f.querySelector('[data-askgroup]');if(g)g.hidden=!any;}
+var any=open||[].some.call(f.querySelectorAll('input[name=chat]'),function(i){return i.checked});var g=f.querySelector('[data-askgroup]');if(g)g.hidden=!any||boards;
+var bn=f.querySelector('[data-boardsnote]');if(bn)bn.hidden=!boards;var rn=f.querySelector('[data-rolesnote]');if(rn)rn.hidden=boards;}
 f.addEventListener('change',sync);sync();})();</script>"""
 @app.route("/manage/club/threads/<key>", methods=["GET", "POST"])
 @admin_required
@@ -13428,6 +13654,8 @@ def club_thread(key):
     name, and can be deleted (D-081)."""
     import grouproles
     d = db(); grouproles.ensure(d)
+    if key.startswith("xb:"):
+        return _xb_manage(key)
     new = key == "new"
     found = None if new else next((t for t in grouproles.all_threads(d) if t[0] == key), None)
     if not new and not found: abort(404)
@@ -13439,6 +13667,10 @@ def club_thread(key):
                 grouproles.delete_thread(d, key); d.commit(); flash("Deleted", "toast")
                 return redirect("/manage/club/threads")
             open_ = request.form.get("who") == "everyone"
+            if new and request.form.get("who") == "boards":
+                import xthreads
+                xp = _xpf(); tid = xthreads.create(xp, request.form.get("name"), request.form.get("about"), current_group_slug()); xp.commit()
+                return redirect("/manage/club/threads/xb:%d" % tid)  # next: invite clubs
             if new:
                 key = grouproles.create_thread(d, request.form.get("name"), me()["id"], request.form.get("about"), open_)
             elif custom:
@@ -13467,10 +13699,12 @@ def club_thread(key):
         note = _THREAD_NOTES[key]
     who = components.field_group("Who's in", [
         components.choice("who", "everyone", "Everyone in the club", "An open thread anyone can read and post in", checked=is_open, type="radio"),
-        components.choice("who", "roles", "Only some roles", "Pick the roles below", checked=not is_open, type="radio")])
+        components.choice("who", "roles", "Only some roles", "Pick the roles below", checked=not is_open, type="radio")] +
+        ([components.choice("who", "boards", "Boards of other clubs", "A board-to-board thread with clubs you invite", type="radio")] if new else []))
     body = ([components.text_field("name", "Name", "" if new else found[1], "", "text", "", "maxlength=40 required" + (" autofocus" if new else "")),
              components.text_field("about", "About", rules.get("about", ""), "", "text", "Optional", "maxlength=80"), who] if custom else []) + \
-        [inn, asked, components.notice(note[0], note[1], tone="neutral", icon_name="calendar", dismiss=False),
+        [inn, asked, Markup('<div data-rolesnote>%s</div>' % components.notice(note[0], note[1], tone="neutral", icon_name="calendar", dismiss=False)),
+         Markup('<div data-boardsnote hidden>%s</div>' % components.notice("Only board roles from each club", _XB_NOTE, tone="neutral", icon_name="calendar", dismiss=False)) if new else "",
          components.button("Create thread" if new else "Save", "primary full")]
     form = '<form method=post class=mesform data-threadform>%s%s</form>' % (csrf_field(), "".join(str(x) for x in body))
     extra, action = "", None
