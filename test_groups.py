@@ -270,3 +270,24 @@ def test_profile_edits_show_in_every_group():
     p = platform_groups.connect(os.environ["REGULARS_PLATFORM_DB"])
     assert {r["slug"] for r in platform_groups.groups_for(p, "bea.new@example.com")} == {"grunions", "harbor-seals"}
     p.close()
+
+
+def test_scheduled_jobs_run_once_per_group_against_its_own_database():
+    seen = []
+    def job():
+        d = A.open_db()
+        try:
+            seen.append((getattr(A._bg, "slug", None), d.execute("PRAGMA database_list").fetchone()[2]))
+        finally:
+            d.close()
+    A.each_group(job)
+    slugs = {s for s, _ in seen}
+    assert {"grunions", "surf-city-masters", "harbor-seals", "bay-club-polo"} <= slugs
+    files = {s: f for s, f in seen}
+    assert os.path.abspath(files["grunions"]) == os.path.abspath(A.DB) and files["harbor-seals"].endswith("harbor-seals.db")
+    with A.app.app_context():
+        A._bg.slug = "harbor-seals"
+        try:
+            assert A.org_name() == "Harbor Seals"
+        finally:
+            A._bg.slug = None

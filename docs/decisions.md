@@ -79,6 +79,13 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 - **Blocks:** nothing.
 - **Raised:** 2026-12-10 by Claude (Join groups build)
 
+### Q-053 · Where a group sets its name, city, colour and description
+- **Context:** Join, Discover and the code sheet show each group's name, sport · city, colour and a short description (Group card). No frame lets an admin edit them; Grunions' city is blank for now (I didn't guess it).
+- **Options:** A) a "Group profile" page in Manage › Club (name, sports line from Sports, city, Body / Team color, description), with the Group card as a live preview at the top; B) fields on Website & sharing.
+- **Recommendation:** A; it's also where a new group would start (A10 Start a team › 1 team).
+- **Blocks:** Grunions' city on the Group card; groups other than the preview samples.
+- **Raised:** 2026-12-10 by Claude (Join groups build)
+
 ### Q-001 · Short question
 - **Context:** feature / screen, and what's unclear
 - **Options:** A) … B) … C) …

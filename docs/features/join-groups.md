@@ -123,7 +123,9 @@ Answers (Dec 9): a group is a club like Grunions · build it into v3 now · sear
 | Signed in + QR: Join sheet over the group, or its questions | `/groups/<slug>` |
 | One profile and records across groups; email changes follow; checks show the group | `sync_person`, `rename_person_email` |
 
-Not yet: background jobs (reminders, sheet sync, weather) still run for Grunions only; each group's public website and QR page; a group's own settings (name, city, color) page; tablet and desktop layouts.
+Background jobs (reminders, chat emails, weather, sign-up confirmations) run once per group on its own database; threads keep the group that started them; the Google Sheet stays Grunions' only.
+
+Not yet: each group's public website and QR page; a group's own profile page (Q-053); tablet and desktop layouts.
 
 ## Verification
 

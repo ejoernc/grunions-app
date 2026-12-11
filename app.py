@@ -28,7 +28,7 @@ T["practice"] = T["practice"].replace(_PANEL_AT, _PANEL_AT + flows2.PRACTICE_PAN
 _WEEK_AT = '<div class=weekhead><h2>'
 assert _WEEK_AT in T["home"], "home template anchor moved"
 T["home"] = T["home"].replace(_WEEK_AT, '{% if waiting_approval() %}{{ rg_notice("Waiting for approval", org_short() ~ " approves new members. Look around for now; chats and Going open once you’re approved.", "neutral", "calendar", dismiss=False) }}{% endif %}{% set setup = setup_card() %}' + flows2.SETUP_CARD + _WEEK_AT, 1)
-from flask import (Flask, request, redirect, url_for, session, g, render_template_string, Response, abort, flash, jsonify, send_from_directory)
+from flask import (Flask, request, redirect, url_for, session, g, render_template_string, Response, abort, flash, jsonify, send_from_directory, has_request_context)
 
 DATA_DIR = os.environ.get("DATA_DIR") or os.path.dirname(os.path.abspath(__file__))  # persistent disk in production
 os.makedirs(DATA_DIR, exist_ok=True)
@@ -39,6 +39,14 @@ def org_name_default():
     return (os.environ.get("ORG_NAME") or "Grunions Water Polo").strip() or "Grunions Water Polo"
 def org_name():
     """Club name filled into the generic mail templates at send time: the current group's name (D-068)."""
+    slug = getattr(_bg, "slug", None) if "_bg" in globals() else None
+    if slug and slug != DEFAULT_GROUP:
+        con = platform_groups.connect(PLATFORM_DB)
+        try:
+            row = platform_groups.get(con, slug)
+        finally:
+            con.close()
+        if row: return row["name"]
     try:
         if "pf" in g or session.get("group"):
             row = current_group()
@@ -7013,7 +7021,7 @@ def _notify_chat_later(ch, sender, body, has_image, url=None):
     if app.config.get("TESTING") or os.environ.get("GRUNIONS_SYNC_PUSH") or "PYTEST_CURRENT_TEST" in os.environ:
         run()
     else:
-        threading.Thread(target=run, daemon=True).start()
+        start_bg(run)
 _PRESENCE_WROTE = {}
 def mark_chat_present(d, member_id, ch):
     """Someone has this chat open and on screen (the page polls every few seconds while visible).
@@ -10036,7 +10044,7 @@ def email_lineup_cancelled_later(eid, actor_id):
     if app.config.get("TESTING") or os.environ.get("GRUNIONS_SYNC_PUSH") or "PYTEST_CURRENT_TEST" in os.environ:
         run()
     else:
-        threading.Thread(target=run, daemon=True).start()
+        start_bg(run)
 def announce_lineup_later(eid, actor_id, only=None, manual=False, note=""):
     """Send after the reply, so publishing feels instant (same pattern as poll emails)."""
     base = app_base()
@@ -10051,7 +10059,7 @@ def announce_lineup_later(eid, actor_id, only=None, manual=False, note=""):
     if app.config.get("TESTING") or os.environ.get("GRUNIONS_SYNC_PUSH") or "PYTEST_CURRENT_TEST" in os.environ:
         run()
     else:
-        threading.Thread(target=run, daemon=True).start()
+        start_bg(run)
 def apply_lineup_side_effects(d, info, before):
     row = lineup_event_row(d, info["id"])
     if info.get("status") == "published" and (not before or (before["status"] or "") != "published"):
@@ -10882,7 +10890,7 @@ def _email_start(eid):
     if os.environ.get("CLUB_EMAIL_SYNC") == "1" or app.testing:
         _email_deliver(eid, base=base); return
     import threading
-    threading.Thread(target=_email_deliver, args=(eid,), kwargs={"base": base}, daemon=True).start()
+    start_bg(_email_deliver, eid, base=base)
 def run_scheduled_emails(d):
     clubemail.ensure(d)
     now = clubemail._now()
@@ -15948,7 +15956,13 @@ def schedule_sheet_sync():
     except Exception:
         app.logger.exception("could not schedule Google Sheet sync")
 def sync_practice_sheets(d=None):
-    """Queue a sheet rewrite. A failure is logged and does not affect the request."""
+    """Queue a sheet rewrite. A failure is logged and does not affect the request. The Google Sheet is Grunions':
+    other groups never write it (D-068)."""
+    try:
+        if (getattr(_bg, "slug", None) or (current_group_slug() if has_request_context() else DEFAULT_GROUP)) != DEFAULT_GROUP:
+            return
+    except RuntimeError:
+        pass
     schedule_sheet_sync()
 def run_daily_sheet_sync():
     if not sheet_configured(): return
@@ -16258,8 +16272,56 @@ def app_base():
     except RuntimeError: pass
     return "http://localhost:%s" % os.environ.get("PORT", "5055")
 app.jinja_env.globals.update(app_base=app_base)
-def open_db():
-    d = sqlite3.connect(DB, timeout=30); d.row_factory = sqlite3.Row
+_bg = threading.local()  # the group a background job or thread is working for (D-068)
+def _group_path_offline(slug):
+    """A group's database file without a request (jobs and threads)."""
+    if not slug or slug == DEFAULT_GROUP:
+        return DB
+    con = platform_groups.connect(PLATFORM_DB)
+    try:
+        row = platform_groups.get(con, slug)
+    finally:
+        con.close()
+    return row["db_file"] if row else DB
+def all_group_slugs():
+    con = platform_groups.connect(PLATFORM_DB)
+    try:
+        platform_groups.ensure_default(con, DEFAULT_GROUP, org_name_default(), os.path.abspath(DB), "Water polo · Swim", "")
+        return [r["slug"] for r in platform_groups.all_groups(con)]
+    finally:
+        con.close()
+def each_group(fn):
+    """Run a scheduled job once for every group, each against its own database."""
+    for slug in all_group_slugs():
+        _bg.slug = slug
+        try:
+            fn()
+        except Exception:
+            app.logger.exception("job %s failed for a group", getattr(fn, "__name__", "?"))
+        finally:
+            _bg.slug = None
+def start_bg(fn, *args, **kwargs):
+    """A background thread that keeps the group of the request that started it."""
+    try:
+        slug = current_group_slug() if has_request_context() else getattr(_bg, "slug", None)
+    except RuntimeError:
+        slug = None
+    def go():
+        _bg.slug = slug
+        try:
+            fn(*args, **kwargs)
+        finally:
+            _bg.slug = None
+    threading.Thread(target=go, daemon=True).start()
+def open_db(slug=None):
+    """A connection for jobs and threads: the group they run for (each_group / start_bg), else the request's group."""
+    slug = slug or getattr(_bg, "slug", None)
+    if slug is None:
+        try:
+            slug = current_group_slug() if has_request_context() else DEFAULT_GROUP
+        except RuntimeError:
+            slug = DEFAULT_GROUP
+    d = sqlite3.connect(_group_path_offline(slug), timeout=30); d.row_factory = sqlite3.Row
     d.executescript(SCHEMA); migrate_members(d); migrate_messages(d); migrate_notices(d); migrate_practices(d); migrate_lineup(d); migrate_series(d)
     seed_chat_reads(d); d.commit(); return d
 def claim_notice(d, member_id, kind):
@@ -17244,12 +17306,12 @@ def start_scheduler():
     _scheduler = BackgroundScheduler(daemon=True)
     # First scan a minute after boot, so a deploy never delays a due reminder by 15 minutes. Sends are claimed per
     # person per practice (claim_notice) and the scan itself is claimed (claim_job), so an extra scan never double-sends.
-    _scheduler.add_job(run_notify_jobs, "interval", minutes=15, start_date=dt.datetime.now() + dt.timedelta(minutes=1),
+    _scheduler.add_job(lambda: each_group(run_notify_jobs), "interval", minutes=15, start_date=dt.datetime.now() + dt.timedelta(minutes=1),
                        id="notify", max_instances=1, coalesce=True, misfire_grace_time=120)
-    _scheduler.add_job(run_signup_confirm_job, "interval", minutes=1, id="signup_confirm", max_instances=1, coalesce=True, misfire_grace_time=120)
-    _scheduler.add_job(run_weather_job, "interval", minutes=30, start_date=dt.datetime.now() + dt.timedelta(minutes=3),
+    _scheduler.add_job(lambda: each_group(run_signup_confirm_job), "interval", minutes=1, id="signup_confirm", max_instances=1, coalesce=True, misfire_grace_time=120)
+    _scheduler.add_job(lambda: each_group(run_weather_job), "interval", minutes=30, start_date=dt.datetime.now() + dt.timedelta(minutes=3),
                        id="weather_check", max_instances=1, coalesce=True, misfire_grace_time=600)
-    _scheduler.add_job(run_chat_email_job, "interval", minutes=5, start_date=dt.datetime.now() + dt.timedelta(minutes=2),
+    _scheduler.add_job(lambda: each_group(run_chat_email_job), "interval", minutes=5, start_date=dt.datetime.now() + dt.timedelta(minutes=2),
                        id="chat_email", max_instances=1, coalesce=True, misfire_grace_time=120)
     _scheduler.add_job(run_daily_sheet_sync, "cron", hour=3, minute=15, timezone=PT,
                        id="sheet_daily", max_instances=1, coalesce=True, misfire_grace_time=3600)
@@ -17392,7 +17454,7 @@ def _poll_emails_later(ch, pid, sender):
     if app.config.get("TESTING") or os.environ.get("GRUNIONS_SYNC_PUSH") or "PYTEST_CURRENT_TEST" in os.environ:
         run()
     else:
-        threading.Thread(target=run, daemon=True).start()
+        start_bg(run)
 def send_poll_emails(d, ch, p, sender, base=None):
     """Email everyone in the chat about a new poll (not the person who made it). Each person can turn these off."""
     import polls
