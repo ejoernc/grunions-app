@@ -340,6 +340,7 @@ def migrate_members(d):
                  ("require_background", "INTEGER DEFAULT 0"), ("photo", "TEXT"), ("trial_claim_until", "TEXT"),
                  ("board_member", "INTEGER DEFAULT 0"),
                  ("show_attendance", "INTEGER DEFAULT 1"), ("show_pronouns", "INTEGER DEFAULT 1"),
+                 ("show_birthday", "INTEGER DEFAULT 1"),  # D-085: Birthdays this week in club emails, on unless turned off
                  ("messages_outside", "INTEGER DEFAULT 0"), ("show_in_picker", "INTEGER DEFAULT 1"),
                  ("share_exact_location", "INTEGER DEFAULT 1"), ("pronouns", "TEXT"), ("other_clubs", "TEXT"),
                  ("appearance", "TEXT DEFAULT 'dark'"), ("lineup_email", "INTEGER"), ("chat_email", "INTEGER"),
@@ -3779,6 +3780,8 @@ def me_privacy_html(d, m):
         components.section("Messages"),
         Markup('<div class=mprows>%s%s</div>' % (opt("messages_outside", "Messages from outside my teams", "Coaches and admins always can"),
                                                  opt("show_in_picker", "Show me in Message someone"))),
+        components.section("Club emails"),
+        Markup('<div class=mprows>%s</div>' % opt("show_birthday", "Show my birthday", "In the weekly email: first name and the day, never a year")),
         components.section("Location"),
         Markup('<div class=mprows>%s%s</div>' % (opt("share_exact_location", "Share my exact location", "Only with a driver picking you up"),
                                                  opt("save_location", "Save my last location", "For leave-by alerts · only you see it")))))
@@ -3828,6 +3831,7 @@ def _privacy_prefs(m):
     return {
         "show_attendance": flag("show_attendance", True),
         "show_pronouns": flag("show_pronouns", True),
+        "show_birthday": flag("show_birthday", True),
         "messages_outside": flag("messages_outside", False),
         "show_in_picker": flag("show_in_picker", True),
         "share_exact_location": flag("share_exact_location", True),
@@ -3859,6 +3863,7 @@ def privacy():
                   (1 if request.form.get("show_attendance") else 0, 1 if request.form.get("show_pronouns") else 0,
                    1 if request.form.get("messages_outside") else 0, 1 if request.form.get("show_in_picker") else 0,
                    1 if request.form.get("share_exact_location") else 0, m["id"]))
+        d.execute("UPDATE members SET show_birthday=? WHERE id=?", (1 if request.form.get("show_birthday") else 0, m["id"]))
         keep = 1 if request.form.get("save_location") else 0
         d.execute("UPDATE members SET save_location=? WHERE id=?", (keep, m["id"]))
         if not keep: d.execute("UPDATE members SET last_lat=NULL, last_lng=NULL, last_loc_at=NULL WHERE id=?", (m["id"],))
@@ -11163,7 +11168,8 @@ def _email_live(d):
             return [(practice_title(r), " · ".join(x for x in (day_word(r["date"]), clock(r["start"]) if r["start"] else "", r["location"] or "") if x)) for r in rows]
         if k == "birthdays":
             out = []
-            for m in d.execute("""SELECT * FROM members WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1 AND COALESCE(birth_date,'')!=''""").fetchall():
+            for m in d.execute("""SELECT * FROM members WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1 AND COALESCE(birth_date,'')!=''
+                    AND COALESCE(show_birthday,1)=1""").fetchall():  # D-085: Settings › Privacy › Show my birthday
                 try:
                     bd = dt.date.fromisoformat(str(m["birth_date"])[:10])
                 except ValueError:

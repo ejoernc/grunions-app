@@ -86,12 +86,6 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 - **Blocks:** Grunions' city on the Group card; groups other than the preview samples.
 - **Raised:** 2026-12-10 by Claude (Join groups build)
 
-### Q-055 · Can a member keep their birthday out of club emails?
-- **Context:** Birthdays this week shows first name, last initial and the day (D-084). There's no member setting to leave yourself out.
-- **Options:** A) a switch in Profile › Privacy, "Show my birthday in club emails", on by default; B) off by default (members opt in); C) no setting.
-- **Recommendation:** A.
-- **Raised:** 2026-12-11 · NEEDS DECISION
-
 ### Q-001 · Short question
 - **Context:** feature / screen, and what's unclear
 - **Options:** A) … B) … C) …
@@ -282,6 +276,10 @@ Eli said yes to Q-023's stand-ins: the overview + opens Fit the schedule, a team
 ### D-070 · A player owns their data; their groups read it
 - **Decision:** (1) "Group" everywhere a club is meant (crest menu Your groups, Discover Groups near you, Sign in and Join copy); teams inside a group, like lineup teams, stay "team". (2) A person's profile and records belong to them, not to a group: name, contact, birth date, gender identity, governing-body memberships (e.g. USA Water Polo with its number and expiry), SafeSport, background screening and insurance. Every group they join reads them, so a USAWP membership approved once shows a new group that they're clear to play. Editing the profile updates every group (Eli confirmed: "Someone edits their name or phone. It gets edited across"). Group things stay per group: memberships and charges, attendance, roles, answers to that group's join questions. (3) Join questions are written with the same builder and kinds as plan questions (assumed; Eli didn't pick); where: D-071. (4) Signed in and scanning another group's QR: D-072.
 - **Eli:** "it's meant to be cross data in a way that a player owns their data and groups can read it. Like if I have an approved USAWP membership and I go to another group to practice with them. Then it displays to them that I am good to play with them" · **Decided:** 2026-12-09
+
+### D-085 · Members can keep their birthday out of club emails
+- **Decision:** Settings › Privacy › Club emails › **Show my birthday** ("In the weekly email: first name and the day, never a year"), on by default. Off leaves them out of Birthdays this week. Replaces Q-055 (option A). Figma: Privacy 81:9623.
+- **Eli:** "Yes.. let's allow for that option" · **Decided:** 2026-12-11
 
 ### D-084 · Email templates, live blocks and a weekly roundup that can send itself
 - **Decision:** New email opens **Start from** (sheet): Blank · Weekly roundup · Schedule change · Practice cancelled · Welcome a new member (Dues reminder isn't offered; dues reminders already send themselves). Three **live blocks** fill in when the email goes, then stay as sent: **Schedule** (this week or this month: practices, "Sat, Dec 12 · 7:00 PM · Westminster HS"), **Birthdays this week** (first name, last initial and the day; never a year or an age; left out when no one has one), **Lineup events** (published, next 30 days). The Weekly roundup is Header · Text · This week's schedule · Birthdays · Lineup · Button · Footer. Any draft has **Repeat** (Email · Repeat): Send every week is **off by default**; when on, a copy goes out at its day and time (Pacific) once a week and the draft stays as the template; Send… on it also sends a copy. Replaces Q-054. Figma: start from 229:26135, Weekly roundup 229:26268, Repeat 229:26354.

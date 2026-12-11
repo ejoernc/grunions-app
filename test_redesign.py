@@ -468,6 +468,11 @@ def test_weekly_roundup_template_live_blocks_and_repeat():
     finally:
         A.smtp_ready, A.send_email = old_ready, old_send
     assert sent and "BIRTHDAYS THIS WEEK" in sent[0][2] and "1980" not in sent[0][2]
+    # D-085: Settings › Privacy › Show my birthday off leaves them out
+    assert "Show my birthday" in boss.get("/privacy").get_data(as_text=True)
+    boss.post("/privacy", data={"csrf": csrf(boss, "/privacy"), "show_attendance": "1", "show_pronouns": "1", "show_in_picker": "1"})
+    with A.app.app_context():
+        assert not [t for t, _l in A._email_live(A.db())({"kind": "birthdays"}) if t.startswith("Boss")]
 
 
 def test_join_asks_gender_and_usawp_entry_asks_membership_sex():
