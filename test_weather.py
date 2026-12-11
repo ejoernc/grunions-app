@@ -85,11 +85,14 @@ def test_weather_flow():
         assert not d.execute("SELECT 1 FROM club_requests WHERE topic='weather'").fetchone()
     # Tools row and toggle.
     assert "Weather tracking" in admin.get("/manage/area/tools").get_data(as_text=True)
-    page = admin.get("/manage/tools/weather").get_data(as_text=True)
+    page = admin.get("/manage/tools/weather").get_data(as_text=True)  # A9 · Tools · Weather tracking (81:33222)
+    assert "Severe weather near practices goes to that sport’s coaches" in page and "How it works" in page and not re.search(r'name="?enabled"?[^>]*checked', page)
+    page = admin.get("/manage/tools/weather?classic=1").get_data(as_text=True)
     assert "Off — nothing is checked" in page
     admin.post("/manage/tools/weather", data={"csrf": csrf(admin, "/manage/tools/weather"), "enabled": "1"}, headers={"X-Autosave": "1"})
-    page = admin.get("/manage/tools/weather").get_data(as_text=True)
+    page = admin.get("/manage/tools/weather?classic=1").get_data(as_text=True)
     assert "On — checking every 30 minutes" in page and "Marina High School" in page
+    assert re.search(r'name="?enabled"?[^>]*checked', admin.get("/manage/tools/weather").get_data(as_text=True))
     assert member.get("/manage/tools/weather").status_code in (302, 403)
     with A.app.app_context():
         d = A.db()

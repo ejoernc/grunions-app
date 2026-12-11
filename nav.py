@@ -228,6 +228,8 @@ route("find_team", "Discover", "discover", "public", "redirect")
 route("join", "Join", "discover", "public")
 route("join_group_link", "Join", "join", "public", "redirect")
 route("join_questions", "A few questions", "join", "public")
+route("group_join_signed_in", "Join", "discover", "manage")
+route("switch_group", "Switch group", "discover", "manage", "redirect")
 route("login", "Log in", "discover", "public")
 # Files, feeds and endpoints that aren't screens
 for ep in ("avatar", "media", "email_image", "practice_image", "public_event_image", "public_event_page", "club_doc_pdf", "lineup_image", "practice_ics", "lineup_shift_ics", "practices_csv",

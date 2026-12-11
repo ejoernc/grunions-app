@@ -10381,7 +10381,12 @@ def tools_usage():
     return page(T["usage"], tab="manage", calls=str(calls), delta=("%+d vs yesterday" % diff) if (calls or yday) else "",
                 bars=bars, month_calls=str(month_calls), pct=int(round(100.0 * month_calls / MAPBOX_FREE_MONTHLY)),
                 free_label=("%dK" % (MAPBOX_FREE_MONTHLY // 1000)) if MAPBOX_FREE_MONTHLY >= 1000 else str(MAPBOX_FREE_MONTHLY),
-                uses=uses, uses_tracked=bool(rows), cap=MAPBOX_DAILY_CAP, resets="%s %d" % (nxt.strftime("%b"), nxt.day))
+                uses=uses, uses_tracked=bool(rows), cap=MAPBOX_DAILY_CAP, resets="%s %d" % (nxt.strftime("%b"), nxt.day)) if request.args.get("classic") == "1" else page(
+        components.screen("rg-ck", "%s%s" % (  # A9 · Tools · Usage (Figma 81:33221): today vs the daily limit, then why it's safe
+            components.metric_row(components.metric("{:,}".format(calls), "Map calls today", tone="surface"),
+                                  components.metric("{:,}".format(MAPBOX_DAILY_CAP), "Daily limit", tone="surface")),
+            components.notice("Nothing breaks at the limit", "Maps fall back to the venue address.", tone="neutral", icon_name="calendar", dismiss=False))),
+        tab="admin", bar_self=True)
 @app.route("/manage/pricing", methods=["GET", "POST"])
 @admin_required
 def manage_pricing():
@@ -14287,14 +14292,22 @@ def api_verify_result(rid):
     return jsonify(ok=True, request_id=rid, member_id=mid, applied_compliance=applied, ignored_compliance=unknown)
 
 # ---------- admin ----------
-def signup_url(): return (PUBLIC_URL or request.host_url.rstrip("/")) + "/join"
+def signup_url():
+    """This group's join link (D-068): opens Join step 2 with the group picked; a private group's carries its code."""
+    row = current_group()
+    url = (PUBLIC_URL or request.host_url).rstrip("/") + "/join/" + row["slug"]
+    return url + ("?code=" + row["join_code"] if not row["listed"] and row["join_code"] else "")
 @app.route("/qr.svg")
 @admin_required
 def qr_svg():
     target = public_schedule_url() if request.args.get("for") == "schedule" else signup_url()
     if not target: abort(404)
     img = qrcode.make(target, image_factory=qrcode.image.svg.SvgPathImage, box_size=20)
-    buf = io.BytesIO(); img.save(buf); return Response(buf.getvalue(), mimetype="image/svg+xml")
+    buf = io.BytesIO(); img.save(buf)
+    resp = Response(buf.getvalue(), mimetype="image/svg+xml")
+    if request.args.get("download"):
+        resp.headers["Content-Disposition"] = "attachment; filename=join-qr.svg"
+    return resp
 @app.route("/qr")
 @admin_required
 def qr_page():
@@ -14310,7 +14323,15 @@ def public_schedule_url():
 @admin_required
 def tools_qr():
     """Tools › QR codes (Figma 61 · M4.2). Practice check-in isn't here: members can't check themselves in yet."""
-    return page(T["qr_page"], tab="admin", join_url=signup_url(), schedule_url=public_schedule_url())
+    if request.args.get("classic") == "1":
+        return page(T["qr_page"], tab="admin", join_url=signup_url(), schedule_url=public_schedule_url())
+    # A9 · Tools · QR codes (Figma 81:33219): what the code does, Download QR code, Copy join link
+    body = [components.notice("Join %s" % org_short(), "Print it at the pool. Scanning opens sign-up for this club.", tone="neutral", icon_name="calendar", dismiss=False),
+            components.button("Download QR code", "primary full", href="/qr.svg?for=join&download=1", attrs='download="join-qr.svg"'),
+            components.button("Copy join link", "secondary full", submit=False, attrs='data-copy="%s"' % escape(signup_url()))]
+    return page(components.screen("rg-ck", "".join(str(x) for x in body)) + COPY_JS, tab="admin", bar_self=True)
+COPY_JS = ("<script>document.addEventListener('click',function(e){var b=e.target.closest('[data-copy]');if(!b||!navigator.clipboard)return;"
+           "navigator.clipboard.writeText(b.getAttribute('data-copy'));var s=b.querySelector('span')||b;s.textContent='Copied';});</script>")
 
 DETAIL_ACTIONS = ("verify", "req", "role", "preferred", "background", "recheck", "edit")
 def save_req_expiry(d, mid, req, exp, by):
@@ -16057,11 +16078,34 @@ def run_daily_sheet_sync():
         d.close()
     run_sheet_sync()
 def render_transfer(stats=None):
+    if request.args.get("classic") != "1":
+        return transfer_v3(stats)
     start, end = export_default_range()
     year0 = today_pt().replace(month=1, day=1).isoformat()
     last = flows2.pref(db(), "last_export") if hasattr(flows2, "pref") else ""
     return page(T["transfer"], tab="admin", start=start.isoformat(), end=end.isoformat(), year0=year0, today_iso=today_pt().isoformat(),
                 sheet_on=sheet_configured(), sheet_status=sheet_status(), stats=stats, last_export=last or "")
+def transfer_v3(stats=None):
+    """A9 · Tools · Data transfer (Figma 81:33220): Import (Members from CSV → the Sport:80 upload sheet), Export as rows
+    (Members & clearance, Practices, Attendance, Payments recorded, Everything), then Google Sheet when it's set up."""
+    year0, today_iso = today_pt().replace(month=1, day=1).isoformat(), today_pt().isoformat()
+    body = []
+    if stats:
+        body.append(components.notice("Imported", "Read %s rows · updated %s members · %s compliance items · %d not in the app" % (
+            stats["rows"], stats["matched"], stats.get("req_updates") or 0, len(stats.get("unmatched") or [])), tone="lime", icon_name="check", dismiss=False))
+    body += [components.section("Import"),
+             components.row_stack([components.row("Members from CSV", "Matches email first, then legal name. Nothing is removed.", trail="Upload", extra=" data-open-dialog=importSheet")]),
+             components.section("Export"),
+             components.row_stack([components.row("Members & clearance", "CSV", "/members.csv"),
+                                   components.row("Practices", "CSV", "/export/practices.csv?start=%s&end=%s" % (year0, today_iso)),
+                                   components.row("Attendance", "CSV", "/export/practices.csv?detail=1&start=%s&end=%s" % (year0, today_iso)),
+                                   components.row("Payments recorded", "CSV", "/export/payments.csv"),
+                                   components.row("Everything", "ZIP", "/export/all.zip")])]
+    if sheet_configured():
+        body += [components.section("Google Sheet"),
+                 '<form method=post action=/export/sheet>%s%s</form>' % (csrf_field(), components.button("Sync to Google Sheet now", "secondary full"))]
+    dialog = T["transfer"][T["transfer"].index("<dialog id=importSheet"):T["transfer"].index("</dialog>") + len("</dialog>")]
+    return page(str(components.screen("rg-ck", "".join(str(x) for x in body))) + dialog, tab="admin", bar_self=True)
 def take_import():
     """Read an uploaded Sport:80 file. None when nothing was saved."""
     f = request.files.get("file")
@@ -16824,6 +16868,13 @@ def tools_weather():
             return jsonify({"ok": True, "toast": "Weather tracking on" if on else "Weather tracking off", "reload": True})
         return redirect("/manage/tools/weather")
     on = weather_tracking_on(d)
+    if request.args.get("classic") != "1":  # A9 · Tools · Weather tracking (Figma 81:33222): the switch, then how it works
+        body = ['<form method=post class=mesform>%s%s</form>' % (csrf_field(), components.choice(
+                    "enabled", "1", "Weather tracking", "Severe weather near practices goes to that sport’s coaches",
+                    checked=on, type="checkbox", attrs="onchange=this.form.requestSubmit()")),
+                components.notice("How it works", "Every 30 minutes, practices in the next 24 hours are checked with the National Weather Service. "
+                                  "If something’s coming, coaches can cancel, email the sport, or post a heads-up.", tone="neutral", icon_name="calendar", dismiss=False)]
+        return page(components.screen("rg-ck", "".join(str(x) for x in body)), tab="admin", bar_self=True)
     week = weather_upcoming(d, hours=7 * 24)
     rows = []
     for p in week:

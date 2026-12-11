@@ -107,11 +107,17 @@ def test_tools_pages_render_real_data():
     import sqlite3
     con = sqlite3.connect(A.DB); con.execute("UPDATE members SET is_admin=1 WHERE email='tooladmin@example.com'")
     con.execute("INSERT OR REPLACE INTO route_budget(day, calls) VALUES(?, 7)", (A.today_pt().isoformat(),)); con.commit(); con.close()
-    usage = c.get("/manage/tools/usage").get_data(as_text=True)
+    v3 = c.get("/manage/tools/usage").get_data(as_text=True)  # A9 · Tools (81:33219–81:33221)
+    assert "<h1 class=rg-tbtitle>Usage</h1>" in v3 and "Map calls today" in v3 and ">7<" in v3 and "Nothing breaks at the limit" in v3
+    v3 = c.get("/manage/tools/qr").get_data(as_text=True)
+    assert "Download QR code" in v3 and "Copy join link" in v3 and "/join/grunions" in v3
+    v3 = c.get("/manage/tools/transfer").get_data(as_text=True)
+    assert "Members from CSV" in v3 and "/export/all.zip" in v3 and "data-sheet-name=import" in v3
+    usage = c.get("/manage/tools/usage?classic=1").get_data(as_text=True)
     assert "<h1 class=rg-pt>Usage</h1>" in usage and "MAPBOX CALLS TODAY" in usage and ">7<" in usage and "Leave-by times" in usage
-    qr = c.get("/manage/tools/qr").get_data(as_text=True)
+    qr = c.get("/manage/tools/qr?classic=1").get_data(as_text=True)
     assert "<h1 class=rg-pt>QR codes</h1>" in qr and "Join the club" in qr and "/qr.svg?for=join" in qr and "Public schedule" not in qr
-    tr = c.get("/manage/tools/transfer").get_data(as_text=True)
+    tr = c.get("/manage/tools/transfer?classic=1").get_data(as_text=True)
     assert "<h1 class=rg-pt>Data transfer</h1>" in tr and "/export/payments.csv" in tr and "/export/all.zip" in tr and "data-sheet-name=import" in tr
     z = c.get("/export/all.zip")
     import io, zipfile
