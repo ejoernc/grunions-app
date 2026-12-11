@@ -1030,8 +1030,12 @@ def coach_sports(d, m):
     slugs = slugs or {legacy_coach_slug(d)}  # no sport yet: they keep the original coaches room
     return [sport for sport in sports if sport["slug"] in slugs]
 def _can_read_coach_chat(ch):
+    import grouproles
     slug = ch.split(":", 1)[1]
-    return any(sport["slug"] == slug for sport in coach_sports(db(), me()))
+    m = me()
+    if m and not is_club_admin(m) and not grouproles.in_coach_thread(db(), m, "chat"):
+        return False  # D-079: this coach role isn't in the coaches chat
+    return any(sport["slug"] == slug for sport in coach_sports(db(), m))
 def legacy_coach_slug(d):
     """The sport whose coaches chat is the pre-2.0 coaches room. Its history stays where it was
     (channel 'coaches'); the sport chat reads and writes there, so nothing is moved or rewritten."""
@@ -1068,9 +1072,12 @@ def coach_room_members(d, slug, include_readers=False):
             slugs = clubadmin.coached_slugs(d, m["id"])
         except Exception:
             slugs = set()
-        if slug in slugs or (legacy and not slugs):
+        if (slug in slugs or (legacy and not slugs)) and _in_coach_chat(d, m):
             out.append(m)
     return out
+def _in_coach_chat(d, m):
+    import grouproles
+    return grouproles.in_coach_thread(d, m, "chat")
 def can_make_channel(m=None):
     """Official channels. Coach or admin only. Admin lite has no manage-chats grant yet."""
     m = m or me()
@@ -5746,6 +5753,9 @@ def _request_visible(row, m):
     if row["audience"] == "coaches":
         if (m["role"] or "") != "coach":
             return False
+        import grouproles
+        if not grouproles.in_coach_thread(db(), m, "asked"):
+            return False  # D-079: this coach role isn't asked
         sport = ""
         try:
             sport = row["sport"] or ""
@@ -6846,7 +6856,9 @@ def _nudge_staff(d, rid, text):
         people = []
         for person in d.execute("""SELECT * FROM members WHERE COALESCE(role,'')!='system' AND id!=?
                 AND (is_admin=1 OR role='coach')""", (row["member_id"],)).fetchall():
-            if (person["role"] or "") == "coach" and (not sport or any(item["slug"] == sport for item in _assigned_sports(d, person))):
+            import grouproles
+            if (person["role"] or "") == "coach" and grouproles.in_coach_thread(d, person, "asked") and \
+                    (not sport or any(item["slug"] == sport for item in _assigned_sports(d, person))):
                 people.append(person)
     for person in people:
         d.execute("INSERT INTO notices(member_id, body) VALUES(?,?)", (person["id"], text))
@@ -13223,8 +13235,13 @@ def club_roles():
     n = grouproles.counts(d)
     rows = []
     for r in grouproles.all_roles(d):
-        what = {"member": "Member access · everyone who joins", "admin": "Admin access · everything in Manage"}.get(r["access"]) or \
-            ("Coach access · gets the coaches' pass" if r["coach_pass"] else "Coach access · pays like a member")
+        bits = ["%s access" % grouproles.ACCESS_WORDS[r["access"]]]
+        if r["access"] == "coach":
+            bits.append("coaches' pass" if r["coach_pass"] else "pays like a member")
+        if grouproles.has_thread(r):
+            chat, asked = grouproles.thread(d, r)
+            bits += (["board chat" if r["builtin"] == "board" else "chat"] if chat else []) + (["asked"] if asked else [])
+        what = " · ".join(bits)
         rows.append(components.row(r["name"], what, "/manage/club/roles/%d" % r["id"], trail=str(n.get(r["id"], 0))))
     body = components.screen("rg-ck", str(components.row_stack(rows)))
     return page(body + str(components.menu("rolesMore", [components.menu_item("New role", "plus", href="/manage/club/roles/new")])),
@@ -13238,7 +13255,7 @@ def club_role_new():
 def club_role_edit(role_id):
     return _club_role_form(role_id)
 _ROLE_FORM_JS = """<script>(function(){var f=document.querySelector('form[data-roleform]');if(!f)return;
-function sync(){var a=f.querySelector('input[name=access]:checked');var p=f.querySelector('[data-coach-only]');if(p)p.hidden=!(a&&a.value==='coach');}
+function sync(){var a=f.querySelector('input[name=access]:checked');f.querySelectorAll('[data-coach-only]').forEach(function(p){p.hidden=!(a&&a.value==='coach');});}
 f.addEventListener('change',sync);sync();})();</script>"""
 def _club_role_form(role_id):
     import grouproles
@@ -13252,6 +13269,9 @@ def _club_role_form(role_id):
                 return redirect("/manage/club/roles")
             rid = grouproles.save(d, role["id"] if role else None, request.form.get("name"), request.form.get("access") or (role["access"] if role else ""),
                                   request.form.get("coach_pass") == "1")
+            saved = grouproles.get(d, rid)
+            if grouproles.has_thread(saved):
+                grouproles.set_thread(d, saved, request.form.get("chat") == "1", request.form.get("asked") == "1")
             d.commit(); flash("Saved", "toast")
             return redirect("/manage/club/roles")
         except ValueError as exc:
@@ -13259,6 +13279,14 @@ def _club_role_form(role_id):
             return redirect(request.path)
     access = role["access"] if role else "coach"
     fixed = bool(role and role["builtin"])
+    board = bool(role and role["builtin"] == "board")
+    chat_on, asked_on = grouproles.thread(d, role) if role else (True, False)
+    chat_word, ask_word = grouproles.thread_words(role) if role else ("Coaches chat", "Ask the coaches")
+    chat_sub = "A chat for everyone in this role" if board else "In the coaches chat for their sports"
+    thread = components.field_group("Thread", [
+        components.choice("chat", "1", chat_word, chat_sub, checked=chat_on, type="checkbox"),
+        components.choice("asked", "1", ask_word, "Members can ask this role from Ask the club", checked=asked_on, type="checkbox")],
+        attrs="" if board else "data-coach-only")
     opts = [components.choice("access", a, grouproles.ACCESS_WORDS[a], grouproles.ACCESS_LINES[a], checked=(a == access), type="radio",
                               attrs="disabled" if fixed and a != access else "") for a in grouproles.ACCESS]
     name = role["name"] if role else ""
@@ -13266,7 +13294,10 @@ def _club_role_form(role_id):
     body = [components.text_field("name", "Name", name, "", "text", "", "maxlength=60 required" + ("" if role else " autofocus")),
             components.field_group("Access", opts),
             components.choice("coach_pass", "1", "Coaches' pass", "On, so they don't pay" if (role and role["coach_pass"]) else "Off, so they pay like a member",
-                              checked=bool(role and role["coach_pass"]), type="checkbox", label_attrs=" data-coach-only"),
+                              checked=bool(role and role["coach_pass"]), type="checkbox", label_attrs=" data-coach-only" + (" hidden" if board else "")),
+            thread,
+            components.notice("Members see Board", "A board title in Staff (Treasurer, Secretary) puts someone in this role.", tone="neutral",
+                              icon_name="calendar", dismiss=False) if board else
             components.notice("Members see %s" % shown, ("Only Manage shows %s. " % name if name and name != shown else "") +
                               "Access decides what they can do; the pass decides what they pay.", tone="neutral", icon_name="calendar", dismiss=False),
             components.button("Save", "primary full")]

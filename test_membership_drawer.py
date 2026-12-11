@@ -174,3 +174,34 @@ def test_a_group_defines_its_own_roles():
     with A.app.app_context():
         row = A.db().execute("SELECT name, access FROM club_roles WHERE id=?", (member,)).fetchone()
         assert (row["name"], row["access"]) == ("Player", "member")  # renamed; a default role keeps its access
+
+
+def test_board_is_a_role_with_its_thread():
+    """D-079: Board is a default role (admin access). Its Thread switches are the board chat and Ask the board;
+    a coach role's are the coaches chat and Ask the coaches, and a coach role left out isn't asked."""
+    import grouproles, leaders
+    admin = _admin_client()
+    with A.app.app_context():
+        d = A.db()
+        board = d.execute("SELECT * FROM club_roles WHERE builtin='board'").fetchone()
+        part = d.execute("SELECT id FROM club_roles WHERE name='Part-time coach'").fetchone()[0]
+        d.execute("INSERT INTO members(first, last, email, role, joined) VALUES('Bea','Board','bea@example.com','athlete',1)")
+        bea = d.execute("SELECT id FROM members WHERE email='bea@example.com'").fetchone()[0]
+        d.commit()
+    assert "Ask the board" in admin.get("/manage/club/roles/%d" % board["id"]).get_data(as_text=True)
+    admin.post("/profile/%d/role" % bea, data={"csrf": _csrf(admin), "role": str(board["id"])})
+    with A.app.app_context():
+        d = A.db()
+        m = d.execute("SELECT * FROM members WHERE id=?", (bea,)).fetchone()
+        assert m["board_member"] == 1 and A.is_club_admin(m) and A.club_role_word(d, m) == "Board"
+        assert grouproles.name_of(d, m) == "Board"
+    admin.post("/manage/club/roles/%d" % board["id"], data={"csrf": _csrf(admin), "name": "Board", "chat": "1"})
+    with A.app.app_context():
+        d = A.db()
+        assert leaders.chat_on(d, "board") and not leaders.board_requests_on(d)
+        d.execute("INSERT INTO members(first, last, email, role, joined) VALUES('Pat','Part','pat@example.com','athlete',1)")
+        pat = d.execute("SELECT id FROM members WHERE email='pat@example.com'").fetchone()[0]
+        grouproles.assign(d, pat, part); d.commit()
+        m = d.execute("SELECT * FROM members WHERE id=?", (pat,)).fetchone()
+        assert grouproles.in_coach_thread(d, m, "chat") and not grouproles.in_coach_thread(d, m, "asked")
+        assert A._request_visible({"member_id": 0, "audience": "coaches", "sport": ""}, m) is False

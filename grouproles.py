@@ -10,17 +10,30 @@ ACCESS_WORDS = {"member": "Member", "coach": "Coach", "admin": "Admin"}
 ACCESS_LINES = {"member": "RSVP, chat, Lineup", "coach": "Schedule, check-in, coaches chat, coach requirements",
                 "admin": "Everything in Manage"}
 DEFAULTS = (("member", "Member", "member", 0), ("coach", "Coach", "coach", 1),
-            ("", "Part-time coach", "coach", 0), ("admin", "Admin", "admin", 0))
+            ("", "Part-time coach", "coach", 0), ("admin", "Admin", "admin", 0), ("board", "Board", "admin", 0))
+# Thread (D-079): a role's chat and whether members can ask it from Ask the club. Board → board chat and Ask the board;
+# coach access → the coaches chats and Ask the coaches. Other roles have no thread yet.
 
 
 def ensure(d):
     """Additive: the roles table, seeded once with the defaults, and part-time coaches (coach_lite) moved onto it."""
     d.execute("""CREATE TABLE IF NOT EXISTS club_roles(id INTEGER PRIMARY KEY, name TEXT NOT NULL, access TEXT NOT NULL DEFAULT 'member',
         coach_pass INTEGER NOT NULL DEFAULT 0, builtin TEXT NOT NULL DEFAULT '', sort INTEGER NOT NULL DEFAULT 0)""")
+    cols = [r[1] for r in d.execute("PRAGMA table_info(club_roles)")]
+    for c in ("chat", "asked"):
+        if c not in cols:
+            d.execute("ALTER TABLE club_roles ADD COLUMN %s INTEGER NOT NULL DEFAULT 0" % c)
+            d.execute("UPDATE club_roles SET %s=1 WHERE builtin='coach'" % c)
+            if c == "chat": d.execute("UPDATE club_roles SET chat=1 WHERE builtin='' AND access='coach'")
     if d.execute("SELECT COUNT(*) FROM club_roles").fetchone()[0]:
+        if not d.execute("SELECT 1 FROM club_roles WHERE builtin='board'").fetchone():
+            sort = d.execute("SELECT COALESCE(MAX(sort), 0) + 1 FROM club_roles").fetchone()[0]
+            d.execute("INSERT INTO club_roles(name, access, coach_pass, builtin, sort, chat, asked) VALUES('Board','admin',0,'board',?,1,1)", (sort,))
         return
     for i, (key, name, access, coach_pass) in enumerate(DEFAULTS):
-        d.execute("INSERT INTO club_roles(name, access, coach_pass, builtin, sort) VALUES(?,?,?,?,?)", (name, access, coach_pass, key, i))
+        thread = 1 if key in ("coach", "board") else 0
+        d.execute("INSERT INTO club_roles(name, access, coach_pass, builtin, sort, chat, asked) VALUES(?,?,?,?,?,?,?)",
+                  (name, access, coach_pass, key, i, 1 if (thread or access == "coach") else 0, thread))
     part = d.execute("SELECT id FROM club_roles WHERE builtin='' AND access='coach' AND coach_pass=0").fetchone()
     cols = [r[1] for r in d.execute("PRAGMA table_info(members)")]
     if part and "coach_lite" in cols and "role_id" in cols:
@@ -35,15 +48,29 @@ def get(d, role_id):
     return d.execute("SELECT * FROM club_roles WHERE id=?", (role_id,)).fetchone()
 
 
+def on_board(m):
+    return bool("board_member" in m.keys() and m["board_member"])
+
+
 def access_of(m):
-    """What a member can do, from the columns every check reads."""
-    if m["is_admin"]:
+    """What a member can do, from the columns every check reads. Board members are admins (is_club_admin)."""
+    if m["is_admin"] or on_board(m):
         return "admin"
     return "coach" if (m["role"] or "") == "coach" else "member"
 
 
 def _lite(m):
     return bool("coach_lite" in m.keys() and m["coach_lite"])
+
+
+def _fits(r, m, access):
+    if r["access"] != access:
+        return False
+    if access == "coach":
+        return bool(r["coach_pass"]) != _lite(m)
+    if access == "admin":
+        return (r["builtin"] == "board") == on_board(m)
+    return True
 
 
 def effective(d, m, roles=None):
@@ -53,9 +80,9 @@ def effective(d, m, roles=None):
     access = access_of(m)
     rid = m["role_id"] if "role_id" in m.keys() else None
     for r in roles:
-        if r["id"] == rid and r["access"] == access and (access != "coach" or bool(r["coach_pass"]) != _lite(m)):
+        if r["id"] == rid and _fits(r, m, access):
             return r
-    same = [r for r in roles if r["access"] == access and (access != "coach" or bool(r["coach_pass"]) != _lite(m))]
+    same = [r for r in roles if _fits(r, m, access)]
     same.sort(key=lambda r: (r["builtin"] == "", r["sort"]))
     return same[0] if same else None
 
@@ -79,13 +106,74 @@ def assign(d, member_id, role_id):
     r = get(d, role_id)
     if not r:
         raise ValueError("That role doesn't exist.")
-    if r["access"] == "admin":
+    board = r["builtin"] == "board"
+    if not board:
+        title = d.execute("""SELECT r.name FROM leadership_members lm JOIN leadership_roles r ON r.id=lm.role_id
+            WHERE lm.member_id=? AND r.board=1 LIMIT 1""", (member_id,)).fetchone() if _has(d, "leadership_roles") else None
+        if title:
+            raise ValueError("They hold %s, a board title. Change that in Staff first." % title[0])
+    if r["access"] != "admin":
+        m = d.execute("SELECT is_admin, COALESCE(board_member,0) AS b FROM members WHERE id=?", (member_id,)).fetchone()
+        if m and (m["is_admin"] or m["b"]) and d.execute("""SELECT COUNT(*) FROM members WHERE (is_admin=1 OR COALESCE(board_member,0)=1)
+                AND COALESCE(role,'')!='system'""").fetchone()[0] <= 1:
+            raise ValueError("The club needs an admin. Give someone else Admin first.")
+    d.execute("UPDATE members SET board_member=? WHERE id=?", (1 if board else 0, member_id))
+    if board:
+        d.execute("UPDATE members SET role_id=? WHERE id=?", (r["id"], member_id))
+    elif r["access"] == "admin":
         d.execute("UPDATE members SET is_admin=1, role_id=? WHERE id=?", (r["id"], member_id))
     elif r["access"] == "coach":
         d.execute("UPDATE members SET role='coach', is_admin=0, coach_lite=?, role_id=? WHERE id=?", (0 if r["coach_pass"] else 1, r["id"], member_id))
     else:
         d.execute("UPDATE members SET role='athlete', is_admin=0, coach_lite=0, role_id=? WHERE id=?", (r["id"], member_id))
     return r
+
+
+def _has(d, table):
+    return bool(d.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone())
+
+
+def has_thread(r):
+    return r["builtin"] == "board" or r["access"] == "coach"
+
+
+def thread_words(r):
+    """(chat title, ask title) for a role's Thread rows."""
+    return ("Board chat", "Ask the board") if r["builtin"] == "board" else ("Coaches chat", "Ask the coaches")
+
+
+def thread(d, r):
+    """(chat on, asked on). Board and the default Coach read the switches Staff also sets (board chat, each sport's
+    coaches chat and requests); other coach roles keep their own."""
+    import leaders
+    if r["builtin"] == "board":
+        return leaders.chat_on(d, "board"), leaders.board_requests_on(d)
+    if r["builtin"] == "coach":
+        slugs = [p[0] for p in d.execute("SELECT slug FROM programs")] if _has(d, "programs") else []
+        if slugs:
+            return any(leaders.chat_on(d, "coach:" + s) for s in slugs), any(leaders.leads_requests_on(d, s) for s in slugs)
+    return bool(r["chat"]), bool(r["asked"])
+
+
+def set_thread(d, r, chat, asked):
+    import leaders
+    if r["builtin"] == "board":
+        leaders.set_flag(d, "chat:board", chat); leaders.set_flag(d, "board_requests", asked)
+    elif r["builtin"] == "coach" and _has(d, "programs"):
+        for (s,) in d.execute("SELECT slug FROM programs").fetchall():
+            leaders.set_flag(d, "chat:coach:" + s, chat); leaders.set_flag(d, "leads_requests:" + s, asked)
+    d.execute("UPDATE club_roles SET chat=?, asked=? WHERE id=?", (int(bool(chat)), int(bool(asked)), r["id"]))
+
+
+def in_coach_thread(d, m, kind="chat"):
+    """Whether a coach is in the coaches chat (kind='chat') or gets coach requests (kind='asked'), by their role."""
+    try:
+        r = effective(d, m)
+    except Exception:
+        return True
+    if not r or r["access"] != "coach" or r["builtin"] == "coach":
+        return True
+    return bool(r[kind])
 
 
 def save(d, role_id, name, access, coach_pass):
