@@ -1,6 +1,6 @@
 # Feature: Join one or more groups
 
-**Status:** Grounded, in Figma
+**Status:** Built on v3-app (Dec 10); see Verification
 **Branch / PR:** `v3-app` · #244 (preview #247)
 
 ## Eli's request (his words)
@@ -107,6 +107,23 @@ Answers (Dec 9): a group is a club like Grunions · build it into v3 now · sear
 - Entry points still to add on existing frames: Website & sharing row "Group search · Listed" (opens Group search); Manage › Club row "Intake questions".
 - Join code (D-076, Dec 10): Join · code · typed `203:6411` (Group code + Primary icon button →) · found `208:6554` (Sheet: eyebrow CODE 482 107, "Is this your group?", Body / Group, Cancel · Add) · added `191:6591` (field empty, Bay Club Polo checked, Next · 3) · no match `203:6464` (Input Error: "No group with that code. Check it with the group."). Library: Section · Groups on 06 · Regulars with Group card `393:1531` (Name, Detail, Private) and Body / Group `393:1569` (card, description, sports as List rows).
 - Eli approved on:
+
+## Built (Dec 10)
+
+| Piece | Where |
+|---|---|
+| Groups platform: regulars.db beside DB, Grunions = default group on its own file, db() per current group | `platform_groups.py`, `app.py` pf(), init_db, group_db_path |
+| Pick groups, search, code check (sheet), added, no match; private only by code; 10 checks an hour | `/join` (join_pick_page, join_pick_post) |
+| Account for one group or several (each crest) | `/join?step=account`, `_join_page` |
+| Group link / QR (private needs ?code=) | `/join/<slug>` |
+| Intake questions: Manage page, editor (shared with plan questions), Join step 3 | `/manage/club/intake`, `/join/questions` |
+| Group search: listed / private, join code, New code, Copy code; row in Website & sharing | `/manage/club/group-search` |
+| Approve new members (switch on Intake questions, Q-052), waiting read only, join requests + review sheet, club fee on approval | `/manage/join-requests`, `_waiting_is_read_only` |
+| Crest menu Your groups, switching | `my_groups`, `/groups/<slug>/switch` |
+| Signed in + QR: Join sheet over the group, or its questions | `/groups/<slug>` |
+| One profile and records across groups; email changes follow; checks show the group | `sync_person`, `rename_person_email` |
+
+Not yet: background jobs (reminders, sheet sync, weather) still run for Grunions only; each group's public website and QR page; a group's own settings (name, city, color) page; tablet and desktop layouts.
 
 ## Verification
 

@@ -233,3 +233,40 @@ def test_a_group_that_approves_new_members_keeps_them_read_only_until_approved()
         assert d.execute("SELECT amount_cents FROM charges WHERE member_id=? AND reason='club_fee'", (mid,)).fetchone()[0] == 6000
         d.execute("INSERT OR REPLACE INTO club_meta(key, value) VALUES('approve_new','0')"); d.commit()
     assert "Waiting for approval" not in c.get("/practices").get_data(as_text=True)
+
+
+def test_signed_in_member_joins_another_group_from_its_link_and_switches():
+    c = A.app.test_client()
+    with c.session_transaction() as s:
+        s["join_groups"] = ["grunions"]
+    _account(c, "hops@example.com", "Hal")
+    with A.app.test_request_context():
+        conn = A.open_group_db("harbor-seals")
+        conn.execute("DELETE FROM intake_questions"); conn.commit(); conn.close()
+    r = c.get("/join/harbor-seals")
+    assert r.headers["Location"].endswith("/groups/harbor-seals")
+    page = c.get("/groups/harbor-seals").get_data(as_text=True)
+    assert "Join Harbor Seals" in page and "Your profile and records come with you." in page and "rg-gcard" in page
+    c.post("/groups/harbor-seals", data=dict(csrf=csrf(c, "/groups/harbor-seals"), action="join"))
+    assert _member(_group_path("harbor-seals"), "hops@example.com")
+    menu = c.get("/practices").get_data(as_text=True)
+    assert "YOUR GROUPS" in menu and "Harbor Seals" in menu and "/groups/grunions/switch" in menu
+    c.get("/groups/grunions/switch")
+    menu = c.get("/practices").get_data(as_text=True)
+    assert "/groups/harbor-seals/switch" in menu
+
+
+def test_profile_edits_show_in_every_group():
+    c = A.app.test_client()
+    tok = csrf(c, "/join")
+    c.post("/join", data=dict(csrf=tok, action="next", groups=["grunions", "harbor-seals"]))
+    _account(c, "both@example.com", "Bea")
+    c.post("/profile", data=dict(csrf=csrf(c, "/profile/edit"), action="identity", first="Bea", last="Kim",
+                                 email="bea.new@example.com", phone="2065550199", preferred_first="Bee"))
+    con = sqlite3.connect(_group_path("harbor-seals"))
+    row = con.execute("SELECT phone, preferred_first FROM members WHERE email='bea.new@example.com'").fetchone()
+    con.close()
+    assert row and row[1] == "Bee" and "0199" in row[0]
+    p = platform_groups.connect(os.environ["REGULARS_PLATFORM_DB"])
+    assert {r["slug"] for r in platform_groups.groups_for(p, "bea.new@example.com")} == {"grunions", "harbor-seals"}
+    p.close()

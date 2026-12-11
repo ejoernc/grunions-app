@@ -129,7 +129,7 @@ def test_nav_3_lands_on_schedule_and_lists_only_grunions():
         assert d.execute("SELECT is_admin FROM members WHERE email='ada.nav@example.com'").fetchone()["is_admin"] == 1
     admin_tabs = member.get("/practices").get_data(as_text=True).split('class="nav3', 1)[1].split("</nav>", 1)[0]
     assert ">Manage<" in admin_tabs and admin_tabs.find(">Schedule<") < admin_tabs.find(">Manage<")
-    assert 'href="/practices"' in member.get("/practices").get_data(as_text=True).split("YOUR TEAMS", 1)[1].split("</dialog>", 1)[0]
+    assert 'href="/practices"' in member.get("/practices").get_data(as_text=True).split("YOUR GROUPS", 1)[1].split("</dialog>", 1)[0]
 
 
 def test_selected_chat_badge_sits_beside_the_label():

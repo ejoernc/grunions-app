@@ -539,8 +539,39 @@ def _competition_nav(m, c):
             "team": "", "switch_title": c["name"], "switch_sub": "Competition", "chat_unread": 0,
             "everything_href": "/discover" if SHOW_DISCOVER else "/home", "everything_sub": "Discover · map · chat" if SHOW_DISCOVER else "Map · chat",
             "show_find": SHOW_FIND_TEAM and bool(m), "show_everything": SHOW_EVERYTHING and bool(m)}
+def _role_in(path, email):
+    """Member · Coach · Admin · Board in another group's database, read without migrating it."""
+    try:
+        con = sqlite3.connect("file:%s?mode=ro" % urllib.parse.quote(os.path.abspath(path), safe="/:"), uri=True); con.row_factory = sqlite3.Row
+        try:
+            r = con.execute("SELECT * FROM members WHERE email=?", (email,)).fetchone()
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return "Member"
+    if not r: return "Member"
+    keys = r.keys()
+    if "approval" in keys and r["approval"] == "pending": return "Waiting"
+    if "board_member" in keys and r["board_member"]: return "Board"
+    if r["is_admin"]: return "Admin"
+    return "Coach" if (r["role"] or "") == "coach" else "Member"
+def my_groups(m, role):
+    """Crest menu › Your groups (D-070): every group this email is in; the current one first-class, the rest switch."""
+    cur = current_group_slug()
+    out = []
+    for r in platform_groups.groups_for(pf(), m["email"]):
+        here = r["slug"] == cur
+        out.append({"slug": r["slug"], "name": org_short() if r["slug"] == DEFAULT_GROUP else r["name"],
+                    "initials": org_short()[:1] if r["slug"] == DEFAULT_GROUP else platform_groups.initials(r["name"]),
+                    "tone": r["tone"] or "sun", "sub": _group_detail(r) or "Your group", "here": here,
+                    "role": role if here else _role_in(group_db_path(r["slug"]), m["email"])})
+    if not any(x["here"] for x in out):  # signed in before the platform knew them: the current group still shows
+        cg = current_group()
+        out.insert(0, {"slug": cg["slug"], "name": org_short(), "initials": org_short()[:1], "tone": cg["tone"] or "sun",
+                       "sub": _group_detail(cg) or "Your group", "here": True, "role": role})
+    return out
 def nav_context():
-    """Where the crest is, and which tabs belong there. Grunions is the only live team."""
+    """Where the crest is, and which tabs belong there."""
     m = me()
     cmp_nav = getattr(g, "cmp_nav", None)
     if cmp_nav:
@@ -603,8 +634,9 @@ def nav_context():
         ]
         if can_open_manage():
             tabs.append(("manage", "Manage", "/manage", _route_area() == "manage"))
-        crest = "G"
-        switch = ("Grunions", role)
+        cur = current_group()
+        crest = org_short()[:1] if cur["slug"] == DEFAULT_GROUP else platform_groups.initials(cur["name"])
+        switch = (org_short() if cur["slug"] == DEFAULT_GROUP else cur["name"], role)
     staff = bool(m["is_admin"] or (m["role"] or "") == "coach")
     try:
         unread = chat_tab_unread(db(), m["id"], staff)
@@ -612,7 +644,7 @@ def nav_context():
         unread = 0
     return {"show": True, "place": place, "tabs": tabs, "crest": crest, "competitions": _crest_competitions(m),
             "name": ("%s %s" % (display_first(m), m["last"] or "")).strip(), "role": role,
-            "team": "Grunions", "switch_title": switch[0], "switch_sub": switch[1], "chat_unread": unread,
+            "team": org_short(), "groups": my_groups(m, role), "switch_title": switch[0], "switch_sub": switch[1], "chat_unread": unread,
             "everything_href": "/discover" if SHOW_DISCOVER else "/home",
             "everything_sub": "Discover · map · chat" if SHOW_DISCOVER else "Map · chat",
             "show_find": SHOW_FIND_TEAM, "show_everything": SHOW_EVERYTHING}
@@ -2756,6 +2788,119 @@ def join_questions():
             components.lead("%s asks everyone who joins. Sport questions, like insurance, come at your first practice." % name),
             '<form method=post class=rg-authform>%s%s%s</form>' % (csrf_field(), "".join(str(f) for f in fields), components.button(label, "primary full"))]
     return page('<div class=rg-auth>%s</div>' % "".join(str(x) for x in body), tab="auth")
+@app.route("/groups/<slug>/switch")
+@login_required
+def switch_group(slug):
+    """Crest menu › a group: sign in as this person's member there and open its Schedule."""
+    if slug == current_group_slug():
+        return redirect("/practices")
+    email = me()["email"]
+    row = next((r for r in platform_groups.groups_for(pf(), email) if r["slug"] == slug), None)
+    if not row:
+        abort(404)
+    use_group(slug)
+    start_session(row["member_id"])
+    return redirect("/practices")
+@app.route("/groups/<slug>", methods=["GET", "POST"])
+@login_required
+def group_join_signed_in(slug):
+    """D-072: signed in, from another group's QR or link. Already in it → switch. Otherwise a Join sheet over the group
+    (Body / Message); Join creates their member there from their profile (D-070), then its intake questions if any."""
+    row = platform_groups.get(pf(), slug)
+    if not row or (not row["listed"] and slug not in (session.get("join_codes") or [])):
+        abort(404)
+    m = me()
+    if any(r["slug"] == slug for r in platform_groups.groups_for(pf(), m["email"])):
+        return redirect("/groups/%s/switch" % slug)
+    if request.method == "POST":
+        conn = open_group_db(slug)
+        try:
+            mid = conn.execute("""INSERT INTO members(first,last,email,phone,is_admin,preferred_first,joined,birth_date,gender_identity,gender_self,photo)
+                                  VALUES(?,?,?,?,0,?,1,?,?,?,?)""",
+                               (m["first"], m["last"], m["email"], m["phone"], m["preferred_first"], m["birth_date"],
+                                m["gender_identity"], m["gender_self"], None)).lastrowid
+            copy_person_records(m, conn, mid)
+            if approves_new_members(conn):
+                conn.execute("UPDATE members SET approval='pending' WHERE id=?", (mid,))
+                notify_join_request(conn, mid)
+            conn.commit()
+            has_q = bool(conn.execute("SELECT 1 FROM intake_questions LIMIT 1").fetchone())
+        finally:
+            conn.close()
+        platform_groups.link_person(pf(), m["email"], slug, mid)
+        use_group(slug)
+        start_session(mid)
+        if has_q:
+            session["intake_queue"] = [slug]; session["intake_then"] = "/practices"
+            return redirect("/join/questions")
+        flash("Welcome to %s" % row["name"], "toast")
+        return redirect("/practices")
+    name = row["name"]
+    sheet = components.sheet("joinGroup", "Join %s" % name, components.note(
+        "You’ll see their schedule and chats and can say Going to practices. Your profile and records come with you."),
+        components.sheet_footer("Join", value="join", cancel="Cancel"), eyebrow=_group_detail(row) or "Group",
+        form_action="/groups/%s" % slug, hidden=str(csrf_field()))
+    body = components.group_body(components.group_card(name, _group_detail(row), platform_groups.initials(name), row["tone"], not row["listed"]),
+                                 row["description"] or "", [])
+    return page(components.screen("rg-ck", str(body)) + str(sheet) + "<script>document.getElementById('joinGroup').showModal()</script>",
+                tab="admin", bar_self=True)
+PERSON_COLS = ("first", "last", "preferred_first", "phone", "birth_date", "gender_identity", "gender_self", "pronouns",
+               "emergency_name", "emergency_phone")
+RECORD_COLS = ("usawp_number", "usawp_valid_until", "usawp_status", "usawp_verified_by", "usawp_verified_at", "legal_gender")
+def copy_person_records(m, conn, mid):
+    """D-073: records belong to the person; whatever any group checked comes along (with who checked it)."""
+    cols = [c for c in RECORD_COLS if c in m.keys()]
+    if cols:
+        conn.execute("UPDATE members SET %s WHERE id=?" % ", ".join("%s=?" % c for c in cols), [m[c] for c in cols] + [mid])
+def sync_person(member_id):
+    """D-070/D-073: after a change, copy this person's profile and records to every other group they're in. One
+    person, one profile: an edit anywhere shows everywhere. Group things (plans, charges, roles) never move."""
+    m = db().execute("SELECT * FROM members WHERE id=?", (member_id,)).fetchone()
+    if not m or not m["email"]:
+        return
+    cols = [c for c in PERSON_COLS + RECORD_COLS if c in m.keys()]
+    for r in platform_groups.groups_for(pf(), m["email"]):
+        if r["slug"] == current_group_slug():
+            continue
+        conn = sqlite3.connect(group_db_path(r["slug"]), timeout=10)
+        try:
+            have = {x[1] for x in conn.execute("PRAGMA table_info(members)")}
+            use = [c for c in cols if c in have]
+            vals = [m[c] for c in use]
+            if "usawp_verified_by" in use:  # D-073: everyone sees which group checked it
+                i = use.index("usawp_verified_by"); v = vals[i]
+                vals[i] = v if (not v or " · " in str(v)) else "%s · %s" % (v, org_short() if current_group_slug() == DEFAULT_GROUP else current_group()["name"])
+            conn.execute("UPDATE members SET %s WHERE email=?" % ", ".join("%s=?" % c for c in use), vals + [m["email"]])
+            conn.commit()
+        finally:
+            conn.close()
+def rename_person_email(old, new):
+    """A changed email moves with the person: the platform index and their row in each other group."""
+    old, new = (old or "").strip().lower(), (new or "").strip().lower()
+    if not old or old == new:
+        return
+    for r in platform_groups.groups_for(pf(), old):
+        if r["slug"] != current_group_slug():
+            conn = sqlite3.connect(group_db_path(r["slug"]), timeout=10)
+            try:
+                if not conn.execute("SELECT 1 FROM members WHERE email=?", (new,)).fetchone():
+                    conn.execute("UPDATE members SET email=? WHERE email=?", (new, old)); conn.commit()
+            finally:
+                conn.close()
+    pf().execute("UPDATE OR IGNORE group_people SET email=? WHERE email=?", (new, old)); pf().commit()
+@app.after_request
+def _sync_person_after_change(resp):
+    """Any change that can touch someone's profile or records: their own edits, or the person in the URL (staff checks)."""
+    try:
+        if request.method != "POST" or not session.get("mid") or resp.status_code >= 400:
+            return resp
+        ids = {session["mid"]}
+        hit = re.search(r"/(?:members|person|people|chat/person)/(\d+)", request.path)
+        if hit: ids.add(int(hit.group(1)))
+        for i in ids: sync_person(i)
+    except Exception as e:  # never break the response over a copy
+        app.logger.warning("profile sync skipped: %s", e.__class__.__name__)
+    return resp
 @app.route("/join/<slug>")
 def join_group_link(slug):
     """A group's link or QR (D-068): step 2 with that group picked. A private group's link carries its code."""
@@ -3174,6 +3319,8 @@ def profile():
             return redirect("/profile")
         d.execute("UPDATE members SET first=?, last=?, preferred_first=?, pronouns=?, email=?, phone=? WHERE id=?",
                   (first, last, clean_preferred(request.form.get("preferred_first")), (request.form.get("pronouns") or "").strip()[:40], email, phone, m["id"]))
+        if email != (m["email"] or ""):
+            rename_person_email(m["email"], email)  # one person in every group (D-070)
         gid = flows2.clean_choice(request.form.get("gender_identity"), flows2.GENDER_IDENTITIES)
         gself = " ".join((request.form.get("gender_self") or "").split())[:40] if gid == "self" else None
         if "emergency_name" in request.form:  # A6 · 5 Emergency contact (D-064)

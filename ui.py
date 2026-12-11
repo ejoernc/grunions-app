@@ -2761,12 +2761,13 @@ TABS = ("""</main>{% set nav = nav_context() %}{% if nav.show and not (nav_kind 
 {% if nav.show_everything %}<a class="crestrow{% if nav.place == 'everything' %} here{% endif %}" href="{{ nav.everything_href }}"><span class="crestmark brand"><img src="/static/nav/mark-ink.svg" width="26" height="10" alt=""></span><span><b>Everything</b><small>{{ nav.everything_sub }}</small></span></a>{% endif %}
 {% if me() %}<a class="crestrow{% if nav.place == 'me' %} here{% endif %}" href="/calendar"><span class="crestmark who">{% if me().photo %}<img src="/avatar/{{ me().id }}?v={{ me().photo }}" alt="">{% else %}{{ initials(me()) }}{% endif %}</span><span><b>{{ nav.name }}</b><small>Calendar · chat · profile</small></span></a>{% endif %}
 {% if me() %}<span class="crestline"></span>
-<p class="crestlabel">YOUR TEAMS</p>
-<a class="crestrow{% if nav.place == 'team' %} here{% endif %}" href="/practices"><span class="crestmark team">G</span><span><b>Grunions</b><small>Default · opens here</small></span><span class="rolechip role-{{ nav.role|lower }}">{{ nav.role }}</span></a>
+<p class="crestlabel">YOUR GROUPS</p>
+{% for gr in nav.groups %}<a class="crestrow{% if gr.here and nav.place == 'team' %} here{% endif %}" href="{{ '/practices' if gr.here else '/groups/' ~ gr.slug ~ '/switch' }}"><span class="crestmark team" style="background:var(--team-{{ gr.tone }})">{{ gr.initials }}</span><span><b>{{ gr.name }}</b><small>{{ gr.sub }}</small></span><span class="rolechip role-{{ gr.role|lower }}">{{ gr.role }}</span></a>
+{% endfor %}
 {% if nav.competitions %}<span class="crestline"></span>
 <p class="crestlabel">COMPETITIONS</p>
 {% for c in nav.competitions %}<a class="crestrow{% if nav.place == 'competition' and nav.switch_title == c.name %} here{% endif %}" href="/competitions/{{ c.id }}"><span class="crestmark team" style="background:var(--team-{{ c.tone }})">{{ c.crest }}</span><span><b>{{ c.name }}</b><small>{{ c.sub }}</small></span><span class="rolechip role-member">{{ c.chip }}</span></a>
-{% endfor %}{% endif %}{% if nav.show_find %}<a class="crestgo" href="/discover">+ Find or join a team</a>{% endif %}
+{% endfor %}{% endif %}{% if nav.show_find %}<a class="crestgo" href="/join">+ Find or join a group</a>{% endif %}
 <a class="crestout" href="/logout">Log out</a>{% endif %}
 </dialog>{% endif %}
 <script>
