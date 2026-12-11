@@ -6161,6 +6161,10 @@ def _thread_people(d, ch):
 def _thread_subtitle(d, ch):
     if ch.startswith("dm:"):
         return "Direct message"
+    if ch.startswith("xb:"):
+        import xthreads
+        names = [c["name"] for c in xthreads.clubs(_xpf(), xthreads.tid_of(ch)) if c["xstatus"] == "joined"]
+        return "Boards · " + ", ".join(names)
     if ch.startswith("req:"):
         # Top bar · Chat on a request (A5 · 26): who it went to (or who asked) and where it stands.
         row = d.execute("SELECT * FROM club_requests WHERE id=?", (int(ch.split(":", 1)[1]),)).fetchone()
