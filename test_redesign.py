@@ -1220,3 +1220,25 @@ def test_sport_requirements_v3_list_and_edit():
         WHERE q.name='Cap color check'""")[0]
     assert tuple(row) == ("coach", "within_days", 14, "attest", 0)
     assert "Within 14 days" in boss.get("/manage/club/programs/water-polo/requirements").get_data(as_text=True)
+
+
+def test_manage_series_v3_skip_and_undo():
+    """Figma A8 81:23590 / 81:23591: Manage series lists upcoming dates; Skip dates takes a list of days; Undo skip
+    brings one back."""
+    import datetime as _dt
+    today = A.today_pt()
+    tue = today + _dt.timedelta(days=(1 - today.weekday()) % 7 or 7)
+    with A.app.app_context():
+        d = A.db()
+        sid = d.execute("INSERT INTO practice_series(weekdays, start, end, location, start_date) VALUES('1','19:00','20:30','Skip Pool',?)", (tue.isoformat(),)).lastrowid
+        d.execute("INSERT INTO practices(date, start, end, location, series_id) VALUES(?,?,?,?,?)", (tue.isoformat(), "19:00", "20:30", "Skip Pool", sid))
+        d.commit()
+    page = boss.get("/practices/series/%d" % sid).get_data(as_text=True)
+    assert "Edit dates" in page and "Cancel dates" in page and "Skip dates" in page
+    tok = csrf(boss, "/practices/series/%d?classic=1" % sid)
+    boss.post("/practices/series/%d" % sid, data={"csrf": tok, "action": "skip_dates", "dates": tue.isoformat()})
+    assert sql("SELECT 1 FROM series_skips WHERE series_id=? AND date=?", (sid, tue.isoformat()))
+    assert not sql("SELECT 1 FROM practices WHERE series_id=? AND date=?", (sid, tue.isoformat()))
+    assert "Undo skip" in boss.get("/practices/series/%d" % sid).get_data(as_text=True)
+    boss.post("/practices/series/%d" % sid, data={"csrf": tok, "action": "unskip", "date": tue.isoformat()})
+    assert not sql("SELECT 1 FROM series_skips WHERE series_id=? AND date=?", (sid, tue.isoformat()))

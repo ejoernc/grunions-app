@@ -9803,6 +9803,17 @@ def series_page(sid):
     row = d.execute("SELECT * FROM practice_series WHERE id=?", (sid,)).fetchone()
     if not row: abort(404)
     action = (request.form.get("action") or "") if request.method == "POST" else ""
+    if action == "skip_dates":  # Recipe / Skip dates: each picked day is skipped (a posted date comes off the schedule)
+        today = today_pt().isoformat()
+        picked = sorted({x.strip()[:10] for x in (request.form.get("dates") or "").split(",") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", x.strip()[:10]) and x.strip()[:10] >= today})
+        for day in picked:
+            d.execute("INSERT OR IGNORE INTO series_skips(series_id, date) VALUES(?,?)", (sid, day))
+            for p in d.execute("SELECT * FROM practices WHERE series_id=? AND date=?", (sid, day)).fetchall():
+                note_schedule_gap(d, p["date"], p["location"]); delete_practice_row(d, p["id"])
+            drop_orphan_checkins(d, day)
+        d.commit()
+        flash("Skipped %d %s" % (len(picked), "date" if len(picked) == 1 else "dates") if picked else "Pick at least one date", "toast")
+        return redirect("/practices/series/%d" % sid)
     if action == "unskip":
         day = (request.form.get("date") or "")[:10]
         if day >= today_pt().isoformat():
@@ -9811,6 +9822,12 @@ def series_page(sid):
             restore_series_date(d, sid, day)
             d.commit()
         return redirect("/practices/series/%d" % sid)
+    later = [x[:10] for x in request.form.getlist("later") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", x[:10])] if request.method == "POST" else []
+    if action == "cancel_selected" and later:  # dates the series hasn't posted yet: cancelling them skips them
+        for day in later:
+            d.execute("INSERT OR IGNORE INTO series_skips(series_id, date) VALUES(?,?)", (sid, day))
+        if not request.form.getlist("pick"):
+            d.commit(); flash("Saved", "toast"); return redirect("/practices/series/%d" % sid)
     if action in ("edit_selected", "cancel_selected", "delete_selected"):
         try:
             apply_series_selected(d, sid, action); d.commit(); flash("Saved", "toast")
@@ -9829,7 +9846,71 @@ def series_page(sid):
     today = today_pt().isoformat()
     skips = [r["date"] for r in d.execute("SELECT date FROM series_skips WHERE series_id=? ORDER BY date", (sid,))]
     occurrences = d.execute("SELECT id, date, start, end, location, cancelled FROM practices WHERE series_id=? AND date>=? ORDER BY date, id", (sid, today)).fetchall()
+    if request.args.get("classic") != "1" and request.method == "GET":
+        return page("{{ series_body|safe }}", series_body=series_manage_html(d, row, occurrences, skips), tab="admin", bar_self=True,
+                    bar_title=_series_name(d, row, occurrences), bar_action=components.more_button("seriesMore", "Series menu"))
     return page(T["series_edit"], tab="series_edit", action="/practices/series/%d" % sid, values=values, series_id=sid, skips=skips, future_skips=[day for day in skips if day >= today], occurrences=occurrences, coach_choices=coach_candidates(d), series=row)
+def _series_name(d, row, occurrences):
+    first = d.execute("SELECT * FROM practices WHERE id=?", (occurrences[0]["id"],)).fetchone() if occurrences else None
+    if first: return practice_title(first)
+    days = sorted(series_weekday_set(row["weekdays"]))
+    return "%s practice" % ("Monday Tuesday Wednesday Thursday Friday Saturday Sunday".split()[days[0]] if days else "Weekly")
+def series_manage_html(d, row, occurrences, skips):
+    """Manage series (Figma A8 81:23590): upcoming dates to pick (going count, or Not open yet for dates the series
+    hasn't posted), Edit dates · Cancel dates, Skipped dates with Undo skip; ⋯ › Skip dates (81:23591) · Edit series."""
+    sid = row["id"]
+    today = today_pt()
+    def day_word(iso):
+        x = dt.date.fromisoformat(iso[:10]); return "%s, %s %d" % (x.strftime("%a"), x.strftime("%b"), x.day)
+    rows, posted = [], set()
+    for p in occurrences[:8]:
+        posted.add(p["date"])
+        n = d.execute("SELECT COUNT(*) FROM rsvps WHERE practice_id=? AND going=1", (p["id"],)).fetchone()[0]
+        sub = "Cancelled" if p["cancelled"] else "%d going" % n
+        rows.append(components.choice("pick", str(p["id"]), day_word(p["date"]), sub, type="checkbox"))
+    later, day = [], today
+    for _i in range(120):  # the next dates the series will post, up to two
+        day += dt.timedelta(days=1)
+        iso = day.isoformat()
+        if iso in posted or iso in skips: continue
+        start_d = dt.date.fromisoformat(row["start_date"][:10])
+        end_d = dt.date.fromisoformat(row["end_date"][:10]) if row["end_date"] else None
+        if date_on_series(start_d, end_d, row["weekdays"], series_interval(row), day) and (not occurrences or iso > occurrences[-1]["date"]):
+            later.append(iso)
+            if len(later) == 2: break
+    for iso in later:
+        rows.append(components.choice("later", iso, day_word(iso), "Not open yet", type="checkbox"))
+    future_skips = [x for x in skips if x >= today.isoformat()]
+    picks = components.screen("rg-ck", "%s%s%s" % (
+        '<form method=post id=seriesPick>%s%s</form>' % (csrf_field(), components.row_stack(rows)) if rows else str(
+            components.empty("No dates coming up", "Skip dates or edit the series from ⋯.", icon_name="calendar")),
+        components.button_row(components.button("Edit dates", "secondary", submit=False, attrs="data-open-dialog=editDates"),
+                              components.button("Cancel dates", "danger", submit=False, attrs="data-open-dialog=cancelDates")) if rows else "",
+        (str(components.section("Skipped dates")) + str(components.row_stack([components.row(day_word(x), "", "#", trail="Undo skip", extra=' data-unskip="%s"' % x)
+                                                                             for x in future_skips]))) if future_skips else ""))
+    edit = components.sheet("editDates", "Edit dates", "".join(str(x) for x in (
+        components.text_field("pick_start", "Start", "", "", "time"), components.text_field("pick_end", "End", "", "", "time"),
+        components.text_field("pick_location", "Location", "", "Leave blank to keep it", "text", "", "maxlength=200"))),
+        components.sheet_footer("Save", value="edit_selected"), eyebrow="Picked dates", form_action="/practices/series/%d" % sid,
+        hidden=str(csrf_field()), form_id="editDatesForm")
+    cancel = components.sheet("cancelDates", "Cancel dates", str(components.text_field("reason", "Reason", "", "Pool closed", "text",
+        "People going get the reason.", "maxlength=300 required")), components.sheet_footer("Cancel dates", value="cancel_selected", tone="danger"),
+        eyebrow="Picked dates", form_action="/practices/series/%d" % sid, hidden=str(csrf_field()))
+    skip = components.sheet("skipDates", "0 dates", str(components.calendar_multi("dates", (), today.isoformat(), "skipNote", "skip")) +
+        str(components.note("Tap each date to skip. 0 selected.", "skipNote")), components.sheet_footer("Save", value="skip_dates"),
+        eyebrow="Skip dates", form_action="/practices/series/%d" % sid, hidden=str(csrf_field()))
+    menu = components.menu("seriesMore", [components.menu_item("Skip dates", "calendar", attrs="data-open-dialog=skipDates"),
+                                          components.menu_item("Edit series", "edit", href="/practices/series/%d?classic=1" % sid)])
+    unskip = '<form method=post id=unskipForm>%s<input type=hidden name=action value=unskip><input type=hidden name=date></form>' % csrf_field()
+    js = """<script>(function(){
+document.querySelectorAll('[data-unskip]').forEach(function(r){r.addEventListener('click',function(e){e.preventDefault();var f=document.getElementById('unskipForm');f.date.value=r.dataset.unskip;f.submit();});});
+function ids(n){return [].map.call(document.querySelectorAll('#seriesPick input[name='+n+']:checked'),function(i){return i.value});}
+document.querySelectorAll('#editDates form,#cancelDates form').forEach(function(f){f.addEventListener('submit',function(){f.querySelectorAll('input[name=pick],input[name=later]').forEach(function(x){x.remove()});
+ ['pick','later'].forEach(function(n){ids(n).forEach(function(v){var i=document.createElement('input');i.type='hidden';i.name=n;i.value=v;f.appendChild(i)});});});});
+var sk=document.querySelector('#skipDates');if(sk){var h=sk.querySelector('h2');sk.addEventListener('calchange',function(){var v=sk.querySelector('input[name=dates]').value;var n=v?v.split(',').length:0;
+ if(h)h.textContent=n+(n===1?' date':' dates');var b=sk.querySelector('.rg-shfoot .primary span,.rg-shfoot .primary');if(b)b.textContent='Save · '+n+(n===1?' date':' dates');});}
+})();</script>"""
+    return Markup(str(picks) + str(edit) + str(cancel) + str(skip) + str(menu) + unskip + components.CALENDAR_JS + js)
 def lineup_where(city, venue):
     """Cards show the city. A venue-only legacy row falls back to that name."""
     city = " ".join(str(city or "").split())

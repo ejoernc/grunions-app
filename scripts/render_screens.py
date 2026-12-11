@@ -13,7 +13,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUT = pathlib.Path("/tmp/screens-comp")
 
 
-def render(paths, admin=False, going=False, as_email="", guest=False, poll=False, xb=False, email=False):
+def render(paths, admin=False, going=False, as_email="", guest=False, poll=False, xb=False, email=False, series=False):
     data = tempfile.mkdtemp()
     os.environ.update(DATA_DIR=data, ADMIN_EMAIL="boss@example.com", DEV_SHOW_LINKS="0")
     os.environ.pop("GRUNIONS_DB", None); os.environ.pop("GRUNIONS_UPLOADS", None)
@@ -145,6 +145,17 @@ def render(paths, admin=False, going=False, as_email="", guest=False, poll=False
         for i_, who in enumerate(people[:7]):
             con.execute("INSERT INTO poll_votes(question_id, option_id, member_id, at) VALUES(?,?,?,?)", (qid_, opts_[0 if i_ < 4 else (1 if i_ < 6 else 2)], who, t.isoformat()))
     con.commit(); con.close()
+    if series:  # --series: a Tuesday series (1) with two posted dates, people going, and one skipped date (Figma A8 Manage series)
+        sc = sqlite3.connect(A.DB)
+        tue = t + dt.timedelta(days=(1 - t.weekday()) % 7 or 7)
+        sc.execute("INSERT OR REPLACE INTO practice_series(id, weekdays, start, end, location, start_date) VALUES(1,'1','19:00','20:30','Westminster HS',?)", (tue.isoformat(),))
+        for k_ in range(2):
+            day_ = (tue + dt.timedelta(days=7 * k_)).isoformat()
+            pid_ = sc.execute("INSERT OR IGNORE INTO practices(date, start, end, location, series_id) VALUES(?,?,?,?,1)", (day_, "19:00", "20:30", "Westminster HS")).lastrowid
+            for mid_ in range(1, 13 - 8 * k_):
+                sc.execute("INSERT OR IGNORE INTO rsvps(practice_id, member_id, going) VALUES(?,?,1)", (pid_, mid_))
+        sc.execute("INSERT OR IGNORE INTO series_skips(series_id, date) VALUES(1,?)", ((tue + dt.timedelta(days=14)).isoformat(),))
+        sc.commit(); sc.close()
     if email:  # --email: a draft (Header · Text · Practice, id 1) and a sent email with opens and a bounce (id 2), Figma A9 Email
         import clubemail as CE, json as _j
         ec = sqlite3.connect(A.DB); ec.row_factory = sqlite3.Row; CE.ensure(ec)
@@ -355,7 +366,8 @@ if __name__ == "__main__":
     ap.add_argument("--poll", action="store_true", help="add a poll to #everyone (7 voted)")
     ap.add_argument("--xb", action="store_true", help="add a board-to-board thread (xb:1)")
     ap.add_argument("--email", action="store_true", help="add a draft (1) and a sent email (2)")
+    ap.add_argument("--series", action="store_true", help="add a Tuesday series (1) with a skipped date")
     ap.add_argument("--click", default="", help="CSS selector to click before the screenshot")
     ap.add_argument("--size", default="390x844", help="viewport, e.g. 1280x800 (desktop) or 1112x834 (tablet)")
     a = ap.parse_args()
-    asyncio.run(shoot(render(a.paths, a.admin, a.going, a.who, a.guest, a.poll, a.xb, a.email), a.selector, a.wait, a.full, a.open, tuple(int(x) for x in a.size.split("x")), a.click))
+    asyncio.run(shoot(render(a.paths, a.admin, a.going, a.who, a.guest, a.poll, a.xb, a.email, a.series), a.selector, a.wait, a.full, a.open, tuple(int(x) for x in a.size.split("x")), a.click))

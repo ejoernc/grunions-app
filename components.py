@@ -208,11 +208,47 @@ def calendar_range(start_name, end_name, start="", end="", today="", note_id="")
                       icon("chevron_down", "sm"), icon("chevron_down", "sm"), icon("chevron_left"), icon("chevron_right")))
 
 
+def calendar_multi(name, dates=(), today="", note_id="", count_id=""):
+    """Body / Calendar · View=Multi (Recipe / Skip dates): the same Month ▾ · Year ▾ · ‹ › and grid as
+    calendar_range, but each tap toggles one day (lime). One hidden input carries the dates, comma separated; the
+    script writes "Tap each date to skip. N selected." into note_id and N into count_id."""
+    val = ",".join(dates)
+    return Markup('<div class=rg-calpick data-multi=1 data-today="%s" data-note="%s" data-count="%s">'
+                  '<input type=hidden name="%s" value="%s">'
+                  '<div class=rg-calnav><button type=button class=rg-calpill data-cal-view=month><b></b>%s</button>'
+                  '<button type=button class=rg-calpill data-cal-view=year><b></b>%s</button><span class=rg-calspace></span>'
+                  '<button type=button class=rg-calstep data-cal-step=-1 aria-label="Previous month">%s</button>'
+                  '<button type=button class=rg-calstep data-cal-step=1 aria-label="Next month">%s</button></div>'
+                  '<div class=rg-calgrid role=grid></div></div>' % (
+                      _e(today), _e(note_id), _e(count_id), _e(name), _e(val),
+                      icon("chevron_down", "sm"), icon("chevron_down", "sm"), icon("chevron_left"), icon("chevron_right")))
+
+
 CALENDAR_JS = """<script>(function(){if(window.grunionsCal){window.grunionsCal();return}
 var MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
 function iso(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function parse(s){if(!s)return null;var p=s.split("-");return new Date(+p[0],+p[1]-1,+p[2])}
-function init(box){var ins=box.querySelectorAll("input[type=hidden]"),a=ins[0],b=ins[1],today=box.dataset.today||iso(new Date()),
+function multi(box){var inp=box.querySelector("input[type=hidden]"),today=box.dataset.today||iso(new Date()),view="days",
+ picked=inp.value?inp.value.split(","):[],first=picked.slice().sort()[0],shown=parse(first||today);shown=new Date(shown.getFullYear(),shown.getMonth(),1);
+ var page0=Math.floor(shown.getFullYear()/12)*12,grid=box.querySelector(".rg-calgrid"),pills=box.querySelectorAll(".rg-calpill b");
+ function note(){inp.value=picked.slice().sort().join(",");var n=box.dataset.note&&document.getElementById(box.dataset.note);
+  if(n)n.textContent="Tap each date to skip. "+picked.length+" selected.";var c=box.dataset.count&&document.querySelectorAll("[data-count-of='"+box.dataset.count+"']");
+  if(c)c.forEach(function(x){x.textContent=picked.length+(picked.length===1?" date":" dates")});box.dispatchEvent(new CustomEvent("calchange",{bubbles:true}));}
+ function draw(){pills[0].textContent=MONTHS[shown.getMonth()];pills[1].textContent=shown.getFullYear();grid.innerHTML="";grid.className="rg-calgrid "+view;
+  if(view==="month"){MONTHS.forEach(function(m,i){var t=document.createElement("button");t.type="button";t.textContent=m.slice(0,3);if(i===shown.getMonth())t.className="on";
+    t.onclick=function(){shown=new Date(shown.getFullYear(),i,1);view="days";draw()};grid.appendChild(t)});return}
+  if(view==="year"){for(var y=page0;y<page0+12;y++){(function(y){var t=document.createElement("button");t.type="button";t.textContent=y;if(y===shown.getFullYear())t.className="on";
+    t.onclick=function(){shown=new Date(y,shown.getMonth(),1);view="days";draw()};grid.appendChild(t)})(y)}return}
+  var lead=(shown.getDay()+6)%7,n=new Date(shown.getFullYear(),shown.getMonth()+1,0).getDate();
+  for(var i=0;i<lead;i++){var x=document.createElement("span");x.className="rg-calempty";grid.appendChild(x)}
+  for(var dnum=1;dnum<=n;dnum++){var d=iso(new Date(shown.getFullYear(),shown.getMonth(),dnum)),c=document.createElement("button");c.type="button";c.textContent=dnum;c.dataset.day=d;
+   var cls=["rg-cday"];if(d===today)cls.push("today");if(picked.indexOf(d)>=0){cls.push("selected");c.setAttribute("aria-pressed","true")}if(d<today)c.disabled=true;c.className=cls.join(" ");grid.appendChild(c)}}
+ grid.addEventListener("click",function(ev){var c=ev.target.closest(".rg-cday");if(!c||c.disabled)return;var d=c.dataset.day,k=picked.indexOf(d);if(k>=0)picked.splice(k,1);else picked.push(d);draw();note()});
+ box.addEventListener("click",function(ev){var st=ev.target.closest("[data-cal-step]"),vw=ev.target.closest("[data-cal-view]");
+  if(st){var k=+st.dataset.calStep;if(view==="year")page0+=12*k;else if(view==="month")shown=new Date(shown.getFullYear()+k,shown.getMonth(),1);else shown=new Date(shown.getFullYear(),shown.getMonth()+k,1);draw()}
+  if(vw){view=view===vw.dataset.calView?"days":vw.dataset.calView;page0=Math.floor(shown.getFullYear()/12)*12;draw()}});
+ draw();note()}
+function init(box){if(box.dataset.multi)return multi(box);var ins=box.querySelectorAll("input[type=hidden]"),a=ins[0],b=ins[1],today=box.dataset.today||iso(new Date()),
  view="days",shown=parse(a.value)||parse(today);shown=new Date(shown.getFullYear(),shown.getMonth(),1);var page0=Math.floor(shown.getFullYear()/12)*12;
  var grid=box.querySelector(".rg-calgrid"),pills=box.querySelectorAll(".rg-calpill b");
  function note(){var n=box.dataset.note&&document.getElementById(box.dataset.note);if(!n)return;
@@ -869,6 +905,11 @@ def row_stack(rows, empty_text="", stack_id=""):
     stack_id lets a script fill it (A8 assigned coaches)."""
     inner = "".join(str(r) for r in rows) or (('<p class=rg-note>%s</p>' % _e(empty_text)) if empty_text else "")
     return Markup('<div class=rg-cklist%s>%s</div>' % ((' id="%s"' % _e(stack_id)) if stack_id else "", inner))
+
+
+def button_row(*buttons):
+    """Two buttons side by side, 8 apart, each half the width (Edit dates · Cancel dates, Preview · Send…)."""
+    return Markup('<div class=rg-btnrow>%s</div>' % "".join(str(b) for b in buttons))
 
 
 def note(text, note_id=""):
