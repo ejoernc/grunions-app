@@ -20,6 +20,18 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ---
 
+### D-111 · Sport insurance marks only where the event needs it
+- **Decision:** Lineup events show the clearance coins (WP…) in Who's going only when the event needs sport insurance (a governing-body membership like USA Water Polo). Tournaments and competitions do by default; socials, trips, clinics and the rest don't. The event form has a "Needs sport insurance" toggle that follows the type until the organizer changes it (`lineup_events.needs_membership`, NULL = by type). Scheduled practices are unchanged.
+- **Eli:** "no need to display the water polo marks for lineup events unless it requires USAWP.. which tournaments do. Some events may" · **Decided:** 2026-12-12
+
+### D-110 · Interest checks answer with the card pills
+- **Decision:** A Lineup event at an open interest check is answered with the same Interested · Going · Pass pills in the card as every Lineup event (posting to the interest check, keeping the dates you picked). The "Your answer" radio list is gone; "Which work for you?" date picks stay below.
+- **Eli:** "Why do some have the pills in the title block and then it's a list.. I like the pills which is correct and the lineup event should be the same for tournaments" · **Decided:** 2026-12-12
+
+### D-109 · You in the count: "You + 2 going"
+- **Decision:** Once you've answered, your group's count says You, with your face first: "You + 2 going", "You + 3 interested", "You’re going" when it's only you. On cards (Schedule, Lineup) this replaces the separate ✓ You're going line. On the Lineup event page the pills stay (to change or undo) and the count still says You. Past events keep "You went". Figma: Regulars Design System › 06 · Regulars › Events & RSVP › "You in the count · D-109".
+- **Eli:** "Can you design in figma.. maybe like you and 2 others going or you + 2 going.. Like consolidate" · "Let's go A and implement it" · "For the lineup events. Can it say you + 3 going and/or you + 3 interested.. to match the scheduled events" · **Decided:** 2026-12-12
+
 ### D-106 · Everything and Discover off on live (Dec 12)
 Eli, after the v3 merge: "Turn off everything for now.. it's not correct." `SHOW_EVERYTHING` and `SHOW_DISCOVER` are False.
 The crest menu has no Everything row; /discover goes to Schedule; /inbox (personal) goes to team Chat; /home stays
