@@ -22,6 +22,13 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ## Open
 
+### Q-058 · The after-practice social's note
+- **Context:** Admins and coaches can type a Note on a social ("Grab a table on the patio"), but the v3 Social card (library 30:261 / 30:263) has no slot for it, so members never see it. Found while updating the old tests (Dec 11).
+- **Options:** A) add a one-line note under the place on the open card; B) drop the Note field from the editor.
+- **Recommendation:** A, a Body/Small line under the place, only on the open card.
+- **Blocks:** nothing; the note is saved, just not shown.
+- **Raised:** 2026-12-11 by Claude (old test file)
+
 ### Q-057 · Showing which practice changed
 - **Context:** When a practice's time, place or note changes, or it's cancelled, members get a push and the app counts it as unread (schedule count), but the v3 Schedule rows and nav have no marker for it. v1 had a red bubble on that practice and on the Schedule tab. Found while updating the old tests (Dec 11).
 - **Options:** A) a small dot on the event row until they open it, plus a count on the Schedule tab like Chat; B) only the row dot; C) push only (today).

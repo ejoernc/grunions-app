@@ -8974,8 +8974,11 @@ def _practice_social_cards(p):
     except ValueError:
         clock = ""
     label = "%s practice%s" % ((p["sport"] or "Water polo").capitalize(), (" at " + clock) if clock else "")
+    m = me()
     for c in cards:
         c["practice"] = label
+        if m:  # who's going and whether I joined, as Home shows it (I'm coming ↔ Joined)
+            _decorate_social(db(), c, m["id"])
     return cards
 def practice_what(p):
     """Figma 63 · 8 WHAT: activity chips, then Name / Sport / Skill levels / Division as rows. Same fields as sports_editor."""
@@ -15887,9 +15890,12 @@ def manage_schedule_html(d):
     for act in ("practice", "scrimmage", "game"):
         if act not in groups: continue
         out.append(components.section(sports.ACTIVITY_NAME.get(act, act.title())))
-        out.append(components.row_stack([components.event_row("/practices/%d" % p["id"], (p["sport"] or "").upper(), practice_title(p),
-                                                               " · ".join(x for x in (_ck_date_label(p["date"]), fmt_clock(p["start"]), p["location"] or "") if x),
-                                                               p["going_n"], "going", components.event_tone(act)) for p in groups[act]]))
+        def _erow(p):  # a cancelled one reads like Schedule's: Cancelled · sport, graphite, no count
+            when = " · ".join(x for x in (_ck_date_label(p["date"]), fmt_clock(p["start"]), p["location"] or "") if x)
+            if p["cancelled"]:
+                return components.event_row("/practices/%d" % p["id"], "Cancelled · %s" % (p["sport"] or "Water Polo"), practice_title(p), when, None, "", "graphite")
+            return components.event_row("/practices/%d" % p["id"], (p["sport"] or "").upper(), practice_title(p), when, p["going_n"], "going", components.event_tone(act))
+        out.append(components.row_stack([_erow(p) for p in groups[act]]))
     if not rows:
         out.append(components.empty("Nothing in the next four weeks", "New events show here once they’re on the schedule.", icon_name="calendar"))
     return components.screen("rg-ck", "".join(str(x) for x in out))
