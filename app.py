@@ -7772,10 +7772,10 @@ def _people_pick(name, groups, chosen, kind="checkbox"):
                                              checked=r["id"] in chosen, type=kind, lead=("/avatar/%d?v=%s" % (r["id"], r["photo"])) if r["photo"] else initials(r),
                                              label_attrs='data-name="%s"' % escape(("%s %s" % (display_first(r), r["last"] or "")).lower())))
                        for r, line in sorted(people, key=lambda item: item[0]["id"] not in chosen))
-    return '<div class=peoplepick>%s%s<p class=peoplenone hidden>No one by that name.</p></div>' % (
+    return Markup('<div class=peoplepick>%s%s<p class=peoplenone hidden>No one by that name.</p></div>' % (
         components.text_field("q", "", "", "Search people", type="search", lead_icon="search",
                               attrs='aria-label="Search people" autocomplete=off data-people-search'),
-        "".join(str(components.group(label, Markup(rows(people)), list_class="")) for label, people in groups if people))
+        "".join(str(components.group(label, Markup(rows(people)), list_class="")) for label, people in groups if people)))
 def _assign_sheet(d, row):
     """Assign (A5 · 36): Sheet over the request, eyebrow = the request. Body / People (Coaches, Board) with checkboxes
     (several can pick it up), Cancel · Assign."""
@@ -13222,7 +13222,7 @@ def create_html(d, activity="practice", dup=None):
     today = today_pt()
     days = [(str(i), n) for i, n in ((6, "Sun"), (0, "Mon"), (1, "Tue"), (2, "Wed"), (3, "Thu"), (4, "Fri"), (5, "Sat"))]
     s2 = [components.seg_choice("date_precision", [("exact", "Exact dates"), ("recur", "Recurring")], "exact"),
-          components.reveal("date_precision", ["exact"], str(components.text_field("date", "Date", (today + dt.timedelta(days=1)).isoformat(), type="date", attrs="required"))),
+          components.reveal("date_precision", ["exact"], str(components.text_field("date", "Date", dup["date"] if dup else (today + dt.timedelta(days=1)).isoformat(), type="date", attrs="required"))),
           components.reveal("date_precision", ["recur"], "%s%s%s%s%s" % (components.section("Day"), components.choice_chips("weekday", days, [str((today.weekday() + 1) % 7)], multi=True),
               components.text_field("start_date", "Starts", (today + dt.timedelta(days=1)).isoformat(), type="date"),
               components.seg_choice("recur_end", [("never", "Never ends"), ("date", "Ends on"), ("count", "After")], "never"),
@@ -13244,8 +13244,8 @@ def create_html(d, activity="practice", dup=None):
     if dup:
         rows = d.execute("SELECT member_id, is_lead FROM practice_coaches WHERE practice_id=?", (dup["id"],)).fetchall()
         chosen = {r[0] for r in rows}; lead = next((r[0] for r in rows if r[1]), None)
-    assign = components.sheet("assignSheet", "Assign coaches", _people_pick("coach", [("Coaching", [(r, "Coach") for r in cands])], chosen) +
-                              components.day("Head coach") + "".join(str(components.choice("lead", r["id"], ("%s %s" % (display_first(r), r["last"] or "")).strip(), "", r["id"] == lead)) for r in cands),
+    assign = components.sheet("assignSheet", "Assign coaches", Markup(str(_people_pick("coach", [("Coaching", [(r, "Coach") for r in cands])], chosen)) +
+                              str(components.day("Head coach")) + "".join(str(components.choice("lead", r["id"], ("%s %s" % (display_first(r), r["last"] or "")).strip(), "", r["id"] == lead)) for r in cands)),
                               components.sheet_footer("Done", cancel=""), eyebrow="New event", form_id="")
     seasons = d.execute("SELECT * FROM seasons WHERE COALESCE(end_date,'')='' OR end_date>=? ORDER BY start_date", (today.isoformat(),)).fetchall()
     levels = level_catalog(sp)
