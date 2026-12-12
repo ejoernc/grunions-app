@@ -672,7 +672,7 @@ def test_interest_check_ask_answer_results_and_official():
     boss.post("/lineup/%d/interest" % eid, data=dict(csrf=tok, action="setup", ask="month", option_new="Jun 2027", cost="$1,200", need="2", answer_by="2099-01-15"))
     boss.post("/lineup/%d/interest" % eid, data={"csrf": tok, "action": "setup", "ask": "month", "option": ["Jun 2027"], "option_new": "Jul 2027", "cost": "$1,200", "need": "2"})
     mp = member.get("/lineup/%d" % eid).get_data(as_text=True)
-    assert 'action="/lineup/%d/interest" class="rg-rsvp lineup"' % eid in mp and 'name="pick" value="Jul 2027"' in mp and "See answers" not in mp  # D-108
+    assert 'action="/lineup/%d/interest" class="rg-rsvp lineup"' % eid in mp and 'name="pick" value="Jul 2027"' in mp and "See answers" not in mp  # D-110
     member.post("/lineup/%d/interest" % eid, data={"csrf": csrf(member, "/lineup/%d" % eid), "action": "answer", "answer": "in", "pick": ["Jun 2027"]})
     assert sql("SELECT state FROM lineup_rsvps WHERE event_id=? AND member_id=?", (eid, RAE)) == [("interested",)]
     assert member.get("/lineup/%d/interest" % eid).status_code == 302
@@ -865,7 +865,7 @@ def test_home_card_answers_going_and_pass_from_the_card():
     assert 'class="rg-rsvpopt on" name=action value="clear"' in page  # Pass stays highlighted; tapping it clears
     member.post("/practices/%d" % pid, data=dict(csrf=csrf(member, "/home"), pid=pid, back="home", action="going"))
     page = member.get("/home").get_data(as_text=True)
-    assert re.search(r"<b>You(’re| \+ \d+)</b> going", page) and 'action="/practices/%d" class=rg-rsvp>' % pid not in page  # D-107
+    assert re.search(r"<b>You(’re| \+ \d+)</b> going", page) and 'action="/practices/%d" class=rg-rsvp>' % pid not in page  # D-109
 
 
 def test_schedule_home_weather_request_sends_from_the_card():
@@ -905,7 +905,7 @@ def test_lineup_list_matches_figma_a4_and_the_card_answers_interested_then_going
     r = member.post("/lineup", data=dict(csrf=csrf(member, "/lineup"), event_id=eid, action="interested", back="/lineup?when=upcoming", rsvp_base=form))
     assert r.status_code == 302 and sql("SELECT state FROM lineup_rsvps WHERE event_id=? AND member_id=?", (eid, RAE)) == [("interested",)]
     again = member.get("/lineup").get_data(as_text=True).split("<h2>Pinned</h2>", 1)[1].split("<h2>Coming up</h2>", 1)[0]
-    assert 'value="clear" aria-pressed="true"' in again and "<b>You’re</b> interested" in again  # D-107
+    assert 'value="clear" aria-pressed="true"' in again and "<b>You’re</b> interested" in again  # D-109
     typed = member.get("/lineup?when=upcoming&group=community").get_data(as_text=True)
     assert 'aria-label="Remove filter Community"' in typed and 'name="group" value="community" checked' in typed and 'data-open-dialog="lnTypes"' in typed
     past = member.get("/lineup?when=past").get_data(as_text=True).split("<main>", 1)[1]
@@ -928,7 +928,7 @@ def test_lineup_event_page_answer_rows_dates_pass_official_and_whos_going():
         d.execute("INSERT INTO interest_checks(event_id, ask, options, status) VALUES(?,?,?,'open')", (ic_id, "date", _json.dumps(["Apr 12–13", "Apr 26–27"])))
         d.commit()
     page = member.get("/lineup/%d" % ic_id).get_data(as_text=True)
-    # D-108: the interest check is answered with the card pills, like every Lineup event; no "Your answer" list.
+    # D-110: the interest check is answered with the card pills, like every Lineup event; no "Your answer" list.
     assert "<h2>Your answer</h2>" not in page and "<h2>Which work for you?</h2>" in page and "You won’t be signed up or charged" in page
     assert 'action="/lineup/%d/interest" class="rg-rsvp lineup"' % ic_id in page and 'name=choice value="going" aria-pressed="false"' in page
     assert 'name="pick" value="Apr 12–13"' in page

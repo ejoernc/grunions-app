@@ -305,7 +305,7 @@ _CHECK = '<svg width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidde
 
 
 def _with_you(faces, n, you):
-    """D-107: your face first and "You + 2" ("You’re" when it's only you). you = your initials, or True if unknown."""
+    """D-109: your face first and "You + 2" ("You’re" when it's only you). you = your initials, or True if unknown."""
     mine = [you] if isinstance(you, str) else []
     others = list(faces)
     if mine and you in others: others.remove(you)
@@ -316,7 +316,7 @@ def _with_you(faces, n, you):
 def attendance(people=(), going_n=0, tone="sun", label="going", interested=(), interested_n=0, you="", you_in="going"):
     """Attendance (library 28:250): up to 3 faces (24, coin ring in the card's tone), then the number + label.
     Lineup events add an Interested group: dashed faces (Avatar XS Ring=Interested).
-    you = your initials when you've answered (D-107); you_in = the group you're in (going | interested). That group
+    you = your initials when you've answered (D-109); you_in = the group you're in (going | interested). That group
     reads "You + 2 going" / "You + 3 interested" with your face first ("You’re going" alone), which replaces the
     separate ✓ You're going line on cards."""
     def group(faces, n, lbl, cls):
@@ -338,7 +338,7 @@ def rsvp_bar_lineup(eid, mine, csrf_html, base_html="", back="/lineup", page=Fal
     and Pass stay highlighted and tapping one again clears it; Going replaces the bar with "You're going". On the event page
     (page=True) Going stays a pill too, highlighted, so tapping it again deselects it. Going reads "Waitlist"
     when the event is full (or you're on it).
-    interest=True: the event is at an open interest check (D-108), so the same pills answer it (/lineup/<id>/interest,
+    interest=True: the event is at an open interest check (D-110), so the same pills answer it (/lineup/<id>/interest,
     choice=interested|going|pass). An interest answer can be changed but not cleared, so the picked pill stays put."""
     if interest:
         ans = {"going": "going", "waitlist": "going", "interested": "interested", "notgoing": "pass"}.get(mine or "", "")
@@ -384,7 +384,7 @@ def event_card(href, sport, title, clock, meridiem="", duration="", venue="", pe
                tone="sun", chip_label="", went=False, rsvp="", interested=(), interested_n=0, who_dialog="", image="", me="", mine=""):
     """Event card · Scheduled, Banner=Tone (library 28:623). Sport chip + ↗, Title, Display/S time, venue,
     attendance, then the RSVP bar (rsvp markup) or the answer: You went / chip_label (e.g. Event passed).
-    Going (not yet past) has no answer line: attendance reads "You + 2 going" with your face first (D-107; me =
+    Going (not yet past) has no answer line: attendance reads "You + 2 going" with your face first (D-109; me =
     your initials). mine = going | interested puts you in that group even where the pills stay (the Lineup event
     page): "You + 3 interested". href makes the whole card open the event; no href = on the event page (no ↗).
     duration is kept for callers; the card does not show it."""
@@ -394,7 +394,7 @@ def event_card(href, sport, title, clock, meridiem="", duration="", venue="", pe
     if going and went:
         answer = '<span class=rg-rsvpdone>%s<span>You went</span></span>' % icon("check", "sm")
     elif going:
-        answer = ""  # D-107: "You + N going" in the attendance says it
+        answer = ""  # D-109: "You + N going" in the attendance says it
     elif chip_label:
         answer = '<span class=rg-rsvpdone><span>%s</span></span>' % _e(chip_label)
     else:

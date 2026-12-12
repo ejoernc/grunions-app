@@ -2599,7 +2599,7 @@ dialog.memberedit .help a{color:var(--t1)}
  }
  go.onclick=add; inp.addEventListener('keydown', function(e){ if(e.key==='Enter'){ e.preventDefault(); add(); } });
 })();</script>
-{# D-109: needs a governing-body membership (USAWP…). Follows the type (Tournament, Competition) until the organizer changes it. #}
+{# D-111: needs a governing-body membership (USAWP…). Follows the type (Tournament, Competition) until the organizer changes it. #}
 <input type=hidden name=needs_membership_shown value=1>{{ rg_toggle('needs_membership', 'Needs sport insurance', 'Like a USA Water Polo membership. Tournaments and competitions usually do; Who’s going then shows who’s cleared.', needs if needs is not none else false, attrs='data-needs-membership' ~ (' data-set' if needs is not none else '')) }}
 <script>(function(){var t=document.querySelector('[data-needs-membership]');if(!t||t.hasAttribute('data-set'))return;var by=['Tournament','Competition'];
 function sync(){if(t.dataset.touched)return;var s=document.querySelector('[name=event_type]');if(s)t.checked=by.indexOf(s.value)>=0;}
@@ -7011,7 +7011,7 @@ T["lineup_event"] = """{# Figma A4 · Event · interest check (81:1609) / offici
 {% if live and considering %}{% set ans = 'going' if e.mine in ('going', 'waitlist') else ('pass' if e.mine == 'notgoing' else ('interested' if e.mine == 'interested' else '')) %}
 {% set by = fmt_d(ic.answer_by) if icopen and ic.answer_by else '' %}
 {% if ans == 'pass' %}{{ rg_notice('You passed', 'Changed your mind? Tap Interested or Going any time' ~ (' before ' ~ by.split(' ', 1)[1] if by else '') ~ '.', 'neutral', 'calendar', false) }}{% endif %}
-{# D-108: answer with the pills on the card, like every Lineup event; the dates that work stay here. #}
+{# D-110: answer with the pills on the card, like every Lineup event; the dates that work stay here. #}
 {% if icopen and ic.options %}<form method=post action="/lineup/{{ e.id }}/interest" class=lnanswer>{{ csrf_field() }}<input type=hidden name=action value=answer><input type=hidden name=choice value="{{ ans or 'interested' }}">
 <section class=lnsec>{{ rg_section('Which work for you?') }}<div class=rg-choices role=group aria-label="Which work for you?">{% for o in ic.options %}{{ rg_choice('pick', o, o, '', o in ic_mine.picks, 'checkbox', 'onchange=this.form.requestSubmit()') }}{% endfor %}</div></section>
 <noscript><button class="rg-btn primary">Save</button></noscript></form>{% endif %}

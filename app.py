@@ -373,7 +373,7 @@ LINEUP_MEMBERSHIP_TYPES = ("Tournament", "Competition")
 
 
 def lineup_needs_membership(row):
-    """D-109: does this Lineup event need a governing-body membership (USA Water Polo…)? The organizer's toggle wins;
+    """D-111: does this Lineup event need a governing-body membership (USA Water Polo…)? The organizer's toggle wins;
     unset = tournaments and competitions do, everything else (socials, trips, clinics…) doesn't."""
     keys = row.keys() if hasattr(row, "keys") else ()
     if "needs_membership" in keys and row["needs_membership"] is not None:
@@ -407,7 +407,7 @@ def migrate_lineup(d):
         d.execute("ALTER TABLE lineup_events ADD COLUMN hosting TEXT")
     if "cancel_reason" not in cols:
         d.execute("ALTER TABLE lineup_events ADD COLUMN cancel_reason TEXT")
-    if "needs_membership" not in cols:  # D-109: needs a governing-body membership (USAWP…); NULL = by type
+    if "needs_membership" not in cols:  # D-111: needs a governing-body membership (USAWP…); NULL = by type
         d.execute("ALTER TABLE lineup_events ADD COLUMN needs_membership INTEGER")
     # Legacy single-field kinds, only before hosting is filled in. New rows already store Tournament, Clinic, or Social.
     d.execute("UPDATE lineup_events SET kind='Away tournament' WHERE kind='Tournament' AND (hosting IS NULL OR trim(hosting)='')")
@@ -11712,7 +11712,7 @@ def _save_lineup(d, existing=None):
     comp = sports.pack_format(request.form.get("comp_format")) if slug == "travel" else ""
     d.execute("UPDATE lineup_events SET skill_levels=?, divisions=?, division_custom=?, comp_format=?, sport=? WHERE id=?",
               (levels, divs, custom, comp, sport_value, info["id"]))
-    if form.get("needs_membership_shown"):  # D-109 toggle on the event form
+    if form.get("needs_membership_shown"):  # D-111 toggle on the event form
         d.execute("UPDATE lineup_events SET needs_membership=? WHERE id=?", (1 if form.get("needs_membership") else 0, info["id"]))
     d.commit()
     return info
@@ -12736,7 +12736,7 @@ def lineup_detail(eid):
             who.append({"state": r["state"], "name": ((r["preferred_first"] or r["first"] or "") + " " + (r["last"] or "")).strip(),
                         "initials": initials(r), "photo": r["photo"], "ago": days_ago(r["at"]) if r["at"] else "", "id": r["id"]})
     # Clearance coins in Who's going (Q-007 → D-043): coaches and admins only, so they can see who is cleared and paying.
-    # Only when the event needs a governing-body membership (D-109): a party or trip doesn't, so no WP coins there.
+    # Only when the event needs a governing-body membership (D-111): a party or trip doesn't, so no WP coins there.
     if who and (is_staff() or is_club_admin()) and lineup_needs_membership(row):
         code = sport_short(packed["sports"][0] if packed.get("sports") else "Water Polo")
         for w in who:

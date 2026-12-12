@@ -1,5 +1,5 @@
-"""D-107: when you're going, the card's attendance says "You + 2 going" (your face first) instead of a separate
-✓ You're going line. D-108: interest checks answer with the card pills. Run: .venv/bin/python -m pytest -q test_you_going.py"""
+"""D-109: when you're going, the card's attendance says "You + 2 going" (your face first) instead of a separate
+✓ You're going line. D-110: interest checks answer with the card pills. Run: .venv/bin/python -m pytest -q test_you_going.py"""
 import os, tempfile
 os.environ.update(DATA_DIR=tempfile.mkdtemp(), ADMIN_EMAIL="boss@example.com", DEV_SHOW_LINKS="0")
 import components
