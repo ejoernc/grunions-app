@@ -20,6 +20,10 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ---
 
+### D-112 · Tap a name on the practice to check them in
+- **Decision:** On a practice's Info tab, coaches and admins (hosts) tap anyone in Who's going to open that person's sheet with its check-in context (Manage: Check in / Undo, membership, paying), the same sheet Check-in opens. Members' rows stay plain.
+- **Eli:** "I should be able to tap their name and their slide up info for check-in should appear" · **Decided:** 2026-12-12
+
 ### D-111 · Sport insurance marks only where the event needs it
 - **Decision:** Lineup events show the clearance coins (WP…) in Who's going only when the event needs sport insurance (a governing-body membership like USA Water Polo). Tournaments and competitions do by default; socials, trips, clinics and the rest don't. The event form has a "Needs sport insurance" toggle that follows the type until the organizer changes it (`lineup_events.needs_membership`, NULL = by type). Scheduled practices are unchanged.
 - **Eli:** "no need to display the water polo marks for lineup events unless it requires USAWP.. which tournaments do. Some events may" · **Decided:** 2026-12-12
