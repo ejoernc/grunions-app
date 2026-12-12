@@ -45,3 +45,5 @@ Ideas for checks a hook could run. Eli adds them to `.cursor/hooks.json` (protec
 - Cursor `stop` (`stop_review.py`, protected): require the Spread to block when files changed, like the Claude Code stop gate.
 
 - 2026-12-12 · Merged v3 to live with Everything/Discover still on, though app.py said "the first live Grunions push turns both off." · Before any merge to main, grep for live-only switches and "live push" notes and set them first.
+
+- 2026-12-12 · D-108 changed the Manage search form but test_public.py still checked the old action, so main carried a new failure hidden under "advisory". · After changing markup, grep every test file for the old string, and read the advisory CI log before merging, not only its pass count.
