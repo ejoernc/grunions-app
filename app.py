@@ -2683,7 +2683,7 @@ def org_short():
 app.jinja_env.globals.update(org_short=org_short)
 @app.before_request
 def _everything_off():
-    """While Everything / Discover are off on live (D-101): Discover goes to Schedule, the personal inbox to team Chat.
+    """While Everything / Discover are off on live (D-106): Discover goes to Schedule, the personal inbox to team Chat.
     /home stays (membership form, notices) and shows the team tabs."""
     if request.method != "GET" or not me():
         return None

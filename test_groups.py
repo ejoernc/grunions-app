@@ -19,7 +19,7 @@ import app as A
 import pytest as _pytest
 @_pytest.fixture
 def everything_on():
-    """Everything and Discover are off on live (D-101); these tests cover those pages, so switch them on."""
+    """Everything and Discover are off on live (D-106); these tests cover those pages, so switch them on."""
     old = (A.SHOW_EVERYTHING, A.SHOW_DISCOVER); A.SHOW_EVERYTHING = A.SHOW_DISCOVER = True
     yield
     A.SHOW_EVERYTHING, A.SHOW_DISCOVER = old
