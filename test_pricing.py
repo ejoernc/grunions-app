@@ -186,3 +186,21 @@ def test_requests_review_and_change_plan_and_charges_settle():
     c.post("/members/%d/charges" % mid, data=dict(csrf=tok, action="paid", charge=ch))
     with A.app.app_context():
         assert A.db().execute("SELECT status FROM charges WHERE id=?", (ch,)).fetchone()[0] == "paid"
+
+
+def test_the_merge_does_not_turn_pending_payment_checks_into_debts():
+    """Live data (Dec 11): 22 'says already registered' checks became $0 Owed charges. They stay in their queue."""
+    import sqlite3, tempfile, os
+    d = sqlite3.connect(os.path.join(tempfile.mkdtemp(), "m.db")); d.row_factory = sqlite3.Row
+    d.execute("CREATE TABLE payment_records(id INTEGER PRIMARY KEY, member_id INT, plan_id INT, practice_id INT, amount_cents INT, note TEXT, at TEXT)")
+    d.execute("CREATE TABLE payment_checks(id INTEGER PRIMARY KEY, member_id INT, practice_id INT, plan_id INT, status TEXT, note TEXT, at TEXT)")
+    d.execute("CREATE TABLE practices(id INTEGER PRIMARY KEY, date TEXT)")
+    d.execute("INSERT INTO payment_records(member_id, plan_id, practice_id, amount_cents, note, at) VALUES(1, 1, NULL, 1500, 'Paid', '2026-11-01')")
+    d.execute("INSERT INTO payment_checks(member_id, practice_id, plan_id, status, note, at) VALUES(2, 1, 1, 'pending', 'Says already registered', '2026-11-17')")
+    d.execute("""CREATE TABLE charges(id INTEGER PRIMARY KEY, member_id INT, plan_id INT, event_ref TEXT, amount_cents INT, reason TEXT,
+        label TEXT, due_date TEXT, status TEXT, paid_how TEXT, by_id INT, at TEXT, settled_at TEXT)""")
+    d.execute("CREATE TABLE club_meta(key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+    pricing._merge_once(d)
+    rows = [tuple(r) for r in d.execute("SELECT member_id, status, amount_cents FROM charges")]
+    assert rows == [(1, "paid", 1500)]
+    assert d.execute("SELECT status FROM payment_checks").fetchone()[0] == "pending"

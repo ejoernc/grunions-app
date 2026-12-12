@@ -60,7 +60,7 @@ def ensure_schema(d):
 
 
 def _merge_once(d):
-    """Copy recorded payments (paid) and picks at Going (owed) into the ledger, once. The source rows stay."""
+    """Copy recorded payments (paid) into the ledger, once. The source rows stay; pending checks are not copied."""
     if d.execute("SELECT 1 FROM club_meta WHERE key='charges_merge_v1'").fetchone():
         return
     try:
@@ -68,10 +68,7 @@ def _merge_once(d):
             d.execute("""INSERT INTO charges(member_id, plan_id, event_ref, amount_cents, reason, label, status, paid_how, at, settled_at)
                 VALUES(?,?,?,?,?,?,?,?,?,?)""", (r["member_id"], r["plan_id"], ("practice:%d" % r["practice_id"]) if r["practice_id"] else "",
                                                 int(r["amount_cents"] or 0), "plan", r["note"] or "", "paid", "by hand", r["at"], r["at"]))
-        for r in d.execute("SELECT * FROM payment_checks WHERE status='pending'").fetchall():
-            d.execute("""INSERT INTO charges(member_id, plan_id, event_ref, amount_cents, reason, label, status, at)
-                VALUES(?,?,?,0,'session',?,'owed',?)""", (r["member_id"], r["plan_id"], ("practice:%d" % r["practice_id"]) if r["practice_id"] else "",
-                                                         r["note"] or "", r["at"]))
+        # Pending payment checks are not debts: they stay in their own queue (Membership › to confirm) for an admin.
     except Exception:
         pass  # a database without the old tables has nothing to merge
     d.execute("INSERT OR IGNORE INTO club_meta(key, value) VALUES('charges_merge_v1', ?)", (dt.date.today().isoformat(),))
