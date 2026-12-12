@@ -185,10 +185,11 @@ def event_row(href, sport, title, meta="", count=None, count_label="GOING", tone
 def week_strip(days, prev_href="", next_href="", label="Week"):
     """Week strip (library 57:152) of seven Day (57:151): 44 wide pills spaced to fill. Day = (weekday caps, date,
     href, dot tone or "", state: "" / "today" / "selected"). Today is an outline, Selected a lime fill with ink type;
-    the dot marks a day with events (a hint, the list below has the detail). Swipe left/right goes to next/prev week."""
+    the dot marks a day with events (a hint, the list below has the detail); days without one keep its space, so every
+    date sits on the same line. Swipe left/right follows the finger and slides to the next/prev week (see app.py)."""
     cells = "".join('<a class="rg-wday%s" href="%s"%s><small>%s</small><b>%s</b>%s</a>' % (
         (" " + state) if state else "", _e(href), ' aria-current=date' if state == "selected" else "", _e(wd), _e(n),
-        ('<i class="tone-%s" aria-hidden=true></i>' % _tone(dot, "sun")) if dot else "") for wd, n, href, dot, state in days)
+        ('<i class="tone-%s" aria-hidden=true></i>' % _tone(dot, "sun")) if dot else '<i class=nodot aria-hidden=true></i>') for wd, n, href, dot, state in days)
     return Markup('<nav class=rg-weekstrip aria-label="%s" data-prev="%s" data-next="%s">%s</nav>' % (
         _e(label), _e(prev_href), _e(next_href), cells))
 

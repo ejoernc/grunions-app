@@ -2688,10 +2688,27 @@ def me_calendar_html(d, m, week="", day=""):
     out.append(Markup('<section class=rg-calday>%s%s</section>' % (
         components.section("Your week", "Edit", "/calendar?when=availability"),
         components.row(title or "Set the days you can usually play", away, "/calendar?when=availability", chevron="always"))))
-    script = ('<script>(function(){var s=document.querySelector(".rg-weekstrip");if(!s)return;var x0=null,y0=0;'
-              's.addEventListener("touchstart",function(e){x0=e.touches[0].clientX;y0=e.touches[0].clientY},{passive:true});'
-              's.addEventListener("touchend",function(e){if(x0===null)return;var dx=e.changedTouches[0].clientX-x0,dy=e.changedTouches[0].clientY-y0;x0=null;'
-              'if(Math.abs(dx)>48&&Math.abs(dx)>Math.abs(dy)*1.5)location.href=s.getAttribute(dx<0?"data-next":"data-prev");});})();</script>')
+    # Swipe weeks: the strip follows the finger, slides out, and the next week (prefetched) swaps in without a reload,
+    # sliding in from the side it came from. Falls back to soft navigation, then a normal load.
+    script = """<script>(function(){var s=document.querySelector(".rg-weekstrip");if(!s)return;
+var cache=window.rgWeekCache||(window.rgWeekCache={}),nx=s.getAttribute("data-next"),pv=s.getAttribute("data-prev");
+function pre(u){if(u&&!cache[u])cache[u]=fetch(u,{credentials:"same-origin",headers:{Accept:"text/html","X-Grunions-Nav":"1"}}).then(function(r){return r.ok?r.text():null}).catch(function(){return null});return cache[u];}
+pre(nx);pre(pv);
+var still=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches,ease="transform 200ms var(--easing-enter),opacity 200ms var(--easing-enter)";
+var d=window.rgWeekDir;window.rgWeekDir=0;
+if(d&&!still){s.style.transition="none";s.style.transform="translateX("+(d*24)+"%)";s.style.opacity="0";s.offsetWidth;s.style.transition=ease;s.style.transform="";s.style.opacity="";}
+var x0=null,y0=0,dx=0,lock=0;
+s.addEventListener("touchstart",function(e){x0=e.touches[0].clientX;y0=e.touches[0].clientY;dx=0;lock=0;s.style.transition="none";},{passive:true});
+s.addEventListener("touchmove",function(e){if(x0===null)return;var mx=e.touches[0].clientX-x0,my=e.touches[0].clientY-y0;
+ if(!lock){if(Math.abs(mx)>8&&Math.abs(mx)>Math.abs(my))lock=1;else if(Math.abs(my)>8){x0=null;return;}}
+ if(lock&&!still){dx=mx;s.style.transform="translateX("+dx+"px)";s.style.opacity=String(1-Math.min(Math.abs(dx)/600,.4));}else dx=mx;},{passive:true});
+s.addEventListener("touchend",function(){if(x0===null)return;x0=null;var go=lock&&Math.abs(dx)>56?(dx<0?1:-1):0;s.style.transition=still?"none":ease;
+ if(!go){s.style.transform="";s.style.opacity="";return;}
+ var u=go>0?nx:pv;window.rgWeekDir=go;if(!still){s.style.transform="translateX("+(-go*100)+"%)";s.style.opacity="0";}
+ pre(u).then(function(h){var abs=new URL(u,location.href).href;
+  if(h&&window.grunionsApply){if(window.grunionsCachePage)grunionsCachePage(abs,h);grunionsApply(h,abs,false,true);}
+  else if(window.grunionsGo)grunionsGo(u,false,true);else location.href=u;});});
+})();</script>"""
     return "%s%s" % (components.screen("rg-mecal", "".join(str(x) for x in out)), script)
 def org_short():
     return (org_name() or "Team").split()[0]
