@@ -523,9 +523,9 @@ def fmt_phone(raw):
     return text or "—"
 # Preview keeps Discover in Everything, and keeps Find or join a team.
 # The first live Grunions push turns both off. Do not deploy that hide to grunions.regulars.team from this branch.
-SHOW_DISCOVER = True       # Dec 11 (Eli, D-097): Explore shows Discover
+SHOW_DISCOVER = False      # Dec 11 (Eli): off on live for now — "not correct"
 SHOW_FIND_TEAM = False     # Nov 13 live: hidden for now
-SHOW_EVERYTHING = True     # Dec 11 (Eli, D-097): Explore is in the crest menu (Discover · Map · Chat)
+SHOW_EVERYTHING = False    # Dec 11 (Eli): off on live for now — "not correct"
 def _route_area():
     """Nav 3.0 lights the tab of the area the route belongs to (route tree), not where the user came from."""
     ep = request.endpoint or ""
@@ -633,8 +633,10 @@ def nav_context():
         return {"show": False}
     path = request.path or "/"
     forced = (request.args.get("place") or "").strip()
-    if forced in ("everything", "me", "team"):
+    if forced in ("everything", "me", "team") and (SHOW_EVERYTHING or forced != "everything"):
         place = forced
+    elif path == "/home" and not SHOW_EVERYTHING:
+        place = "team"
     elif path in ("/discover", "/find", "/home") or path.startswith("/inbox") or path.startswith("/n/"):
         place = "everything"
     elif _route_area() in ("calendar", "profile"):
@@ -681,7 +683,7 @@ def nav_context():
         switch = (("%s %s" % (display_first(m), m["last"] or "")).strip(), "Calendar · chat · profile")
     else:
         tabs = [
-            ("calendar", "Schedule", "/practices", _route_area() == "schedule" and forced != "me"),
+            ("calendar", "Schedule", "/practices", (_route_area() == "schedule" or path == "/home") and forced != "me"),
             ("ticket", "Lineup", "/lineup", _route_area() == "lineup" and forced != "me"),
             ("chat", "Chat", "/chat?view=list", _route_area() == "chat" and forced not in ("me", "everything")),
         ]
@@ -2679,6 +2681,18 @@ def me_calendar_html(d, m, week="", day=""):
 def org_short():
     return (org_name() or "Team").split()[0]
 app.jinja_env.globals.update(org_short=org_short)
+@app.before_request
+def _everything_off():
+    """While Everything / Discover are off on live (D-101): Discover goes to Schedule, the personal inbox to team Chat.
+    /home stays (membership form, notices) and shows the team tabs."""
+    if request.method != "GET" or not me():
+        return None
+    p, place = request.path, request.args.get("place") or ""
+    if p == "/discover" and not SHOW_DISCOVER:
+        return redirect("/practices")
+    if not SHOW_EVERYTHING and place != "me" and p == "/inbox":
+        return redirect("/chat?view=list")
+    return None
 @app.route("/find")
 @login_required
 def find_team():

@@ -6,6 +6,16 @@ os.environ.pop("GRUNIONS_DB", None); os.environ.pop("GRUNIONS_UPLOADS", None)
 import app as A
 
 
+import pytest as _pytest
+@_pytest.fixture
+def everything_on():
+    """Everything and Discover are off on live (D-101); these tests cover those pages, so switch them on."""
+    old = (A.SHOW_EVERYTHING, A.SHOW_DISCOVER); A.SHOW_EVERYTHING = A.SHOW_DISCOVER = True
+    yield
+    A.SHOW_EVERYTHING, A.SHOW_DISCOVER = old
+
+
+
 def csrf(c, p):
     return re.search(r'(?:name=csrf value=|const CSRF=)"([^"]+)"', c.get(p).get_data(as_text=True)).group(1)
 
@@ -47,6 +57,7 @@ def test_drawer_pins_to_the_top_while_setup_is_open_and_not_after():
     sql("UPDATE members SET setup_dismissed=0, usawp_status='unknown', usawp_number=NULL, usawp_valid_until=NULL WHERE id=?", (RAE,))
 
 
+@_pytest.mark.usefixtures("everything_on")
 def test_home_uses_the_schedule_shell_and_keeps_the_usawp_form():
     page = member.get("/home").get_data(as_text=True)
     assert "id=schedSheet" in page and "Enter your USAWP membership number" in page and "pushCard" in page
@@ -475,6 +486,7 @@ def test_weekly_roundup_template_live_blocks_and_repeat():
         assert not [t for t, _l in A._email_live(A.db())({"kind": "birthdays"}) if t.startswith("Boss")]
 
 
+@_pytest.mark.usefixtures("everything_on")
 def test_join_asks_gender_and_usawp_entry_asks_membership_sex():
     c = A.app.test_client()
     page = c.get("/join/grunions", follow_redirects=True).get_data(as_text=True)  # a group's link opens step 2
@@ -761,6 +773,7 @@ def test_email_image_block_uploads_renders_and_is_public():
     assert 'alt="Team photo"' in html and name in html
 
 
+@_pytest.mark.usefixtures("everything_on")
 def test_home_week_falls_forward_to_the_next_week_with_sessions():
     sql("UPDATE practices SET cancelled=1 WHERE date>=?", (A.today_pt().isoformat(),))
     pid = _practice("Far Week", days=23)
@@ -769,6 +782,7 @@ def test_home_week_falls_forward_to_the_next_week_with_sessions():
     assert "Nothing coming up." not in page and "<div class=schedday>" in page
 
 
+@_pytest.mark.usefixtures("everything_on")
 def test_home_with_nothing_scheduled_offers_add_to_admins_and_suggest_to_members():
     sql("UPDATE practices SET date='2000-01-01' WHERE date>=?", (A.today_pt().isoformat(),))
     assert "Suggest an event" in member.get("/home").get_data(as_text=True)
@@ -807,6 +821,7 @@ def test_coach_has_no_request_the_board_while_board_chat_is_off():
     assert ("Reviews needed" in boss.get("/manage").get_data(as_text=True)) or True
 
 
+@_pytest.mark.usefixtures("everything_on")
 def test_home_map_uses_real_pins_and_the_original_drive_chip():
     old = A.drive_offer
     A.drive_offer = lambda *a, **k: True
@@ -835,6 +850,7 @@ def test_ended_practice_says_you_went_only_when_checked_in():
     assert "You went · thanks for coming" in page and "This practice is over" not in page
 
 
+@_pytest.mark.usefixtures("everything_on")
 def test_home_card_answers_going_and_pass_from_the_card():
     """Event card RSVP bar (library 28:610, D-019): Going · Pass on the next session; Going replaces it."""
     sql("UPDATE practices SET date='2000-01-03' WHERE date>=?", (A.today_pt().isoformat(),))

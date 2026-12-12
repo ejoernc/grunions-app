@@ -1624,7 +1624,7 @@ jane_team = [jane.get(p).get_data(as_text=True) for p in ("/practices", "/chat")
 login_html = client().get("/login").get_data(as_text=True)
 _navs = [nav_skeleton(h) for h in eli_team]
 ok(len(set(_navs)) == 1 and 'href="/manage"' in _navs[0] and _navs[0].find(">Schedule<") < _navs[0].find(">Manage<"), "staff team tabs match and Schedule comes before Manage")
-ok(len({nav_skeleton(h) for h in jane_team}) == 1 and "href=/manage" not in nav_skeleton(jane_team[0]) and ">Schedule<" in nav_skeleton(jane_team[0]) and ">Discover<" in jane.get("/home").get_data(as_text=True), "members get Schedule, Lineup, and Chat, and the map uses Everything tabs")
+ok(len({nav_skeleton(h) for h in jane_team}) == 1 and "href=/manage" not in nav_skeleton(jane_team[0]) and ">Schedule<" in nav_skeleton(jane_team[0]) and ">Discover<" not in jane.get("/home").get_data(as_text=True) and ">Schedule<" in nav_skeleton(jane.get("/home").get_data(as_text=True)), "members get Schedule, Lineup, and Chat; with Everything off (D-101) home keeps the team tabs")
 ok('data-theme="dark"' in eli_pages[0][:200] and 'name=color-scheme content="dark"' in (eli_pages[0][:600] + A.ui.APP_CSS) and 'theme-color content="#0B0B0C"' in eli_pages[0][:600] and 'name=color-scheme content="dark"' in (login_html[:600] + A.ui.APP_CSS) and 'theme-color content="#0B0B0C"' in login_html[:600], "dark theme and the ink theme color are in the first bytes, including sign-in")
 _join_html = client().get("/join").get_data(as_text=True)
 _lock = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "regulars-lockup.svg"), encoding="utf-8").read()

@@ -4,6 +4,16 @@ D = tempfile.mkdtemp()
 os.environ.update(DATA_DIR=D, ADMIN_EMAIL="boss@example.com", DEV_SHOW_LINKS="0")
 os.environ.pop("GRUNIONS_DB", None); os.environ.pop("GRUNIONS_UPLOADS", None)
 import app as A
+
+
+import pytest as _pytest
+@_pytest.fixture
+def everything_on():
+    """Everything and Discover are off on live (D-101); these tests cover those pages, so switch them on."""
+    old = (A.SHOW_EVERYTHING, A.SHOW_DISCOVER); A.SHOW_EVERYTHING = A.SHOW_DISCOVER = True
+    yield
+    A.SHOW_EVERYTHING, A.SHOW_DISCOVER = old
+
 import competitions as cm
 
 
@@ -170,6 +180,7 @@ def test_titles_have_no_full_stop_and_answers_words_stay_out():
         assert not re.search(r">\s*(In|Maybe|Out)\s*<", html)
 
 
+@_pytest.mark.usefixtures("everything_on")
 def test_discover_lists_open_competitions_and_the_crest_menu_lists_yours():
     cid = make_live("Discover cup")
     html = A.app.test_client().get("/discover?view=competitions").get_data(as_text=True)  # visitors too (A10 Guest)
