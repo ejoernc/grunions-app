@@ -20,6 +20,10 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ---
 
+### D-110 · Tap a name on the practice to check them in
+- **Decision:** On a practice's Info tab, coaches and admins (hosts) tap anyone in Who's going to open that person's sheet with its check-in context (Manage: Check in / Undo, membership, paying), the same sheet Check-in opens. Members' rows stay plain.
+- **Eli:** "I should be able to tap their name and their slide up info for check-in should appear" · **Decided:** 2026-12-12
+
 ### D-101 · Everything and Discover off on live (Dec 12)
 Eli, after the v3 merge: "Turn off everything for now.. it's not correct." `SHOW_EVERYTHING` and `SHOW_DISCOVER` are False.
 The crest menu has no Everything row; /discover goes to Schedule; /inbox (personal) goes to team Chat; /home stays
