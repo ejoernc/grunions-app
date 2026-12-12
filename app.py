@@ -8,6 +8,7 @@ import qrcode, qrcode.image.svg
 from markupsafe import Markup, escape
 import lineupfeed
 import visitors
+import clubstart
 import mailhtml
 import publicfeed
 import sportspay
@@ -1591,7 +1592,7 @@ def safe_return_path(raw):
         return ""
     if raw.startswith("/register?event="):
         return raw
-    if re.fullmatch(r"/t/[a-z0-9-]{1,60}/message\?to=[A-Za-z0-9:_-]{1,80}", raw) or re.fullmatch(r"/messages(/\d+)?", raw):
+    if raw == "/start" or re.fullmatch(r"/t/[a-z0-9-]{1,60}/message\?to=[A-Za-z0-9:_-]{1,80}", raw) or re.fullmatch(r"/messages(/\d+)?", raw):
         return raw  # D-093: a visitor messaging a club from its team page
     if re.fullmatch(r"/practices/\d+(/event\.ics)?", raw) or re.fullmatch(r"/lineup/\d+(\?rsvp=(going|interested))?", raw):
         return raw
@@ -1736,7 +1737,7 @@ def discover():
     import competitions as _cm
     d = db(); _cm.ensure(d); m = me(); today = today_pt()
     view = request.args.get("view") if request.args.get("view") in ("teams", "events", "competitions") else ""
-    out = [components.top_bar("large", "Discover", eyebrow="EXPLORE"),
+    out = [components.top_bar("large", "Discover", eyebrow="EXPLORE", action_href="/start", action_label="Start a team"),
            components.filters([(k, l, "/discover?view=%s" % k if k != view else "/discover") for k, l in
                                (("teams", "Teams"), ("events", "Events"), ("competitions", "Competitions"))], view, label="Show")]
     if view in ("", "teams"):
@@ -2211,6 +2212,148 @@ def team_page_events(slug):
     cards.append(components.notice("Join to say Going", "Visitors can browse the schedule and Lineup. Going, chat and rides are for members.",
                                    tone="neutral", icon_name="calendar", dismiss=False))
     return _team_page(row, cards)
+
+# ---------- Start a team, approved by Regulars (D-097) ----------
+REGULARS_ADMINS = {e.strip().lower() for e in (os.environ.get("REGULARS_ADMINS") or "").split(",") if e.strip()} or set(ADMIN_EMAILS)
+def regulars_admin():
+    who = visitor_me()
+    return bool(who and who["email"] in REGULARS_ADMINS)
+app.jinja_env.globals.update(regulars_admin=regulars_admin)
+_START_JS = """<script>(function(){var f=document.querySelector('form[data-startform]');if(!f)return;
+function sync(){f.querySelectorAll('[data-sportbody]').forEach(function(b){var c=f.querySelector('input[name=sport][value="'+b.getAttribute('data-sportbody')+'"]');b.hidden=!(c&&c.checked)});
+var u=f.querySelector('input[name=use_regulars_site]'),w=f.querySelector('[data-website]');if(w)w.hidden=!!(u&&u.checked)}
+f.addEventListener('change',sync);sync()})();</script>"""
+def _start_bar(title, back):
+    return components.top_bar("task", title, back_href=back)
+@app.route("/start", methods=["GET", "POST"])
+def start_team():
+    """Start a team · 1 team (A10 81:81771 / · send for review 253:7157): the team, its sports with a governing body
+    each, city, organization email, website or Regulars hosts the page. Goes to Regulars for review (253:7284)."""
+    who = visitor_me()
+    if not who:
+        session["next"] = "/start"
+        return redirect("/login?next=/start")
+    xp = pf(); clubstart.ensure(xp)
+    waiting = clubstart.pending_for(xp, who["email"])
+    if waiting:
+        body = [_start_bar("Start a team", "/discover"),
+                components.notice("%s is in review" % waiting["name"], "We'll email you when it's approved. Then you can bring your people and invite them.",
+                                  tone="neutral", icon_name="calendar", dismiss=False),
+                components.button("Back to Discover", "primary full", href="/discover")]
+        return _cmp_page("".join(str(x) for x in body), tab="flow")
+    err = ""
+    if request.method == "POST":
+        try:
+            payload = clubstart.parse(request.form)
+            rid = clubstart.create(xp, who["email"], who["name"], payload)
+            if smtp_ready():
+                link = (PUBLIC_URL.rstrip("/") if PUBLIC_URL else request.host_url.rstrip("/")) + "/regulars/teams/%d" % rid
+                for to in REGULARS_ADMINS:
+                    try: send_email(to, "New team to approve: %s" % payload["name"], "%s asked to start %s (%s, %s).\n\nReview: %s" % (
+                        who["name"], payload["name"], clubstart.sport_line(payload), payload["city"], link))
+                    except Exception as e: app.logger.error("start-team email failed: %s", e.__class__.__name__)
+            return redirect("/start")
+        except ValueError as exc:
+            err = str(exc)
+    f = request.form
+    picked = set(f.getlist("sport")) if request.method == "POST" else set()
+    sports = components.chip_picks("sport", [(slug, label) for slug, label, _b in clubstart.SPORTS], list(picked))
+    bodies = "".join('<div data-sportbody="%s"%s>%s</div>' % (slug, "" if slug in picked else " hidden", components.select_field(
+        "body_" + slug, "%s · governing body" % label, [(b, b) for b in opts], f.get("body_" + slug) or opts[0])) for slug, label, opts in clubstart.SPORTS)
+    use_site = f.get("use_regulars_site") == "1"
+    body = [components.text_field("name", "Team name", f.get("name") or "", "", "text", "", "maxlength=60 required"),
+            components.section("Sports"), sports, Markup(bodies),
+            components.text_field("city", "City", f.get("city") or "", "", "text", "", "maxlength=60 required"),
+            components.text_field("org_email", "Organization email", f.get("org_email") or "", "", "email", "Where members and other clubs reach you", "required"),
+            components.toggle("use_regulars_site", "Use Regulars for our website", "We host a public page with your schedule and how to join", use_site),
+            Markup('<div data-website%s>%s</div>' % (" hidden" if use_site else "", components.text_field("website", "Website", f.get("website") or "", "", "text", "", "maxlength=120"))),
+            components.notice("Regulars checks every new team", "Usually within a day. We'll email you when it's approved, then you can bring your people.",
+                              tone="neutral", icon_name="calendar", dismiss=False),
+            components.button("Send for review", "primary full")]
+    if err:
+        body.insert(0, components.notice("Check the form", escape(err), tone="neutral", icon_name="info", dismiss=False))
+    form = '<form method=post class=cmp data-startform>%s%s</form>' % (csrf_field(), "".join(str(x) for x in body))
+    return _cmp_page(str(_start_bar("Start a team", "/discover")) + form + _START_JS, tab="flow")  # a task: no nav bar
+def _approve_team(row):
+    """Create the club from an approved request and make the person who asked its owner (admin)."""
+    p = clubstart.payload(row)
+    xp = pf()
+    slug = platform_groups.slugify(p["name"]); base, n = slug, 2
+    while slug == DEFAULT_GROUP or platform_groups.get(xp, slug):
+        slug = "%s-%d" % (base, n); n += 1
+    os.makedirs(GROUPS_DIR, exist_ok=True)
+    platform_groups.add_group(xp, p["name"], os.path.join(GROUPS_DIR, slug + ".db"), clubstart.sport_line(p), p["city"], "", True, "sun", slug)
+    if p.get("use_regulars_site"):
+        xp.execute("UPDATE groups SET public_page=1 WHERE slug=?", (slug,)); xp.commit()
+    a = visitors.account(xp, row["email"])
+    prof = dict(a) if a else {}
+    if not prof:  # someone already in a club: their profile (D-070) from that club
+        for g_ in platform_groups.groups_for(xp, row["email"]):
+            conn = open_group_db(g_["slug"])
+            try:
+                m_ = conn.execute("SELECT * FROM members WHERE id=?", (g_["member_id"],)).fetchone()
+                if m_: prof = dict(m_); break
+            finally:
+                conn.close()
+        if not prof:
+            conn = db()
+            m_ = conn.execute("SELECT * FROM members WHERE email=?", (row["email"],)).fetchone()
+            prof = dict(m_) if m_ else {}
+    who = (row["who"] or "").split(" ")
+    conn = open_group_db(slug)
+    try:
+        mid = conn.execute("""INSERT INTO members(first, last, email, phone, is_admin, preferred_first, joined, birth_date)
+            VALUES(?,?,?,?,1,?,1,?)""", (prof.get("first") or (who[0] if who else "Owner"), prof.get("last") or (" ".join(who[1:]) or "-"),
+                                        row["email"], prof.get("phone") or "", prof.get("preferred_first"), prof.get("birth_date"))).lastrowid
+        conn.commit()
+    finally:
+        conn.close()
+    platform_groups.link_person(xp, row["email"], slug, mid); xp.commit()
+    return slug
+@app.route("/regulars")
+def regulars_home():
+    """Regulars admin (A10 253:7565): support and admin across the app; for now, Teams to approve. Regulars admins only."""
+    if not regulars_admin(): abort(404)
+    rows = clubstart.pending(pf())
+    body = [_start_bar("Regulars admin", "/discover")]
+    if rows:
+        body.append(_cmp_list([components.row(r["name"], "%s · %s · from %s" % (clubstart.sport_line(clubstart.payload(r)), clubstart.payload(r).get("city", ""), r["who"]),
+                                              "/regulars/teams/%d" % r["id"]) for r in rows]))
+    else:
+        body.append(components.empty("No teams to approve", "New teams show up here when someone starts one from Discover.", icon_name="check"))
+    body.append(components.notice("Only you see this area", "New teams wait here until you approve them. Support tools can live here later.",
+                                  tone="neutral", icon_name="calendar", dismiss=False))
+    return _cmp_page("".join(str(x) for x in body), tab="visiting")
+@app.route("/regulars/teams/<int:rid>", methods=["GET", "POST"])
+def regulars_team(rid):
+    """Regulars admin · a team to approve (A10 253:7622): what they entered, who asked, Approve · Decline."""
+    if not regulars_admin(): abort(404)
+    xp = pf(); row = clubstart.get(xp, rid)
+    if not row: abort(404)
+    if request.method == "POST" and row["status"] == "pending":
+        ok = request.form.get("action") == "approve"
+        slug = _approve_team(row) if ok else ""
+        clubstart.decide(xp, rid, ok, visitor_me()["email"], slug)
+        if smtp_ready():
+            try:
+                send_email(row["email"], ("%s is approved" if ok else "About %s") % row["name"],
+                           ("Your team is on Regulars. Sign in to bring your people and invite them." if ok else
+                            "We couldn't approve this team. Reply to this email if you have questions."))
+            except Exception as e: app.logger.error("start-team answer email failed: %s", e.__class__.__name__)
+        flash("Approved" if ok else "Declined", "toast")
+        return redirect("/regulars")
+    p = clubstart.payload(row)
+    rows = [components.row("Sports", " · ".join("%s (%s)" % (s_["name"], s_["body"]) for s_ in p.get("sports", [])), chevron=False),
+            components.row("City · email", "%s · %s" % (p.get("city", ""), p.get("org_email", "")), chevron=False),
+            components.row("Website", "Regulars hosts the page" if p.get("use_regulars_site") else (p.get("website") or "None"), chevron=False)]
+    body = [_start_bar(row["name"], "/regulars"), _cmp_list(rows),
+            components.notice("From %s" % row["who"], "%s. Approving makes them the team's owner and emails them." % row["email"], tone="neutral", icon_name="calendar", dismiss=False)]
+    if row["status"] == "pending":
+        body.append('<form method=post class=cmp-list>%s%s%s</form>' % (csrf_field(), components.button("Approve", "primary full", attrs="name=action value=approve"),
+                                                                       components.button("Decline", "ghost full", attrs="name=action value=decline")))
+    else:
+        body.append(components.notice("Already %s" % row["status"], "", tone="neutral", icon_name="check", dismiss=False))
+    return _cmp_page("".join(str(x) for x in body), tab="visiting")
 @app.route("/inbox")
 @login_required
 def inbox():

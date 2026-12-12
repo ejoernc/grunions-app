@@ -2768,6 +2768,7 @@ TABS = ("""</main>{% set nav = nav_context() %}{% if nav.show and not (nav_kind 
 <p class="crestlabel">COMPETITIONS</p>
 {% for c in nav.competitions %}<a class="crestrow{% if nav.place == 'competition' and nav.switch_title == c.name %} here{% endif %}" href="/competitions/{{ c.id }}"><span class="crestmark team" style="background:var(--team-{{ c.tone }})">{{ c.crest }}</span><span><b>{{ c.name }}</b><small>{{ c.sub }}</small></span><span class="rolechip role-member">{{ c.chip }}</span></a>
 {% endfor %}{% endif %}{% if nav.show_find %}<a class="crestgo" href="/join">+ Find or join a group</a>{% endif %}
+{% if regulars_admin() %}<a class="crestrow" href="/regulars"><span class="crestmark brand"><img src="/static/nav/mark-ink.svg" width="26" height="10" alt=""></span><span><b>Regulars admin</b><small>Teams to approve</small></span></a>{% endif %}
 <a class="crestout" href="/logout">Log out</a>{% endif %}
 </dialog>{% endif %}
 {% if me() and request.args.get('panel') != '1' %}{{ rg_sheet('evPanel', 'Event', '<iframe class=evframe title="Event"></iframe>', rg_button('Open page', 'secondary full', href='#', attrs='data-evpage')) }}{% endif %}

@@ -59,7 +59,7 @@ Figma App A10 (`1:166`) › Guest row. Code: `/login`, `/join`, `T["login"]`, `T
 | Club side: visitor message in Requests · thread (A5 · 37 `241:48431`) | `/manage/visitor/<id>` | Who answers only (D-092) | ✅ Dec 11 |
 | Pending onboarding 1–6 (linked from A2) | `/join` → `/setup/week` … | | ☐ not rebuilt here (Q-027) |
 | Crest menu `81:81770` | `ui.TABS #crestMenu` | Competitions section added (Hosting · Registered) | ◐ Competitions rows only; Leagues and Saved sections not built |
-| Start a team (LATER) | none | | ☐ LATER in Figma |
+| Start a team · 1 team · send for review `253:7157` · in review `253:7284` · Regulars admin `253:7565` · team to approve `253:7622` | `/start`, `/regulars`, `/regulars/teams/<id>` | form · in review · approved · declined | ✅ Dec 11 (D-097): Discover + opens it; approval by Regulars admins (REGULARS_ADMINS, else the bootstrap admins) creates the club and its owner. Steps 2–3 (import, invite) after approval are not built yet; the owner lands in the new club and adds people from Manage |
 
 ## Inventory · Chat (A5, Dec 7, 2026)
 

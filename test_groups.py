@@ -492,3 +492,35 @@ def test_public_network_any_board_invites_approves_and_clubs_only_leave():
     assert "Part of Bay Area Masters" in A.app.test_client().get("/t/harbor-seals").get_data(as_text=True)
     b.post("/manage/club/threads/%s" % key, data=dict(csrf=csrf(b, "/manage/club/threads/new"), action="visibility", visibility="private"))
     assert A.app.test_client().get("/n/%d" % tid).status_code == 404
+
+
+def test_start_a_team_waits_for_regulars_approval():
+    """D-097: someone starts a team from Discover; it waits in Regulars admin; approving creates the club and makes
+    them its owner; only Regulars admins can open the admin area."""
+    import clubstart
+    asker, _ = _board_member("harbor-seals", "starter@example.com", "Sid")
+    assert 'href="/start"' in asker.get("/discover").get_data(as_text=True)
+    page_ = asker.get("/start").get_data(as_text=True)
+    assert "Send for review" in page_ and "Use Regulars for our website" in page_
+    r = asker.post("/start", data=dict(csrf=csrf(asker, "/start"), name="Squid Water Polo", sport=["water-polo", "swimming"],
+                                       body_water_polo="USA Water Polo", city="Seattle", org_email="hello@squid.example.org", use_regulars_site="1"))
+    assert r.status_code == 302 and "Squid Water Polo is in review" in asker.get("/start").get_data(as_text=True)
+    assert asker.get("/regulars").status_code == 404  # not a Regulars admin
+    boss = A.app.test_client()
+    A.REGULARS_ADMINS.add("eli.regulars@example.com")
+    with A.app.test_request_context():
+        A.visitors.ensure(A.pf()); A.pf().execute("INSERT OR IGNORE INTO accounts(email, first, last) VALUES('eli.regulars@example.com','Eli','Joern')"); A.pf().commit()
+        rid = clubstart.pending_for(A.pf(), "starter@example.com")["id"]
+    with boss.session_transaction() as s_:
+        s_["acct"] = "eli.regulars@example.com"
+    assert "Squid Water Polo" in boss.get("/regulars").get_data(as_text=True)
+    detail = boss.get("/regulars/teams/%d" % rid).get_data(as_text=True)
+    assert "USA Water Polo" in detail and "Regulars hosts the page" in detail
+    boss.post("/regulars/teams/%d" % rid, data=dict(csrf=csrf(boss, "/regulars/teams/%d" % rid), action="approve"))
+    with A.app.test_request_context():
+        g_ = A.platform_groups.get(A.pf(), "squid-water-polo")
+        assert g_ and g_["public_page"] == 1 and g_["sport_line"] == "Water polo · Swimming"
+        conn = A.open_group_db("squid-water-polo")
+        owner = conn.execute("SELECT is_admin FROM members WHERE email='starter@example.com'").fetchone(); conn.close()
+        assert owner and owner[0] == 1
+    assert "No teams to approve" in boss.get("/regulars").get_data(as_text=True)
