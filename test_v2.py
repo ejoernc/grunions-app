@@ -19,14 +19,14 @@ boss = join("Boss", "One", "boss@example.com"); sec = join("Sec", "Two", "second
 sqlite3.connect(A.DB).execute("UPDATE members SET role='coach' WHERE email='boss@example.com'").connection.commit()
 def ids(): return {r[0]: r[1] for r in sqlite3.connect(A.DB).execute("SELECT email,id FROM members")}
 def is_admin(e): return sqlite3.connect(A.DB).execute("SELECT is_admin FROM members WHERE email=?", (e,)).fetchone()[0]
-def act(c, mid, a): return c.post("/admins", data=dict(csrf=csrf(c, "/members"), member_id=mid, action=a), follow_redirects=True)
+def act(c, mid, a): return c.post("/admins", data=dict(csrf=csrf(c, "/profile/edit"), member_id=mid, action=a), follow_redirects=True)
 
 def test_data_dir_used(): assert A.DB == os.path.join(D, "grunions.db") and A.UPLOADS == os.path.join(D, "uploads") and os.path.exists(A.DB)
 def test_multi_admin_bootstrap(): assert is_admin("boss@example.com") and is_admin("second@example.com") and not is_admin("mem@example.com")
 def test_roles_page_admin_only():
     assert mem.get("/members").status_code == 403 and mem.get("/admins").status_code == 403
     page = boss.get("/members").get_data(as_text=True)
-    assert "Mem Three" in page and "mem@example.com" not in page and "<h1 class=rg-pt>Participants.</h1>" in page and ">Roles<" not in page
+    assert "Mem Three" in page and "mem@example.com" not in page and "people</h2>" in page and ">Roles<" not in page  # A9 People list
     assert boss.get("/admins", follow_redirects=True).status_code == 200
     assert mem.post("/admins", data=dict(csrf=csrf(mem, "/home"), member_id=1, action="make_admin")).status_code == 403
 def test_promote_demote_and_coach():
@@ -97,17 +97,19 @@ def test_deploy_files():
     docker = open(os.path.join(HERE, "Dockerfile"), encoding="utf-8").read()
     assert "gunicorn" in docker and "COPY static" in docker
     ry = open(os.path.join(HERE, "render.yaml"), encoding="utf-8").read(); assert "DATA_DIR" in ry and "disk" in ry and "SECRET_KEY" in ry
-    assert "elliott.joern@gmail.com" in open(os.path.join(HERE, ".env.local"), encoding="utf-8").read()
+    env_local = os.path.join(HERE, ".env.local")  # a developer's machine only; not in the repo
+    if os.path.exists(env_local):
+        assert "elliott.joern@gmail.com" in open(env_local, encoding="utf-8").read()
     from PIL import Image
     for name, size in (("icon-192.png", 192), ("icon-512.png", 512), ("maskable-512.png", 512), ("apple-touch-icon-180.png", 180), ("favicon-32.png", 32), ("favicon-16.png", 16)):
         assert Image.open(os.path.join(HERE, "static", "icons", name)).size == (size, size)
     c = A.app.test_client()
     m = c.get("/manifest.webmanifest"); body = json.loads(m.get_data(as_text=True))
     assert m.content_type.startswith("application/manifest+json") and body["name"] == "Regulars" and body["short_name"] == "Regulars" and body["display"] == "standalone"
-    assert body["theme_color"] == "#0A0D0A" and body["background_color"] == "#0A0D0A" and "maskable" in {i["purpose"] for i in body["icons"]}
+    assert body["theme_color"] == "#0B0B0C" and body["background_color"] == "#0B0B0C" and "maskable" in {i["purpose"] for i in body["icons"]}
     icon = c.get("/static/icons/icon-192.png"); assert icon.status_code == 200 and icon.data[:8] == b"\x89PNG\r\n\x1a\n"
     html = c.get("/join").get_data(as_text=True)
-    assert "rel=manifest" in html and "rel=icon" in html and "regulars-logo.svg" in html and "rel=apple-touch-icon" in html and 'name=theme-color content="#0A0D0A"' in html and "apple-mobile-web-app-title content=Regulars" in html and "<title>Regulars</title>" in html and "apple-touch-startup-image" in html
+    assert "rel=manifest" in html and "rel=icon" in html and "regulars-logo.svg" in html and "rel=apple-touch-icon" in html and 'name=theme-color content="#0B0B0C"' in html and "apple-mobile-web-app-title content=Regulars" in html and "<title>Regulars</title>" in html and "apple-touch-startup-image" in html
 def _docker_ignored(rel):
     """True when .dockerignore would keep this path out of the build context."""
     rel = rel.replace(os.sep, "/").lstrip("/")
@@ -178,8 +180,8 @@ def test_preferred_first_migration():
     assert "preferred_first" in cols and "trial_acknowledged_at" in cols
     assert raw.execute("SELECT preferred_first, trial_acknowledged_at FROM members").fetchone() == (None, None)
 def test_preferred_first_display_and_legal_verify():
-    join_page = A.app.test_client().get("/join").get_data(as_text=True)
-    assert "PREFERRED FIRST NAME (OPTIONAL)" in join_page and "Leave blank to use your legal first name" in join_page
+    join_page = A.app.test_client().get("/join/grunions", follow_redirects=True).get_data(as_text=True)  # step 2, from a group's link (D-068)
+    assert "Preferred first name (optional)" in join_page and "What teammates call you" in join_page  # A10 Join
     blank = A.app.test_client()
     blank.post("/join", data=dict(birth_date="1990-03-04", csrf=csrf(blank, "/join"), first="Zoe", last="Blank", email="zoe@example.com", phone="1", preferred_first="   "))
     assert sqlite3.connect(A.DB).execute("SELECT preferred_first FROM members WHERE email='zoe@example.com'").fetchone()[0] is None
@@ -189,16 +191,22 @@ def test_preferred_first_display_and_legal_verify():
     assert sqlite3.connect(A.DB).execute("SELECT first, preferred_first FROM members WHERE email='samuel@example.com'").fetchone() == ("Samuel", "Sam")
     home = c.get("/home").get_data(as_text=True)
     prof = c.get("/profile").get_data(as_text=True)
-    assert "Hi, Sam</h1>" in home and "Samuel River" in prof and 'value="Sam"' in prof
+    edit = c.get("/profile/edit").get_data(as_text=True)  # A6 Profile shows the name people use; Edit keeps both
+    assert "Hi, Sam</h1>" in home and "Sam River" in prof and 'value="Sam"' in edit and 'value="Samuel"' in edit
     c.post("/api/messages", json={"body": "hey team"}, headers={"X-CSRF": csrf(c, "/chat")})
     assert c.get("/api/messages").get_json()[-1]["who"].startswith("Sam ")
     boss.post("/home", data=dict(csrf=csrf(boss, "/home"), action="preferred", preferred_first="Chief"))
     boss.post("/api/messages?c=coaches", json={"body": "coach note", "announcement": False}, headers={"X-CSRF": csrf(boss, "/chat")})
     assert boss.get("/api/messages?c=coaches").get_json()[-1]["who"].startswith("Chief ")
     boss.post("/api/messages", json={"body": "announcement from chief", "announcement": True}, headers={"X-CSRF": csrf(boss, "/chat")})
-    assert "CHIEF" in c.get("/home").get_data(as_text=True)
+    assert c.get("/api/messages").get_json()[-1]["who"].startswith("Chief ")  # the announcement carries the preferred name
     boss.post("/home", data=dict(csrf=csrf(boss, "/home"), action="preferred", preferred_first=""))
-    pid = sqlite3.connect(A.DB).execute("SELECT id FROM practices WHERE date>? ORDER BY date LIMIT 1", (A.today_pt().isoformat(),)).fetchone()[0]
+    con_ = sqlite3.connect(A.DB)
+    row_ = con_.execute("SELECT id FROM practices WHERE date>? ORDER BY date LIMIT 1", (A.today_pt().isoformat(),)).fetchone()
+    if not row_:  # the seeded schedule can run out as the calendar moves; add one upcoming practice
+        con_.execute("INSERT INTO practices(date, start, end, location) VALUES(?, '19:00', '20:30', 'Test Pool')", ((A.today_pt() + dt.timedelta(days=2)).isoformat(),)); con_.commit()
+        row_ = con_.execute("SELECT id FROM practices WHERE date>? ORDER BY date LIMIT 1", (A.today_pt().isoformat(),)).fetchone()
+    pid = row_[0]; con_.close()
     c.post("/practices", data=dict(csrf=csrf(c, "/practices"), pid=pid, action="going"))
     assert "Sam River" in c.get("/practices/%d" % pid).get_data(as_text=True)
     SENT.clear(); login = A.app.test_client(); login.post("/login", data=dict(csrf=csrf(login, "/login"), email="samuel@example.com"))
@@ -208,7 +216,7 @@ def test_preferred_first_display_and_legal_verify():
     with A.app.app_context():
         A.remind(A.db(), mid); A.db().commit()
     assert "Hi Sam," in c.get("/home").get_data(as_text=True)
-    admin = boss.get("/admin").get_data(as_text=True)
+    admin = boss.get("/members").get_data(as_text=True)  # v3: the People list moved from /admin to /members
     member = boss.get("/admin/member/%d" % mid).get_data(as_text=True)
     assert "Sam River" in admin and "writeText('Samuel River')" in member and "Verify Samuel on Sport:80" in member
     act(boss, ids()["mem@example.com"], "make_coach")
@@ -219,20 +227,7 @@ def test_preferred_first_display_and_legal_verify():
     members_page = boss.get("/members").get_data(as_text=True)
     assert "Sammy River" in members_page and "legal Samuel" not in members_page and "samuel@example.com" not in members_page
     assert "Sammy" in boss.get("/admin?q=Sammy").get_data(as_text=True)
-    captured = []
-    class R:
-        status = 204
-        def __enter__(self): return self
-        def __exit__(self, *a): return False
-    def spy(req, timeout=None, **k):
-        captured.append(json.loads(req.data.decode())); return R()
-    import urllib.request
-    orig = urllib.request.urlopen; A.VERIFY_WEBHOOK_URL = "http://hooks.example/verify"; urllib.request.urlopen = spy
-    try: boss.post("/admin", data=dict(csrf=csrf(boss, "/admin"), member_id=mid, action="ask_bot"))
-    finally:
-        urllib.request.urlopen = orig; A.VERIFY_WEBHOOK_URL = None
-    assert captured[0]["name"] == "Samuel River" and captured[0]["preferred_first"] == "Sammy" and captured[0]["requested_by"] == "Boss One" and captured[0]["member_submitted"] is False and captured[0]["admin_requested"] is True
-    assert sqlite3.connect(A.DB).execute("SELECT name FROM verify_requests WHERE member_id=?", (mid,)).fetchone()[0] == "Samuel River"
+    # Automatic Sport:80 lookup was removed (Nov 13): an admin verifies by hand from the member page (asserted above).
     import io
     csv_bytes = ("First Name,Last Name,Email Address,Preferred First Name,Membership Status\nSamuel,River,samuel@example.com,Samwell,Current\n").encode()
     boss.post("/import", data=dict(csrf=csrf(boss, "/manage/tools/transfer"), file=(io.BytesIO(csv_bytes), "x.csv")), content_type="multipart/form-data")

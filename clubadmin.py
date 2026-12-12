@@ -90,7 +90,7 @@ def reminder_settings(d):
     return {"enabled": _meta(d, "practice_reminders") == "1", "hours": hours, "when": when, "who": who if who in ("going", "team") else "team"}
 
 
-REMINDER_WHEN = (("1h", "1 hour before"), ("3h", "3 hours before"), ("morning", "Morning of (8 AM)"), ("day", "Day before"))
+REMINDER_WHEN = (("1h", "1 hour before"), ("3h", "3 hours before"), ("morning", "Morning of (8 AM)"), ("evening", "The evening before at 7 PM"), ("day", "Day before"))
 REMINDER_WHO = (("going", "People going"), ("team", "Everyone on the team"))
 
 
@@ -100,7 +100,7 @@ def save_reminder_choice(d, field, value):
         _set_meta(d, "practice_reminders", "1" if value == "1" else "0")
     elif field == "when" and value in dict(REMINDER_WHEN):
         _set_meta(d, "practice_reminders_when", value)
-        _set_meta(d, "practice_reminders_hours", {"1h": "1", "3h": "3", "day": "24", "morning": "12"}[value])
+        _set_meta(d, "practice_reminders_hours", {"1h": "1", "3h": "3", "day": "24", "morning": "12", "evening": "24"}[value])
     elif field == "who" and value in dict(REMINDER_WHO):
         _set_meta(d, "practice_reminders_who", value)
     else:
@@ -842,8 +842,9 @@ def plan_cents(d, plan, today=None):
 
 
 def _is_coach(d, member_id):
-    row = d.execute("SELECT role FROM members WHERE id=?", (member_id,)).fetchone()
-    return bool(row and (row["role"] or "") == "coach")
+    """Gets the coaches' automatic pass: Coach on, and not Coach lite (D-077: part-time coaches pay like a member)."""
+    row = d.execute("SELECT * FROM members WHERE id=?", (member_id,)).fetchone()
+    return bool(row and (row["role"] or "") == "coach" and not ("coach_lite" in row.keys() and row["coach_lite"]))
 
 
 def _is_coach_of(d, member_id, slugs):
@@ -1451,10 +1452,10 @@ def program_detail_html(d, program, csrf):
         tiles.append(str(C.stack_tile("/manage/club/programs/%s/roles/%s" % (slug, role), label, sub, None, tones[role])))
     if code == "self":
         note = "Your club covers insurance. No outside membership is checked."
-        block = str(C.info_block("Insurance", "Club covers it", "Add a waiver or proof under Athletes."))
+        block = str(C.info_block("Insurance", "Club covers it. Add a waiver or proof under Athletes.", "info"))
     elif code == "none":
         note = "No governing body. Only your club's own requirements apply."
-        block = str(C.info_block("Insurance", "Not set", "Nothing checked unless you add it."))
+        block = str(C.info_block("Insurance", "Not set. Nothing checked unless you add it.", "info"))
     else:
         note = "Decides which memberships and insurance count. Picking one doesn't add requirements."
         block = ""
@@ -1653,6 +1654,8 @@ def save_program_rule(d, program, rule_id, form):
             raise ValueError("Choose a requirement.")
     else:
         raise ValueError("Choose a requirement.")
+    if not name and form.get("kind") in dict(KIND_LABELS):
+        d.execute("UPDATE requirements SET kind=? WHERE id=?", (form.get("kind"), req_id))  # Requirement · edit › Kind
     roles = [code for code, _label in REQ_GROUPS if form.get("role_%s" % code)]
     if not roles:
         raise ValueError("Choose who this applies to.")
@@ -2108,9 +2111,10 @@ PASS_KINDS = (
     ("pass", "Multi-session pack"),
     ("trial", "Free trial"),
     ("free", "Free"),
+    ("fee", "Club fee"),
 )
-KIND_WORD = {"monthly": "Membership", "drop_in": "Drop-in", "pass": "Multi-session pack", "trial": "Free trial", "free": "Free"}
-FREQS = (("week", "week"), ("month", "month"), ("year", "year"))
+KIND_WORD = {"monthly": "Membership", "drop_in": "Drop-in", "pass": "Multi-session pack", "trial": "Free trial", "free": "Free", "fee": "Club fee"}
+FREQS = (("week", "week"), ("month", "month"), ("quarter", "quarter"), ("year", "year"))
 LINEUP_CATS = (("competitions", "Competitions"), ("camps", "Camps"), ("trips", "Trips"), ("community", "Community"))
 ACTIVITIES = (("practice", "Practice"), ("scrimmage", "Scrimmage"), ("game", "Game"))
 
@@ -2389,7 +2393,7 @@ def save_pass(d, plan_id, form):
     activities = [a for a, _label in ACTIVITIES if form.get("activity_%s" % a)]
     cats = [a for a, _label in LINEUP_CATS if form.get("lineup_%s" % a)]
     audience = form.get("audience") or "everyone"
-    if audience not in ("everyone", "new", "specific", "coaches"):
+    if audience not in ("everyone", "new", "specific", "coaches", "approved"):
         raise ValueError("Choose who can get this pass.")
     renewal = form.get("renewal") or "indefinite"
     if renewal not in ("indefinite", "fixed"):
@@ -2399,7 +2403,7 @@ def save_pass(d, plan_id, form):
     except ValueError:
         renewal_count = 0
     frequency = form.get("frequency") or "month"
-    if frequency not in ("week", "month", "year"):
+    if frequency not in ("week", "month", "quarter", "year"):
         frequency = "month"
     length_mode = form.get("length_mode") or ""
     if length_mode not in ("duration", "sessions", ""):
@@ -2436,7 +2440,7 @@ def save_pass(d, plan_id, form):
     if active_from and active_until and active_until < active_from:
         raise ValueError("The end date cannot be before the start date.")
     fields = (name, kind, provider, url, ",".join(activities), (form.get("description") or "")[:500],
-              "USD", renewal, renewal_count, frequency if kind == "monthly" else "",
+              "USD", renewal, renewal_count, frequency if kind in ("monthly", "fee") else "",
               length_mode, length_days, length_sessions, audience, 1 if form.get("one_per_person") else 0, uses,
               ",".join(cats), active_from, active_until, (form.get("terms") or "")[:2000], offer, active)
     if plan_id:

@@ -23,6 +23,18 @@ The product paints dark. `[data-theme=light]` is the light theme. Lime is primar
 
 The Figma skill page (`2688:3905`) installs React, Tailwind, and `npx shadcn`. Do not run that. Map its roles onto the classes below.
 
+**Strokes:** read each stroke's alignment in Figma (`strokeAlign`). INSIDE = `border` with `box-sizing:border-box`; OUTSIDE (Avatar XS, Attendance faces, Sport dot coin rings) = `box-shadow: 0 0 0 <w> <color>` on a content-box element, so the content keeps its full size.
+
+**Controls Figma lacks:** when the code has a filter or control the Figma frame doesn't, design the merge first (e.g. one chip row with a Filter chip that opens a sheet, D-036) and ask Eli before shipping a stacked second row.
+
+**`.rg-ic` is only the icon wrapper:** an old block reused the class name and gave every icon a 12px top and bottom margin (removed Dec 7). Never reuse a component's class name for a layout block.
+
+**Hug metrics can't be size containers:** `.rg-metric` carries `container-type:inline-size`, which makes a tile ignore its own content width. Where a Metric hugs (Person sheet), reset it to `container-type:normal`.
+
+**Push, don't stack, in code:** a link with `data-push` loads its route's `?sheet=1` view into the sheet it sits in (or its own sheet). The view underneath is only hidden, so its listeners survive; `[data-sheet-back]` pops. Tap-a-person links use it with `components.person_sheet`.
+
+**Hidden parts leave no space:** when an optional part of a component is off (RSVP, action, subtitle), check that no fixed or minimum size still holds its space. Minimums belong only to the variant that needs them (Square Event tiles match in a row; Wide hugs).
+
 ## Where to change things
 
 All of these are in `regulars/foundation.css`. `:root` is dark. `[data-theme=light]` overrides the same names.

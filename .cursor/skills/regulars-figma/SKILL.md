@@ -3,7 +3,9 @@ name: regulars-figma
 description: Use when designing or updating screens in the Regulars 2.0 Figma file (X1hA7Tpq3qoRN9fKMPEw3R), adding a feature's frames, updating screens a change affects, or checking that Figma uses only the library's components and variables.
 ---
 
-# Designing in the Regulars 2.0 Figma file
+# Designing in the Regulars Figma files
+
+**Which file first:** `.cursor/skills/regulars-figma-files/SKILL.md`. Screens and flows go in Regulars · App (`0SoNyF1LIJdCmYOVA58T2N`); reusable parts go in the library (`UawfbpdpVhsGuLY9yUlVsg`). The Regulars 2.0 file below is reference only now.
 
 The file is the design source of truth. Designs here are assembled from the library, not drawn fresh.
 
@@ -67,7 +69,16 @@ The v3 library lives in its own file: Primitives → Color (Dark/Light) → Layo
 - **Slots = INSTANCE_SWAP.** For shells (Overlay), put one instance named Content in each variant and bind it to an INSTANCE_SWAP property with preferredValues listing the allowed contents.
 - **Surface ladder:** bg → default (containers) → raised (items inside). Check every new container against what sits in it.
 - **Stress-test content:** longest real names, 10:30 PM, 4-digit counts. Fix overflow with a content rule before shrinking type.
+- **Scope text edits to the bone.** Recipe headers and rows both have a TEXT named `Title`. Edit header text with `header.findAll(...)` on the `Header` instance, never `sheet.findAll(...)`, or every row title in the body changes too. If it happens, `content.resetOverrides()` restores the body.
+- **Spacing variables are named in 4-pt steps:** `space/6` = 24 and `space/24` = 96. Check the resolved value before binding padding.
+- **New recipe = clone a recipe, swap `Content` to a new `Body / *` variant**, set the header text inside `Header`, and set the footer through `_Footer` properties (`Show secondary`), not by hiding children.
+- **A feature page in the library** (e.g. 09 · Pricing & payments) holds Model doc cards and recipe instances by role, until the app file is rebuilt. Recipes themselves stay on 07.
 
 ## Audit before handing to Eli
 
 Run a `use_figma` read-only check on the frames you made or changed and report: multicolored icons or icons that don't match their label, fills/strokes/text not bound to a variable, text not using a 01 style, detached or non-library instances, and frames missing a size or theme. Fix what's yours; list the rest.
+
+- Plugin API: set `figma.skipInvisibleInstanceChildren = false` before reading or overriding layers inside instances. Otherwise layers hidden in the main component (role slots like Finish setup or Empty) are missing from `instance.children`, and node ids go stale mid-script (Dec 6, 2026).
+- Icons are the color of their label, always. After changing a Button/Chip/Menu item variant (e.g. Secondary → Primary), re-check the icon: an old icon color override survives the switch. Run the ICON_AUDIT snippet (`regulars-definition-of-done`) before handing off.
+- Crests are always round (team, Me, Explore, Visiting, Competition). Don't invent a shape to tell places apart; tone and initials do that.
+- A flow has one primary action. A Task top bar with Save plus a Next button at the bottom is two; keep Next and hide the header Save.

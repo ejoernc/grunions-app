@@ -1,0 +1,111 @@
+{
+  "_about": "Words Regulars shows people. Hooks scan Figma writes and code/doc edits against 'banned'. Add a row when Eli corrects wording. 'scope' limits where a word is banned: 'ui' = anything a person sees (Figma text, templates, emails, toasts); 'all' = also docs and code comments.",
+  "approved": {
+    "Going": "Answer: I'll be there. Every event. Counts toward capacity. (D-019)",
+    "Interested": "Answer: I'd like to, not committed. Lineup events only. (D-019)",
+    "Pass": "Answer: not this one. Accessible name 'Pass, not going'. (D-019)",
+    "Waitlist": "Going when the event is full.",
+    "Here": "Checked in at the event (check-in screens only).",
+    "Pay for this practice": "Title of the Going payment sheet. (D-027)",
+    "Choose one": "Caps line above a single-choice list in a sheet.",
+    "Club fee": "Dues stacked on top of any plan. 'Dues' is allowed only inside a club's own plan name.",
+    "Membership": "A recurring plan (week, month, quarter, year).",
+    "Session pack": "A set number of sessions, paid up front.",
+    "Drop-in": "Pay for one session.",
+    "Free trial": "A free plan by days, sessions or the insurance trial's length. (D-026)",
+    "What you owe": "Member balance; only for end-of-period billing.",
+    "Charges": "The board's list of what a person owes.",
+    "Change plan": "Approver puts someone on another plan instead of a plain decline. (D-024)",
+    "Check in": "Verb (button). 'Check-in' is the noun/page.",
+    "Lineup": "Tournaments, socials, volunteer days, trips.",
+    "Schedule": "Practices, scrimmages, games.",
+    "Group": "A club on Regulars, like Grunions. One person can be in several. Teams inside a group (lineup teams) stay 'team'. (D-070)",
+    "Intake questions": "A group's own questions for new members, asked after the account step on Join. Written in Manage › Intake questions. (D-071)",
+    "Join code": "The 6-digit code a private group shares; typed on Join › Pick groups. (D-069)",
+    "Part-time coach": "Default group role: coach access, but the coaches' pass doesn't apply, so they pay like a member. Members see Coach. (D-078)",
+    "Roles": "Manage › Club › Roles: the group's own roles, each with a name, access (Member · Coach · Admin), and the coaches' pass. (D-078)",
+    "Live block": "An email block that fills in when the email goes, then stays as sent: Schedule, Birthdays this week, Lineup events. (D-084)",
+    "Weekly roundup": "Email template: this week's schedule, birthdays and Lineup events; can repeat weekly. (D-084)",
+    "Repeat": "Email · Send every week: off by default; when on, a copy goes out at its day and time. (D-084)",
+    "Thread": "A role-based chat set in Manage › Club › Threads: Coaches chat, Board chat, new threads. Roles in it; Allow requests and Who answers. (D-080, D-092)",
+    "Allow requests": "Thread setting: on, the thread shows “Ask …” in Ask the club and Who answers picks the roles that get the requests. (D-092)",
+    "Team page": "A group's public page for visitors (About · Schedule · Lineup · Join) at /t/<group>, turned on in Website & sharing. (D-091)",
+    "Visiting": "The nav place on a team page you're not in: the group's crest with a dashed ring, About · Schedule · Lineup · Join. (D-091)",
+    "Regulars account": "A person's sign-in and profile on Regulars, with or without a club; someone in no club makes one to message a club. (D-093)",
+    "Visitor": "Someone messaging a club they're not in, from its team page; their message shows in Requests tagged Visitor. (D-093)"
+  },
+  "banned": [
+    {
+      "pattern": "\\bI['’]m in\\b",
+      "use": "Interested (or Going)",
+      "scope": "ui",
+      "why": "D-019: answers are Going · Interested · Pass"
+    },
+    {
+      "pattern": "^\\s*(In|Out|Maybe)\\s*(·\\s*\\d+)?\\s*$",
+      "use": "Going / Interested / Pass",
+      "scope": "ui",
+      "why": "D-019"
+    },
+    {
+      "pattern": "\\bmaybes?\\b",
+      "use": "interested",
+      "scope": "ui",
+      "why": "D-019"
+    },
+    {
+      "pattern": "\\bNot this time\\b",
+      "use": "Pass",
+      "scope": "ui",
+      "why": "D-019"
+    },
+    {
+      "pattern": "(?<!Pass, )\\bNot going\\b",
+      "use": "Pass (accessible name 'Pass, not going')",
+      "scope": "ui",
+      "why": "D-019"
+    },
+    {
+      "pattern": "\\bAttending\\b",
+      "use": "Going",
+      "scope": "ui",
+      "why": "D-019"
+    },
+    {
+      "pattern": "How are you coming\\?",
+      "use": "Pay for this practice / Choose one",
+      "scope": "ui",
+      "why": "D-027"
+    },
+    {
+      "pattern": "\\bfree week\\b",
+      "use": "2-week free trial / free trial",
+      "scope": "ui",
+      "why": "D-026: the trial matches the insurance trial length"
+    },
+    {
+      "pattern": "\\bRSVP\\b",
+      "use": "Going · Interested · Pass",
+      "scope": "ui",
+      "why": "Never a button or label people see"
+    },
+    {
+      "pattern": "\\bdues\\b",
+      "use": "club fee",
+      "scope": "ui",
+      "why": "One word per concept; dues only inside a club's own plan name"
+    },
+    {
+      "pattern": "\\bPreview only\\b",
+      "use": "(build the real action)",
+      "scope": "ui",
+      "why": "AGENTS.md: no fake actions"
+    },
+    {
+      "pattern": "\\bLorem ipsum\\b",
+      "use": "real domain content",
+      "scope": "ui",
+      "why": "regulars-figma rules"
+    }
+  ]
+}

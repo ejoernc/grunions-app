@@ -2,10 +2,15 @@
 
 ## Guidance first
 
+**Every task:** find the concept in `docs/system-map.md` (`.cursor/skills/regulars-system-map`), spread the change to every place (`regulars-change-propagation`), prove it and end with a Spread to block (`regulars-definition-of-done`), use only words in `docs/glossary.json` (`regulars-glossary`), and log any correction from Eli in `docs/lessons.md`. Claude Code hooks in `.claude/settings.json` enforce this.
+
 You build from Eli's guidance, not your own design taste. Sources, in order: Eli's request › `docs/decisions.md` › Figma Regulars 2.0 › this file and `.cursor/skills/` › existing components and code. If none covers a visual or behavior choice, use the closest existing pattern, add the question to `docs/decisions.md` under Open, and tell Eli `NEEDS DECISION`. Don't ship invented design.
 
 - New feature, screen or flow: follow `.cursor/skills/regulars-feature-pipeline/SKILL.md` (spec → Figma → build → verify).
+- Which Figma file: `.cursor/skills/regulars-figma-files/SKILL.md`. Library `UawfbpdpVhsGuLY9yUlVsg` = components only; Regulars · App `0SoNyF1LIJdCmYOVA58T2N` = screens and flows. Regulars 2.0 is reference only.
 - Designing in Figma: `.cursor/skills/regulars-figma/SKILL.md`.
+- Event answers (Going · Interested · Pass): `.cursor/skills/regulars-signups/SKILL.md`. Memberships, club fees and charges: `.cursor/skills/regulars-pricing/SKILL.md`. Never use In / Maybe / Out wording.
+- Role rows in Regulars · App: `.cursor/skills/regulars-role-rows/SKILL.md`. A copied screen is wrong until that role's differences are applied and checked on a screenshot.
 - Guardrails: hooks in `.cursor/hooks.json` block raw colors, protected and deploy files, and data-destroying commands; `scripts/check_design.py` runs on every pull request. Don't try to work around them. See `docs/guardrails.md`.
 - Work on a branch and open a pull request. Never push to `main`.
 
@@ -30,4 +35,4 @@ Never approximate. A screen is done only when it measures the same as its Figma 
 3. Build with components and palette tokens. If the Figma component changed (e.g. 2.0 / Toggle is 60×34), change the component in `components.py` / `foundation.css` so every screen updates.
 4. Measure the rendered page with Playwright at 390×844: computed styles and bounding boxes for each element, compared with the Figma numbers. Restart the local server after CSS changes.
 5. Before calling it done, list every remaining difference and its reason (font metrics ±1px, preview data, a deliberate product decision the user asked for). Nothing is left unexplained.
-6. CSS is inlined into every page: never put user-visible words (e.g. "Practice plan") in CSS comments; tests search page text.
+6. Styles ship as one cached file, `/app.css?v=<build>` (D-100); only the first-frame colors and theme stay inline. A test that checks a style rule reads `A.ui.APP_CSS`, not the page. Still never put user-visible words (e.g. "Practice plan") in CSS comments.

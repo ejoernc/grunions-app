@@ -62,7 +62,7 @@ def test_schedule_list_shows_socials_with_their_practice():
            VALUES(?,?,?,?,?,?,?,?,?,?)""", (day, "19:00", "20:30", "Test Pool", "Water Polo", "List practice", "Coffee", "Test Cafe", "21:00", "after"))
     page = member.get("/practices?view=list").get_data(as_text=True)
     i = page.index("List practice"); j = page.index("Test Cafe")
-    assert j > i and "AFTER PRACTICE" in page and "rg-someta" in page
+    assert j > i and "AFTER PRACTICE" in page and 'class="rg-social cond"' in page
     assert "Test Cafe" not in member.get("/practices?view=list&when=past").get_data(as_text=True)
 
 
@@ -104,7 +104,7 @@ def test_ride_board_shows_offers_and_asks_and_driver_picks_from_it():
     r = rider.post("/practices/%d/rides" % pid, data=dict(csrf=csrf(rider, "/practices/%d/rides" % pid), action="ask", area="Seal Beach", next="board"))
     assert r.headers["Location"].endswith("/practices/%d/rides" % pid)
     board = driver.get("/practices/%d/rides" % pid).get_data(as_text=True)
-    assert "Rides." in board and "From Belmont Shore" in board and "Seal Beach" in board and "Pick up" in board
+    assert "Rides</h1>" in board and "From Belmont Shore" in board and "Seal Beach" in board and "Pick up" in board
     assert "Street" not in board
     req = sql("SELECT id FROM ride_requests WHERE practice_id=? AND status='open'", (pid,))[0][0]
     driver.post("/practices/%d/rides" % pid, data=dict(csrf=csrf(driver, "/practices/%d/rides" % pid), action="pick", req_id=req, next="board"))
@@ -137,7 +137,7 @@ def test_leave_by_api_window_and_last_location_saved_rounded():
     assert sql("SELECT last_lat, last_lng FROM members WHERE id=?", (RAE,))[0] == (33.812, -118.168)
     assert "Leave by" in member.get("/practices/%d/leave-by" % pid).get_data(as_text=True)
     priv = member.get("/privacy").get_data(as_text=True)
-    assert "Save my last location" in priv and "Last saved" in priv and "Forget my location" in priv
+    assert "Save my last location" in priv and "For leave-by alerts · only you see it" in priv and "Forget my location" in priv  # A6 · 8
     member.post("/privacy/location/forget", data=dict(csrf=csrf(member, "/privacy")))
     assert sql("SELECT last_lat, last_loc_at FROM members WHERE id=?", (RAE,))[0] == (None, None)
     # Turning saving off stops it; turning it back on lets the next device fix save.
@@ -316,16 +316,16 @@ def test_people_menu_insurance_membership_board_and_no_auto_lookup():
     import sportspay
     pm = join("Pat", "Menu", "pat@example.com")
     pid_ = sql("SELECT id FROM members WHERE email='pat@example.com'")[0][0]
-    page = boss.get("/members").get_data(as_text=True)
+    page = boss.get("/members?old=1&filt=uncleared").get_data(as_text=True)  # the v2 participants page (status drawer)
     # Nov 13 (Figma 62 S1/S3): rows have no buttons; fixes live in the status drawer, the board in Leaders.
     drawer = boss.get("/members/%d/status" % pid_).get_data(as_text=True)
     assert 'data-status="%d"' % pid_ in page and "Mark verified" in drawer and "Check USAWP" not in page
     assert "ask_bot" not in page and "Look it up" not in page
-    t = csrf(boss, "/members")
+    t = csrf(boss, "/profile/edit")
     boss.post("/members", data=dict(csrf=t, member_id=pid_, action="verify", number="1002020", valid_until="2099-01-01"))
     assert sql("SELECT usawp_status, usawp_number FROM members WHERE id=?", (pid_,))[0] == ("verified", "1002020")
     assert boss.post("/members", data=dict(csrf=t, member_id=pid_, action="ask_bot")).status_code == 400
-    assert A.app.test_client().get("/api/verify-requests").status_code == 410
+    assert A.app.test_client().get("/api/verify-requests").status_code == 404
     # Membership: an annual plan makes the item appear and marks them paying.
     con = A.open_db(); sportspay.ensure(con) if hasattr(sportspay, "ensure") else None; con.close()
     sql("INSERT INTO payment_plans(name, kind, active) VALUES('Season pass','annual',1)")
@@ -344,7 +344,7 @@ def test_people_menu_insurance_membership_board_and_no_auto_lookup():
 
 
 def test_manage_chart_card_two_views_real_data():
-    page = boss.get("/manage").get_data(as_text=True)
+    page = boss.get("/manage?classic=1").get_data(as_text=True)  # the v2 hub; A9 hub has no chart (Q-043)
     assert "data-chartcard" in page and "AVG CHECKED IN" in page and "MEMBERS ·" in page and 'role=tablist' in page
     assert "PARTICIPANTS ·" in page and "of " in page and page.count("role=tab ") + page.count("role=tab>") >= 3 or "PARTICIPANTS ·" in page
     import components
@@ -361,15 +361,17 @@ def test_manage_chart_card_two_views_real_data():
 def test_availability_lives_on_calendar_with_day_and_away_sheets():
     assert member.get("/availability").headers["Location"].endswith("/calendar?when=availability")
     assert member.get("/availability/away").headers["Location"].endswith("/calendar?when=availability&sheet=away")
-    page = member.get("/calendar?when=availability").get_data(as_text=True)
-    assert "Upcoming" in page and "Past" in page and "When can you play?" in page
-    assert 'data-sheet-name=day' in page and 'data-sheet-name=away' in page and "data-day-sheet" in page
+    page = member.get("/calendar?when=availability").get_data(as_text=True)  # Your week (A6 · 2) with the Away dates sheet
+    assert "Days you usually come" in page and 'id="awaySheet"' in page and 'href="/calendar"' in page
 
 
 def test_members_get_chat_plus_with_ask_coaches_and_board_and_export_has_legal_gender():
     t = member.get("/chat?view=list").get_data(as_text=True)
-    assert "chatplus" in t and "Message someone" in t and "Ask the coaches" in t and "Ask the board" in t
-    assert "data-to=coaches" in t and "data-lock=board" in t and "id=requestSheet" in t
+    # New chat (A5 · 20) is New message · New group; asking the coaches or the board is the Ask the club rows.
+    assert "chatplus" in t and ">New message<" in t and ">New group<" in t and "Ask the club" in t and "/chat?c=requests" in t
+    # Requests (A5 · 24, 25): New request opens Ask the club — To Coaches · The board, then which coaches.
+    r = member.get("/chat?c=requests").get_data(as_text=True)
+    assert "New request" in r and "data-open-request" in r and 'id="requestSheet"' in r and ">The board<" in r and "Which coaches" in r
     sql("UPDATE members SET legal_gender='female' WHERE id=?", (RAE,))
     import csv, io
     rows = list(csv.reader(io.StringIO(boss.get("/members.csv").get_data(as_text=True).lstrip("﻿"))))
@@ -398,7 +400,7 @@ def test_email_builder_preview_send_and_tracking():
     r = boss.post("/manage/email", data={"csrf": csrf(boss, "/manage/email"), "template": "schedule_change"})
     eid = int(r.headers["Location"].rsplit("/", 1)[1])
     page = boss.get("/manage/email/%d" % eid).get_data(as_text=True)
-    assert "Everyone ·" in page and "BLOCKS" in page and "Add block" in page
+    assert "Everyone ·" in page and "Blocks · tap to edit" in page and "Add block" in page and "Delete draft" in page
     tok = csrf(boss, "/manage/email/%d" % eid)
     assert boss.post("/manage/email/%d" % eid, data={"csrf": tok, "field": "subject", "subject": "Holiday schedule"}, headers={"X-Autosave": "1"}).get_json()["ok"]
     boss.post("/manage/email/%d" % eid, data={"csrf": tok, "action": "edit_block", "index": "1", "body": "Hi {first name}, see you Tuesday."})
@@ -422,7 +424,7 @@ def test_email_builder_preview_send_and_tracking():
     assert A.app.test_client().get("/" + path).status_code == 302
     assert A.app.test_client().get("/e/c/%s?u=https://evil.example&s=bad" % token).headers["Location"].endswith("/")
     rep = boss.get("/manage/email/%d/report" % eid).get_data(as_text=True)
-    assert "Opened" in rep and "Clicked" in rep and "Didn&#39;t open" in rep or "Didn't open" in rep
+    assert "OPENED" in rep and "CLICKED" in rep and "Didn’t open" in rep and "Unsubscribed from news" in rep
     with A.app.app_context():
         st = clubemail.stats(A.db(), eid)
     assert st["sent"] == len(sent) and st["opened"] >= 1 and st["clicked"] >= 1
@@ -432,10 +434,51 @@ def test_email_builder_preview_send_and_tracking():
     assert sql("SELECT news_opt_out FROM members WHERE email=?", (sent[0][0],))[0][0] == 1
 
 
+def test_weekly_roundup_template_live_blocks_and_repeat():
+    """D-084: New email › Weekly roundup has live blocks (schedule, birthdays, Lineup). Repeat is off until set; when
+    set, a copy goes out at its day and time once, with the live blocks kept as sent; the draft stays the template."""
+    import clubemail, datetime as _dt
+    home = boss.get("/manage/email").get_data(as_text=True)
+    assert "Weekly roundup" in home and "Start from" in home
+    r = boss.post("/manage/email", data={"csrf": csrf(boss, "/manage/email"), "template": "weekly"})
+    eid = int(r.headers["Location"].rsplit("/", 1)[1])
+    page = boss.get("/manage/email/%d" % eid).get_data(as_text=True)
+    assert "This week’s schedule" in page and "Birthdays this week" in page and "Lineup events" in page and "Off · you send it yourself" in page
+    today = A.today_pt()
+    bd = today + _dt.timedelta(days=1)
+    sql("UPDATE members SET birth_date=? WHERE email='boss@example.com'", ("1980-%02d-%02d" % (bd.month, bd.day),))
+    tok = csrf(boss, "/manage/email/%d/repeat" % eid)
+    boss.post("/manage/email/%d" % eid, data={"csrf": tok, "field": "subject", "subject": "This week"}, headers={"X-Autosave": "1"})
+    boss.post("/manage/email/%d/repeat" % eid, data={"csrf": tok, "on": "1", "day": str(today.weekday()), "time": "08:00"})
+    sent = []
+    old_ready, old_send = A.smtp_ready, A.send_email
+    os.environ["CLUB_EMAIL_SYNC"] = "1"
+    A.smtp_ready = lambda: True
+    A.send_email = lambda to, subject, text, html=None, ics=None: sent.append((to, subject, html))
+    try:
+        with A.app.app_context():
+            d = A.db()
+            at = _dt.datetime.combine(today, _dt.time(8, 30), tzinfo=A.PT)
+            A.run_repeat_emails(d, at); A.run_repeat_emails(d, at + _dt.timedelta(minutes=15))
+            copies = d.execute("SELECT * FROM club_emails WHERE subject='This week' AND id!=?", (eid,)).fetchall()
+            assert len(copies) == 1 and copies[0]["status"] == "sent"
+            kept = [b for b in clubemail.blocks_of(copies[0]) if b.get("kind") == "birthdays"][0]
+            assert any(t.startswith("Boss") for t, _l in kept["items"])
+            assert clubemail.get(d, eid)["status"] == "draft"
+    finally:
+        A.smtp_ready, A.send_email = old_ready, old_send
+    assert sent and "BIRTHDAYS THIS WEEK" in sent[0][2] and "1980" not in sent[0][2]
+    # D-085: Settings › Privacy › Show my birthday off leaves them out
+    assert "Show my birthday" in boss.get("/privacy").get_data(as_text=True)
+    boss.post("/privacy", data={"csrf": csrf(boss, "/privacy"), "show_attendance": "1", "show_pronouns": "1", "show_in_picker": "1"})
+    with A.app.app_context():
+        assert not [t for t, _l in A._email_live(A.db())({"kind": "birthdays"}) if t.startswith("Boss")]
+
+
 def test_join_asks_gender_and_usawp_entry_asks_membership_sex():
     c = A.app.test_client()
-    page = c.get("/join").get_data(as_text=True)
-    assert "rg-dob" in page and "data-dob=m" in page and "GENDER" in page and 'name="gender_identity"' in page
+    page = c.get("/join/grunions", follow_redirects=True).get_data(as_text=True)  # a group's link opens step 2
+    assert 'name="birth_date"' in page and ">Gender<" in page and 'name="gender_identity"' in page  # A10 Join · create account
     c.post("/join", data=dict(birth_date="1991-05-06", csrf=csrf(c, "/join"), first="Gia", last="Join", email="gia.join@example.com", phone="1", gender_identity="nonbinary"))
     assert sql("SELECT gender_identity FROM members WHERE email='gia.join@example.com'")[0][0] == "nonbinary"
     home = c.get("/home").get_data(as_text=True)
@@ -444,7 +487,7 @@ def test_join_asks_gender_and_usawp_entry_asks_membership_sex():
     assert sql("SELECT legal_gender FROM members WHERE email='gia.join@example.com'")[0][0] == "female"
     assert ">Prefer not to say<" in home and ">Intersex<" not in home
     tok = csrf(boss, "/manage/club/programs/water-polo")
-    assert "Sex on a membership" in boss.get("/manage/club/programs/water-polo").get_data(as_text=True)
+    assert "Sex on a membership" in boss.get("/manage/club/programs/water-polo?classic=1").get_data(as_text=True)
     boss.post("/manage/club/programs/water-polo", data={"csrf": tok, "action": "sex_options", "sex_options": "Male\nFemale\nX\nPrefer not to say"})
     gid = sql("SELECT id FROM members WHERE email='gia.join@example.com'")[0][0]
     assert ">X<" in boss.get("/admin/member/%d" % gid).get_data(as_text=True)
@@ -464,7 +507,7 @@ def test_practice_page_sheets_edit_when_coaches_notes_and_link_check_in():
     pid = _practice("Sheet Practice", 3)
     sql("INSERT OR IGNORE INTO coaching_list(member_id) VALUES(?)", (RAE,))
     page = boss.get("/practices/%d" % pid).get_data(as_text=True)
-    for bit in ("Start check-in", "id=pqMore", "id=pqCoaches", "Notes", "Check-in", "Practice plan", "Details", "/admin?date="):
+    for bit in ("Start check-in", 'id="pqMore"', 'id="pqCoaches"', "Notes", "Check-in", "Practice plan", "Details", "/admin?date="):
         assert bit in page, bit
     tok = csrf(boss, "/practices/%d" % pid)
     day = (A.today_pt() + dt.timedelta(days=4)).isoformat()
@@ -477,13 +520,13 @@ def test_practice_page_sheets_edit_when_coaches_notes_and_link_check_in():
     page = boss.get("/practices/%d" % pid).get_data(as_text=True)
     assert "Head coach" in page and "Bring caps" in page
     mpage = member.get("/practices/%d" % pid).get_data(as_text=True)
-    assert "id=pqMore" not in mpage and "Start check-in" not in mpage and "Practice plan" not in mpage and "Bring caps" in mpage
+    assert 'id="pqMore"' not in mpage and "Start check-in" not in mpage and "Practice plan" not in mpage and "Bring caps" in mpage
 
 
 def test_practice_page_level_and_division_sheets_save():
     pid = _practice("Level Practice", 3)
     page = boss.get("/practices/%d" % pid).get_data(as_text=True)
-    assert "id=pqLevels" in page and "id=pqDivs" in page and "Skill level" in page
+    assert 'id="pqLevels"' in page and 'id="pqDivs"' in page and "Skill level" in page  # v3 Sheet (A1)
     tok = csrf(boss, "/practices/%d" % pid)
     lv = re.search(r'name="?level"? value="?([\w-]+)', page).group(1)
     boss.post("/practices/%d" % pid, data=dict(csrf=tok, pid=pid, back="page", action="levels", level=[lv]))
@@ -495,8 +538,9 @@ def test_practice_page_level_and_division_sheets_save():
 
 
 def test_leaders_board_roles_assign_replace_and_requests_switch():
-    page = boss.get("/manage/club/leaders").get_data(as_text=True)
-    assert "Staff." in page and "/manage/club/leaders/board" in page
+    assert "<h1 class=rg-tbtitle>Staff</h1>" in boss.get("/manage/club/leaders").get_data(as_text=True)
+    page = boss.get("/manage/club/leaders?classic=1").get_data(as_text=True)
+    assert "<h1 class=rg-pt>Staff</h1>" in page and "/manage/club/leaders/board" in page
     tok = csrf(boss, "/manage/club/leaders/board")
     boss.post("/manage/club/leaders/board", data=dict(csrf=tok, action="add_role", name="Treasurer"))
     rid = sql("SELECT MAX(id) FROM leadership_roles WHERE program_id IS NULL AND name LIKE 'Treasurer%'")[0][0]  # numbered if one exists
@@ -524,7 +568,7 @@ def test_leaders_board_roles_assign_replace_and_requests_switch():
 
 def test_documents_publish_gate_going_and_new_version_resigns():
     page = boss.get("/manage/club/documents").get_data(as_text=True)
-    assert "Documents." in page and "Code of conduct" in page
+    assert "<h1 class=rg-tbtitle>Documents</h1>" in page and "Code of conduct" in page
     r = boss.post("/manage/club/documents", data=dict(csrf=csrf(boss, "/manage/club/documents"), kind="conduct"))
     key = r.headers["Location"].split("/manage/club/documents/")[1].split("?")[0]
     tok = csrf(boss, "/manage/club/documents/" + key)
@@ -561,13 +605,14 @@ def test_reminders_choices_save_and_going_only_filter():
     con = sqlite3.connect(A.DB); con.row_factory = sqlite3.Row
     s = clubadmin.reminder_settings(con); con.close()
     assert s["when"] == "morning" and s["who"] == "going" and not s["enabled"]
-    page = boss.get("/manage/club/reminders").get_data(as_text=True)
-    assert "Reminders." in page and "Morning of" in page and "data-off" in page
+    assert "<h1 class=rg-tbtitle>Reminders</h1>" in boss.get("/manage/club/reminders").get_data(as_text=True)
+    page = boss.get("/manage/club/reminders?classic=1").get_data(as_text=True)
+    assert "<h1 class=rg-pt>Reminders</h1>" in page and "Morning of" in page and "data-off" in page
 
 
 def test_participants_tiles_filters_and_status_drawer():
-    page = boss.get("/members").get_data(as_text=True)
-    assert "Participants." in page and "Needs both" in page and "data-status=" in page and "Make admin" not in page
+    page = boss.get("/members?old=1&filt=ready").get_data(as_text=True)  # the v2 participants page
+    assert "<h1 class=rg-pt>Participants</h1>" in page and "Needs both" in page and "data-status=" in page and "Make admin" not in page
     page = boss.get("/members?filt=uncleared").get_data(as_text=True)
     assert "Not cleared" in page
     drawer = boss.get("/members/%d/status" % RAE).get_data(as_text=True)
@@ -580,7 +625,7 @@ def test_participants_tiles_filters_and_status_drawer():
 
 def test_passes_create_sheet_sections_and_archive_keep_rsvps():
     page = boss.get("/manage/club/plans").get_data(as_text=True)
-    assert "Passes." in page and "Create and preview" in page and "How members pay" not in page
+    assert "Add a plan" in page and "Track charges" in page and "How members pay" not in page  # A9 · Pricing (v3 list)
     tok = csrf(boss, "/manage/club/plans")
     r = boss.post("/manage/club/plans", data=dict(csrf=tok, kind="pass", name="Ten Pack", price="120"))
     pid = int(r.headers["Location"].rsplit("/", 1)[1])
@@ -595,7 +640,7 @@ def test_passes_create_sheet_sections_and_archive_keep_rsvps():
     row = sql("SELECT length_sessions, audience, one_per_person, uses_per_event, active, name FROM payment_plans WHERE id=?", (pid,))[0]
     assert row == (12, "new", 1, 1, 1, "Ten Pack")
     assert (13000, "2099-01-01") in sql("SELECT amount_cents, effective_on FROM payment_prices WHERE plan_id=?", (pid,))
-    page = boss.get("/manage/club/plans/%d" % pid).get_data(as_text=True)
+    page = boss.get("/manage/club/plans/%d?detail=1" % pid).get_data(as_text=True)
     assert "Every setting, in plain words." in page and "$130 from Jan 1, 2099" in page and "New members only" in page
     boss.post("/manage/club/plans/%d" % pid, data=dict(csrf=tok, section="archive"))
     assert sql("SELECT archived FROM payment_plans WHERE id=?", (pid,))[0][0] == 1
@@ -608,19 +653,19 @@ def test_interest_check_ask_answer_results_and_official():
     eid = sql("SELECT id FROM lineup_events WHERE title='IGLA Test'")[0][0]
     page = boss.get("/lineup/%d" % eid).get_data(as_text=True)
     if A.SHOW_INTEREST_CHECK:
-        assert "Check interest first" in page and "id=icSetup" in page
+        assert "Check interest first" in page and 'id="icSetup"' in page
     else:  # hidden for now
         assert "Check interest first" not in page
     tok = csrf(boss, "/lineup/%d" % eid)
     boss.post("/lineup/%d/interest" % eid, data=dict(csrf=tok, action="setup", ask="month", option_new="Jun 2027", cost="$1,200", need="2", answer_by="2099-01-15"))
     boss.post("/lineup/%d/interest" % eid, data={"csrf": tok, "action": "setup", "ask": "month", "option": ["Jun 2027"], "option_new": "Jul 2027", "cost": "$1,200", "need": "2"})
     mp = member.get("/lineup/%d" % eid).get_data(as_text=True)
-    assert "ARE YOU IN?" in mp and "Jul 2027" in mp and "0 in · 2 needed" in mp and "See answers" not in mp
+    assert "<h2>Your answer</h2>" in mp and 'name="pick" value="Jul 2027"' in mp and "See answers" not in mp
     member.post("/lineup/%d/interest" % eid, data={"csrf": csrf(member, "/lineup/%d" % eid), "action": "answer", "answer": "in", "pick": ["Jun 2027"]})
     assert sql("SELECT state FROM lineup_rsvps WHERE event_id=? AND member_id=?", (eid, RAE)) == [("interested",)]
     assert member.get("/lineup/%d/interest" % eid).status_code == 302
     res = boss.get("/lineup/%d/interest" % eid).get_data(as_text=True)
-    assert "Interest." in res and "Rae Design" in res and "Make it official — Jun 2027" in res and "1 in · 0 maybe" in res
+    assert "<h1 class=rg-pt>Interest</h1>" in res and "Rae Design" in res and "Make it official — Jun 2027" in res and "1 in · 0 maybe" in res
     boss.post("/lineup/%d/interest" % eid, data=dict(csrf=tok, action="official", option="Jun 2027"))
     assert sql("SELECT team_intent FROM lineup_events WHERE id=?", (eid,))[0][0] == "official"
     assert sql("SELECT status FROM interest_checks WHERE event_id=?", (eid,))[0][0] == "decided"
@@ -632,7 +677,7 @@ def test_practice_page_coach_can_set_coaches_for_series_and_ask_admin():
     sql("UPDATE members SET role='coach' WHERE id=?", (RAE,))
     sql("INSERT OR IGNORE INTO coaching_list(member_id) VALUES(?)", (RAE,))
     page = member.get("/practices/%d" % pid).get_data(as_text=True)
-    assert "id=pqMore" in page and "Ask an admin to change it" in page and "All details" not in page
+    assert 'id="pqMore"' in page and "Ask an admin to change it" in page and "All details" not in page
     tok = csrf(member, "/practices/%d" % pid)
     member.post("/practices/%d" % pid, data=dict(csrf=tok, pid=pid, back="page", action="coaches", coach=str(RAE), lead=str(RAE)))
     assert sql("SELECT member_id, is_lead FROM practice_coaches WHERE practice_id=?", (pid,)) == [(RAE, 1)]
@@ -655,7 +700,7 @@ def test_practice_social_screen_saves_before_or_after():
     got = sql("SELECT social_kind, social_when, social_time FROM practices WHERE id=?", (pid,))[0]
     assert got == ("Coffee,Breakfast", "before", "06:30"), got
     page = boss.get("/practices/%d" % pid).get_data(as_text=True)
-    assert "Before practice" in page
+    assert "BEFORE PRACTICE" in page  # the joined Social card kicker (no section header, Figma A1)
 
 
 def test_new_event_error_keeps_everything_typed():
@@ -681,19 +726,18 @@ def test_event_color_saves_for_schedule_and_lineup_events():
     assert "tone-cobalt" in boss.get("/lineup/%d" % eid[0]).get_data(as_text=True)
     page = boss.get("/lineup/%d/edit" % eid[0]).get_data(as_text=True)
     assert 'name="event_color_line" value="cobalt" checked' in page and "Event color" in page
-    new = boss.get("/events/new").get_data(as_text=True)
+    new = boss.get("/events/new").get_data(as_text=True)  # A8 step 1 has the color dots (D-066)
     assert "Event color" in new and "Team color" not in new and 'name="event_color_schedule"' in new
 
 
-def test_week_swipe_lands_on_nearest_session_or_says_the_week_is_empty():
+def test_checkin_date_chips_land_on_the_next_session():
+    """A7 Check-in (81:20668) replaced the old week swipe with date chips: Today, the next session, Pick a date.
+    Opening a week lands on its nearest session, shown as its own chip."""
     pid = _practice("Swipe Week", days=9)
     day = sql("SELECT date FROM practices WHERE id=?", (pid,))[0][0]
     page = boss.get("/admin?week=%s&near=0" % day).get_data(as_text=True)
-    assert "ckweektrack" in page and page.count("class=ckweek ") == 3
-    assert ('href="/admin?date=%s" aria-current=date' % day) in page
-    far = (A.today_pt() + dt.timedelta(days=700)).isoformat()
-    assert "No events this week." in boss.get("/admin?week=%s&near=3" % far).get_data(as_text=True)
-
+    assert "Today" in page and "Pick a date" in page and A._ck_date_label(day) in page
+    assert ('/admin?date=%s' % day) in page
 
 def test_email_image_block_uploads_renders_and_is_public():
     import io, json as _json
@@ -722,7 +766,7 @@ def test_home_week_falls_forward_to_the_next_week_with_sessions():
     pid = _practice("Far Week", days=23)
     page = member.get("/home").get_data(as_text=True)
     assert "Far Week" in page or "Ride Pool Far Week" in page
-    assert "Nothing coming up." not in page and "fullschedrow" in page
+    assert "Nothing coming up." not in page and "<div class=schedday>" in page
 
 
 def test_home_with_nothing_scheduled_offers_add_to_admins_and_suggest_to_members():
@@ -745,7 +789,7 @@ def test_home_week_moves_on_when_this_week_is_over_but_waits_for_the_after_socia
     nxt = (A.today_pt() + _dt.timedelta(days=8)).isoformat()
     sql("INSERT INTO practices(date,start,end,location,sport,title) VALUES(?,?,?,?,?,?)", (nxt, "19:00", "20:30", "Next Pool", "Water Polo", "Next practice"))
     page = member.get("/home").get_data(as_text=True)
-    assert "Next practice" in page and "Done practice" not in page.split("weekbody")[1].split("fullsched")[0]
+    assert "Next practice" in page and "Done practice" not in page.split("id=weekBody")[1].split("</dialog>")[0]
     # an after-practice social still going keeps this week up
     sql("UPDATE practices SET social_kind='Dinner', social_place='Harp', social_when='after', social_time=? WHERE title='Done practice'", ((now - _dt.timedelta(hours=1)).strftime("%H:%M"),))
     page = member.get("/home").get_data(as_text=True)
@@ -785,7 +829,499 @@ def test_ended_practice_says_you_went_only_when_checked_in():
     pid = sql("SELECT id FROM practices WHERE title='Ended practice'")[0][0]
     sql("INSERT OR REPLACE INTO rsvps(practice_id, member_id, going) VALUES(?,?,1)", (pid, RAE))
     page = member.get("/practices/%d" % pid).get_data(as_text=True)
-    assert "Event passed" in page and "You went" not in page and "You're going" not in page
+    assert "This practice is over" in page and "You went" not in page and "You're going" not in page  # Figma A1 · past
     sql("INSERT INTO checkins(member_id, practice_date, location) VALUES(?,?,?)", (RAE, day, "Ended Pool"))
     page = member.get("/practices/%d" % pid).get_data(as_text=True)
-    assert "You went" in page and "Event passed" not in page
+    assert "You went · thanks for coming" in page and "This practice is over" not in page
+
+
+def test_home_card_answers_going_and_pass_from_the_card():
+    """Event card RSVP bar (library 28:610, D-019): Going · Pass on the next session; Going replaces it."""
+    sql("UPDATE practices SET date='2000-01-03' WHERE date>=?", (A.today_pt().isoformat(),))
+    sql("UPDATE members SET usawp_status='verified', usawp_number='1002010', usawp_valid_until='2099-01-01'")
+    pid = _practice("Card RSVP", days=1)
+    sql("DELETE FROM rsvps WHERE practice_id=?", (pid,))
+    page = member.get("/home").get_data(as_text=True)
+    assert 'action="/practices/%d" class=rg-rsvp>' % pid in page and 'aria-label="Pass, not going"' in page
+    r = member.post("/practices/%d" % pid, data=dict(csrf=csrf(member, "/home"), pid=pid, back="home", action="notgoing"))
+    assert r.status_code == 302
+    page = member.get("/home").get_data(as_text=True)
+    assert 'class="rg-rsvpopt on" name=action value="clear"' in page  # Pass stays highlighted; tapping it clears
+    member.post("/practices/%d" % pid, data=dict(csrf=csrf(member, "/home"), pid=pid, back="home", action="going"))
+    page = member.get("/home").get_data(as_text=True)
+    assert "You’re going" in page and 'action="/practices/%d" class=rg-rsvp>' % pid not in page
+
+
+def test_schedule_home_weather_request_sends_from_the_card():
+    """Figma A3 · weather request: coaches/admins pick an option on Schedule home and Send."""
+    sql("UPDATE members SET is_admin=1 WHERE email='boss@example.com'")
+    pid = _practice("Storm practice", days=1)
+    sql("""INSERT INTO club_requests(member_id, audience, topic, subject, practice_id, status, created_at, updated_at)
+           VALUES(?, 'coaches', 'weather', 'Weather: Thunderstorms · Storm practice', ?, 'open', datetime('now'), datetime('now'))""", (RAE, pid))
+    rid = sql("SELECT id FROM club_requests WHERE practice_id=? AND topic='weather'", (pid,))[0][0]
+    page = boss.get("/practices").get_data(as_text=True)
+    assert 'action="/weather/%d/act" class=wxhome>' % rid in page and "Thunderstorms near" in page and "Cancel practice" in page
+    assert 'class=wxhome>' not in member.get("/practices").get_data(as_text=True)  # members never see it
+    r = boss.post("/weather/%d/act" % rid, data=dict(csrf=csrf(boss, "/practices"), choice="post"))
+    assert r.status_code == 302 and r.headers["Location"].endswith("/practices")
+    assert sql("SELECT status FROM club_requests WHERE id=?", (rid,))[0][0] == "resolved"
+    assert sql("SELECT COUNT(*) FROM messages WHERE channel='team' AND body LIKE 'Weather heads-up for%'")[0][0] >= 1
+    assert 'action="/weather/%d/act"' % rid not in boss.get("/practices").get_data(as_text=True)
+
+
+def test_lineup_list_matches_figma_a4_and_the_card_answers_interested_then_going():
+    day = (A.today_pt() + dt.timedelta(days=20)).isoformat()
+    later = (A.today_pt() + dt.timedelta(days=25)).isoformat()
+    con = sqlite3.connect(A.DB)
+    eid = con.execute("""INSERT INTO lineup_events(kind,title,date,end_date,city,venue,start_time,event_type,sport,team_intent,featured,status,official)
+        VALUES('tournament','Pinned Cup A4',?,?,'Long Beach','Belmont','08:00','Tournament','Water Polo','considering',1,'published',1)""", (day, day)).lastrowid
+    con.execute("""INSERT INTO lineup_events(kind,title,date,end_date,city,start_time,event_type,status,official)
+        VALUES('social','Row Social A4',?,?,'Park','19:00','Social','published',1)""", (later, later))
+    con.commit(); con.close()
+    page = member.get("/lineup").get_data(as_text=True)
+    main = page.split("<main>", 1)[1]
+    assert 'aria-label="When"' in main and "aria-current=true>" in main.split('aria-label="When"', 1)[1].split("</nav>", 1)[0]
+    assert main.count("rg-metric tone-surface") == 3 and ">Signed up<" in main and ">To decide<" in main
+    pinned = main.split("<h2>Pinned</h2>", 1)[1].split("<h2>Coming up</h2>", 1)[0]
+    assert "Pinned Cup A4" in pinned and 'action="/lineup" class="rg-rsvp lineup"' in pinned and ">Interested<" in pinned and ">Going<" in pinned
+    assert "Row Social A4" in main.split("<h2>Coming up</h2>", 1)[1] and "tone-mango" in main.split("<h2>Coming up</h2>", 1)[1]
+    form = re.search(r'name=rsvp_base value="(\d+)"', pinned).group(1)
+    r = member.post("/lineup", data=dict(csrf=csrf(member, "/lineup"), event_id=eid, action="interested", back="/lineup?when=upcoming", rsvp_base=form))
+    assert r.status_code == 302 and sql("SELECT state FROM lineup_rsvps WHERE event_id=? AND member_id=?", (eid, RAE)) == [("interested",)]
+    again = member.get("/lineup").get_data(as_text=True).split("<h2>Pinned</h2>", 1)[1].split("<h2>Coming up</h2>", 1)[0]
+    assert 'value="clear" aria-pressed="true"' in again and "1</b> interested" in again
+    typed = member.get("/lineup?when=upcoming&group=community").get_data(as_text=True)
+    assert 'aria-label="Remove filter Community"' in typed and 'name="group" value="community" checked' in typed and 'data-open-dialog="lnTypes"' in typed
+    past = member.get("/lineup?when=past").get_data(as_text=True).split("<main>", 1)[1]
+    assert "Pinned Cup A4" not in past and "Row Social A4" not in past
+
+
+def test_lineup_event_page_answer_rows_dates_pass_official_and_whos_going():
+    import interest, json as _json
+    day = (A.today_pt() + dt.timedelta(days=30)).isoformat()
+    con = sqlite3.connect(A.DB)
+    ic_id = con.execute("""INSERT INTO lineup_events(kind,title,date,end_date,city,start_time,event_type,sport,team_intent,status,official)
+        VALUES('tournament','Spring Check A4',?,?,'San Diego','09:00','Tournament','Water Polo','considering','published',1)""", (day, day)).lastrowid
+    off = con.execute("""INSERT INTO lineup_events(kind,title,date,end_date,city,venue,start_time,end_time,event_type,sport,status,official,cost,capacity,reg_deadline,link)
+        VALUES('tournament','Official Cup A4',?,?,'San Diego','Mission Bay','09:00','17:00','Tournament','Water Polo','published',1,'$40',24,?,'https://example.com/reg')""",
+        (day, day, (A.today_pt() + dt.timedelta(days=10)).isoformat())).lastrowid
+    con.execute("INSERT INTO lineup_shifts(event_id,start,end,title,capacity) VALUES(?,?,?,?,?)", (off, "08:00", "11:00", "Timing table", 4))
+    con.commit(); con.close()
+    with A.app.app_context():
+        d = A.db(); interest.ensure(d)
+        d.execute("INSERT INTO interest_checks(event_id, ask, options, status) VALUES(?,?,?,'open')", (ic_id, "date", _json.dumps(["Apr 12–13", "Apr 26–27"])))
+        d.commit()
+    page = member.get("/lineup/%d" % ic_id).get_data(as_text=True)
+    assert "<h2>Your answer</h2>" in page and "<h2>Which work for you?</h2>" in page and "You won’t be signed up or charged" in page
+    assert 'name="choice" value="going"' in page and 'name="pick" value="Apr 12–13"' in page
+    r = member.post("/lineup/%d/interest" % ic_id, data=dict(csrf=csrf(member, "/lineup/%d" % ic_id), action="answer", choice="interested", pick="Apr 12–13"))
+    assert r.status_code == 302 and sql("SELECT state FROM lineup_rsvps WHERE event_id=? AND member_id=?", (ic_id, RAE)) == [("interested",)]
+    page = member.get("/lineup/%d" % ic_id).get_data(as_text=True)
+    assert 'name="choice" value="interested" checked' in page and 'name="pick" value="Apr 12–13" checked' in page
+    member.post("/lineup/%d/interest" % ic_id, data=dict(csrf=csrf(member, "/lineup/%d" % ic_id), action="answer", choice="pass"))
+    page = member.get("/lineup/%d" % ic_id).get_data(as_text=True)
+    assert "You passed" in page and "You won’t be signed up or charged" not in page and 'value="pass" checked' in page
+    assert sql("SELECT state FROM lineup_rsvps WHERE event_id=? AND member_id=?", (ic_id, RAE)) == [("notgoing",)]
+    page = member.get("/lineup/%d" % off).get_data(as_text=True)
+    main = page.split("<main>", 1)[1]
+    assert "<h2>Your answer</h2>" not in main and 'action="/lineup/%d" class="rg-rsvp lineup"' % off in main
+    assert ">When<" in main and "9:00 AM – 5:00 PM" in main and ">Where<" in main and "Mission Bay, San Diego" in main
+    assert "<h2>Registration</h2>" in main and ">$40<" in main and "/ 24" in main and 'href="https://example.com/reg"' in main
+    assert "<h2>Volunteers</h2>" in main and "Timing table" in main and "8–11 AM · 0 of 4 filled" in main
+    tok = re.search(r'name=rsvp_base value="(\d+)"', main).group(1)
+    member.post("/lineup/%d" % off, data=dict(csrf=csrf(member, "/lineup/%d" % off), event_id=off, action="going", rsvp_base=tok))
+    main = member.get("/lineup/%d" % off).get_data(as_text=True).split("<main>", 1)[1]
+    assert 'value="clear" aria-pressed="true"' in main and "data-open-dialog=\"whoSheet\"" in main and "Going today" in main
+    assert "rg-coins" not in main.split('id="whoSheet"', 1)[1]  # members don't see clearance (D-043)
+    staff = boss.get("/lineup/%d" % off).get_data(as_text=True).split('id="whoSheet"', 1)[1]
+    assert "rg-coins" in staff and ">WP<" in staff
+
+
+def test_lineup_pass_on_official_card_and_banner_image_card():
+    day = (A.today_pt() + dt.timedelta(days=33)).isoformat()
+    os.makedirs(A.UPLOADS, exist_ok=True)
+    with open(os.path.join(A.UPLOADS, "bannertest00000000000000.webp"), "wb") as f:
+        f.write(open(os.path.join(os.path.dirname(__file__), "scripts", "fixtures", "banner-pool.webp"), "rb").read())
+    con = sqlite3.connect(A.DB)
+    eid = con.execute("""INSERT INTO lineup_events(kind,title,date,end_date,city,start_time,event_type,sport,status,official,banner)
+        VALUES('tournament','Banner Cup D037',?,?,'Irvine','09:00','Tournament','Water Polo','published',1,'bannertest00000000000000.webp')""", (day, day)).lastrowid
+    con.commit(); con.close()
+    main = member.get("/lineup/%d" % eid).get_data(as_text=True).split("<main>", 1)[1]
+    assert "rg-ecard tone-lavender img" in main and "/lineup-image/%d" % eid in main
+    assert 'class="rg-rsvpopt pass" name=action value="notgoing"' in main and 'aria-label="Pass, not going"' in main
+    tok = re.search(r'name=rsvp_base value="(\d+)"', main).group(1)
+    member.post("/lineup/%d" % eid, data=dict(csrf=csrf(member, "/lineup/%d" % eid), event_id=eid, action="notgoing", rsvp_base=tok))
+    assert sql("SELECT state FROM lineup_rsvps WHERE event_id=? AND member_id=?", (eid, RAE)) == [("notgoing",)]
+    main = member.get("/lineup/%d" % eid).get_data(as_text=True).split("<main>", 1)[1]
+    assert 'class="rg-rsvpopt pass on" name=action value="clear" aria-pressed="true"' in main
+    assert member.get("/lineup-image/%d" % eid).status_code == 200
+
+
+def test_event_menu_is_a_library_menu_and_cancel_email_are_confirm_dialogs():
+    day = (A.today_pt() + dt.timedelta(days=40)).isoformat()
+    con = sqlite3.connect(A.DB)
+    eid = con.execute("""INSERT INTO lineup_events(kind,title,date,end_date,city,start_time,event_type,status,official)
+        VALUES('social','Menu Night D04x',?,?,'Park','19:00','Social','published',1)""", (day, day)).lastrowid
+    con.commit(); con.close()
+    page = boss.get("/lineup/%d" % eid).get_data(as_text=True)
+    menu = page.split('id="evMore"', 1)[1].split("</dialog>", 1)[0]
+    assert "rg-menu" in page.split('id="evMore"', 1)[0][-80:] and menu.count("class=\"rg-mitem") >= 3
+    assert "rg-mdivider" in menu and 'class="rg-mitem destructive"' in menu and "Cancel event" in menu
+    assert 'class="modal rg-shell rg-confirm" id="cancelSheet"' in page and "Cancel this event?" in page and "&lt;p&gt;" not in page
+    assert 'class="modal rg-shell rg-confirm" id="emailConfirm"' in page and "Email everyone?" in page and "confirm(" not in page.split('id="emailSheet"', 1)[1].split("</dialog>", 1)[0]
+
+
+def test_seen_by_sits_under_my_last_message_even_after_others_reply():
+    tok = csrf(member, "/chat?c=team")
+    member.post("/api/messages?c=team", json={"body": "Mine first A5"}, headers={"X-CSRF": tok})
+    btok = csrf(boss, "/chat?c=team")
+    boss.post("/api/messages?c=team", json={"body": "Theirs after A5"}, headers={"X-CSRF": btok})
+    mine_id = sql("SELECT id FROM messages WHERE body='Mine first A5'")[0][0]
+    theirs_id = sql("SELECT id FROM messages WHERE body='Theirs after A5'")[0][0]
+    data = member.get("/api/messages?c=team&after=0&limit=200").get_json()
+    items = data["messages"] if isinstance(data, dict) and "messages" in data else data
+    seen = [m for m in items if m.get("seen")]
+    assert seen and seen[-1]["id"] == mine_id and theirs_id not in [m["id"] for m in seen]
+    # Seen by (A5 · 5): the person who read it is listed with the time they first saw it.
+    people = seen[-1]["seen"]["seen"]
+    assert people and people[-1].get("at"), people
+
+
+def test_tapping_a_person_in_seen_by_pushes_their_profile_into_the_sheet():
+    # Recipe / Person · Teammate (A5 · 5b): the person route answers ?sheet=1 with the sheet view, not a page.
+    other = sql("SELECT id FROM members WHERE COALESCE(role,'')!='system' ORDER BY id DESC LIMIT 1")[0][0]
+    frag = member.get("/chat/person/%d?sheet=1" % other).get_data(as_text=True)
+    assert "<html" not in frag and "data-sheet-back" in frag and "<h2>Profile</h2>" in frag and "rg-person-sheet" in frag
+    assert "Teams &amp; groups" in frag or "Teams & groups" in frag
+    page = member.get("/chat?c=team").get_data(as_text=True)
+    assert "a[data-push]" in page and 'rg-settings" data-push href="/chat/person/' in page
+
+
+def test_who_reacted_lists_every_reaction_with_its_emoji():
+    # Who reacted (A5 · 28): one sheet titled Reactions; each row is a person and the emoji they used.
+    tok = csrf(member, "/chat?c=team")
+    member.post("/api/messages?c=team", json={"body": "React to me A5-28"}, headers={"X-CSRF": tok})
+    mid = sql("SELECT id FROM messages WHERE body='React to me A5-28'")[0][0]
+    me_id = sql("SELECT member_id FROM messages WHERE id=%d" % mid)[0][0]
+    sql("INSERT INTO reactions(message_id, member_id, emoji) VALUES(%d, %d, '🔥')" % (mid, me_id))
+    data = member.get("/api/messages/%d/reactors" % mid).get_json()
+    assert data["people"] and data["people"][0]["emoji"] == "🔥"
+    page = member.get("/chat?c=team").get_data(as_text=True)
+    assert 'id="whoSheet"' in page and "<h2>Reactions</h2>" in page
+
+
+def test_me_chat_is_direct_messages_under_the_me_eyebrow():
+    # Personal messages (A5 · 23): the ME eyebrow, Direct (then Board room for board members), no team section.
+    page = member.get("/inbox?place=me").get_data(as_text=True)
+    assert "<span class=rg-tbleye>Me</span>" in page and "Your teams · unread" not in page
+
+
+def test_me_calendar_is_a_week_strip_with_day_groups_and_your_week():
+    """A6 · 1: Week strip (today outlined, a tapped day selected, dots on days with something), each day you have
+    something as a Section header with Event rows, then Your week."""
+    pid = _practice("Calendar Week", days=1)
+    _going(member, pid)
+    day = sql("SELECT date FROM practices WHERE id=?", (pid,))[0][0]
+    sql("DELETE FROM away_dates")
+    page = member.get("/calendar?week=%s" % day).get_data(as_text=True)
+    assert "<p class=displayeye>Me</p><h1>Calendar</h1>" in page and "class=rg-weekstrip" in page and page.count("class=\"rg-wday") == 7
+    d = dt.date.fromisoformat(day)
+    assert ("id=d%s" % day) in page and ("%s %d" % (d.strftime("%a, %b"), d.day)) in page and "Calendar Week" in page and "Ride Pool Calendar Week · Going" in page
+    assert "Your week" in page and 'href="/calendar?when=availability"' in page
+    picked = member.get("/calendar?week=%s&day=%s" % (day, day)).get_data(as_text=True)
+    assert 'class="rg-wday selected"' in picked and "aria-current=date" in picked
+    far = (A.today_pt() + dt.timedelta(days=700)).isoformat()
+    assert "Nothing scheduled this week" in member.get("/calendar?week=%s" % far).get_data(as_text=True)
+
+
+def test_your_week_days_going_and_away_dates():
+    """A6 · 2 / 3: Days you usually come (chips save as you tap), Mark me Going on my days, Away rows that open the
+    Away dates sheet (range calendar); editing keeps the note."""
+    yw = join("Yuki", "Week", "yuki@example.com")
+    uid = sql("SELECT id FROM members WHERE email='yuki@example.com'")[0][0]
+    page = yw.get("/calendar?when=availability").get_data(as_text=True)
+    assert "Days you usually come" in page and "Mark me Going on my days" in page and "You can still Pass on any practice" in page
+    assert 'id="awaySheet"' in page and "class=rg-calpick" in page and "Tap the first day, then the last." in page and "data-away-add" in page
+    t = csrf(yw, "/calendar?when=availability")
+    yw.post("/availability/days", data=dict(csrf=t, day=["Tue", "Thu", "Nope"]))
+    assert sql("SELECT avail_days FROM members WHERE id=?", (uid,))[0][0] == "Tue,Thu"
+    assert 'value="Tue" checked' in yw.get("/calendar?when=availability").get_data(as_text=True)
+    yw.post("/availability/auto", data=dict(csrf=t, auto_rsvp="1", back="/calendar?when=availability"))
+    assert sql("SELECT auto_rsvp FROM members WHERE id=?", (uid,))[0][0] == 1
+    a, b = (A.today_pt() + dt.timedelta(days=12)), (A.today_pt() + dt.timedelta(days=17))
+    sql("INSERT INTO away_dates(member_id, start_date, end_date, note) VALUES(?,?,?,?)", (uid, a.isoformat(), b.isoformat(), "Holidays"))
+    aid = sql("SELECT id FROM away_dates WHERE member_id=?", (uid,))[0][0]
+    page = yw.get("/calendar?when=availability").get_data(as_text=True)
+    assert "Holidays · no reminders" in page and ('data-away="%d"' % aid) in page
+    yw.post("/availability/away", data=dict(csrf=t, id=str(aid), start_date=a.isoformat(), end_date=(b + dt.timedelta(days=2)).isoformat()))
+    assert sql("SELECT end_date, note FROM away_dates WHERE id=?", (aid,)) == [((b + dt.timedelta(days=2)).isoformat(), "Holidays")]
+    yw.post("/availability/away", data=dict(csrf=t, id=str(aid), action="delete"))
+    assert not sql("SELECT 1 FROM away_dates WHERE id=?", (aid,))
+
+
+def test_me_profile_credential_clearance_and_settings():
+    """A6 · 4 / 5 / 6 / 12: Credential with the role per club and one Clearance line per sport (gray until asked,
+    D-028); Cleared sports and Compliance rows open where the fix is (D-057); Edit profile and Settings pages."""
+    pf = join("Pia", "Profile", "pia.a6@example.com")
+    pid_ = sql("SELECT id FROM members WHERE email='pia.a6@example.com'")[0][0]
+    page = pf.get("/profile").get_data(as_text=True)
+    assert "<p class=displayeye>Me</p><h1>Profile</h1>" in page and "class=rg-cred>" in page and "Member · " in page
+    assert 'class="rg-clrline unknown"' in page and "Cleared sports" not in page  # nothing asked yet: gray, no words
+    assert "THIS MONTH" in page.upper() and "This season" not in page and 'href="/profile/edit"' in page and 'href="/settings"' in page
+    sql("UPDATE members SET usawp_number='1002003', usawp_status='verified', usawp_valid_until=? WHERE id=?",
+        ((A.today_pt() + dt.timedelta(days=400)).isoformat(), pid_))
+    page = pf.get("/profile").get_data(as_text=True)
+    assert "Cleared sports" in page and "Compliance" in page and "#1002003 · valid until" in page
+    assert 'id="usawpSheet"' in page and "data-open-dialog=usawpSheet" in page and "Send for a check" in page
+    edit = pf.get("/profile/edit").get_data(as_text=True)
+    assert "Change photo" in edit and "As on your insurance" in edit and "Sex on your sport membership" in edit and "Leave blank to use your legal first name" in edit
+    t = csrf(pf, "/profile/edit")
+    pf.post("/profile", data=dict(csrf=t, action="identity", first="Pia", last="Profile", preferred_first="Pi", pronouns="she/her",
+                                  email="pia.a6@example.com", phone="7145550142", gender_identity="woman"))
+    assert sql("SELECT preferred_first, pronouns FROM members WHERE id=?", (pid_,)) == [("Pi", "she/her")]
+    settings = pf.get("/settings").get_data(as_text=True)
+    for word in ("Notifications", "Privacy", "Appearance", "Your week", "Rides", "Leave-by alerts", "Delete account", "Type DELETE to confirm"):
+        assert word in settings
+
+
+def test_a7_check_in_lists_people_and_the_person_sheet_manages_them():
+    """A7 · Check-in: Going · Here · Pass, a List row per person, and the person sheet's Manage tab checks in and undoes."""
+    day = (A.today_pt() + dt.timedelta(days=2)).isoformat()
+    sql("INSERT INTO practices(date,start,end,location,sport,title) VALUES(?,?,?,?,?,?)", (day, "19:00", "20:30", "Pool", "Water Polo", "Check-in test"))
+    pid = sql("SELECT MAX(id) FROM practices WHERE title='Check-in test'")[0][0]
+    kai = join("Kai", "Checkin", "kai.checkin@example.com")
+    kid = sql("SELECT id FROM members WHERE email='kai.checkin@example.com'")[0][0]
+    sql("INSERT INTO rsvps(practice_id, member_id, going) VALUES(?,?,1)", (pid, kid))
+    page = boss.get("/admin?date=%s" % day).get_data(as_text=True)
+    assert "rg-ck" in page and ">Going<" in page and ">Here<" in page and ">Pass<" in page and "Kai Checkin" in page
+    assert "Anyone in the club, for walk-ins" in page and "Pick a date" in page
+    sheet = boss.get("/chat/person/%d?sheet=1&ck=%s" % (kid, day)).get_data(as_text=True)
+    assert "Coach &amp; admin view" in sheet and "data-pstab=manage" in sheet and "Not checked in" in sheet and "Membership" in sheet
+    boss.post("/admin", data=dict(csrf=csrf(boss, "/admin?date=%s" % day), member_id=kid, date=day))
+    sheet = boss.get("/chat/person/%d?sheet=1&ck=%s" % (kid, day)).get_data(as_text=True)
+    assert "Checked in" in sheet and "by Boss One" in sheet and ">Undo<" in sheet
+    assert "Checked in" in boss.get("/admin?date=%s&filt=here" % day).get_data(as_text=True)
+    # a member sees the teammate sheet, not the staff view
+    assert "Coach &amp; admin view" not in member.get("/chat/person/%d?sheet=1" % kid).get_data(as_text=True)
+
+
+def test_a8_create_publishes_with_price_season_and_skips():
+    """A8 · New event: three steps on one form; price (D-027), an optional season (D-058), skip dates on a series."""
+    page = boss.get("/events/new").get_data(as_text=True)
+    assert "id=createForm" in page and "Next: when &amp; where" in page and "Custom price" in page and "No season" in page
+    day = (A.today_pt() + dt.timedelta(days=9)).isoformat()
+    tok = csrf(boss, "/events/new")
+    r = boss.post("/events/new", data=dict(csrf=tok, action="create_schedule", lane="schedule", title_mode="auto", activity_type="practice",
+                                           sport="Water Polo", date_precision="exact", date=day, start="18:30", end="20:00", location="A8 Pool",
+                                           price_mode="custom", price="15", charge_on="checkin", season_id="new", season_name="Spring 2027",
+                                           season_start=day, season_end=day))
+    assert r.status_code == 302
+    row = sql("SELECT price_mode, price_cents, members_covered, charge_on, season_id FROM practices WHERE location='A8 Pool'")[0]
+    assert row[:4] == ("custom", 1500, 0, "checkin") and row[4]
+    assert sql("SELECT name FROM seasons WHERE id=?", (row[4],)) == [("Spring 2027",)]
+    start = A.today_pt() + dt.timedelta(days=14)
+    skip = start + dt.timedelta(days=7)
+    r = boss.post("/events/new", data=dict(csrf=tok, action="create_schedule", lane="schedule", title_mode="auto", activity_type="practice",
+                                           sport="Water Polo", date_precision="recur", weekday=str(start.weekday()), start_date=start.isoformat(),
+                                           recur_end="count", recur_count="3", start="18:30", end="20:00", location="A8 Series Pool",
+                                           price_mode="free", skip=skip.isoformat()))
+    assert r.status_code == 302
+    rows = sql("SELECT date, price_mode, COALESCE(skipped,0) FROM practices WHERE location='A8 Series Pool' ORDER BY date")
+    assert rows and all(p == "free" for _, p, _ in rows)
+    sid = sql("SELECT series_id FROM practices WHERE location='A8 Series Pool' LIMIT 1")[0][0]
+    assert sql("SELECT date FROM series_skips WHERE series_id=?", (sid,)) == [(skip.isoformat(),)]
+    assert all(skipped == 1 for d, _, skipped in rows if d == skip.isoformat())  # the skipped date isn't on the schedule
+
+
+def test_emergency_contact_and_who_owes():
+    """D-064: members enter an emergency contact in Edit profile; admins see it. D-065: the plan list opens People who owe."""
+    em = join("Eve", "Emergency", "eve.emergency@example.com")
+    em.post("/profile", data=dict(csrf=csrf(em, "/profile/edit"), action="identity", first="Eve", last="Emergency", email="eve.emergency@example.com",
+                                  phone="714-555-0100", emergency_name="Sam Doe", emergency_phone="(714) 555-0142"))
+    eid = sql("SELECT id, emergency_name, emergency_phone FROM members WHERE email='eve.emergency@example.com'")[0]
+    assert eid[1:] == ("Sam Doe", "(714) 555-0142")
+    assert "Sam Doe · (714) 555-0142" in boss.get("/chat/person/%d?sheet=1" % eid[0]).get_data(as_text=True)
+    sql("INSERT INTO charges(member_id, amount_cents, reason, label, status) VALUES(?, 2000, 'session', 'Drop-in', 'owed')", (eid[0],))
+    plans = boss.get("/manage/club/plans").get_data(as_text=True)
+    assert "Charges" in plans and "/members?filt=owes" in plans
+    owes = boss.get("/members?filt=owes").get_data(as_text=True)
+    assert "Eve" in owes and "Rae" not in owes
+    assert "What you owe" in em.get("/profile").get_data(as_text=True)
+
+
+def test_a9_activities_schedule_requests_and_weekly_days():
+    """A9 · Activities: Schedule lists the next four weeks; Requests has Pending · Approved · Declined; Weekly
+    schedule edits one day at a time (a day that shared a slot moves to its own)."""
+    assert "Pending" in boss.get("/manage/requests").get_data(as_text=True)
+    assert "rg-ck" in boss.get("/manage/schedule").get_data(as_text=True)
+    tok = csrf(boss, "/profile/edit")
+    boss.post("/manage/usual-schedule/water-polo/day", data=dict(csrf=tok, key="new", day="1", start="18:30", end="20:00", venue="Foss Pool"))
+    boss.post("/manage/usual-schedule/water-polo/day", data=dict(csrf=tok, key="new", day="3", start="18:30", end="20:00", venue="Foss Pool"))
+    page = boss.get("/manage/usual-schedule/water-polo").get_data(as_text=True)
+    assert "Tuesday" in page and "Thursday" in page and "6:30–8:00 PM · Foss Pool" in page
+    assert "Tue 6:30–8:00 PM · Foss Pool" in boss.get("/manage/usual-schedule").get_data(as_text=True)
+    boss.post("/manage/usual-schedule/water-polo/day", data=dict(csrf=tok, key="0-1", action="remove"))
+    page = boss.get("/manage/usual-schedule/water-polo").get_data(as_text=True)
+    assert "Tuesday" not in page and "Thursday" in page
+
+
+def test_a9_club_sports_venues_documents_staff_and_reminders():
+    """A9 · Club: Sports list and sport hub, Venues, Documents, Staff (Board and each sport with Coaches, plus the
+    access note) and Reminders, whose controls each save on their own."""
+    for url in ("/manage/club/programs", "/manage/club/programs/water-polo", "/manage/club/venues", "/manage/club/documents"):
+        assert "rg-ck" in boss.get(url).get_data(as_text=True), url
+    staff = boss.get("/manage/club/leaders").get_data(as_text=True)
+    assert "Board" in staff and "Coaches" in staff and "A title alone doesn’t give access" in staff and 'href="/manage/club/permissions"' in staff
+    hub = boss.get("/manage/club/programs/water-polo").get_data(as_text=True)
+    assert "Sex on a membership" in hub and "data-open-dialog=sexSheet" in hub and "id=sexSheet" in hub.replace('"', '')
+    boss.post("/manage/club/programs/water-polo", data=dict(csrf=csrf(boss, "/profile/edit"), action="sex_options", sex_options="Male\nFemale\nX"))
+    assert "Man, Woman, X" in boss.get("/manage/club/programs/water-polo").get_data(as_text=True)
+    boss.post("/manage/club/programs/water-polo", data=dict(csrf=csrf(boss, "/profile/edit"), action="sex_options", sex_options="Man\nWoman\nPrefer not to say"))
+    tok = csrf(boss, "/profile/edit")
+    boss.post("/manage/club/reminders", data=dict(csrf=tok, field="when", when="day"))
+    page = boss.get("/manage/club/reminders").get_data(as_text=True)
+    assert "Sent once per practice" in page and "<h1 class=rg-tbtitle>Reminders</h1>" in page
+    import clubadmin
+    con = sqlite3.connect(A.DB); con.row_factory = sqlite3.Row
+    assert clubadmin.reminder_settings(con)["when"] == "day"; con.close()
+    boss.post("/manage/club/reminders", data=dict(csrf=tok, field="when", when="3h"))
+
+
+def test_a9_permissions_and_staff_role():
+    """A9 · Club · Permissions (81:33243): one row per person with what they can change; Staff role (81:33242): Title,
+    Held by (one person), Board member, the access note, Save."""
+    page = boss.get("/manage/club/permissions").get_data(as_text=True)
+    assert "Admin · everything in Manage" in page and "Add person" in page and "<h1 class=rg-tbtitle>Permissions</h1>" in page
+    tok = csrf(boss, "/profile/edit")
+    form = boss.get("/manage/club/leadership/new").get_data(as_text=True)
+    assert "Held by" in form and "Board member" in form and "A title alone doesn’t give access" in form and "No one" in form
+    mid = sql("SELECT id FROM members WHERE COALESCE(role,'')!='system' ORDER BY id LIMIT 1")[0][0]
+    boss.post("/manage/club/leadership/new", data=dict(csrf=tok, title="Club historian", held=str(mid)))
+    rid = sql("SELECT id FROM leadership_roles WHERE name='Club historian' AND program_id IS NULL")[0][0]
+    assert sql("SELECT member_id FROM leadership_members WHERE role_id=?", (rid,))[0][0] == mid
+    staff = boss.get("/manage/club/leaders").get_data(as_text=True)
+    assert "Club historian" in staff
+    edit = boss.get("/manage/club/leadership/%d" % rid).get_data(as_text=True)
+    assert "<h1 class=rg-tbtitle>Club historian</h1>" in edit
+    boss.post("/manage/club/leadership/%d" % rid, data=dict(csrf=tok, title="Club historian", held=""))
+    assert not sql("SELECT 1 FROM leadership_members WHERE role_id=?", (rid,))
+
+
+def test_sport_requirements_v3_list_and_edit():
+    """Figma 81:33245 / 151:24918: Sport › Requirements by role; the edit page saves Who · When · Days · Verification."""
+    page = boss.get("/manage/club/programs/water-polo/requirements").get_data(as_text=True)
+    assert "Add requirement" in page
+    tok = csrf(boss, "/manage/club/programs/water-polo/rules/new")
+    r = boss.post("/manage/club/programs/water-polo/rules/new", data={"csrf": tok, "new_name": "Cap color check", "kind": "custom",
+                  "who": "coach", "when": "within", "within_days": "14", "verification": "attest"})
+    assert r.status_code == 302 and r.headers["Location"].endswith("/manage/club/programs/water-polo/requirements")
+    row = sql("""SELECT r.roles, r.timing, r.within_days, r.verification, r.enforced FROM program_rules r JOIN requirements q ON q.id=r.requirement_id
+        WHERE q.name='Cap color check'""")[0]
+    assert tuple(row) == ("coach", "within_days", 14, "attest", 0)
+    assert "Within 14 days" in boss.get("/manage/club/programs/water-polo/requirements").get_data(as_text=True)
+
+
+def test_manage_series_v3_skip_and_undo():
+    """Figma A8 81:23590 / 81:23591: Manage series lists upcoming dates; Skip dates takes a list of days; Undo skip
+    brings one back."""
+    import datetime as _dt
+    today = A.today_pt()
+    tue = today + _dt.timedelta(days=(1 - today.weekday()) % 7 or 7)
+    with A.app.app_context():
+        d = A.db()
+        sid = d.execute("INSERT INTO practice_series(weekdays, start, end, location, start_date) VALUES('1','19:00','20:30','Skip Pool',?)", (tue.isoformat(),)).lastrowid
+        d.execute("INSERT INTO practices(date, start, end, location, series_id) VALUES(?,?,?,?,?)", (tue.isoformat(), "19:00", "20:30", "Skip Pool", sid))
+        d.commit()
+    page = boss.get("/practices/series/%d" % sid).get_data(as_text=True)
+    assert "Edit dates" in page and "Cancel dates" in page and "Skip dates" in page
+    tok = csrf(boss, "/practices/series/%d?classic=1" % sid)
+    boss.post("/practices/series/%d" % sid, data={"csrf": tok, "action": "skip_dates", "dates": tue.isoformat()})
+    assert sql("SELECT 1 FROM series_skips WHERE series_id=? AND date=?", (sid, tue.isoformat()))
+    assert not sql("SELECT 1 FROM practices WHERE series_id=? AND date=?", (sid, tue.isoformat()))
+    assert "Undo skip" in boss.get("/practices/series/%d" % sid).get_data(as_text=True)
+    boss.post("/practices/series/%d" % sid, data={"csrf": tok, "action": "unskip", "date": tue.isoformat()})
+    assert not sql("SELECT 1 FROM series_skips WHERE series_id=? AND date=?", (sid, tue.isoformat()))
+
+
+def test_chat_shows_who_is_typing():
+    """A5 · 6b: typing in a chat shows to others on their next check (X-Chat-Typing), never to yourself, and ends
+    when the message is sent."""
+    import app as A
+    a = A.app.test_client(); b = A.app.test_client()
+    with A.app.app_context():
+        d = A.db()
+        ids = []
+        for first, email in (("Tia", "tia.typing@example.com"), ("Uma", "uma.typing@example.com")):
+            d.execute("INSERT OR IGNORE INTO members(first, last, email, joined) VALUES(?, 'Typer', ?, 1)", (first, email))
+            ids.append(d.execute("SELECT id FROM members WHERE email=?", (email,)).fetchone()[0])
+        d.commit()
+    for c, mid in ((a, ids[0]), (b, ids[1])):
+        with c.session_transaction() as s_:
+            s_["mid"] = mid; s_["csrf"] = "tok"
+    assert a.post("/api/typing?c=team", headers={"X-CSRF": "tok"}).status_code == 204
+    seen = b.get("/api/messages?c=team&after=0")
+    assert '"Tia T."' in (seen.headers.get("X-Chat-Typing") or "")
+    assert (a.get("/api/messages?c=team&after=0").headers.get("X-Chat-Typing") or "[]") == "[]"
+    a.post("/api/messages?c=team", json={"body": "On my way"}, headers={"X-CSRF": "tok"})
+    assert (b.get("/api/messages?c=team&after=0").headers.get("X-Chat-Typing") or "[]") == "[]"
+
+
+def test_when_and_where_applies_to_following_dates():
+    """A1 · when & where (80:12415): on a series, Apply to Following moves the time and venue of this date and the ones
+    after it (and the series); This event changes only this date and detaches it."""
+    import datetime as _dt
+    today = A.today_pt()
+    tue = today + _dt.timedelta(days=(1 - today.weekday()) % 7 or 7)
+    days = [(tue + _dt.timedelta(days=7 * k)).isoformat() for k in range(3)]
+    with A.app.app_context():
+        d = A.db()
+        sid = d.execute("INSERT INTO practice_series(weekdays, start, end, location, start_date) VALUES('1','19:00','20:30','Apply Pool',?)", (days[0],)).lastrowid
+        pids = [d.execute("INSERT INTO practices(date, start, end, location, series_id) VALUES(?,?,?,?,?)", (day, "19:00", "20:30", "Apply Pool", sid)).lastrowid for day in days]
+        d.commit()
+    page = boss.get("/practices/%d" % pids[1]).get_data(as_text=True)
+    assert "When &amp; where" in page and "Apply to" in page and "Following" in page
+    tok = csrf(boss, "/practices/%d" % pids[1])
+    boss.post("/practices/%d" % pids[1], data={"csrf": tok, "action": "when", "pid": pids[1], "back": "page", "date": days[1],
+                                              "start": "18:00", "end": "19:30", "location": "Apply Pool", "apply_to": "following"})
+    assert sql("SELECT start FROM practices WHERE id=?", (pids[0],))[0][0] == "19:00"
+    assert [r[0] for r in sql("SELECT start FROM practices WHERE id IN (?,?) ORDER BY id", (pids[1], pids[2]))] == ["18:00", "18:00"]
+    assert sql("SELECT start FROM practice_series WHERE id=?", (sid,))[0][0] == "18:00"
+    boss.post("/practices/%d" % pids[2], data={"csrf": tok, "action": "when", "pid": pids[2], "back": "page", "date": days[2],
+                                              "start": "17:00", "end": "18:30", "location": "Apply Pool", "apply_to": "this"})
+    assert sql("SELECT start, series_detached FROM practices WHERE id=?", (pids[2],))[0][:] == ("17:00", 1)
+    assert sql("SELECT start FROM practice_series WHERE id=?", (sid,))[0][0] == "18:00"
+
+
+def test_assign_coaches_sheet_sets_the_head_coach():
+    """A1 · Coach · assign coaches (80:12412): picked coaches show Head / Make head; Save keeps who's picked and makes
+    the Head pick the head coach."""
+    pid = _practice("Assign Heads", days=4)
+    with A.app.app_context():
+        d = A.db()
+        ids = []
+        for first in ("Hank", "Ivy"):
+            d.execute("INSERT INTO members(first, last, email, role, joined) VALUES(?, 'Coach', ?, 'coach', 1)", (first, "%s.headcoach@example.com" % first.lower()))
+            mid = d.execute("SELECT id FROM members WHERE email=?", ("%s.headcoach@example.com" % first.lower(),)).fetchone()[0]
+            d.execute("INSERT OR IGNORE INTO coaching_list(member_id) VALUES(?)", (mid,)); ids.append(mid)
+        d.commit()
+    page = boss.get("/practices/%d" % pid).get_data(as_text=True)
+    assert "Assign coaches" in page and "Make head" in page and "Save · 0 coaches" in page and "Delete practice" in page
+    tok = csrf(boss, "/practices/%d" % pid)
+    boss.post("/practices/%d" % pid, data={"csrf": tok, "action": "assign", "pid": pid, "back": "page", "lead_sent": "1",
+                                          "coach": [str(i) for i in ids], "lead": str(ids[1])})
+    rows = sql("SELECT member_id, is_lead FROM practice_coaches WHERE practice_id=? ORDER BY member_id", (pid,))
+    assert rows == [(ids[0], 0), (ids[1], 1)]
+
+
+def test_schedule_messages_sit_in_the_week_sheet_not_under_the_greeting():
+    """Dec 11: on the Schedule home layout a message (e.g. the welcome after joining) was drawn at the top of the page,
+    under the fixed "Hi, <name>" greeting. It now sits in the week sheet with the other notices."""
+    c = A.app.test_client()
+    with c.session_transaction() as s_:
+        s_["mid"] = sql("SELECT id FROM members WHERE is_admin=0 ORDER BY id LIMIT 1")[0][0]
+        s_["_flashes"] = [("message", "Welcome check message")]
+    html = c.get("/practices").get_data(as_text=True)
+    if "schedhome" not in html:
+        return  # the classic list layout keeps the page message
+    assert "<div class=note>Welcome check message" not in html
+    assert "Welcome check message" in html.split("class=homealerts", 1)[1][:1500]

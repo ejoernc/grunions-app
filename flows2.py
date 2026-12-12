@@ -543,7 +543,7 @@ PRACTICE_PANEL = """
 """
 
 RIDE_BOARD = """<div class="rg-page rg-rides">
-<h1 class=ty-display-l>Rides.</h1>
+<h1 class=ty-display-l>Rides</h1>
 <div class=rg-metrics>{{ rg_metric('%02d'|format(board.seats_open), 'Seats open', 'lime') }}{{ rg_metric('%02d'|format(board.need), 'Need a ride', 'sun') }}{{ rg_metric('%02d'|format(board.cars), 'Cars', 'carbon') }}</div>
 {% if rd.mine and rd.mine.status == 'matched' %}{{ rg_callout(((rd.mine.dpref or rd.mine.dfirst) ~ ' is driving you'), 'Pickup area · ' ~ rd.mine.area, 'Practice →', '/practices/' ~ p.id, 'aqua') }}
 <div class=rg-sharetrip><button type=button class="rg-btn secondary" data-share-text="{{ 'Riding with %s to %s, %s at %s. Pickup area: %s. Shared from Regulars.'|format(rd.mine.dpref or rd.mine.dfirst, practice_title(p), when, p.location or 'the pool', rd.mine.area) }}">Share trip</button><small class=ty-muted data-share-note hidden></small></div>
@@ -628,59 +628,8 @@ LEAVE_BY = """<div class="rg-page rg-rides rg-leaveby" data-practice="{{ p.id }}
 </script>
 </div>"""
 
-AVAIL_WEEK = """<div class="rg-screen rg-avail">
-{{ seg }}
-<h2 class=ty-title>When can you play?</h2>
-<p class=ty-muted>Your regular week. Teams you're on can see "available" without the details.</p>
-{{ rg_week_grid(blocks, 'Your available windows') }}
-{{ rg_label('Windows') }}
-<div class=rg-srows>
-{% for w in wins %}<button type=button class=rg-srow data-day-sheet data-id="{{ w.id }}" data-weekday="{{ w.weekday }}" data-start="{{ w.start }}" data-end="{{ w.end }}"><span class=rg-srlabel>{{ DAYS[w.weekday] }}</span><span class=rg-srvalue>{{ clock_range(w.start, w.end) }}</span>{{ rg_icon('chevron_right', 'sm') }}</button>
-{% else %}<p class=ty-muted>No windows yet. Add the times you can usually play.</p>{% endfor %}
-<button type=button class=rg-srow data-day-sheet data-id="" data-weekday="1" data-start="18:00" data-end="21:00"><span class=rg-srlabel>Add a window</span>{{ rg_icon('plus', 'sm') }}</button>
-<button type=button class=rg-srow data-open-dialog=awaySheet><span class=rg-srlabel>Away dates</span><span class=rg-srvalue>{{ away_n or 'None' }}</span>{{ rg_icon('chevron_right', 'sm') }}</button>
-</div>
-{{ rg_button('How your teams fit', 'primary', '/availability/fit') }}
-<dialog id=daySheet class="botsheet modal" data-sheet-name=day><form method=post action=/availability class=sheet>{{ csrf_field() }}<div class=grab aria-hidden=true></div>
-<input type=hidden name=id id=dayId><input type=hidden name=next value="/calendar?when=availability">
-<h2 id=dayTitle>Edit a day.</h2>
-<label class=rg-field><span>DAY</span><select name=weekday id=dayWeekday>{% for x in DAYS %}<option value="{{ loop.index0 }}">{{ x }}</option>{% endfor %}</select></label>
-<div class=rg-wingrid><label class=rg-field><span>FROM</span><input type=time name=start id=dayStart required></label><label class=rg-field><span>TO</span><input type=time name=end id=dayEnd required></label></div>
-<button class="rg-btn primary" name=action value=save id=daySave>Save</button>
-<button class="rg-btn secondary" name=action value=delete formnovalidate id=dayDelete>Remove this window</button>
-</form></dialog>
-<dialog id=awaySheet class="botsheet modal" data-sheet-name=away><div class=sheet><div class=grab aria-hidden=true></div>
-<h2>Away dates.</h2>
-<p class=ty-muted>Sessions on these days count as conflicts, and Auto-RSVP skips them.</p>
-{% for a in aways %}<form method=post action=/availability/away class=rg-awayrow>{{ csrf_field() }}<input type=hidden name=id value="{{ a.id }}"><span><b>{{ fmt_d(a.start_date) }}{% if a.end_date != a.start_date %} – {{ fmt_d(a.end_date) }}{% endif %}</b>{% if a.note %}<small>{{ a.note }}</small>{% endif %}</span><button class="rg-btn secondary" name=action value=delete>Remove</button></form>
-{% endfor %}
-<form method=post action=/availability/away class=fxsheet>{{ csrf_field() }}
-<div class=rg-wingrid><label class=rg-field><span>FROM</span><input type=date name=start_date required></label><label class=rg-field><span>TO</span><input type=date name=end_date></label></div>
-<label class=rg-field><span>NOTE (OPTIONAL)</span><input name=note maxlength=60 placeholder="Trip, work, family"></label>
-<button class="rg-btn primary" name=action value=add>Add away dates</button></form>
-</div></dialog>
-<script>
-(function(){
- if(window.grunionsDaySheet) return; window.grunionsDaySheet=1;
- document.addEventListener('click',function(e){
-  var b=e.target.closest&&e.target.closest('[data-day-sheet]'); if(!b) return;
-  var d=document.getElementById('daySheet'); if(!d) return;
-  var id=b.getAttribute('data-id');
-  document.getElementById('dayId').value=id;
-  document.getElementById('dayWeekday').value=b.getAttribute('data-weekday');
-  document.getElementById('dayStart').value=b.getAttribute('data-start');
-  document.getElementById('dayEnd').value=b.getAttribute('data-end');
-  document.getElementById('dayTitle').textContent=id?'Edit a day.':'Add a window.';
-  document.getElementById('daySave').value=id?'save':'add';
-  document.getElementById('dayDelete').hidden=!id;
-  if(window.grunionsOpenSheet) grunionsOpenSheet(d); else d.showModal();
- });
-})();
-</script>
-</div>"""
-
 AVAIL_FIT = """<div class="rg-page rg-rides rg-avail rg-avail-fit">
-<h1 class=ty-display-l>How your teams fit.</h1>
+<h1 class=ty-display-l>How your teams fit</h1>
 <div class=rg-fithero><b class=ty-display-ml>{{ fit.fit }}/{{ fit.total }}</b><span><b>Sessions fit</b><small>this week{% if org %} · {{ org }}{% endif %}</small></span></div>
 {{ rg_week_grid(blocks, "Your windows and this week's sessions") }}
 <div class=rg-chartlegend><span><i class=free></i>You're free</span><span><i class=session></i>Session</span><span><i class=conflict></i>Conflict</span></div>
@@ -700,7 +649,7 @@ AVAIL_FIT = """<div class="rg-page rg-rides rg-avail rg-avail-fit">
 </div>"""
 
 AVAIL_AWAY = """<div class="rg-page rg-rides rg-avail">
-<h1 class=ty-display-l>Away dates.</h1>
+<h1 class=ty-display-l>Away dates</h1>
 <p class=ty-muted>Sessions on these days count as conflicts, and Auto-RSVP skips them.</p>
 {% for a in aways %}<form method=post class=rg-awayrow>{{ csrf_field() }}<input type=hidden name=id value="{{ a.id }}"><span><b>{{ fmt_d(a.start_date) }}{% if a.end_date != a.start_date %} – {{ fmt_d(a.end_date) }}{% endif %}</b>{% if a.note %}<small>{{ a.note }}</small>{% endif %}</span><button class="rg-btn secondary" name=action value=delete>Remove</button></form>
 {% else %}<p class=ty-muted>No away dates.</p>{% endfor %}
@@ -743,7 +692,7 @@ SHIFT_DONE = """<div class="rg-page rg-rides rg-shifts">
 
 RIDE_SETTINGS = """<div class="rg-page rg-rides">
 <p class=ty-caps>Me · Rides</p>
-<h1 class=ty-display-l>Ride settings.</h1>
+<h1 class=ty-display-l>Ride settings</h1>
 <form method=post class=fxsheet>{{ csrf_field() }}
 <label class="rg-toggle"><span><b>Offer rides</b><small>When you tap Going, teammates going to the same session can ask you</small></span><input type=checkbox name=ride_offer value=1 {% if rs.offer %}checked{% endif %}><i aria-hidden=true></i></label>
 <label class=rg-field><span>I DRIVE FROM (AREA)</span><input name=ride_area maxlength=60 value="{{ rs.area }}" placeholder="Neighborhood or city, e.g. Fountain Valley"></label>
@@ -801,7 +750,7 @@ WAIVER_ADMIN = """{{ admin_page('Club waiver', 'Members accept it once, in the s
 
 WRAP = """<div class=rg-page>
 <a class=rg-tbdisc href="/practices/{{ p.id }}" aria-label="Close">{{ rg_icon('close') }}</a>
-<h1>Wrap up.</h1>
+<h1>Wrap up</h1>
 <p class='ty-muted ty-sm'>{{ when }} · {{ p.location or '' }}{% if wr and wr.closed_at %} · closed {{ wr.closed_at[:16].replace('T', ' ') }}{% endif %}</p>
 <div class=rg-metrics>{{ rg_metric('%02d'|format(c.attended), 'Attended', 'lime') }}{{ rg_metric('%02d'|format(c.no_show), 'No-show') }}{{ rg_metric('%02d'|format(c.walk_in), 'Walk-in') }}</div>
 <form method=post class=fxsheet>{{ csrf_field() }}

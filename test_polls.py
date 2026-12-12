@@ -96,7 +96,7 @@ def test_create_vote_results_and_access():
     assert picked == {(q0, o0[0]), (q1, o1[0]), (q1, o1[1])}  # single choice keeps one; multi keeps both
 
     page = coach.get("/polls/%d" % p["id"]).get_data(as_text=True)
-    assert "Cole T." in page  # votes visible by default
+    assert "data-voters=" in page and "<template id=pv" in page and "Cole" in page.split("<template id=pv", 1)[1]  # votes visible by default, in Who voted (D-048)
     sticky = coach.get("/api/polls/sticky?c=coaches").get_json()["html"]
     assert "Results" in sticky  # answered: collapsed bar
     sticky2 = _as(COACH2).get("/api/polls/sticky?c=coaches").get_json()["html"]
@@ -120,7 +120,7 @@ def test_anonymous_hides_names_and_end_poll():
     coach = _as(COACH)
     coach.post("/polls/%d" % p["id"], data={"csrf": _csrf(coach, "/polls/%d" % p["id"]), "q%d" % q0: o0[2], "q%d" % q1: o1[0]})
     page = coach.get("/polls/%d" % p["id"]).get_data(as_text=True)
-    assert "Anonymous" in page and "Cole T." not in page
+    assert "ANONYMOUS" in page and "Cole T." not in page  # the kicker says it (Poll card · ANONYMOUS)
     # Only the creator or an admin can end it.
     coach2 = _as(COACH2)
     assert coach2.post("/polls/%d/end" % p["id"], data={"csrf": _csrf(coach2, "/notifications")}).status_code == 403
@@ -279,3 +279,44 @@ def test_poll_email_has_answer_button_and_push_opens_the_poll():
     finally:
         A.push_member = real_push
         A.send_email = lambda to, subject, text, html=None, ics=None: SENT.append((to, subject, text))
+
+
+def test_new_poll_page_matches_the_a5_frame():
+    # Figma A5 · 12: Input "Title", One answer / Several, labelled options with ✕, library toggles.
+    c = A.app.test_client()
+    import re as _re
+    tok = _re.search(r'(?:name=csrf value=|const CSRF=)"([^"]+)"', c.get("/join").get_data(as_text=True)).group(1)
+    c.post("/join", data=dict(birth_date="1990-03-04", csrf=tok, first="Pia", last="Poll", email="pia.poll12@example.com", phone="1"))
+    page = c.get("/polls/new?c=team").get_data(as_text=True)
+    assert "<span>Title</span>" in page and ">One answer<" in page and ">Several<" in page and "Pick any" not in page
+    assert "data-optx" in page and "Only counts show, not who voted" in page and "<h1" not in page.split("rg-pollnew", 1)[1].split("</form>", 1)[0]
+
+
+def test_poll_end_label_is_the_weekday_within_a_week():
+    import datetime as _dt, polls as _P
+    now = _dt.datetime(2026, 12, 7, 9, 0)  # a Monday
+    assert _P.when_short("2026-12-11T21:00", now) == "Fri"
+    assert _P.when_short("2026-12-07T21:00", now) == "Today"
+    assert _P.when_short("2026-12-20T21:00", now) == "Dec 20"
+
+
+def test_poll_page_shows_results_after_voting_and_change_vote_reopens_the_choices():
+    # Figma A5 · 15/16: vote view with option rows; once voted, the results card + Change vote.
+    import re as _re
+    c = A.app.test_client()
+    tok = _re.search(r'(?:name=csrf value=|const CSRF=)"([^"]+)"', c.get("/join").get_data(as_text=True)).group(1)
+    c.post("/join", data=dict(birth_date="1990-03-04", csrf=tok, first="Vic", last="Vote", email="vic.vote16@example.com", phone="1"))
+    with A.app.app_context():
+        d = A.db(); import polls as P; P.ensure(d)
+        mid = d.execute("SELECT id FROM members WHERE email='vic.vote16@example.com'").fetchone()[0]
+        pid = P.create(d, "team", mid, "Which night?", False, "", [{"text": "Which night?", "multi": False, "options": ["Thu", "Fri"]}], "2026-12-07T08:00")
+        d.execute("UPDATE polls SET message_id=-1 WHERE id=?", (pid,)); d.commit()
+    page = c.get("/polls/%d" % pid).get_data(as_text=True)
+    assert "class=rg-pollvote" in page and "Change vote" not in page
+    with A.app.app_context():
+        d = A.db(); q = d.execute("SELECT id FROM poll_questions WHERE poll_id=?", (pid,)).fetchone()[0]
+        o = d.execute("SELECT id FROM poll_options WHERE question_id=? ORDER BY ord", (q,)).fetchone()[0]
+        d.execute("INSERT INTO poll_votes(question_id, option_id, member_id, at) VALUES(?,?,?,?)", (q, o, mid, "2026-12-07")); d.commit()
+    page = c.get("/polls/%d" % pid).get_data(as_text=True)
+    assert "RESULTS · YOU VOTED THU" in page and "Change vote" in page and "class=rg-pollvote" not in page
+    assert "class=rg-pollvote" in c.get("/polls/%d?change=1" % pid).get_data(as_text=True)

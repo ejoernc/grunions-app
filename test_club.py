@@ -58,15 +58,16 @@ def test_preview_lists_follow_the_practice_and_request_pattern():
     finally:
         os.environ.pop("IS_PULL_REQUEST", None)
         clear_preview_rows()
-    assert "Practice chats." in picker and "Your practice chats." not in picker
-    assert "Cancelled — pool closed" in picker and "Harbor Invitational" in picker and "Photos from the weekend" in picker
-    assert 'class="rg-row rg-chat"' in picker and 'class="rg-lead tone-sun"' in picker  # next session = sun list row
-    assert picker.find("Earlier") < picker.find("Search all practice chats")
-    assert "Questions sent to the coaches or the board." in reqs
+    # Practice chats (A5 · 30): ‹ Chat, Search first, then Date tile rows grouped Up next · Earlier.
+    assert "Back to Chat" in picker and "Practice chats." not in picker
+    assert "Cancelled · pool closed" in picker and "Harbor Invitational" in picker and "Photos from the weekend" in picker
+    assert 'class="rg-row rg-chat"' in picker and 'class="rg-datetile tone-' in picker
+    assert picker.find("Search all practice chats") < picker.find("Earlier")
+    assert "Ask the club" in reqs and "<h1 class=chatdisplay>Requests</h1>" in reqs  # Requests (A5 · 24)
     assert "Open · " in reqs and "Pool key for Saturday" in reqs and "Does my trial end this week?" in reqs
     assert "Typo in my waiver name" in reqs and "Resolved by Mira" in reqs
     assert reqs.find("Resolved") < reqs.find("Search all requests")
-    assert 'class="rg-lead tone-sun"' in reqs
+    assert 'class="rg-lead avatar"' in reqs
 
 
 def test_nav_3_lands_on_schedule_and_lists_only_grunions():
@@ -78,32 +79,28 @@ def test_nav_3_lands_on_schedule_and_lists_only_grunions():
     tabs = schedule.split('class="nav3', 1)[1].split("</nav>", 1)[0]
     assert ">Schedule<" in tabs and ">Lineup<" in tabs and ">Chat<" in tabs and ">Manage<" not in tabs
     assert 'data-tab="calendar" class=on' in tabs
-    assert '.nav3-slide.manage{background:var(--r2-tangerine)}' in schedule
-    assert "--r2-nav-translucent: rgba(23, 24, 26, 0.82)" in schedule and "backdrop-filter:blur(24px)" in schedule and "rgba(255, 255, 255, 0.82)" in schedule
-    assert 'nav.nav3::before{content:"";position:absolute;inset:0' in schedule and ".nav3-label{white-space:nowrap" in schedule
-    assert "padding-bottom:calc(var(--nav-clear) + 32px" in schedule
+    assert '.nav3-slide.manage{background:var(--r2-tangerine)}' in A.ui.APP_CSS  # D-100: styles live in /app.css
+    _css = A.ui.APP_CSS  # D-100
+    assert "--r2-nav-translucent: rgba(23, 24, 26, 0.82)" in _css and "backdrop-filter:blur(24px)" in _css and "rgba(255, 255, 255, 0.82)" in _css
+    assert 'nav.nav3::before{content:"";position:absolute;inset:0' in A.ui.APP_CSS and ".nav3-label{white-space:nowrap" in A.ui.APP_CSS
+    assert "padding-bottom:calc(var(--nav-clear) + 32px" in A.ui.APP_CSS
     assert "M12 6.5V7.5M12 9.5V10.5M12 12.5V13.5" in schedule and 'data-tab="ticket"' in schedule
-    assert "padding:8px;" in schedule.split("nav.nav3{position:fixed", 1)[1].split("}", 1)[0]
-    assert "width:68px" in schedule and "flex:0 0 68px" in schedule and "width:58px;min-width:58px" in schedule and "flex:1 1 auto" in schedule.split("nav.nav3:has(.nav3-tabs>a:nth-child(5)) .nav3-tabs a.on{", 1)[1].split("}", 1)[0]
-    assert "font:700 9px/normal" in schedule and "font:700 13px/16px" in schedule and "Math.abs(slide.offsetWidth-nextW)>48" in schedule
-    assert "min-width:768px" in schedule and "background:var(--r2-carbon);-webkit-backdrop-filter:none" in schedule
-    assert 'touch-action:pan-y' in schedule and 'nav3Follow' in schedule
-    assert "border-radius:var(--r2-radius-pill)" in schedule
+    assert "padding:8px;" in A.ui.APP_CSS.split("nav.nav3{position:fixed", 1)[1].split("}", 1)[0]
+    assert "width:68px" in A.ui.APP_CSS and "flex:0 0 68px" in A.ui.APP_CSS and "width:58px;min-width:58px" in A.ui.APP_CSS and "flex:1 1 auto" in A.ui.APP_CSS.split("nav.nav3:has(.nav3-tabs>a:nth-child(5)) .nav3-tabs a.on{", 1)[1].split("}", 1)[0]
+    assert "font:700 9px/normal" in A.ui.APP_CSS and "font:700 13px/16px" in A.ui.APP_CSS and "Math.abs(slide.offsetWidth-nextW)>48" in schedule
+    assert "min-width:600px" in A.ui.APP_CSS and "background:var(--r2-carbon);-webkit-backdrop-filter:none" in A.ui.APP_CSS
+    assert 'touch-action:pan-y' in A.ui.APP_CSS and 'nav3Follow' in schedule
+    assert "border-radius:var(--r2-radius-pill)" in A.ui.APP_CSS
     assert tabs.find(">Schedule<") < tabs.find(">Lineup<")
     assert "--r2-ink" in schedule and "#C8FF3C" in schedule and "#4A6A00" in schedule
     menu = schedule.split('id="crestMenu"', 1)[1].split("</dialog>", 1)[0]
-    # Live (Nov 13): Everything, Discover and Find or join a team are hidden from the crest menu for now.
+    # Live (Dec 11, D-097): Explore (Everything) is in the crest menu with Discover; Find or join a group stays hidden.
     assert ">Grunions<" in menu and ">Log out<" in menu
-    assert ">Everything<" not in menu and 'class="crestgo"' not in menu and "Discover · map · chat" not in menu
-    assert not (A.SHOW_DISCOVER or A.SHOW_FIND_TEAM or A.SHOW_EVERYTHING)
-    try:
-        assert ">Discover<" not in member.get("/home").get_data(as_text=True).split('class="nav3', 1)[1].split("</nav>", 1)[0]
-        assert member.get("/find").headers["Location"].endswith("/home")
-    finally:
-        A.SHOW_DISCOVER = A.SHOW_FIND_TEAM = True
+    assert ">Everything<" in menu and 'class="crestgo"' not in menu
+    assert A.SHOW_DISCOVER and A.SHOW_EVERYTHING and not A.SHOW_FIND_TEAM
     assert ">Member<" in menu and "Surf City" not in menu and "Harbor Seals" not in menu
     discover = member.get("/discover").get_data(as_text=True)
-    assert "Discover." in discover and "Grunions is your team" in discover and "Surf City" not in discover
+    assert "Discover</h1>" in discover and "Teams near you" in discover  # D-096: every listed club (only Grunions on live)
     assert 'data-place="everything"' in discover and ">Map<" in discover and ">Chat<" in discover and ">Inbox<" not in discover.split('class="nav3', 1)[1].split("</nav>", 1)[0]
     me = member.get("/calendar").get_data(as_text=True)
     me_tabs = me.split('class="nav3', 1)[1].split("</nav>", 1)[0]
@@ -120,7 +117,7 @@ def test_nav_3_lands_on_schedule_and_lists_only_grunions():
         assert bar.find(">Calendar<") < bar.find(">Chat<") < bar.find(">Profile<")
         assert ">Schedule<" not in bar and ">Lineup<" not in bar and ">Settings<" not in bar
         assert 'data-tab="%s" class=on' % selected in bar
-    assert "@media (min-width:768px)" in me and "window.innerWidth>=768" in me
+    assert "@media (min-width:600px)" in A.ui.APP_CSS and "window.innerWidth>=600" in me
     with A.app.app_context():
         d = A.db()
         d.execute("UPDATE members SET is_admin=1 WHERE email='ada.nav@example.com'")
@@ -128,7 +125,7 @@ def test_nav_3_lands_on_schedule_and_lists_only_grunions():
         assert d.execute("SELECT is_admin FROM members WHERE email='ada.nav@example.com'").fetchone()["is_admin"] == 1
     admin_tabs = member.get("/practices").get_data(as_text=True).split('class="nav3', 1)[1].split("</nav>", 1)[0]
     assert ">Manage<" in admin_tabs and admin_tabs.find(">Schedule<") < admin_tabs.find(">Manage<")
-    assert 'href="/practices"' in member.get("/practices").get_data(as_text=True).split("YOUR TEAMS", 1)[1].split("</dialog>", 1)[0]
+    assert 'href="/practices"' in member.get("/practices").get_data(as_text=True).split("YOUR GROUPS", 1)[1].split("</dialog>", 1)[0]
 
 
 def test_selected_chat_badge_sits_beside_the_label():
@@ -148,8 +145,8 @@ def test_selected_chat_badge_sits_beside_the_label():
     tabs = page.split('class="nav3', 1)[1].split("</nav>", 1)[0]
     assert 'data-tab="chat" class=on' in tabs
     assert '<span class="nav3-meta"><span class="nav3-label">Chat</span><span class=nav3-badge>%d</span></span>' % expect in tabs
-    assert ".nav3-badge{position:absolute;top:2px;right:2px;" in page
-    assert ".nav3-tabs a.on .nav3-badge{position:static;top:auto;right:auto;flex:none;min-width:20px;height:20px;padding:0 5px;background:var(--r2-fixed-ink);color:var(--r2-lime);font-size:12.5px}" in page
+    assert ".nav3-badge{position:absolute;top:2px;right:2px;" in A.ui.APP_CSS  # D-100
+    assert ".nav3-tabs a.on .nav3-badge{position:static;top:auto;right:auto;flex:none;min-width:20px;height:20px;padding:0 5px;background:var(--r2-fixed-ink);color:var(--r2-lime);font-size:12.5px}" in A.ui.APP_CSS
     away = member.get("/practices").get_data(as_text=True)
     away_tabs = away.split('class="nav3', 1)[1].split("</nav>", 1)[0]
     assert 'data-tab="chat" class=on' not in away_tabs
@@ -204,29 +201,24 @@ def test_team_chat_list_keeps_everyone_and_personal_messages():
     finally:
         os.environ.pop("IS_PULL_REQUEST", None)
         clear_preview_rows()
-    assert "Personal messages" in html and "everyone" in html and "No practice chat right now" in html and "Requests" in html and "Ask the club" in html
+    assert "Personal messages" in html and "everyone" in html and "No practice chat right now" in html and "Your DMs and requests" in html and "Ask the club" in html
     # Nov 13: the + on Chat is for coaches and admins only; members get + only on Lineup.
-    assert 'Ask the board' in html and 'chatplus' in coach and 'data-scope="team"' in coach and "<h1>Team</h1>" not in html
-    assert "New chat" in html and "Message someone" in html and "New group" in html and "Ask the club" in html
+    assert 'data-lock=board' in html and 'chatplus' in coach and 'data-scope="team"' in coach and "<h1>Team</h1>" not in html
+    # New chat (A5 · 20) and New message / New group (A5 · 21): Option rows with Avatar S, Search, caps label, Back · Next.
+    assert ">New message<" in html and ">New group<" in html and "Ask the club" in html
     roster = html.split("id=pickList", 1)[1].split("id=pickEmpty", 1)[0]
     assert "Adele Voss" in roster and "Player · Water polo" in roster and "Mira Solano" in roster and "Coach · Water polo" in roster
-    assert "Grunions Aquatics ·" in html and 'id=pickEmpty class="ty-muted ty-sm" hidden' in html and "No one on your teams by that name" in html
-    assert "Search people and groups" in html and "<textarea id=pickData" in html and 'id=pickData>' not in html.split("<textarea id=pickData", 1)[0]
-    assert "class=rg-search" in html and ".pickbox{box-sizing:border-box;width:24px;height:24px;border:1.5px solid var(--r2-smoke);border-radius:999px" in html and "border-radius:6px" not in html.split(".pickbox{", 1)[1].split("}", 1)[0]
-    assert "pickEmpty').hidden=!q||!!list.length" in html
-    assert "New channel" not in html and "Board room" not in html and "Message the coaches" not in html and "New message" in html
+    assert 'class="rg-choice checkbox"' in roster and 'class="rg-lead avatar"' in roster
+    assert "No one on your teams by that name" in html and "Search people" in html and "id=pickNext disabled>Next · 0<" in html
+    assert "class=rg-search" in html and "pickData" not in html
+    assert "New channel" not in html and "Message the coaches" not in html
     assert "Preview Tuesday practice" not in html and "Preview Friday practice" not in html and "Preview recent practice" not in html
     ask = html.split("Ask the club", 1)[1].split("<dialog", 1)[0]
     assert "Message the board" not in ask and "Create channel" not in html
     picker = member.get("/chat?view=practices").get_data(as_text=True)
-    assert "Practice chats." in picker and "Up next" in picker and "Earlier" in picker
-    # Search shows only when there's history to search (Nov 13).
-    if "No earlier practices yet." in picker:
-        assert "Search all practice chats" not in picker
-    else:
-        assert picker.find("Earlier") < picker.find("Search all practice chats")
+    assert "Search all practice chats" in picker and ("Up next" in picker or "No practice chats yet" in picker)
     sheet = member.get("/chat?view=practices&sheet=1").get_data(as_text=True)
-    assert "Your practice chats." in sheet and "Practices you went to or are going to." in sheet
+    assert "Search all practice chats" in sheet and "Back to Chat" not in sheet
     with A.app.app_context():
         A.db().execute("UPDATE members SET role='athlete' WHERE email='nia.chat@example.com'")
         A.db().commit()
@@ -234,14 +226,14 @@ def test_team_chat_list_keeps_everyone_and_personal_messages():
     assert "Your teams" in inbox and ">Grunions<" in inbox and "Direct" in inbox
     assert 'data-place="everything"' in inbox
     assert 'data-place="me"' in mine and ">Calendar<" in mine and ">Profile<" in mine
-    assert "Message someone" in mine and "New group" in mine and "Ask the club" not in mine and "New channel" not in mine
-    sheet = coach.split("id=newChat", 1)[1].split("</dialog>", 1)[0]
-    assert "Ask the club" in sheet and "New channel" in sheet and "Board room" not in sheet and "Message the coaches" not in sheet
+    assert ">New message<" in mine and ">New group<" in mine and "New channel" not in mine
+    sheet = coach.split('id="newChat"', 1)[1].split("</dialog>", 1)[0]
+    assert ">New channel<" in sheet and ">New message<" in sheet and "Board room" not in sheet and "Message the coaches" not in sheet
     team = coach.split("Grunions · team", 1)[1].split(">Ask the club<", 1)[0]
     assert "Board room" not in team and "c=requests" not in team and "c=board" not in team
-    channel = coach.split("id=channelSheet", 1)[1]
-    assert "data-toggle=auto_add" in channel and "type=checkbox name=auto_add" not in channel and "Who can post" in channel and "data-post=everyone" in channel
-    assert "text-transform:none" in html and "border-radius:999px" in html.split(".practcard .unread{", 1)[1].split("}", 1)[0]
+    channel = coach.split('id="channelSheet"', 1)[1]
+    assert 'name="auto_add"' in channel and "Who can post" in channel and 'name="who_posts" value="everyone" checked' in channel  # A5 · 22
+    assert "text-transform:none" in A.ui.APP_CSS and "border-radius:999px" in A.ui.APP_CSS.split(".practcard .unread{", 1)[1].split("}", 1)[0]
 
 
 def test_coaches_thread_mutes_from_the_name_not_a_week_chip():
@@ -253,8 +245,18 @@ def test_coaches_thread_mutes_from_the_name_not_a_week_chip():
     assert 'id=threadName' in page and 'id=threadMore' in page and "Grunions Aquatics" in page and "Grunion Aquatics" not in page
     assert 'class=cheadback' in page and 'cheadmark lime' in page and "<a class=brand" not in page.split("<main>", 1)[0]
     assert "daydiv" in page
-    form = page.split(".composer form{", 1)[1].split("}", 1)[0]
-    assert "align-items:center" in form and "min-height:60px" in form and "padding:6px 6px 6px 20px" in form
+    # Chat composer (D-047): + , the field, mic and Send all sit inside one field.
+    form = page.split("<form id=f", 1)[1].split("</form>", 1)[0]
+    assert form.index("id=attach") < form.index("id=body") < form.index("id=micBtn") < form.index("id=sendBtn") and 'id=sendBtn aria-label="Send" hidden' in form
+    # Dictation: the mic stays hidden until the browser offers speech recognition; typing switches the layout.
+    assert 'id=micBtn aria-label="Dictate" aria-pressed=false hidden' in form and "SpeechRecognition" in page and "classList.toggle('typing'" in page
+    # Reply / Edit (A5 · 7, 8): a quote bar with the reply or edit icon and an icon ✕, above the field.
+    assert 'id=quoteBar hidden><span class="rg-ic' in page and 'class=qbarx id=quoteX aria-label="Cancel reply"' in page and "'Replying to '+m.who" in page
+    # Add to chat (A5 · 11): the library Sheet with Take photo · Choose photos · Poll and the photo limit.
+    sheet = page.split("<dialog id=attachSheet", 1)[1].split("</dialog>", 1)[0]
+    assert "<h2>Add to chat</h2>" in sheet and "Up to 10 photos · JPG, PNG, HEIC" in sheet and "attach-camera.svg" not in sheet
+    # Delete asks in a Confirm dialog (A5 · 29), not inline in the message menu.
+    assert 'id="delConfirm"' in page and "Delete this message?" in page and "removes it for everyone in the chat" in page and "id=actConfirm" not in page
     token = csrf(member, "/chat?c=team")
     assert member.post("/chat/mute", data=dict(csrf=token, c="team", mute="week")).status_code == 400
     muted = member.post("/chat/mute", data=dict(csrf=token, c="team", mute="1h"), follow_redirects=True)
@@ -270,7 +272,9 @@ def test_coaches_thread_mutes_from_the_name_not_a_week_chip():
     listing = member.get("/chat?view=list").get_data(as_text=True)
     everyone = listing.split('data-ch="team"', 1)[1].split("</a>", 1)[0]
     assert "Muted" in everyone and "rg-count" not in everyone and 'data-title="everyone"' in everyone
-    assert "Browse channels." in listing and "Left list" not in listing and 'class="newrow actdanger"' in listing and 'class="newrow danger"' not in listing.split("id=chatActions", 1)[1].split("</dialog>", 1)[0]
+    # Chat actions (A5 · 18): Menu items; the destructive ones come last after the divider.
+    acts = listing.split('id="chatActions"', 1)[1].split("</dialog>", 1)[0]
+    assert "Left list" not in listing and 'class="rg-mitem destructive" id=actLeave' in acts and 'id=actDivider' in acts
 
 
 def test_schedule_is_not_the_old_home_and_profile_sheets_open():
@@ -287,11 +291,11 @@ def test_schedule_is_not_the_old_home_and_profile_sheets_open():
         d.commit()
     home = member.get("/practices").get_data(as_text=True)
     head = home.split("<main>", 1)[0]
-    assert ">Schedule</h1>" in head and "Hi, Nia" not in head and "Enter your USAWP membership number" not in home and "Allow notifications" not in home and "This week" in home and "View full schedule" in home and "id=schedSheet" in home
+    assert ">Schedule</h1>" in head and "Hi, Nia" not in head and "Enter your USAWP membership number" not in home and "Allow notifications" not in home and "This week" in home and 'href="/practices?view=list">See all</a>' in home and "id=schedSheet" in home
     # Nov 13: while setup is open the drawer starts pinned and the small title keeps the greeting; otherwise it reads Upcoming.
-    assert ">Hi, Nia.</h1>" in home and "class=hititle" in home and "class=schedtitle" in home and 'data-start="full"' in home and "id=schedFull" not in home and 'class="schedfeed weeklist"' not in home and home.index("mapcontrols") < home.index("id=schedSheet")
-    assert "body.schedopen header.homehead:has(.displayhead){background:var(--color-bg)" in home and "body.schedhome .weekhi::before{" in home and "--mapfade" in home  # 04.01: Hi → Upcoming in place, map fades to ink
-    assert "data-r2=\"lineup-card\"" not in home and ".lcard .lctitle{margin:0;font:700 34px/.95" in home and "main:has(.lineupfilt){padding-bottom:calc(var(--nav-clear) + 80px" in home
+    assert ">Hi, Nia</h1>" in home and "class=hititle" in home and "class=schedtitle" in home and 'data-start="full"' in home and "id=schedFull" not in home and 'class="schedfeed weeklist"' not in home and home.index("mapcontrols") < home.index("id=schedSheet")
+    assert "body.schedopen header.homehead:has(.displayhead){background:var(--color-bg)" in A.ui.APP_CSS and "body.schedhome .weekhi::before{" in A.ui.APP_CSS and "--mapfade" in A.ui.APP_CSS  # 04.01: Hi → Upcoming in place, map fades to ink
+    assert "data-r2=\"lineup-card\"" not in home and ".lcard .lctitle{margin:0;font:700 34px/.95" in A.ui.APP_CSS and "main:has(.lineupfilt){padding-bottom:calc(var(--nav-clear) + 80px" in A.ui.APP_CSS
     schedule = member.get("/practices?view=list").get_data(as_text=True)
     sched_head = schedule.split("<main>", 1)[0]
     assert ">Schedule</h1>" in sched_head and ">Calendar</h1>" not in sched_head  # Figma Nav 3.0: Team = Schedule and 'class="nav3-label">Schedule</span>' in schedule
@@ -299,17 +303,23 @@ def test_schedule_is_not_the_old_home_and_profile_sheets_open():
     with A.app.app_context():
         d = A.db()
         ago = (A.today_pt() - __import__("datetime").timedelta(days=4)).isoformat()
-        d.execute("INSERT INTO practices(date, start, end, location, sport, title) VALUES(?,?,?,?,?,?)",
-                  (ago, "19:00", "20:30", "Went Pool", "Water Polo", "Went practice"))
+        went_title = "Went practice %s" % __import__("secrets").token_hex(3)
+        pid = d.execute("INSERT INTO practices(date, start, end, location, sport, title) VALUES(?,?,?,?,?,?)",
+                        (ago, "19:00", "20:30", "Went Pool", "Water Polo", went_title)).lastrowid
+        d.execute("DELETE FROM rsvps WHERE practice_id=?", (pid,))  # ids get reused after other tests delete practices
         d.commit()
     past = member.get("/practices?view=list&when=past").get_data(as_text=True)
-    assert ">WENT<" in past and "Went practice" in past
+    assert went_title in past and "rg-ercount" not in past.split(went_title, 1)[1].split("</a>", 1)[0]  # Event row: the count hides when nobody answered
+    with A.app.app_context():
+        d = A.db(); d.execute("INSERT INTO rsvps(practice_id, member_id, going) SELECT ?, id, 1 FROM members LIMIT 1", (pid,)); d.commit()
+    past = member.get("/practices?view=list&when=past").get_data(as_text=True)
+    assert "<b>1</b><small>Went</small>" in past.split(went_title, 1)[1].split("</a>", 1)[0]  # Went on past rows (Caps style uppercases it)
     os.environ["IS_PULL_REQUEST"] = "true"
     try:
         empty = member.get("/practices?home=empty").get_data(as_text=True)
         assert "Nothing coming up." in empty and "YOUR DRIVE" not in empty and ("Add to the schedule" in empty or "Suggest an event" in empty)
         banner = member.get("/practices?home=uncleared").get_data(as_text=True)
-        assert "NOT CLEARED" in banner and "Add USAWP number" in banner
+        assert '<div class="rg-notice brand" role=status>' in banner and "Add your USAWP number to go to practice." in banner and 'href="/profile#membership"' in banner
         later = member.get("/practices?home=later").get_data(as_text=True)
         assert "Need a ride?" in later and "YOUR DRIVE" not in later
         # Nov 13: the Schedule-home ride sheets post to the real rides endpoint (no mock pickup area).
@@ -317,14 +327,17 @@ def test_schedule_is_not_the_old_home_and_profile_sheets_open():
     finally:
         os.environ.pop("IS_PULL_REQUEST", None)
         clear_preview_rows()
-    assert "font:700 104px/.8" in schedule and "font:700 56px/.85" in schedule and ".evrow2 .evcount{position:absolute" in schedule
-    assert "body.homefull .schedfeed{position:relative;z-index:2;pointer-events:auto}" in schedule
+    assert "font:700 104px/.8" in A.ui.APP_CSS and "font:700 56px/.85" in A.ui.APP_CSS and ".evrow2 .evcount{position:absolute" in A.ui.APP_CSS
+    assert "body.homefull .schedfeed{position:relative;z-index:2;pointer-events:auto}" in A.ui.APP_CSS
     for href in re.findall(r'class="[^"]*(?:evcard2|evrow2|evcancel)[^"]*" href="([^"]+)"', schedule):
         assert href.startswith("/practices/")
     own = member.get("/profile").get_data(as_text=True)
-    assert "Edit profile" in own and "Type DELETE to confirm" in own and "id=deleteGo" in own and "Legal name" in own
+    # A6 · 4–6, 12: Profile links Edit profile and Settings; Settings opens Delete your account? (type DELETE).
+    assert 'href="/profile/edit"' in own and 'href="/settings"' in own and "Legal name" in member.get("/profile/edit").get_data(as_text=True)
+    settings = member.get("/settings").get_data(as_text=True)
+    assert "Delete your account?" in settings and "Type DELETE to confirm" in settings and "Keep my account" in settings and 'action="/profile/delete"' in settings
     staff = admin.get("/profile/%d" % sam).get_data(as_text=True)
-    assert "Merge duplicate." in staff and "Remove Sam from Grunions?" in staff and "Edit Sam's details" in staff and "Keep which details?" in staff and "Send request" in staff
+    assert "Merge duplicate</h2>" in staff and "Remove Sam from Grunions?" in staff and "Edit Sam's details" in staff and "Keep which details?" in staff and "Send request" in staff
 
 
 def test_profile_views_hide_contact_and_privacy_hides_the_roster():
@@ -345,7 +358,7 @@ def test_profile_views_hide_contact_and_privacy_hides_the_roster():
     staff = admin.get("/profile/%d" % sam).get_data(as_text=True)
     assert "sam.view@example.com" in staff and "Update compliance" in staff and "Remove from Grunions" in staff
     priv = member.get("/privacy").get_data(as_text=True)
-    assert "Show me in 'Message someone'" in priv and "Messages from outside my teams" in priv and "Share my exact location" in priv
+    assert "Show me in Message someone" in priv and "Messages from outside my teams" in priv and "Share my exact location" in priv
     member.post("/privacy", data={"csrf": csrf(member, "/privacy"), "show_attendance": "1", "show_pronouns": "1", "share_exact_location": "1"})
     with A.app.app_context():
         nia = A.db().execute("SELECT id, show_in_picker FROM members WHERE email='nia.view@example.com'").fetchone()
@@ -375,6 +388,44 @@ def test_only_an_admin_can_delete_a_normal_channel():
     assert 'data-ch="ch:social"' in coach_list and 'data-manage="0"' in coach_list.split('data-ch="ch:social"', 1)[1].split(">", 1)[0]
     assert coach.post("/chat/channel-delete", data=dict(csrf=csrf(coach, "/chat?view=list"), c="ch:social", confirm="social")).status_code == 403
     assert coach.get("/chat/channels?edit=social").status_code == 403
+    # Channels (A5 · 31): #everyone first, then each channel as a Chat row with who's in · its rule; Create channel opens
+    # the New channel sheet. A coach opens the channel; an admin opens it to edit.
+    listing = coach.get("/chat/channels").get_data(as_text=True)
+    # Second line is the chat's last message or poll, like the Chat list; before the first message, "You're a member" (D-053).
+    assert "#everyone is always here." in listing and "You\u2019re a member" in listing and 'href="/chat?c=ch:social"' in listing
+    rows_html = listing.split("rg-channelsnote", 1)[1].split("data-open-channel", 1)[0]
+    assert "By role" not in rows_html and "members can leave" not in rows_html
+    # The way in is the chat ⋯ menu: Channels shows for coaches and admins (D-053).
+    assert 'data-channels="1"' in coach.get("/chat?c=team").get_data(as_text=True) and "id=actChannels" in coach.get("/chat?c=team").get_data(as_text=True)
+    assert 'data-channels="0"' in member.get("/chat?c=team").get_data(as_text=True)
+    assert "data-open-channel" in listing and 'id="channelSheet"' in listing
+    assert listing.find("#everyone</b>") < listing.find("#social</b>")
+    assert 'href="/chat?c=ch:social"' in admin.get("/chat/channels").get_data(as_text=True)
+    # New channel (A5 · 22) and Edit channel (35): one sheet; edit opens over the channel.
+    sheet = admin.get("/chat?view=list").get_data(as_text=True).split('id="channelSheet"', 1)[1].split("</dialog>", 1)[0]
+    assert "Grunions · official team chat" in sheet and ">New channel<" in sheet and "Who’s in" in sheet and "Who can post" in sheet
+    assert "Members can leave" in sheet and "Off: required, like #everyone" in sheet and "After 90 days without a session" in sheet
+    assert 'name="audience" value="everyone" checked' in sheet and ">Create channel<" in sheet
+    # D-052: By sport, By role and Pick people push their pick inside the sheet; Back returns, Done keeps it.
+    for view, heading in (("sport", "By sport"), ("role", "By role"), ("people", "Pick people")):
+        part = sheet.split("id=chview-%s" % view, 1)[1].split("</div></div>", 1)[0]
+        assert "class=rg-view hidden" in sheet and ">%s<" % heading in part and "<p>New channel</p>" in part
+    assert 'data-push-view="sport"' in sheet and "data-view-back" in sheet and "data-view-done" in sheet and "Search people" in sheet
+    tok = csrf(admin, "/chat?view=list")
+    made = admin.post("/chat/channels", data=dict(csrf=tok, title="carpool-fv", audience="people", person=["1"], who_posts="staff", auto_add="1"))
+    assert made.status_code == 302 and made.headers["Location"].endswith("/chat?c=ch:carpool-fv")
+    with A.app.app_context():
+        rules = __import__("json").loads(A.db().execute("SELECT rules FROM chat_channels WHERE slug='carpool-fv'").fetchone()["rules"])
+    assert rules["audience"] == "people" and rules["who_posts"] == "staff" and rules["can_leave"] is False and rules["auto_remove"] is False
+    assert "#carpool-fv" in admin.get("/chat/channels").get_data(as_text=True)
+    assert admin.get("/chat/channels?edit=carpool-fv").headers["Location"].endswith("/chat?c=ch:carpool-fv&edit=1")
+    thread = admin.get("/chat?c=ch:carpool-fv&edit=1").get_data(as_text=True)
+    edit = thread.split('id="channelEditSheet"', 1)[1].split("</dialog>", 1)[0]
+    assert ">Edit channel<" in edit and "#carpool-fv" in edit and ">Save<" in edit and 'name=edit value="carpool-fv"' in edit
+    assert 'name="audience" value="people" checked' in edit and 'name="who_posts" value="staff" checked' in edit
+    assert "&lt;input" not in thread
+    assert 'id="channelEditSheet"' not in coach.get("/chat?c=ch:carpool-fv").get_data(as_text=True)
+    assert admin.get("/chat/channels?edit=nope").status_code == 404
     admin_row = admin.get("/chat?view=list").get_data(as_text=True).split('data-ch="ch:social"', 1)[1].split(">", 1)[0]
     assert 'data-manage="1"' in admin_row and 'data-permanent=""' in admin_row
     assert admin.post("/chat/channel-delete", data=dict(csrf=csrf(admin, "/chat?c=team"), c="team", confirm="everyone")).status_code == 400
@@ -403,7 +454,7 @@ def test_a_request_replaces_messaging_the_coaches():
     made = member.post("/chat/requests", data=dict(
         csrf=token, audience="coaches", topic="equipment", sport="water-polo", subject="Lane key", message="The key box is empty."), follow_redirects=True)
     page = made.get_data(as_text=True)
-    assert made.status_code == 200 and "The key box is empty." in page and "Waiting on coaches" in page and "Mute for a week" not in page and "Your request" in page
+    assert made.status_code == 200 and "The key box is empty." in page and "To coaches · waiting" in page and "Mute for a week" not in page and ">Mark resolved<" in page
     listed = member.get("/chat?c=requests").get_data(as_text=True)
     assert "Lane key" in listed and "No open requests" not in listed.split("Open", 1)[1].split("Resolved", 1)[0]
     staff = coach.get("/chat?c=requests").get_data(as_text=True)
@@ -411,7 +462,22 @@ def test_a_request_replaces_messaging_the_coaches():
     rid = A.db().execute("SELECT id FROM club_requests WHERE subject='Lane key'").fetchone()[0] if False else None
     with A.app.app_context():
         rid = A.db().execute("SELECT id FROM club_requests WHERE subject='Lane key'").fetchone()[0]
-    assert 'class="reqpill">Open<' in coach.get("/chat?c=req:%d" % rid).get_data(as_text=True)
+    assert " · resolved</small>" not in coach.get("/chat?c=req:%d" % rid).get_data(as_text=True)  # top bar says where it stands (A5 · 26)
+    # Assign (A5 · 36): staff open a sheet of coaches and board people; several can pick it up.
+    thread = coach.get("/chat?c=req:%d" % rid).get_data(as_text=True)
+    assign = thread.split('id="assignSheet"', 1)[1].split("</dialog>", 1)[0]
+    assert "data-open-dialog=assignSheet" in thread and ">Assign<" in assign and "Lane key" in assign and "Search people" in assign
+    assert "Nia Coach" in assign and "Ada Ask" not in assign and 'name="assignee"' in assign
+    assert 'id="assignSheet"' not in member.get("/chat?c=req:%d" % rid).get_data(as_text=True)
+    with A.app.app_context():
+        ada = A.db().execute("SELECT id FROM members WHERE email='ada.ask@example.com'").fetchone()[0]
+    tok = csrf(coach, "/chat?c=req:%d" % rid)
+    assert coach.post("/chat/requests/%d/assign" % rid, data=dict(csrf=tok, assignee=[str(ada)])).status_code == 400
+    picked = coach.post("/chat/requests/%d/assign" % rid, data=dict(csrf=tok, assignee=[str(nia)]), follow_redirects=True).get_data(as_text=True)
+    assert "Nia is on it" in picked and "Nia picked this up" in picked
+    with A.app.app_context():
+        row = A.db().execute("SELECT assignee_id, assignees FROM club_requests WHERE id=?", (rid,)).fetchone()
+    assert row["assignee_id"] == nia and row["assignees"] == "[%d]" % nia
     sent = []
     real_send, real_ready, real_thread = A.send_email, A.smtp_ready, A.threading.Thread
     A.send_email = lambda to, subject, text, html=None, ics=None: sent.append((to, subject, text, html))
@@ -425,7 +491,7 @@ def test_a_request_replaces_messaging_the_coaches():
     finally:
         A.send_email, A.smtp_ready, A.threading.Thread = real_send, real_ready, real_thread
     body = resolved.get_data(as_text=True)
-    assert "Resolved by Nia" in body and 'class="reqpill is-resolved">Resolved<' in body
+    assert "Resolved by Nia" in body and " · resolved</small>" in body
     mail = [x for x in sent if x[0] == "ada.ask@example.com"]
     assert len(mail) == 1 and mail[0][1].startswith("Your request was resolved")
     assert "The key box is empty." in mail[0][3] and "tap Reopen" in mail[0][3] and "/chat?c=req:%d" % rid in mail[0][3]
@@ -433,7 +499,7 @@ def test_a_request_replaces_messaging_the_coaches():
     token = csrf(member, "/chat?c=req:%d" % rid)
     # The status line is an event, not a bubble from the coach.
     events = [m for m in member.get("/api/messages?c=req:%d" % rid).get_json() if m.get("ev")]
-    assert [m["body"] for m in events] == ["Resolved by Nia"]
+    assert [m["body"] for m in events] == ["Nia picked this up", "Resolved by Nia"]
     # A thank-you after it's resolved stays resolved, and doesn't push the coaches.
     pushed = []
     real_push = A.push_member
@@ -449,14 +515,14 @@ def test_a_request_replaces_messaging_the_coaches():
         row = A.db().execute("SELECT status, last_side FROM club_requests WHERE id=?", (rid,)).fetchone()
         assert row["status"] == "resolved" and row["last_side"] == "member"
     page = member.get("/chat?c=req:%d" % rid).get_data(as_text=True)
-    assert 'class="reqpill is-resolved">Resolved<' in page and "Still need help? Reopen" in page and "Mark resolved" not in page
+    assert " · resolved</small>" in page and "Still need help? Reopen" in page and "Mark resolved" not in page
     staff_page = coach.get("/chat?c=req:%d" % rid).get_data(as_text=True)
     assert "Ada replied after it was resolved" in staff_page and ">Reopen<" in staff_page and "Mark resolved" not in staff_page
     member.post("/api/messages?c=req:%d" % rid, json={"body": "Wait, is the key back tomorrow"}, headers={"X-CSRF": token})
     assert "Ada asked something after it was resolved" in coach.get("/chat?c=req:%d" % rid).get_data(as_text=True)
     # Reopening is a choice: the person who asked taps Reopen, and coaches hear about it.
     reopened = member.post("/chat/requests/%d/reopen" % rid, data=dict(csrf=csrf(member, "/chat?c=req:%d" % rid)), follow_redirects=True)
-    assert 'class="reqpill">Open<' in reopened.get_data(as_text=True)
+    assert " · resolved</small>" not in reopened.get_data(as_text=True)
     with A.app.app_context():
         row = A.db().execute("SELECT status, resolved_at FROM club_requests WHERE id=?", (rid,)).fetchone()
         assert row["status"] == "open" and row["resolved_at"] is None
@@ -541,7 +607,10 @@ def test_practice_chat_is_read_only_after_seven_days():
                            (recent, "19:00", "20:30", "Fresh Pool", "Water Polo", "Recent preview")).lastrowid
         d.commit()
     old_page = member.get("/chat?c=practice:%d" % old_id).get_data(as_text=True)
-    assert "read-only" in old_page and "disabled" in old_page.split("id=body", 1)[1].split(">", 1)[0]
+    assert "Read-only" in old_page and "disabled" in old_page.split("id=body", 1)[1].split(">", 1)[0]
+    assert "Old preview" in old_page and " · ended</small>" in old_page  # Top bar · Chat (A5 · 10)
+    # Chat composer · Locked (A5 · 10): the field goes away and one line says why.
+    assert "<span>Read-only · this practice ended.</span>" in old_page and "<form id=f data-nonav hidden>" in old_page
     token = re.search(r'const CSRF="([^"]+)"', member.get("/chat?c=practice:%d" % new_id).get_data(as_text=True)).group(1)
     blocked = member.post("/api/messages?c=practice:%d" % old_id, json={"body": "too late"}, headers={"X-CSRF": token})
     assert blocked.status_code == 403
@@ -577,15 +646,17 @@ def test_programs_start_with_water_polo_on_and_swimming_off():
         assert "Swimming drop-in" not in shown
     page = admin.get("/manage/area/club").get_data(as_text=True)
     assert 'href="/manage/club/programs"' in page and "<b>Sports</b>" in page
-    sports = admin.get("/manage/club/programs").get_data(as_text=True)
+    v3 = admin.get("/manage/club/programs").get_data(as_text=True)
+    assert "Water Polo" in v3 and "Open Water Swimming" in v3 and "Pool Swimming" not in v3
+    sports = admin.get("/manage/club/programs?classic=1").get_data(as_text=True)
     assert "Water Polo" in sports and "<b>Swimming</b>" in sports and "Open Water Swimming" in sports and "Pool Swimming" not in sports
     assert "Inactive" in sports and "USA Water Polo" in sports and "Add sport" in sports
     assert 'href="/manage/area/club"' in sports
-    detail = admin.get("/manage/club/programs/pool-swimming").get_data(as_text=True)
+    detail = admin.get("/manage/club/programs/pool-swimming?classic=1").get_data(as_text=True)
     assert "Who needs what" in detail and "Regular schedule" not in detail and 'href="/manage/club/programs"' in detail
     assert "Active" in detail and "does not add sessions" not in detail
     assert "Needs a sport" not in sports
-    polo = admin.get("/manage/club/programs/water-polo").get_data(as_text=True)
+    polo = admin.get("/manage/club/programs/water-polo?classic=1").get_data(as_text=True)
     assert "SafeSport" in polo and "Coaches" in polo and "Referees" in polo
     assert "Background screening" in polo and "Referee certification" in polo
     assert "Divisions" in polo and "Beginner, Developing" in polo
@@ -599,10 +670,10 @@ def test_programs_start_with_water_polo_on_and_swimming_off():
     assert "Background screening" in coaches and "Off" in coaches
     club = admin.get("/manage/area/club").get_data(as_text=True)
     assert "Staff" in club
-    assert "The board, sport leads, coaches, and referees" in club and 'href="/manage/club/leaders"' in club
+    assert "The board, sport leads, coaches and referees" in club and 'href="/manage/club/leaders"' in club  # A9 copy
     club_area = admin.get("/manage/area/club").get_data(as_text=True)
     # Nov 13: Compliance folded into Sports (covered per sport).
-    assert "<b>Compliance</b>" not in club_area and "Club supported sports, sports insurance and requirements" in club_area and "Venues" in club_area
+    assert "<b>Compliance</b>" not in club_area and "Club sports, insurance and requirements" in club_area and "Venues" in club_area
     assert "Specific events" not in polo
     assert ">Requirements</span>" not in admin.get("/manage/area/club").get_data(as_text=True)
     form = admin.get("/manage/club/compliance/new").get_data(as_text=True)
@@ -676,14 +747,15 @@ def test_payment_tag_is_separate_from_clearance_and_does_not_touch_rsvps():
         mid = d.execute("SELECT id FROM members WHERE email='bea.paytag@example.com'").fetchone()["id"]
         plan = d.execute("SELECT id FROM payment_plans WHERE kind='monthly'").fetchone()["id"]
         before = d.execute("SELECT COUNT(*) FROM rsvps").fetchone()[0]
-    page = admin.get("/manage/area/people").get_data(as_text=True)
-    assert "<h1 class=rg-pt>People.</h1>" in page and "<b>Participants</b>" in page and "<b>Members</b>" in page and "<b>Compliance</b>" in page and "<b>Membership</b>" not in page
-    roster = admin.get("/members").get_data(as_text=True)
+    assert admin.get("/manage/area/people").headers["Location"].endswith("/members")  # A9: People is the list
+    page = admin.get("/members").get_data(as_text=True)
+    assert "people</h2>" in page and "Role" in page and "Clearance" in page and "Membership" in page and "Export CSV" in page
+    roster = admin.get("/members?old=1&filt=unpaid").get_data(as_text=True)
     assert "Unpaid" in roster and ">Paying</a>" not in roster and ">Not paying</a>" not in roster and 'data-seg' in roster
     passes = admin.get("/manage/club/plans").get_data(as_text=True)
-    assert "Create a pass" in passes and "Monthly Membership" in passes and "Water Polo 2-Week Free Trial" in passes and "Drop-in" in passes
+    assert "Add a plan" in passes and "Monthly Membership" in passes  # A9 · Pricing (v3 list) and "Water Polo 2-Week Free Trial" in passes and "Drop-in" in passes
     assert "Swimming drop-in" not in passes
-    page = admin.get("/manage/club/plans/%d" % plan).get_data(as_text=True)
+    page = admin.get("/manage/club/plans/%d?detail=1" % plan).get_data(as_text=True)
     assert "Every setting, in plain words." in page and "Get it on Club Assistant" in page and "Billing &amp; renewal" in page
     editor = admin.get("/manage/club/plans/%d?classic=1" % plan).get_data(as_text=True)
     assert "Summary" in editor and "cid=103002" in editor and "Water Polo" in editor and "Does not" not in editor
@@ -742,8 +814,8 @@ def test_payment_tag_is_separate_from_clearance_and_does_not_touch_rsvps():
     paying = admin.get("/members?view=membership").get_data(as_text=True)
     participants = admin.get("/members").get_data(as_text=True)
     paying_list = re.sub(r'<nav class="nav3.*?</nav>|<dialog id="crestMenu".*?</dialog>', "", paying, flags=re.S)
-    assert "<h1 class=rg-pt>Members.</h1>" in paying and "Bea" in paying and "Nia" not in paying_list and ">Paying</a>" not in paying
-    assert "<h1 class=rg-pt>Participants.</h1>" in participants and "Bea" in participants and "Nia" in participants and ">Paying</a>" not in participants
+    assert "<h1 class=rg-pt>Members</h1>" in paying and "Bea" in paying and "Nia" not in paying_list and ">Paying</a>" not in paying
+    assert "people</h2>" in participants and "Bea" in participants and "Nia" in participants and ">Paying</a>" not in participants  # A9 People list
     old = admin.get("/members?pay=paying")
     assert old.status_code == 200 and "Bea" in old.get_data(as_text=True) and "Nia" in old.get_data(as_text=True)
 
@@ -771,7 +843,7 @@ def test_regular_schedule_stores_each_day_with_its_own_times():
         copied = [(item["weekday"], item["start"], item["end"]) for item in clubadmin.schedule_days(d, open_water["id"])]
         assert copied == [("tue", "09:00", "11:00"), ("sun", "09:00", "11:00")]
         assert clubadmin.schedule_phrase(clubadmin.schedule_days(d, open_water["id"])) == "Tue & Sun 9 to 11 AM"
-    page = admin.get("/manage/club/programs/water-polo").get_data(as_text=True)
+    page = admin.get("/manage/club/programs/water-polo?classic=1").get_data(as_text=True)
     assert "Add day" not in page and "Regular schedule" not in page and "Schedule venue" not in page
     assert "Who needs what" in page
     editor = admin.get("/manage/club/programs/water-polo/schedule/new").get_data(as_text=True)
@@ -787,7 +859,7 @@ def test_regular_schedule_stores_each_day_with_its_own_times():
             "weekday": weekday, "start": start, "end": end,
         })
         assert saved.status_code == 302
-    detail = admin.get("/manage/club/programs/water-polo").get_data(as_text=True)
+    detail = admin.get("/manage/club/programs/water-polo?classic=1").get_data(as_text=True)
     assert "Tue · 7:00 to 9:00 PM" not in detail and "Add day" not in detail
     sports = admin.get("/manage/club/programs").get_data(as_text=True)
     assert "Tue &amp; Thu 7 to 9 PM" not in sports
@@ -828,10 +900,12 @@ def test_practice_reminders_stay_off_and_use_the_branded_mail():
         d.execute("INSERT INTO rsvps(practice_id, member_id, going) VALUES(?,?,0)", (pid, ids["cam.remind@example.com"]))
         before = d.execute("SELECT COUNT(*) FROM rsvps").fetchone()[0]
         d.commit()
-    page = admin.get("/manage/club/reminders").get_data(as_text=True)
+    v3 = admin.get("/manage/club/reminders").get_data(as_text=True)
+    assert "Practice reminders" in v3 and "Off until you turn them on" in v3 and "3 hours before" in v3 and "Sent once per practice" in v3
+    page = admin.get("/manage/club/reminders?classic=1").get_data(as_text=True)
     assert "Practice reminders" in page and "3 hours before" in page and "Off — nothing is sent" in page and "data-off" in page
     settings = admin.get("/notifications").get_data(as_text=True)
-    assert "Practice reminders" in settings and 'value="both"' in settings and "checked" in settings
+    assert "Practice reminders" in settings and 'value="practice_reminder" checked' in settings  # A6 · 7
     sent = []
     real_send, real_ready = A.send_email, A.smtp_ready
     A.send_email = lambda to, subj, text, html=None: sent.append((to, subj, text, html))
@@ -946,7 +1020,7 @@ def test_not_going_sticks_and_an_opened_practice_chat_stays_mine():
         assert A.db().execute("SELECT 1 FROM chat_follows WHERE practice_id=?", (first,)).fetchone() is None
     member.post("/practices/%d" % first, data={"csrf": csrf(member, "/practices/%d" % first), "pid": first, "action": "notgoing", "back": "page"})
     page = member.get("/practices/%d" % first).get_data(as_text=True)
-    not_going = page.split(">Not going</button>", 1)[0].rsplit("<button", 1)[-1]
+    not_going = page.split(">Pass</button>", 1)[0].rsplit("<button", 1)[-1]
     assert 'class="btn btn-primary"' in not_going and 'value="clear"' in not_going
     assert 'value="going"' in page.split(">Going</button>", 1)[0].rsplit("<button", 1)[-1]
     with A.app.app_context():
@@ -975,7 +1049,7 @@ def test_permissions_lists_admins_and_does_not_raise_access_on_its_own():
         nia = d.execute("SELECT id FROM members WHERE email='nia.perm@example.com'").fetchone()["id"]
         bea = d.execute("SELECT id FROM members WHERE email='bea.perm@example.com'").fetchone()["id"]
         before = d.execute("SELECT is_admin FROM members WHERE id=?", (nia,)).fetchone()["is_admin"]
-    page = admin.get("/manage/club/permissions").get_data(as_text=True)
+    page = admin.get("/manage/club/permissions?classic=1").get_data(as_text=True)
     assert "Nia" in page and "Admin" in page and "Assign" in page and "Bea" not in page
     with A.app.app_context():
         d = A.db()
@@ -1075,7 +1149,7 @@ def test_join_needs_an_adult_date_of_birth():
     kid = client()
     r = kid.post("/join", data=dict(birth_date=(A.today_pt().replace(year=A.today_pt().year - 17)).isoformat(), csrf=csrf(kid, "/join"),
                                     first="Kid", last="Young", email="kid.young@example.com", phone="1"), follow_redirects=True)
-    assert "adults club" in r.get_data(as_text=True)
+    assert "You must be 18 or older to join" in r.get_data(as_text=True) and 'value="Kid"' in r.get_data(as_text=True)  # A10 Join · under 18
     with A.app.app_context():
         assert A.db().execute("SELECT 1 FROM members WHERE email='kid.young@example.com'").fetchone() is None
     adult = client()
@@ -1130,7 +1204,8 @@ def test_rides_show_areas_only_and_match_one_driver():
     driver.post("/practices/%d/rides" % pid, data=dict(csrf=csrf(driver, "/practices/%d" % pid), action="offer", area="Long Beach", seats="2", back="1"))
     page = driver.get("/practices/%d/rides" % pid).get_data(as_text=True)
     assert "Belmont Shore" in page and "value=pick" in page
-    assert "/practices/%d/rides" % pid in driver.get("/practices/%d" % pid).get_data(as_text=True)
+    assert "/practices/%d?tab=rides" % pid in driver.get("/practices/%d" % pid).get_data(as_text=True)  # Event page Rides tab
+    assert "/practices/%d/rides" % pid in driver.get("/practices/%d?tab=rides" % pid).get_data(as_text=True)
     with A.app.app_context():
         rid = A.db().execute("SELECT r.id FROM ride_requests r JOIN members m ON m.id=r.rider_id WHERE m.email='rae.rider@example.com' AND status='open'").fetchone()[0]
     driver.post("/practices/%d/rides" % pid, data=dict(csrf=csrf(driver, "/practices/%d" % pid), action="pick", req_id=rid))
@@ -1149,7 +1224,7 @@ def test_coach_wrap_up_counts_and_private_note():
     with A.app.app_context():
         A.db().execute("UPDATE members SET is_admin=1 WHERE email='wren.wrap@example.com'"); A.db().commit()
     page = boss.get("/practices/%d/wrap" % pid).get_data(as_text=True)
-    assert "Wrap up." in page and "No-show" in page
+    assert "Wrap up</h1>" in page and "No-show" in page
     boss.post("/practices/%d/wrap" % pid, data=dict(csrf=csrf(boss, "/practices/%d/wrap" % pid), action="close", admin_note="Lane 3 light out", recap="Good set tonight"))
     with A.app.app_context():
         d = A.db(); w = d.execute("SELECT * FROM practice_wraps WHERE practice_id=?", (pid,)).fetchone()
@@ -1174,7 +1249,7 @@ def test_sport_page_governing_body_picker_toggle_and_add_body():
     with A.app.app_context():
         d = A.db(); d.execute("UPDATE members SET is_admin=1 WHERE email='gia.body@example.com'"); d.commit()
     url = "/manage/club/programs/pool-swimming"
-    html = admin.get(url).get_data(as_text=True)
+    html = admin.get(url + "?classic=1").get_data(as_text=True)
     assert "Who needs what" in html and "Skill levels" in html and "id=bodySheet" in html and "id=bodyAdd" in html
     assert "<label>Governing body<select" not in html and ">Save</button>" not in html.split("id=bodySheet")[0]
     tok = csrf(admin, url)
@@ -1185,9 +1260,9 @@ def test_sport_page_governing_body_picker_toggle_and_add_body():
     with A.app.app_context():
         p = clubadmin.program_by_slug(A.db(), "pool-swimming")
         assert p["governing_body"] == "self" and p["active"] == 1
-    assert "Club covers it" in admin.get(url).get_data(as_text=True)
+    assert "Club covers it" in admin.get(url + "?classic=1").get_data(as_text=True)
     admin.post(url, data={"csrf": tok, "action": "body", "governing_body": "none"})
-    assert "Nothing checked unless you add it." in admin.get(url).get_data(as_text=True)
+    assert "Nothing checked unless you add it." in admin.get(url + "?classic=1").get_data(as_text=True)
     r = admin.post(url, data={"csrf": tok, "action": "add_body", "name": "International Gay & Lesbian Aquatics", "short": "IGLA",
                               "gives_number": "1", "gives_insurance": "1", "gives_expiry": "1"})
     assert r.status_code == 302 and "/roles/athlete" in r.headers["Location"]
@@ -1296,3 +1371,56 @@ def test_signups_in_one_go_are_one_email():
     (to, subject, text), extra = sent[0][0][:3], sent[0][1]
     assert to == "cam.batch@example.com" and subject == "You're signed up for 2 Water Polo practices"   # the third was undone
     assert extra["ics"].count("BEGIN:VEVENT") == 2 and "See you at practice." in extra["html"]
+
+
+def test_coaches_room_says_whose_room_it_is_instead_of_a_bare_403():
+    # Coaches room · not for you (A5 · 27): still 403, but with the Chat top bar and where to ask instead.
+    member = client()
+    join(member, "Rio", "Room", "rio.room@example.com")
+    r = member.get("/chat?c=coaches")
+    body = r.get_data(as_text=True)
+    assert r.status_code == 403 and "This room is for coaches and admins" in body and "Ask the coaches from Ask the club instead." in body
+
+
+def test_a_new_sport_coach_joins_the_upcoming_schedule_and_leaves_it_when_removed():
+    """Eli, Dec 8: adding a coach updates practices already on the schedule. Past practices keep who coached."""
+    upcoming, past = _new_practice(4), _new_practice(-4)
+    boss = client(); join(boss, "Cora", "Coachadd", "cora.coachadd@example.com")
+    new = client(); join(new, "Nico", "Newcoach", "nico.newcoach@example.com")
+    with A.app.app_context():
+        d = A.db()
+        d.execute("UPDATE members SET is_admin=1 WHERE email='cora.coachadd@example.com'")
+        nico = d.execute("SELECT id FROM members WHERE email='nico.newcoach@example.com'").fetchone()[0]
+        d.commit()
+    slug = "water-polo"
+    tok = csrf(boss, "/manage/club/leaders/%s" % slug)
+    boss.post("/manage/club/leaders/%s" % slug, data=dict(csrf=tok, action="coach_add", member_id=nico))
+    with A.app.app_context():
+        d = A.db()
+        on = lambda pid: {r[0] for r in d.execute("SELECT member_id FROM practice_coaches WHERE practice_id=?", (pid,))}
+        assert nico in on(upcoming) and nico not in on(past)
+        assert nico in [r["id"] for r in A.practice_coach_rows(d, [upcoming])[upcoming]]
+    boss.post("/manage/club/leaders/%s" % slug, data=dict(csrf=csrf(boss, "/manage/club/leaders/%s" % slug), action="coach_remove", member_id=nico))
+    with A.app.app_context():
+        d = A.db()
+        assert nico not in {r[0] for r in d.execute("SELECT member_id FROM practice_coaches WHERE practice_id=?", (upcoming,))}
+
+
+def test_evening_before_reminders_go_out_from_7_pm_and_say_tomorrow():
+    """D-067: The evening before at 7 PM sends for tomorrow's practices from 7 PM on, and the subject says tomorrow."""
+    import datetime as _dt
+    with A.app.app_context():
+        d = A.db()
+        clubadmin.save_reminder_choice(d, "when", "evening"); d.commit()
+        assert clubadmin.reminder_settings(d)["when"] == "evening"
+        tomorrow = (A.today_pt() + _dt.timedelta(days=1)).isoformat()
+        pid = d.execute("INSERT INTO practices(date, start, end, location, sport, activity_type, cancelled) VALUES(?,?,?,?,?,?,0)",
+                        (tomorrow, "06:30", "08:00", "Foss Pool", "Water Polo", "practice")).lastrowid
+        d.commit()
+        today = A.today_pt()
+        due = lambda h: [p["id"] for p in A._practices_due(d, _dt.datetime.combine(today, _dt.time(h, 5)), 24, "evening")]
+        assert pid not in due(18) and pid in due(19)
+        p = d.execute("SELECT * FROM practices WHERE id=?", (pid,)).fetchone()
+        assert " practice tomorrow at " in A.reminder_subject(p, today) and " practice today at " in A.reminder_subject(p, today + _dt.timedelta(days=1))
+        d.execute("DELETE FROM practices WHERE id=?", (pid,))
+        clubadmin.save_reminder_choice(d, "when", "3h"); d.commit()

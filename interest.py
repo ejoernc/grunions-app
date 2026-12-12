@@ -78,7 +78,7 @@ def answer(d, eid, mid, value, picks):
     if not check or check["status"] != "open":
         raise ValueError("This question is closed.")
     if value not in ANSWERS:
-        raise ValueError("Pick I'm in, Maybe, or Not this time.")
+        raise ValueError("Pick Interested, Going or Pass.")
     picks = [p for p in picks if p in check["options"]] if value != "no" else []
     d.execute("""INSERT INTO interest_answers(event_id, member_id, answer, picks, at) VALUES(?,?,?,?,?)
         ON CONFLICT(event_id, member_id) DO UPDATE SET answer=excluded.answer, picks=excluded.picks, at=excluded.at""",

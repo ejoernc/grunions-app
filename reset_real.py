@@ -29,13 +29,13 @@ def main():
         d.execute("DELETE FROM practices WHERE location NOT IN (%s)" % ",".join("?" * len(REAL_LOCATIONS)), tuple(REAL_LOCATIONS))
         now = A.stamp_pt("minutes")
         mid = d.execute("""INSERT INTO members(first,last,email,phone,is_admin,role,usawp_status,usawp_raw,usawp_number,usawp_valid_until,
-            usawp_updated,usawp_verified_by,usawp_verified_at,membership_type) VALUES(?,?,?,'',1,'coach','verified','Current (Individual Membership, Coach)',?,?,?,'Sport:80 lookup',?,'Individual Membership, Coach')""",
+            usawp_updated,usawp_verified_by,usawp_verified_at,membership_type) VALUES(?,?,?,'',1,'coach','verified','Current (Individual Membership, Coach)',?,?,?,'Elliott Joern',?,'Individual Membership, Coach')""",
             (ELLIOTT["first"], ELLIOTT["last"], ELLIOTT["email"], ELLIOTT["number"], ELLIOTT["membership"], now, now)).lastrowid
         d.execute("INSERT INTO coaching_list(member_id, source, at) VALUES(?, 'usawp', ?)", (mid, now))
         for q in d.execute("SELECT id, keywords FROM requirements").fetchall():
             for kw, exp in COMPLIANCE.items():
                 if kw in (q["keywords"] or ""):
-                    d.execute("INSERT OR REPLACE INTO member_reqs VALUES(?,?,NULL,?,'Sport:80 lookup','Grunions bot',?)", (mid, q["id"], exp, now))
+                    d.execute("INSERT OR REPLACE INTO member_reqs VALUES(?,?,NULL,?,'manual','Elliott Joern',?)", (mid, q["id"], exp, now))
         d.commit()
         d.execute("VACUUM")
     if os.path.isdir(A.UPLOADS):

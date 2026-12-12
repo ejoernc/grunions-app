@@ -20,6 +20,9 @@ BLOCK_KINDS = (
     ("practice", "Practice", "When and where, from the schedule"),
     ("image", "Image", "A photo, full width, optional link"),
     ("button", "Button", "One link"),
+    ("schedule", "Schedule", "Live · practices coming up this week or this month"),
+    ("birthdays", "Birthdays this week", "Live · first names and the day, never an age"),
+    ("lineup", "Lineup events", "Live · Lineup events in the next 30 days"),
     ("footer", "Footer", "Unsubscribe · club address"),
 )
 
@@ -35,6 +38,22 @@ TEMPLATES = (
 )
 
 
+LIVE = ("schedule", "birthdays", "lineup")  # filled in when the email goes (D-084), then kept as sent
+WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+START_FROM = (("", "Blank", "A header, a paragraph and the footer"),
+              ("weekly", "Weekly roundup", "This week’s schedule, birthdays and Lineup · can send itself"),
+              ("schedule_change", "Schedule change", "Practice moved: new time or place"),
+              ("practice_cancelled", "Practice cancelled", "Tell people going not to come"),
+              ("welcome", "Welcome a new member", "How to find practices and sign up"))
+
+
+def live_title(b):
+    k = b.get("kind")
+    if k == "schedule":
+        return "This month’s schedule" if b.get("range") == "month" else "This week’s schedule"
+    return dict((x, l) for x, l, _d in BLOCK_KINDS).get(k, "Block")
+
+
 def ensure(d):
     d.execute("""CREATE TABLE IF NOT EXISTS club_emails(
         id INTEGER PRIMARY KEY, status TEXT NOT NULL DEFAULT 'draft', audience TEXT NOT NULL DEFAULT 'everyone',
@@ -47,6 +66,11 @@ def ensure(d):
     cols = {r[1] for r in d.execute("PRAGMA table_info(members)")}
     if "news_opt_out" not in cols:
         d.execute("ALTER TABLE members ADD COLUMN news_opt_out INTEGER DEFAULT 0")
+    ecols = {r[1] for r in d.execute("PRAGMA table_info(club_emails)")}
+    for col, decl in (("repeat_on", "INTEGER NOT NULL DEFAULT 0"), ("repeat_day", "INTEGER NOT NULL DEFAULT 0"),
+                      ("repeat_time", "TEXT NOT NULL DEFAULT '08:00'"), ("last_auto", "TEXT")):  # D-084 weekly repeat, off by default
+        if col not in ecols:
+            d.execute("ALTER TABLE club_emails ADD COLUMN %s %s" % (col, decl))
 
 
 def _now():
@@ -54,6 +78,16 @@ def _now():
 
 
 def template_blocks(key):
+    if key == "weekly":
+        return "This week at the club", [
+            {"kind": "header", "tone": "lime", "kicker": "THIS WEEK", "big": "", "title": "This week at the club."},
+            {"kind": "text", "body": "Hi {first name}, here’s what’s coming up."},
+            {"kind": "schedule", "range": "week"},
+            {"kind": "birthdays"},
+            {"kind": "lineup"},
+            {"kind": "button", "label": "Open Regulars", "url": "/practices"},
+            {"kind": "footer"},
+        ]
     for k, name, tone, kicker, title, body, button, url in TEMPLATES:
         if k == key:
             return name, [
@@ -87,7 +121,7 @@ def get(d, eid):
 
 
 def save(d, eid, **fields):
-    allowed = {"audience", "subject", "blocks", "template", "scheduled_for", "status"}
+    allowed = {"audience", "subject", "blocks", "template", "scheduled_for", "status", "repeat_on", "repeat_day", "repeat_time", "last_auto"}
     sets = [(k, v) for k, v in fields.items() if k in allowed]
     if not sets:
         return
@@ -96,9 +130,11 @@ def save(d, eid, **fields):
 
 
 def duplicate(d, eid, member_id):
+    """A new draft with the same content. Live blocks go live again (their kept items are dropped)."""
     row = get(d, eid)
+    blocks = [{k: v for k, v in b.items() if k != "items"} for b in blocks_of(row)]
     return d.execute("INSERT INTO club_emails(status, audience, template, subject, blocks, created_by) VALUES('draft',?,?,?,?,?)",
-                     (row["audience"], row["template"], row["subject"], row["blocks"], member_id)).lastrowid
+                     (row["audience"], row["template"], row["subject"], json.dumps(blocks), member_id)).lastrowid
 
 
 # --- Audiences ---------------------------------------------------------------
@@ -142,7 +178,7 @@ def fill(text, first):
     return (text or "").replace("{first name}", first or "there").replace("{first_name}", first or "there")
 
 
-def render(blocks, first="Eli", practice_lookup=None, link=lambda url: url, pixel="", unsub="", club="", address="", dark=True, logo=""):
+def render(blocks, first="Eli", practice_lookup=None, link=lambda url: url, pixel="", unsub="", club="", address="", dark=True, logo="", live=None):
     """Table layout, inline styles. Dynamic text is escaped. link() wraps URLs for click tracking."""
     bg, body_bg, text, muted, box = (INK, CARBON, PAPER, SMOKE, GRAPHITE) if dark else ("#F3F1EB", "#FFFFFF", INK, "#6A6E73", "#F3F1EB")
     parts = []
@@ -176,6 +212,22 @@ def render(blocks, first="Eli", practice_lookup=None, link=lambda url: url, pixe
                                      '<div style="font-family:%s;font-size:10px;font-weight:700;letter-spacing:1px;color:%s;">%s</div>'
                                      '<div style="margin-top:4px;font-family:%s;font-size:16px;line-height:22px;font-weight:700;color:%s;">%s</div>'
                                      '</td></tr></table>' % (box, box, FONT, muted, label, FONT, text, _e(value)))
+        elif kind in LIVE:
+            items = b["items"] if "items" in b else (live(b) if live else [])
+            empty = {"schedule": "Nothing on the schedule yet.", "lineup": "No Lineup events coming up."}.get(kind, "")
+            if items or empty:
+                parts.append('<div style="margin:6px 0 8px;font-family:%s;font-size:11px;font-weight:700;letter-spacing:1px;color:%s;">%s</div>' % (
+                    FONT, muted, _e(live_title(b).upper())))
+            if not items and empty:
+                parts.append('<p style="margin:0 0 14px;font-family:%s;font-size:15px;line-height:22px;color:%s;">%s</p>' % (FONT, muted, _e(empty)))
+            for title, line in items:
+                parts.append('<table role="presentation" width="100%%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 8px;"><tr>'
+                             '<td bgcolor="%s" style="background:%s;border-radius:16px;padding:12px 16px;">'
+                             '<div style="font-family:%s;font-size:16px;line-height:22px;font-weight:700;color:%s;">%s</div>'
+                             '<div style="margin-top:2px;font-family:%s;font-size:14px;line-height:20px;color:%s;">%s</div>'
+                             '</td></tr></table>' % (box, box, FONT, text, _e(title), FONT, muted, _e(line)))
+            if items:
+                parts.append('<div style="height:8px;line-height:8px;">&nbsp;</div>')
         elif kind == "image" and b.get("src"):
             img = '<img src="%s" alt="%s" width="512" style="display:block;width:100%%;max-width:512px;height:auto;border:0;border-radius:16px;">' % (_a(b["src"]), _a(b.get("alt") or ""))
             if b.get("url"):
@@ -203,9 +255,14 @@ def render(blocks, first="Eli", practice_lookup=None, link=lambda url: url, pixe
             '</td></tr></table></body></html>') % ("dark" if dark else "light", bg, bg, bg, bg, "".join(parts))
 
 
-def plain_text(blocks, first="", practice_lookup=None):
+def plain_text(blocks, first="", practice_lookup=None, live=None):
     lines = []
     for b in blocks:
+        if b.get("kind") in LIVE:
+            items = b["items"] if "items" in b else (live(b) if live else [])
+            if items:
+                lines.append(live_title(b) + "\n" + "\n".join("%s · %s" % (t, l) for t, l in items))
+            continue
         if b.get("kind") == "header" and b.get("title"):
             lines.append(b["title"])
         elif b.get("kind") == "text":
@@ -221,8 +278,16 @@ def plain_text(blocks, first="", practice_lookup=None):
     return "\n\n".join(x for x in lines if x)
 
 
-def block_summary(b, practice_lookup=None):
+def block_summary(b, practice_lookup=None, live=None):
     k = b.get("kind")
+    if k in LIVE:  # Figma Email · Weekly roundup 229:26268
+        items = live(b) if live else []
+        n = len(items)
+        if k == "birthdays":
+            return "Live · " + (" · ".join("%s %s" % (t, l.split(",")[0][:3]) for t, l in items[:3]) or "no one this week")
+        if k == "lineup":
+            return "Live · next 30 days · %d %s" % (n, "event" if n == 1 else "events")
+        return "Live · fills in when it sends · %d %s now" % (n, "session" if n == 1 else "sessions")
     if k == "header":
         return b.get("title") or "Club logo + name"
     if k == "text":
@@ -240,6 +305,28 @@ def block_summary(b, practice_lookup=None):
 
 
 # --- Sending and tracking -------------------------------------------------------------
+
+def freeze(d, eid, live):
+    """Fill live blocks with what's true now and keep it, so the sent email and its report don't change later."""
+    row = get(d, eid)
+    blocks = blocks_of(row)
+    for b in blocks:
+        if b.get("kind") in LIVE and "items" not in b:
+            b["items"] = [list(x) for x in live(b)]
+    save(d, eid, blocks=json.dumps(blocks))
+
+
+def next_slot(row, now_local):
+    """This week's repeat time (local), or None when it's off."""
+    if not row["repeat_on"]:
+        return None
+    try:
+        hh, mm = [int(x) for x in (row["repeat_time"] or "08:00").split(":")]
+    except ValueError:
+        hh, mm = 8, 0
+    day = now_local.date() - dt.timedelta(days=(now_local.weekday() - int(row["repeat_day"] or 0)) % 7)
+    return now_local.replace(year=day.year, month=day.month, day=day.day, hour=hh, minute=mm, second=0, microsecond=0)
+
 
 def stage_recipients(d, eid, members):
     """One row per address with its own token. Rerunning skips addresses already staged."""

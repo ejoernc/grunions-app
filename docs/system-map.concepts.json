@@ -1,0 +1,187 @@
+{
+  "_about": "Source for docs/system-map.md. One entry per concept. 'keywords' find code (routes, templates, dialogs, functions, emails) automatically via scripts/build_system_map.py; everything else is written by hand and kept current when a change lands. Add a concept the first time a change touches something not listed here.",
+  "files": {
+    "library": "UawfbpdpVhsGuLY9yUlVsg",
+    "app": "0SoNyF1LIJdCmYOVA58T2N",
+    "reference_2_0": "X1hA7Tpq3qoRN9fKMPEw3R",
+    "workflows_captures": "za2gIOHLfOZyYCWqp6rc4Z"
+  },
+  "concepts": [
+    {
+      "id": "answers",
+      "name": "Event answers (Going · Interested · Pass · Waitlist)",
+      "keywords": ["rsvp", "going", "lineup_rsvps", "waitlist", "whoSheet", "statusSheet"],
+      "decisions": ["D-019"],
+      "skills": ["regulars-signups"],
+      "library": ["06 · RSVP option", "06 · RSVP bar", "06 · Attendance", "06 · Who's going sheet", "06 · Event card", "06 · Event tile"],
+      "app": ["A1 all rows (Your answer, Going tab)", "A3 Cleared member (cards)", "A4 Cleared member + Coach (interest check, results)", "A7 Coach/Admin (Going · Here · Pass filters)", "Email · Practices (You’re going, You passed)"],
+      "data": ["rsvps.going", "lineup_rsvps.state"],
+      "watch": "Any new count, header, filter, toast or email that mentions an answer."
+    },
+    {
+      "id": "clearance",
+      "name": "Clearance and insurance (governing bodies, USAWP, SafeSport, screening)",
+      "keywords": ["usawp", "clearance", "safesport", "verify", "governing_body", "expiring", "insSheet", "trialDialog", "member_reqs"],
+      "decisions": ["D-017", "D-026"],
+      "skills": ["regulars-signups"],
+      "library": ["06 · Credential", "06 · Sport dot", "07 · Recipe / First Going · 1 Insurance (all variants)", "07 · Recipe / USA Water Polo · *", "04 · Status pill"],
+      "app": ["A2 Uncleared + Trial rows", "A6 Profile (Cleared sports, Compliance)", "A7 Admin (Expiring, Requirements, person sheet)", "A9 People › Compliance, Club › Sport", "Email · Membership & compliance", "Refusals (gates are not refusals)"],
+      "data": ["members.usawp_status/usawp_number/usawp_valid_until", "external_memberships", "requirements", "member_reqs", "verify_requests"],
+      "watch": "Clearance is per sport; the ring shows only the sport of the event in view."
+    },
+    {
+      "id": "trial",
+      "name": "Free trial (incl. insurance-trial length)",
+      "keywords": ["trial", "trial_dict", "normalize_trial", "offer_code", "length_days"],
+      "decisions": ["D-026"],
+      "skills": ["regulars-pricing"],
+      "library": ["07 · Body / Form · Plan · Free trial (+ · Sessions)", "07 · Recipe / First Going · 1 Insurance (No number yet)", "07 · Recipe / First Going · 2 Pass (+ Trial over)"],
+      "app": ["A2 Uncleared + Trial rows", "A9 Admin › Club · Sport (Insurance free trial row), Pricing list", "Email · Free trial started / ending"],
+      "data": ["payment_plans kind=trial (length_mode, length_days, length_sessions, offer_code)", "publicfeed trial settings"],
+      "watch": "Wording is ‘2-week free trial’, never ‘free week’."
+    },
+    {
+      "id": "pricing",
+      "name": "Plans and pricing (membership, pack, drop-in, club fee, coverage, per-event pricing)",
+      "keywords": ["payment_plans", "plan", "pricing", "pass", "drop_in", "monthly", "membership", "price", "passNew", "paidNew", "goingMemSheet"],
+      "decisions": ["D-021", "D-024", "D-025", "D-026", "D-027"],
+      "skills": ["regulars-pricing"],
+      "library": ["07 · Body / Form · Plan · * (Type, Membership ×3, Club fee, Drop-in, Session pack, Free trial ×2, Who can get it ×2, Application question)", "07 · Recipe / Plan · *", "07 · Recipe / Going · Member price / Club fee due / Plans with approval", "07 · Recipe / Going · Membership / Drop-in", "07 · Recipe / Mark payment (+ No end date)"],
+      "app": ["A9 Admin (Pricing list, plan editors)", "A2 Cleared member (payment by billing rule)", "A8 Coach (Pricing per event)", "01 Roles & permissions (pricing rows)"],
+      "data": ["payment_plans", "payment_prices", "plan_programs", "plan_people", "practices price columns (planned)"],
+      "watch": "Free is the default. Admin lite never sees pricing (D-025)."
+    },
+    {
+      "id": "charges",
+      "name": "Charges and what people owe (ledger, Mark paid, Waive, balance)",
+      "keywords": ["payment_records", "payment_checks", "entitlement", "paid", "membership_off", "paidSheet", "paidHistory", "memSheet"],
+      "decisions": ["D-024", "D-025"],
+      "skills": ["regulars-pricing"],
+      "library": ["07 · Recipe / Member charges", "07 · Recipe / My balance", "07 · Recipe / Mark payment"],
+      "app": ["A9 Board + Admin (Charges, Mark payment)", "A6 Cleared member (What you owe)", "A11 Organizer (Registration & charges)", "Email · Payments"],
+      "data": ["access_entitlements", "payment_records", "payment_checks", "charges (planned)"],
+      "watch": "Track charges is off by default; never rewrite RSVPs."
+    },
+    {
+      "id": "approval_plans",
+      "name": "Plans that need approval and hidden plans",
+      "keywords": ["audience", "plan_people", "specific", "approval"],
+      "decisions": ["D-024", "D-025"],
+      "skills": ["regulars-pricing"],
+      "library": ["07 · Recipe / Plan · Who can get it · Approval / Specific people", "07 · Recipe / Application question", "07 · Recipe / Apply · *", "07 · Recipe / Review application", "07 · Recipe / Change plan"],
+      "app": ["A9 Admin + Board", "A7 Coach + Admin (pending row, review)", "A2 Cleared member (Apply, Pending)", "Email · Request approved / Plan changed"],
+      "data": ["plan_people", "plan_questions (planned)", "plan_applications (planned)"],
+      "watch": "Only approvers see answers. No plain decline."
+    },
+    {
+      "id": "checkin",
+      "name": "Check-in",
+      "keywords": ["checkin", "check_in", "admin_day_events", "mark_checked_in", "ckSheet", "walkin", "qr"],
+      "decisions": ["D-025"],
+      "skills": ["regulars-signups"],
+      "library": ["05 · List row", "04 · Segmented control"],
+      "app": ["A7 all rows", "A1 Coach (Check in at top of Going)", "A3 staff rows"],
+      "data": ["checkins", "rsvps"],
+      "watch": "Check-in sets Going + Here; Practice coach has no check-in."
+    },
+    {
+      "id": "lineup",
+      "name": "Lineup events and interest checks (incl. share to teams)",
+      "keywords": ["lineup", "interest", "shifts", "lineup_events", "emailSheet", "cancelSheet", "hostedit"],
+      "decisions": ["D-019"],
+      "skills": ["regulars-signups"],
+      "library": ["06 · Event card (Lineup)", "06 · RSVP bar (Lineup)"],
+      "app": ["A4 Cleared member + Coach", "A8 (Lineup event path)", "A10 Discover", "Email · Lineup"],
+      "data": ["lineup_events", "lineup_rsvps", "lineup shifts"],
+      "watch": "Interest checks use Interested · Going · Pass; results by team when shared."
+    },
+    {
+      "id": "schedule",
+      "name": "Schedule, practices, series and the event page",
+      "keywords": ["practice", "series", "schedule", "pqMore", "pqWhen", "evMore", "sheetCoaches", "notes", "wrap", "social"],
+      "decisions": ["D-019"],
+      "skills": [],
+      "library": ["06 · Event card", "06 · Event row", "06 · Week strip", "06 · Map *", "07 · Recipe / Assign coaches, Notes, Cancel practice, When & where, Skip dates, Event details"],
+      "app": ["A1 all rows", "A3 all rows", "A8 Coach", "A9 Activities › Schedule, Weekly schedule"],
+      "data": ["practices", "practice_coaches", "series"],
+      "watch": "Editing a whole practice lives behind ⋯."
+    },
+    {
+      "id": "chat",
+      "name": "Chat, channels, requests, polls, networks",
+      "keywords": ["chat", "message", "channel", "poll", "request", "dm", "attachSheet", "actSheet", "msgSheet"],
+      "decisions": [],
+      "skills": [],
+      "library": ["06 · Chat message, Chat row, Chat composer, Poll card, Poll bar, Reaction chip", "07 · Recipe / Chat actions, Message actions *, New chat/channel/request, Assign request, Seen by, Mute"],
+      "app": ["A5 Cleared member, Admin, Board (networks)"],
+      "data": ["messages", "channels", "chat requests", "polls"],
+      "watch": "Board chat is private; networks never include board chats."
+    },
+    {
+      "id": "roles",
+      "name": "Roles, permissions and leadership",
+      "keywords": ["role", "is_admin", "coach", "board", "permission", "leadership", "admin_lite", "roleSheet", "seatSheet", "boardSheet"],
+      "decisions": ["D-025"],
+      "skills": [],
+      "library": ["07 · Recipe / Change role", "07 · Recipe / Person · *"],
+      "app": ["01 Roles & permissions (matrix)", "A9 Club › Staff, Permissions", "every page’s role rows"],
+      "data": ["members.role/is_admin/board_member", "leadership_roles", "leadership_members"],
+      "watch": "Roles are per team. Update the matrix on 01 whenever access changes."
+    },
+    {
+      "id": "documents",
+      "name": "Club documents and waiver",
+      "keywords": ["document", "waiver", "club_docs", "docRead", "docEdit", "docPublish"],
+      "decisions": [],
+      "skills": [],
+      "library": ["07 · Recipe / Waiver", "07 · Body / Document"],
+      "app": ["A2 (First Going · sport waiver)", "A9 Club › Documents, Document"],
+      "data": ["club documents tables"],
+      "watch": "Accepted once, at first Going."
+    },
+    {
+      "id": "rides",
+      "name": "Rides and leave-by",
+      "keywords": ["ride", "leave_by", "leave-by", "rideAsk", "rideOffer", "drive"],
+      "decisions": [],
+      "skills": [],
+      "library": ["07 · Recipe / Ask for a ride, Offer a ride", "06 · Drive chip, Drive card"],
+      "app": ["A1 Cleared member (Rides tab, sheets)", "A2 Cleared member (rides, leave-by)", "A6 Settings · Rides, Leave-by"],
+      "data": ["rides tables", "members.last_lat/last_lng"],
+      "watch": "Exact location only with a driver who agreed."
+    },
+    {
+      "id": "access",
+      "name": "Sign-in, join, onboarding, start a team, discover, public team page",
+      "keywords": ["login", "join", "auth", "register", "setup", "discover", "find", "widget", "public"],
+      "decisions": ["Q-026", "Q-027"],
+      "skills": [],
+      "library": ["08 · Navigation (crest, nav bars)", "08 · Recipe / Crest menu"],
+      "app": ["A10 all rows", "A2 Pending (join steps 1–6)", "Refusals"],
+      "data": ["members", "login_tokens"],
+      "watch": "Adults only (18+); gender never shown."
+    },
+    {
+      "id": "competitions",
+      "name": "Competitions (tournaments and leagues)",
+      "keywords": ["tournament", "league", "competition", "standings"],
+      "decisions": ["D-013", "Q-020", "Q-021", "Q-022", "Q-023", "Q-024", "Q-025"],
+      "skills": [],
+      "library": ["08 · Nav bar (Competition)", "08 · Crest (Competition)", "06 · Event row (Game)", "Top bar (Large · Compact · Task)", "Metric", "Chip", "Input", "Option row", "Callout", "Empty state"],
+      "app": ["A11 Organizer, Org host, Participant, Signed out", "A10 Guest (Discover · competitions)"],
+      "data": ["competitions", "competition_sports", "competition_divisions", "competition_windows", "competition_addons", "competition_teams", "competition_players", "competition_games", "charges (reason competition)"],
+      "watch": "Registrations write to the charges ledger (reason competition). Games of your teams show on Me › Calendar. The workspace is organizer-only; players get Organizers only."
+    },
+    {
+      "id": "email",
+      "name": "Automatic and club emails",
+      "keywords": ["send_", "mail", "email", "reminder", "templateSheet", "bouncedSheet", "unopenedSheet"],
+      "decisions": [],
+      "skills": [],
+      "library": ["(no email kit yet)"],
+      "app": ["Email page (all sections)", "A9 Activities › Email, report"],
+      "data": ["email logs"],
+      "watch": "Any wording change to an answer, plan or trial must be mirrored in the emails."
+    }
+  ]
+}
