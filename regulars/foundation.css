@@ -2803,6 +2803,8 @@ html body .rg-input .rg-field :is(input,select,textarea){background:var(--surfac
 .rg-wday small{color:var(--text-secondary);font:var(--style-caps);letter-spacing:var(--style-caps-tracking);text-transform:var(--style-caps-case)}
 .rg-wday b{font:var(--style-body-strong)}
 .rg-wday i{width:6px;height:6px;border-radius:var(--radius-full);background:var(--tone)}
+.rg-wday i.nodot{visibility:hidden} /* keeps the dot's space so dates line up */
+.rg-weekstrip{touch-action:pan-y;will-change:transform}
 .rg-wday.today{box-shadow:inset 0 0 0 1.5px var(--border-control)}
 .rg-wday.selected{background:var(--action-primary);color:var(--text-on-color)}
 .rg-wday.selected small{color:var(--text-on-color)}
