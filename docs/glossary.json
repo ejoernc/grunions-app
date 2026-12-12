@@ -32,7 +32,8 @@
     "Team page": "A group's public page for visitors (About · Schedule · Lineup · Join) at /t/<group>, turned on in Website & sharing. (D-091)",
     "Visiting": "The nav place on a team page you're not in: the group's crest with a dashed ring, About · Schedule · Lineup · Join. (D-091)",
     "Regulars account": "A person's sign-in and profile on Regulars, with or without a club; someone in no club makes one to message a club. (D-093)",
-    "Visitor": "Someone messaging a club they're not in, from its team page; their message shows in Requests tagged Visitor. (D-093)"
+    "Visitor": "Someone messaging a club they're not in, from its team page; their message shows in Requests tagged Visitor. (D-093)",
+    "Info": "The practice page's first tab: check in, who's going, Pass, and Details for admins. Not 'Going' (that's the answer). (D-105)"
   },
   "banned": [
     {

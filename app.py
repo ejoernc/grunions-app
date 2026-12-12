@@ -10738,7 +10738,7 @@ def practice_page(pid):
             to_play["ok" if cl["ok"] else "not"] += 1
             soon = any(c.get("days_left") is not None and c["days_left"] <= 30 for c in cl.get("checks") or [])
             coin[m["id"]] = "not cleared" if not cl["ok"] else ("attention" if soon else "cleared")
-    tab = request.args.get("tab") if request.args.get("tab") in ("going", "coaches", "rides", "chat") else "going"
+    tab = request.args.get("tab") if request.args.get("tab") in ("info", "coaches", "rides", "chat") else "info"  # D-105: Info (was Going); old ?tab=going links open Info
     board, my_rides, chat_rows = None, None, []
     viewer = me() if not g.get("public_view") else None
     if viewer and tab == "rides":
@@ -12210,7 +12210,7 @@ def _email_render(d, row, first="Eli", dark=True, link=None, pixel="", unsub="")
                             club=org_name(), address=(os.environ.get("CLUB_ADDRESS") or "").strip(), dark=dark, live=_email_live(d))
 def _email_live(d):
     """Live blocks (D-084): what's true now. Schedule = practices this week or this month; Birthdays = first name, last
-    initial and the day in the next 7 days (never a year or an age); Lineup = published events in the next 30 days."""
+    initial and the day from today through 7 days out (never a year or an age); Lineup = published events in the next 30 days."""
     today = today_pt()
     def day_word(iso, long=False):
         x = dt.date.fromisoformat(str(iso)[:10])
@@ -12233,7 +12233,7 @@ def _email_live(d):
                     bd = dt.date.fromisoformat(str(m["birth_date"])[:10])
                 except ValueError:
                     continue
-                for off in range(7):
+                for off in range(8):  # today through 7 days from today (D-103: "in 7 days" counts)
                     x = today + dt.timedelta(days=off)
                     import calendar
                     if (x.month, x.day) == (bd.month, bd.day) or (bd.month, bd.day) == (2, 29) and (x.month, x.day) == (2, 28) and not calendar.isleap(x.year):
@@ -12612,7 +12612,7 @@ def lineup():
     shown_now = featured + rest
     registered = sum(1 for e in shown_now if e.get("mine") == "going")
     to_decide = sum(1 for e in shown_now if e.get("mine") not in ("going", "notgoing"))
-    when = request.args.get("when") if request.args.get("when") in ("upcoming", "past", "all") else "upcoming"
+    when = request.args.get("when") if request.args.get("when") in ("upcoming", "past") else "upcoming"  # D-102: no All
     hours = 0
     try:  # Lineup metric "Hours": volunteer shift hours done (the same total as Volunteer › Hours)
         hours = flows2.service_hours(d, me()["id"], today_pt())["hours"]
@@ -13766,8 +13766,8 @@ def _manage_people_preview(d):
     return people[:8], needs, len(rows)
 def manage_hub_html(d):
     """A9 · Manage (Figma 81:33202; coach 57:7414, Admin lite 57:7860): Top bar Large, Search, Reviews needed (people
-    not cleared), one Stat tile per area this person can open (count of what's inside), and Check-in (Wide: going to
-    the next session)."""
+    not cleared), Check-in (Wide: going to the next session; first, D-104), then one Stat tile per area this person
+    can open (count of what's inside), then Attendance."""
     catalog = _manage_catalog(d)
     admin = is_club_admin()
     out = [components.top_bar("large", "Manage", eyebrow="Manage"),
@@ -13786,12 +13786,7 @@ def manage_hub_html(d):
             "club": "Sports, plans & sharing", "tools": "QR, data, usage & weather"}
     tones = {"activities": "sun", "people": "sky", "club": "tangerine", "tools": "lavender"}
     tiles = []
-    for area in ("activities", "people", "club", "tools"):
-        n = people_n if area == "people" else sum(1 for r in catalog if r["area"] == area and area != "people")
-        if area == "people" and not admin: continue
-        if area != "people" and not n: continue
-        tiles.append(components.stat_tile("/members" if area == "people" else "/manage/area/%s" % area, _AREA_COPY[area][0], str(n), caps[area], tones[area]))
-    if can_host_practice():
+    if can_host_practice():  # D-104: Check-in leads, above the area tiles
         days = schedule_days(d)
         date = default_checkin_date(days) if days else ""
         events = admin_day_events(d, date) if date else []
@@ -13800,6 +13795,11 @@ def manage_hub_html(d):
             going, _ = checkin_counts(d, date, e)
             when = "%s · %s" % (e["title"], e["pill"]) if date == today_pt().isoformat() else "%s · %s, %s" % (e["title"], _ck_date_label(date), e["pill"])
             tiles.append(components.stat_tile(admin_href(date, e["key"]), "Check-in", str(going), when, unit="going", wide=True))
+    for area in ("activities", "people", "club", "tools"):
+        n = people_n if area == "people" else sum(1 for r in catalog if r["area"] == area and area != "people")
+        if area == "people" and not admin: continue
+        if area != "people" and not n: continue
+        tiles.append(components.stat_tile("/members" if area == "people" else "/manage/area/%s" % area, _AREA_COPY[area][0], str(n), caps[area], tones[area]))
     if admin:  # Q-043 → D-087: the attendance chart one tap away (Figma Manage 81:33202 · Attendance)
         charts = manage_charts(d)
         avg = charts[0]["value"] if charts else "0"
@@ -17398,7 +17398,7 @@ def members():
     titles = {"members": "Participants", "all": "People", "coaches": "Coaches", "admins": "Admins", "referees": "Referees",
               "compliance": "Compliance", "membership": "Members"}
     return page(T["members"],
-        tab="admin", admin_back="/manage/area/people", rows=rows, c=c, view=view, filt=filt, pay="", date=focus, q=q, title=titles[view],
+        tab="admin", admin_back="/manage", rows=rows, c=c, view=view, filt=filt, pay="", date=focus, q=q, title=titles[view],
         listed=sets["listed"], referees=sets["referees"], coach_ids=sets["coach_ids"], ref_ids=sets["ref_ids"],
         n_admins=len(sets["admins"]), boot=ADMIN_EMAILS, **_people_sheets(d))
 def _participant_card(d, r, sport_name, today, view="members"):
@@ -17524,7 +17524,7 @@ def _participants_page(d, rows, q, filt, view="members"):
               "compliance": ("Compliance", "Expiring soon or past due.")}
     title, blurb = titles.get(view, titles["members"])
     base = "/members" if view == "members" else "/members?view=" + view
-    return page(T["participants"], tab="admin", admin_back="/manage/area/people", cards=cards, n=n, filt=filt, q=q,
+    return page(T["participants"], tab="admin", admin_back="/manage", cards=cards, n=n, filt=filt, q=q,
                 view=view, title=title, blurb=blurb, base=base, sep="&" if "?" in base else "?")
 @app.route("/members/<int:mid>/status")
 @admin_required
