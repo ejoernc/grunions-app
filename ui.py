@@ -1099,7 +1099,7 @@ nav.nav3[data-place="me"]:has(.nav3-photo) .nav3-initials{display:none}
 .nav3-more{position:absolute;left:38px;top:38px;width:20px;height:20px;border-radius:var(--r2-radius-pill);background:var(--r2-ink);color:var(--r2-paper);font:700 11px/20px var(--r2-font-sans);display:flex;align-items:center;justify-content:center}
 .nav3-switch-copy,.nav3-chevron,.nav3-menu-label,.nav3-rule,.nav3-dot{display:none}
 .nav3-tabs{position:relative;display:flex;flex:1;align-items:center;justify-content:flex-start;gap:6px;min-width:0;height:56px;padding:0;box-sizing:border-box}
-.nav3-slide{position:absolute;z-index:0;left:0;top:0;height:56px;border-radius:var(--r2-radius-pill);background:var(--r2-lime);pointer-events:none;transition:left 280ms cubic-bezier(0.22,1,0.36,1),top 280ms cubic-bezier(0.22,1,0.36,1),width 280ms cubic-bezier(0.22,1,0.36,1),height 280ms cubic-bezier(0.22,1,0.36,1),background-color 280ms ease,border-radius 280ms ease}
+.nav3-slide{position:absolute;z-index:0;left:0;top:0;height:56px;border-radius:var(--r2-radius-pill);background:var(--r2-lime);pointer-events:none;transition:left var(--duration-slide) var(--easing-enter),top var(--duration-slide) var(--easing-enter),width var(--duration-slide) var(--easing-enter),height var(--duration-slide) var(--easing-enter),background-color var(--duration-slide) ease,border-radius var(--duration-slide) ease}
 .nav3-slide.manage{background:var(--r2-tangerine)}
 .nav3-tabs a{position:relative;z-index:1;width:68px;height:56px;flex:0 0 68px;min-width:68px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0;border-radius:var(--r2-radius-pill);background:transparent;color:var(--r2-smoke);text-decoration:none;font:700 9px/normal var(--r2-font-sans);box-sizing:border-box;overflow:visible;transition:color 280ms ease,font-size 280ms cubic-bezier(0.22,1,0.36,1)}
 .nav3-tabs a.on{flex:1 1 auto;width:auto;min-width:0;flex-direction:row;flex-wrap:nowrap;justify-content:center;align-items:center;gap:6px;padding:0 14px;background:transparent;color:var(--r2-fixed-ink);font:700 13px/16px var(--r2-font-sans);overflow:visible}
@@ -1351,7 +1351,7 @@ button.earlier{width:100%;height:auto;min-height:0;margin:0;padding:8px 0 4px;ba
 .resolvebar>span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .resolvebar form{margin:0;flex:none;display:flex;align-items:center}
 .resolvebar select:not([multiple]):not([size]){appearance:none;-webkit-appearance:none;width:auto;min-height:0;height:36px;max-width:120px;margin:0;box-sizing:border-box;border-radius:999px;border:1px solid var(--r2-smoke);background:transparent!important;background-image:none!important;padding-right:12px!important;color:var(--r2-paper);padding:0 14px!important;font:700 13px/1 var(--r2-font-sans);text-overflow:ellipsis;vertical-align:middle}
-.resolvebar button{display:inline-flex;align-items:center;gap:6px;height:36px;margin:0;box-sizing:border-box;border-radius:999px;border:0;padding:0 14px 0 12px;background:var(--r2-lime);color:var(--r2-fixed-ink);font:700 13px/1 var(--r2-font-sans);white-space:nowrap}
+.resolvebar button{display:inline-flex;align-items:center;gap:6px;height:36px;min-height:0;margin:0;box-sizing:border-box;border-radius:999px;border:0;padding:0 14px 0 12px;background:var(--r2-lime);color:var(--r2-fixed-ink);font:700 13px/1 var(--r2-font-sans);white-space:nowrap}
 .resolvebar button .rg-glyph{width:14px;height:14px}
 .resolvebar button.ghost{background:transparent;border:1px solid var(--r2-smoke);color:var(--r2-paper)}
 .m.ev{align-items:center;text-align:center;margin:10px 0}.m.ev .evline{color:var(--smoke);font:600 12px/1.3 var(--r2-font-sans)}
@@ -3028,6 +3028,58 @@ function nav3Follow(anchor){
  }, true);
  window.addEventListener('resize', function(){ nav3Place(false); });
 })();
+// Segmented control (D-101): the lime pill slides to the tapped segment like the main nav, and when the
+// segment's link points at the block holding the control (#pqTabs), that block scrolls up under the top bar.
+// The page swap replaces the control, so the pill's position is carried across and finishes its slide there.
+function rgSegStill(){ return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+function rgSegTop(){
+ var h=document.querySelector('.rg-topbar, header.homehead, header.profilebar'), y=0;
+ if(h){ var pos=getComputedStyle(h).position; if(pos==='sticky'||pos==='fixed') y=h.offsetHeight; }
+ document.documentElement.style.setProperty('--toph', y+'px');
+}
+function rgSegPlace(seg, from){
+ var slide=seg.querySelector(':scope>.rg-seg-slide'), on=seg.querySelector(':scope>a.on');
+ if(!slide) return;
+ if(!on){ seg.classList.remove('slid'); return; }
+ slide.style.transition='none';
+ slide.style.left=(from?from.l:on.offsetLeft)+'px';
+ slide.style.width=(from?from.w:on.offsetWidth)+'px';
+ seg.classList.add('slid');
+ slide.offsetWidth;
+ slide.style.transition='';
+ if(from&&!rgSegStill()){ slide.style.left=on.offsetLeft+'px'; slide.style.width=on.offsetWidth+'px'; }
+ else if(from){ slide.style.transition='none'; slide.style.left=on.offsetLeft+'px'; slide.style.width=on.offsetWidth+'px'; slide.offsetWidth; slide.style.transition=''; }
+}
+function rgSegs(){ return [].slice.call(document.querySelectorAll('main .rg-seg[data-seg]')).filter(function(s){ return s.querySelector(':scope>.rg-seg-slide'); }); }
+function rgSegInit(){ rgSegTop(); rgSegs().forEach(function(s){ rgSegPlace(s, null); }); }
+function rgSegTap(a, hash){
+ var seg=a.closest('.rg-seg'), slide=seg&&seg.querySelector(':scope>.rg-seg-slide');
+ if(!slide||a.classList.contains('on')) return;
+ var from={l:slide.offsetLeft, w:slide.offsetWidth};
+ seg.querySelectorAll(':scope>a').forEach(function(x){ x.classList.remove('on'); x.removeAttribute('aria-current'); });
+ a.classList.add('on'); a.setAttribute('aria-current','page');
+ rgSegPlace(seg, seg.classList.contains('slid')?from:null);
+ window.rgSegCarry={i:rgSegs().indexOf(seg), n:seg.querySelectorAll(':scope>a').length};
+ var block=hash&&document.getElementById(hash.slice(1));
+ if(block&&block.contains(seg)){ rgSegTop(); block.scrollIntoView({behavior:rgSegStill()?'auto':'smooth', block:'start'}); }
+}
+// Called by the page swap: read where the pill is now (mid-slide included) before the old control goes away.
+function rgSegTake(){
+ var c=window.rgSegCarry; window.rgSegCarry=null;
+ if(!c) return null;
+ var seg=rgSegs()[c.i], slide=seg&&seg.querySelector(':scope>.rg-seg-slide');
+ if(!slide) return null;
+ var r=slide.getBoundingClientRect(), b=seg.getBoundingClientRect();
+ return {i:c.i, n:c.n, l:r.left-b.left-seg.clientLeft, w:r.width};
+}
+function rgSegGive(c){
+ rgSegInit();
+ if(!c) return;
+ var seg=rgSegs()[c.i];
+ if(seg&&seg.querySelectorAll(':scope>a').length===c.n) rgSegPlace(seg, c);
+}
+rgSegInit();
+window.addEventListener('resize', function(){ rgSegs().forEach(function(s){ rgSegPlace(s, null); }); rgSegTop(); });
 document.addEventListener('click',function(e){
  if(e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey) return;
  var a=e.target.closest&&e.target.closest('a[href]');
@@ -3036,6 +3088,7 @@ document.addEventListener('click',function(e){
  if(abs.origin!==location.origin) return;
  e.preventDefault();
  e.stopPropagation();
+ rgSegTap(a, abs.hash);
  var next=abs.pathname+abs.search+abs.hash;
  if(abs.pathname==='/profile'||!document.querySelector('nav.nav3, nav.tabs')){
   try{sessionStorage.setItem('grunionsTabReplace','1')}catch(err){}
@@ -3737,6 +3790,7 @@ function grunionsApply(html,url,pop,replace,quiet){
  // A deploy changed the CSS/templates: this tab's inline CSS is stale, so load the page in full.
  var nb=doc.querySelector('meta[name=grunions-build]'), cb=document.querySelector('meta[name=grunions-build]');
  if(nb&&cb&&nb.content&&nb.content!==cb.content){location.href=url; return;}
+ var segCarry=window.rgSegTake?rgSegTake():null;
  grunionsClearPage();
  document.querySelectorAll('body>.menu.floating').forEach(function(m){ m.remove(); });
  var scripts=[].slice.call(newMain.querySelectorAll('script'));
@@ -3776,11 +3830,12 @@ function grunionsApply(html,url,pop,replace,quiet){
  if(window.grunionsDropzones) grunionsDropzones();
  if(window.grunionsEditor && document.querySelector('[data-editorform],#sheetLevels')) grunionsEditor();
  if(window.grunionsPinHead) grunionsPinHead();
+ if(window.rgSegGive) rgSegGive(segCarry);
  grunionsPushCard();
  if(window.grunionsRefresh) grunionsRefresh();
  var hash=url.split('#')[1]||'';
  if(keepY!==null) scrollTo(0, keepY);
- else if(hash){var el=document.getElementById(hash); if(el) el.scrollIntoView(); else scrollTo(0,0);}
+ else if(hash){var el=document.getElementById(hash); if(el) el.scrollIntoView(segCarry&&!rgSegStill()?{behavior:'smooth',block:'start'}:undefined); else scrollTo(0,0);}
  else if(typeof window.grunionsRestoreY==='number') scrollTo(0, window.grunionsRestoreY);
  else scrollTo(0,0);
  try{sessionStorage.setItem('grunionsNavFrom', grunionsScrollId(url))}catch(e){}
@@ -6416,7 +6471,7 @@ T["chat"] = """<template id=chatSeed>{{ chat_seed|tojson }}</template>{% if poll
 const CSRF="{{csrf_token()}}",CH="{{ch}}",EMO={{REACTIONS|tojson}},PAGE=50;
 window.grunionsNoteMatch=function(u){return location.pathname==='/chat'&&u==='/chat?c='+CH};
 if(window.grunionsClearNotes) grunionsClearNotes(window.grunionsNoteMatch);let last=0,oldest=0,more=false,loadingOlder=false;const box=document.getElementById('chat'),msgs={};
-var chatSeedNode=document.getElementById('chatSeed'); if(chatSeedNode){ try{ window.GRUNIONS_CHAT_SEED=JSON.parse(chatSeedNode.textContent); }catch(e){} chatSeedNode.remove(); }
+var chatSeedNode=document.getElementById('chatSeed'); if(chatSeedNode){ try{ window.GRUNIONS_CHAT_SEED=JSON.parse((chatSeedNode.content||chatSeedNode).textContent); }catch(e){} chatSeedNode.remove(); }
 const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function chatWhen(iso, now){
  var zone='America/Los_Angeles', MONTHS=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
@@ -6927,7 +6982,7 @@ T["lineup"] = """{# Figma A4 · Lineup · upcoming (81:1606): When chips · type
 {% set gq = ('&group=' ~ group) if group else '' %}
 <div class=lnpage>
 {% set picked = (filter_groups|selectattr(0, 'equalto', group)|map(attribute=1)|first) if group else '' %}
-{{ rg_filters([('upcoming', 'Upcoming', '/lineup?when=upcoming' ~ gq), ('past', 'Past', '/lineup?when=past' ~ gq), ('all', 'All', '/lineup?when=all' ~ gq)], when, 'When', rg_filter_chip('lnTypes', picked or '', '/lineup?when=' ~ when)) }}
+{{ rg_filters([('upcoming', 'Upcoming', '/lineup?when=upcoming' ~ gq), ('past', 'Past', '/lineup?when=past' ~ gq)], when, 'When', rg_filter_chip('lnTypes', picked or '', '/lineup?when=' ~ when)) }}
 {% set opts %}<div class=rg-choices>{{ rg_choice('group', '', 'All types', '', not group) }}{% for slug, label in filter_groups %}{{ rg_choice('group', slug, label, '', group == slug) }}{% endfor %}</div>{% endset %}
 {{ rg_sheet('lnTypes', 'Filter', opts, rg_sheet_footer('Show', when, 'when'), 'Event type', '/lineup', '', 'get') }}
 {% if not group %}<div class=rg-metrics>{{ rg_metric(lineup_hours|round|int, 'Hours', 'surface') }}{{ rg_metric(lineup_registered, 'Signed up', 'surface') }}{{ rg_metric(lineup_decide, 'To decide', 'surface') }}</div>{% endif %}
@@ -8014,13 +8069,20 @@ T["practice"] = """{% set p = x.p %}
 {% if p.location and not p.cancelled %}<div data-pqdrive="{{ p.id }}">{{ rg_row('Getting there', 'Tap to plan when to leave', '/practices/' ~ p.id ~ '/leave-by', rg_icon('pin')) }}</div>{% endif %}
 {% if false %}{#fxpanel#}{% endif %}
 {% for card in social_cards %}{{ r2_social_card(card, 'open') }}{% endfor %}
-{% if not g.public_view %}{% set tabs = [('going', 'Going'), ('coaches', 'Coaches'), ('rides', 'Rides'), ('chat', 'Chat')] %}
+{% if not g.public_view %}{% set tabs = [('info', 'Info'), ('coaches', 'Coaches'), ('rides', 'Rides'), ('chat', 'Chat')] %}
 {% set items = [] %}{% for k, l in tabs %}{% set _ = items.append((k, l, '/practices/' ~ p.id ~ '?tab=' ~ k ~ '#pqTabs')) %}{% endfor %}
 <div class=pqtabs id=pqTabs>{{ rg_seg(items, pq_tab) }}
-{% if pq_tab == 'going' %}{% if host and not p.cancelled %}<div class=pqcheckin>{{ rg_button('Check in · ' ~ x.checked|length ~ ' of ' ~ x.going|length ~ ' here', 'primary', check_href, icon_name='check') }}</div>{% endif %}<h2 class=pqh>{{ x.going|length }} going</h2>
+{% if pq_tab == 'info' %}{% if host and not p.cancelled %}<div class=pqcheckin>{{ rg_button('Check in · ' ~ x.checked|length ~ ' of ' ~ x.going|length ~ ' here', 'primary', check_href, icon_name='check') }}</div>{% endif %}<h2 class=pqh>{{ x.going|length }} going</h2>
 {% set in_ids = x.checked|map(attribute='id')|list %}
 <div class=rg-plist id=pqGoing>{% for r in x.going %}{% set why = holds.get(r.id, '') if host else '' %}{{ rg_person(display_first(r) ~ ' ' ~ r.last, why or ('Head coach' if r.id == x.lead_id else ('Coach' if r.id in x.coach_ids else 'Member')), initials(r), 'In' if r.id in in_ids else '', 'going', '', '', 'sun', ('/avatar/' ~ r.id ~ '?v=' ~ r.photo) if r.photo else '', [(sport_short(p.sport), coin[r.id])] if host and r.id in coin else []) }}{% else %}<p class=rg-note>No one yet.</p>{% endfor %}</div>
 {% if x.notgoing %}<h2 class=pqh>Pass · {{ x.notgoing|length }}</h2><p class="pqtext smoke">{% for r in x.notgoing %}{{ display_first(r) }} {{ r.last }}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+{# D-105: Details live on Info, under who's going #}{% if admin %}{{ rg_section('Details') }}
+<div class=rg-stack8>
+{{ rg_settings_row('Skill level', sports_now.levels or 'Not set', '#', 'data-open-dialog=pqLevels') }}
+{{ rg_settings_row('Division', sports_now.division or 'Not set', '#', 'data-open-dialog=pqDivs') }}
+{{ rg_settings_row('Cover image', 'Change' if p.image else 'Add', '#', 'data-open-dialog=image' ~ p.id) }}
+</div>
+<p class=pqfoot>Date, time, venue, social, notes and details change in ⋯ › Edit practice.</p>{% endif %}
 {% elif pq_tab == 'coaches' %}{% if host %}<h2 class=pqh>Coach tools</h2>
 <div class=pqrows>{% if not p.cancelled %}{{ rg_row('Check in', x.checked|length ~ ' of ' ~ x.going|length ~ ' here', check_href, rg_icon('check')) }}{% endif %}
 {{ rg_row('Practice plan', 'Only coaches and admins see this', '', rg_icon('edit'), extra=' data-open-dialog=plan' ~ p.id) }}
@@ -8037,13 +8099,6 @@ T["practice"] = """{% set p = x.p %}
 {% elif pq_tab == 'chat' %}<div class=pqchat id=pqChat data-channel="practice:{{ p.id }}">{% for msg in chat_rows %}{% set mine_msg = msg.member_id == me().id %}<div class="pqmsg{% if mine_msg %} mine{% endif %}">{% if not mine_msg %}{{ rg_avatar(initials(msg)) }}{% endif %}<div><small>{% if not mine_msg %}{{ display_first(msg) }} {{ msg.last }} · {% endif %}{{ short_ago(msg.at) }}</small><p>{{ msg.body }}</p></div></div>{% else %}<p class=rg-note>No messages yet. Say hi to everyone going.</p>{% endfor %}</div>
 {% if not chat_locked %}<form class=pqcompose data-pqcompose="practice:{{ p.id }}"><input name=body placeholder="Message everyone going" autocomplete=off maxlength=2000 required><button class=pqsend aria-label="Send">{{ rg_icon('arrow_right') }}</button></form>{% endif %}
 {% endif %}</div>{% endif %}
-{% if admin %}{{ rg_section('Details') }}
-<div class=rg-stack8>
-{{ rg_settings_row('Skill level', sports_now.levels or 'Not set', '#', 'data-open-dialog=pqLevels') }}
-{{ rg_settings_row('Division', sports_now.division or 'Not set', '#', 'data-open-dialog=pqDivs') }}
-{{ rg_settings_row('Cover image', 'Change' if p.image else 'Add', '#', 'data-open-dialog=image' ~ p.id) }}
-</div>
-<p class=pqfoot>Date, time, venue, social, notes and details change in ⋯ › Edit practice.</p>{% endif %}
 </div>
 {% if host %}
 {% set mi = [rg_menu_item('Edit practice', 'edit', '/practices/' ~ p.id ~ '?edit=1') if admin else rg_menu_item('Ask an admin to change it', 'chat', '', 'data-open-dialog=pqAsk'),
@@ -8675,7 +8730,7 @@ T["email_builder"] = """<div class="rg-screen rg-ck rg-email">
 <div class=rg-cklist>{{ rg_choice('range', 'week', 'This week', 'The next 7 days', (b.b.range or 'week') == 'week') }}{{ rg_choice('range', 'month', 'This month', 'From today to the end of the month', b.b.range == 'month') }}</div>
 <p class=rg-note>Fills in when the email goes, so it’s always up to date.</p>
 {% elif b.kind == 'birthdays' %}
-<p class=ty-muted>First name, last initial and the day, for the next 7 days. Never a year or an age. If no one has a birthday, this block is left out.</p>
+<p class=ty-muted>First name, last initial and the day, from today through the next 7 days. Never a year or an age. If no one has a birthday, this block is left out.</p>
 {% elif b.kind == 'lineup' %}
 <p class=ty-muted>Published Lineup events in the next 30 days. Fills in when the email goes.</p>
 {% elif b.kind == 'image' %}

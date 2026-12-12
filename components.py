@@ -96,8 +96,9 @@ def section_count(title, count=None, action_label="", action_href="", action_att
 
 
 def seg(items, current):
-    """Segmented control (library 30:1081). items = [(key, label, href)]. 40 high, segments share the width, selected is lime."""
-    return Markup('<nav class=rg-seg data-seg aria-label=View>%s</nav>' % "".join(
+    """Segmented control (library 30:1081). items = [(key, label, href)]. 40 high, segments share the width, selected is lime.
+    The lime is one pill (rg-seg-slide) that slides to the tapped segment, like the main nav (D-101)."""
+    return Markup('<nav class=rg-seg data-seg aria-label=View><span class=rg-seg-slide aria-hidden=true></span>%s</nav>' % "".join(
         '<a href="%s"%s>%s</a>' % (_e(h), ' class=on aria-current=page' if k == current else "", _e(l)) for k, l, h in items))
 
 

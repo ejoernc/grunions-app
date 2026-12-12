@@ -20,6 +20,10 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ---
 
+### D-101 · Everything and Discover off on live (Dec 12)
+Eli, after the v3 merge: "Turn off everything for now.. it's not correct." `SHOW_EVERYTHING` and `SHOW_DISCOVER` are False.
+The crest menu has no Everything row; /discover goes to Schedule; /inbox (personal) goes to team Chat; /home stays
+(membership form, notices) with the team tabs and Schedule on. Tests of those pages switch them on with the `everything_on` fixture.
 ### D-102 · The R mark everywhere (Dec 12)
 Eli: "Anywhere with the logo.. even the email templates and the embeds." Every logo asset is regenerated from Figma library
 Brand/Mark (39:30) and Brand/App icon (39:40 Lime, 39:43 Ink) by `scripts/make_logos.py`: app icons and favicons (lime tile,
@@ -328,6 +332,26 @@ Eli said yes to Q-023's stand-ins: the overview + opens Fit the schedule, a team
 - **Decision:** The public face of a club is its team page (D-091), reached from Explore: Discover's Teams near you opens each club's team page (Visiting) when it's on, else Join; your own club opens its Schedule. Public networks (D-095) list under Networks and open their page of clubs. The website schedule (/widget) stays the embed for a club's own site; it isn't designed as a separate screen.
 - From Explore, a club's team page is the way into that club as a visitor: its Schedule and Lineup tabs, and Message the coaches / board (visitor requests, D-093), all in the Visiting place.
 - **Eli:** "The public website should be surfaced in the explore page area." · "That's how you can access the schedule and request chats is that takes you to the grunions areas for that" · **Decided:** 2026-12-11
+
+### D-105 · Practice tabs: Info · Coaches · Rides · Chat
+- **Decision:** The practice page's first tab is **Info** (was Going, which repeated the Going answer button above it). Info holds Check in (hosts), who's going, Pass, and, for admins, Details (Skill level, Division, Cover image). Details shows only on Info, no longer under every tab. Old `?tab=going` links open Info.
+- **Eli:** "Maybe that should be called Attendees?" · "Make that actually 'Info'" · "And have the Details fields only on that tab" · "With the who's going" · **Decided:** 2026-12-12
+
+### D-104 · Manage tiles fill the width; Check-in leads
+- **Decision:** Manage's Stat tiles are a two-column grid that fills the content width (Wide tiles span both), not fixed 168px tiles, so wider phones and foldables have no empty strip on the right. Check-in (Wide) comes first, above Activities · People · Club · Tools; Attendance stays last.
+- **Eli:** "Can we make those tiles full width or like the grid of them full width and then move check in above them" · **Decided:** 2026-12-12
+
+### D-103 · Birthdays this week counts 7 days out
+- **Decision:** The Birthdays block covers today through 7 days from today (8 days), so a birthday "in 7 days" is listed. A weekly email sent on the same weekday can list a birthday on that weekday in two emails in a row (as "in 7 days", then as today).
+- **Eli:** "I don't know if the logic is working because my birthday is definitely in 7 days" · **Decided:** 2026-12-12
+
+### D-102 · Lineup filters: Upcoming · Past · Filter
+- **Decision:** Lineup drops the All chip. Old `?when=all` links open Upcoming.
+- **Eli:** "No need for the all one. Just upcoming and past and the filters" · **Decided:** 2026-12-12
+
+### D-101 · Segmented controls slide; practice tabs come up to the top
+- **Decision:** Every Segmented control's lime fill is one pill that slides to the tapped segment with the main nav's motion (`--duration-slide` 280ms, `--easing-enter`; reduced motion jumps). The pill's position is carried across the page swap so the slide finishes on the new page. On the practice page, tapping a tab scrolls the tabs up to 8px under the top bar every time, and the tab area is at least a screen tall so it can get there.
+- **Eli:** "That tab component should slide like the main nav does in a way.. and it should then shift the page to have it up top every time I click it" · **Decided:** 2026-12-12
 
 ### D-100 · Pages are compressed, and styles are one cached file
 - **Decision:** Text responses (pages, styles, data) are gzipped for browsers that accept it. The stylesheet (foundation + app styles, about 430 KB) is no longer inlined into every page: it ships once as `/app.css?v=<build id>`, cached for a year, with a new address each deploy so nobody keeps old styles. What paints the first frame stays inline in each page (font faces, color tokens, the light and system themes, the page background), so there's no white flash. On the live data a tap went from 570–720 KB to 40–70 KB; app.css is 80 KB once. The shared script (about 105 KB) is still inline: a follow-up.
