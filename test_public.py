@@ -277,7 +277,7 @@ def test_manage_home_groups_destinations_and_keeps_the_chart():
         A.db().commit()
     assert member.get("/manage").status_code == 403
     page = admin.get("/manage").get_data(as_text=True)
-    assert "action=/manage/search" in page and 'name="q"' in page  # A9 · Manage 81:33202: Search field over the hub
+    assert "action=/manage class=cksearch data-live" in page and 'name="q"' in page  # A9 · Manage 81:33202: Search field over the hub, live (D-108)
     assert ">Practice</a>" not in page and ">Bulletin</a>" not in page and "class=qactions" not in page
     assert 'aria-label="Create event"' not in page and "class=headplus" not in page and 'aria-label="Profile"' not in page.split("<main>", 1)[0]
     for area in ("activities", "club", "tools"):
