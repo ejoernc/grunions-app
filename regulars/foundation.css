@@ -2896,7 +2896,7 @@ html body .rg-meset>*,html body .rg-meset .mesform>*{margin:0}
 html body .rg-meset>.rg-btn{width:100%}
 /* A7 check-in (81:20668): blocks 24 apart from 4 under the bar; date chips row; a sheet-opening chip matches the chip */
 html body .rg-ck{display:flex;flex-direction:column;gap:24px;padding-top:4px}
-html body .rg-ck>*,html body .rg-ck .cksearch>*{margin:0}
+html body .rg-ck>*,html body .rg-ck>[data-live-results]>*,html body .rg-ck .cksearch>*{margin:0} /* D-108's live block (display:contents) keeps the stack's own 24 gaps */
 html body .rg-ck .rg-filters{align-items:center}
 html body:has(.rg-ck) main{padding-top:0}
 html body .rg-filters>button{position:relative;display:inline-flex;flex:none;align-items:center;justify-content:center;box-sizing:border-box;max-width:240px;height:auto;min-height:32px;padding:4px var(--inset-compact);border:0;border-radius:var(--radius-full);background:var(--surface-raised);color:var(--text-primary);font:var(--style-small-strong);white-space:nowrap;cursor:pointer}
