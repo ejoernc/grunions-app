@@ -73,3 +73,8 @@ def test_clear_and_live_filter_script_and_styles():
 
 def test_live_block_keeps_the_stack_spacing():
     assert "html body .rg-ck>*,html body .rg-ck>[data-live-results]>*,html body .rg-ck .cksearch>*{margin:0}" in A.ui.APP_CSS
+
+
+def test_regulars_admin_has_one_header():
+    import nav
+    assert nav.R["regulars_home"]["kind"] == "sheet" and nav.R["regulars_team"]["kind"] == "sheet"
