@@ -463,3 +463,32 @@ def test_member_sees_visitor_messages_and_requests_in_me_chat():
     assert "Yes, Thursday." in t and "/inbox?place=me" in t and 'data-place="me"' in t
     with A.app.test_request_context():
         assert visitors.unread(A.pf(), rid, visitors.visitor_reader("roaming.member@example.com"), "visitor") == 0
+
+
+def test_public_network_any_board_invites_approves_and_clubs_only_leave():
+    """D-095: a network can be public; any member club's board can invite and approve; another club's board asks to
+    join from the network page; the club that started it can leave like any other; team pages link to the network."""
+    a, _ = _board_member("grunions", "neta@example.com", "Nia")
+    b, _ = _board_member("harbor-seals", "netb@example.com", "Bo")
+    c, _ = _board_member("surf-city-masters", "netc@example.com", "Cy")
+    r = a.post("/manage/club/threads/new", data=dict(csrf=csrf(a, "/manage/club/threads/new"), name="Bay Area Masters",
+                                                     about="Shared pool time", who="boards", visibility="public"))
+    key = r.headers["Location"].rsplit("/", 1)[1]; tid = int(key.split(":")[1])
+    a.post("/manage/club/threads/%s/invite" % key, data=dict(csrf=csrf(a, "/manage/club/threads/new"), club="harbor-seals"))
+    b.post("/manage/club/threads/%s" % key, data=dict(csrf=csrf(b, "/manage/club/threads/new"), action="accept"))
+    page = b.get("/manage/club/threads/%s" % key).get_data(as_text=True)  # a joined club, not the starter: full controls
+    assert "Every board is equal" in page and "Invite a club" in page and "Leave network" in page and "Public · " in page
+    pub = c.get("/n/%d" % tid).get_data(as_text=True)
+    assert "Bay Area Masters" in pub and "Ask to join" in pub and "Harbor Seals" in pub
+    c.post("/n/%d" % tid, data=dict(csrf=csrf(c, "/n/%d" % tid)))
+    assert "Your club asked to join" in c.get("/n/%d" % tid).get_data(as_text=True)
+    assert "Requests to join" in b.get("/manage/club/threads/%s" % key).get_data(as_text=True)
+    b.post("/manage/club/threads/%s" % key, data=dict(csrf=csrf(b, "/manage/club/threads/new"), action="approve", club="surf-city-masters"))
+    assert c.get("/api/messages?c=%s" % key).status_code == 200  # in, thanks to a board that didn't start it
+    a.post("/manage/club/threads/%s" % key, data=dict(csrf=csrf(a, "/manage/club/threads/new"), action="leave"))
+    assert a.get("/api/messages?c=%s" % key).status_code == 403 and b.get("/api/messages?c=%s" % key).status_code == 200
+    a.post("/manage/widget", data={"csrf": csrf(a, "/manage/widget"), "field": "team_page", "team_page": "1"}, headers={"X-Autosave": "1"})
+    b.post("/manage/widget", data={"csrf": csrf(b, "/manage/widget"), "field": "team_page", "team_page": "1"}, headers={"X-Autosave": "1"})
+    assert "Part of Bay Area Masters" in A.app.test_client().get("/t/harbor-seals").get_data(as_text=True)
+    b.post("/manage/club/threads/%s" % key, data=dict(csrf=csrf(b, "/manage/club/threads/new"), action="visibility", visibility="private"))
+    assert A.app.test_client().get("/n/%d" % tid).status_code == 404

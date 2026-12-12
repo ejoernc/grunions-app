@@ -93,18 +93,13 @@ def test_nav_3_lands_on_schedule_and_lists_only_grunions():
     assert tabs.find(">Schedule<") < tabs.find(">Lineup<")
     assert "--r2-ink" in schedule and "#C8FF3C" in schedule and "#4A6A00" in schedule
     menu = schedule.split('id="crestMenu"', 1)[1].split("</dialog>", 1)[0]
-    # Live (Nov 13): Everything, Discover and Find or join a team are hidden from the crest menu for now.
+    # Live (Dec 11, D-097): Explore (Everything) is in the crest menu with Discover; Find or join a group stays hidden.
     assert ">Grunions<" in menu and ">Log out<" in menu
-    assert ">Everything<" not in menu and 'class="crestgo"' not in menu and "Discover · map · chat" not in menu
-    assert not (A.SHOW_DISCOVER or A.SHOW_FIND_TEAM or A.SHOW_EVERYTHING)
-    try:
-        assert ">Discover<" not in member.get("/home").get_data(as_text=True).split('class="nav3', 1)[1].split("</nav>", 1)[0]
-        assert member.get("/find").headers["Location"].endswith("/home")
-    finally:
-        A.SHOW_DISCOVER = A.SHOW_FIND_TEAM = True
+    assert ">Everything<" in menu and 'class="crestgo"' not in menu
+    assert A.SHOW_DISCOVER and A.SHOW_EVERYTHING and not A.SHOW_FIND_TEAM
     assert ">Member<" in menu and "Surf City" not in menu and "Harbor Seals" not in menu
     discover = member.get("/discover").get_data(as_text=True)
-    assert "Discover</h1>" in discover and "Teams near you" in discover and "Surf City" not in discover
+    assert "Discover</h1>" in discover and "Teams near you" in discover  # D-096: every listed club (only Grunions on live)
     assert 'data-place="everything"' in discover and ">Map<" in discover and ">Chat<" in discover and ">Inbox<" not in discover.split('class="nav3', 1)[1].split("</nav>", 1)[0]
     me = member.get("/calendar").get_data(as_text=True)
     me_tabs = me.split('class="nav3', 1)[1].split("</nav>", 1)[0]

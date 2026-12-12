@@ -523,9 +523,9 @@ def fmt_phone(raw):
     return text or "—"
 # Preview keeps Discover in Everything, and keeps Find or join a team.
 # The first live Grunions push turns both off. Do not deploy that hide to grunions.regulars.team from this branch.
-SHOW_DISCOVER = False      # Nov 13 live: hidden for now
+SHOW_DISCOVER = True       # Dec 11 (Eli, D-097): Explore shows Discover
 SHOW_FIND_TEAM = False     # Nov 13 live: hidden for now
-SHOW_EVERYTHING = False    # Nov 13 live: the Everything place is hidden from the crest menu for now
+SHOW_EVERYTHING = True     # Dec 11 (Eli, D-097): Explore is in the crest menu (Discover · Map · Chat)
 def _route_area():
     """Nav 3.0 lights the tab of the area the route belongs to (route tree), not where the user came from."""
     ep = request.endpoint or ""
@@ -635,7 +635,7 @@ def nav_context():
     forced = (request.args.get("place") or "").strip()
     if forced in ("everything", "me", "team"):
         place = forced
-    elif path in ("/discover", "/find", "/home") or path.startswith("/inbox"):
+    elif path in ("/discover", "/find", "/home") or path.startswith("/inbox") or path.startswith("/n/"):
         place = "everything"
     elif _route_area() in ("calendar", "profile"):
         place = "me"
@@ -1747,7 +1747,25 @@ def discover():
         words = [sn.lower() for sn in dict.fromkeys(sport_names)]
         if words: words[0] = words[0][:1].upper() + words[0][1:]
         sub = " · ".join(words + ([city] if city else []))
-        out += [components.section("Teams near you"), '<div class=cmp-list>%s</div>' % components.row(org_short(), sub, "/practices" if m else "/join")]
+        # D-096: a club's public team page is how visitors see it, so Discover opens it (Visiting); clubs without one
+        # open Join. Your own club opens its Schedule.
+        rows_ = []
+        for gr in platform_groups.listed(pf()):
+            line = " · ".join(x for x in (gr["sport_line"], gr["city"]) if x) if gr["slug"] != DEFAULT_GROUP else sub
+            name = org_short() if gr["slug"] == DEFAULT_GROUP else gr["name"]
+            href = "/practices" if (m and gr["slug"] == current_group_slug()) else ("/t/%s" % gr["slug"] if gr["public_page"] else "/join/%s" % gr["slug"])
+            rows_.append(components.row(name, line, href))
+        out += [components.section("Teams near you"), '<div class=cmp-list>%s</div>' % "".join(str(r) for r in rows_)]
+        try:
+            import xthreads
+            xthreads.ensure(pf())
+            nets = pf().execute("""SELECT t.*, (SELECT COUNT(*) FROM xthread_groups y WHERE y.thread_id=t.id AND y.status='joined') AS n
+                FROM xthreads t WHERE t.deleted=0 AND t.public=1 ORDER BY t.title""").fetchall()
+        except sqlite3.OperationalError:
+            nets = []
+        if nets:  # D-095: public networks, each opening its page of clubs
+            out += [components.section("Networks"), '<div class=cmp-list>%s</div>' % "".join(
+                str(components.row(n_["title"], "%d clubs%s" % (n_["n"], (" · " + n_["about"]) if n_["about"] else ""), "/n/%d" % n_["id"])) for n_ in nets)]
     if view in ("", "events"):
         rows = []
         p = d.execute("""SELECT p.*, (SELECT COUNT(*) FROM rsvps r WHERE r.practice_id=p.id AND r.going=1) AS n FROM practices p
@@ -1852,6 +1870,13 @@ def _team_about(slug, row):
     if threads:
         body.append(_cmp_list([components.row(t, sub, "/chat?c=requests" if member else "/t/%s/message?to=%s" % (slug, urllib.parse.quote(k, safe=":")))
                                for k, t, sub, _w in threads]))
+    try:  # D-095: public networks this club is in
+        import xthreads
+        nets = xthreads.public_for_group(pf(), slug)
+    except sqlite3.OperationalError:
+        nets = []
+    if nets:
+        body.append(_cmp_list([components.row("Part of %s" % n_["title"], "%d clubs · visit the others" % n_["n"], "/n/%d" % n_["id"]) for n_ in nets]))
     body.append(components.button("Join %s" % row["name"], "primary full", href=g.visit_nav["join"]))
     return body, threads
 @app.route("/t/<slug>")
@@ -1861,6 +1886,57 @@ def team_page(slug):
     if not row:
         return _team_not_found()
     return _team_page(row, _team_about(slug, row)[0])
+def _xb_request_push(tid, from_name, title):
+    """Tell every member board that a club asked to join the network (D-095)."""
+    import xthreads
+    conn = platform_groups.connect(PLATFORM_DB); xthreads.ensure(conn)
+    for row in conn.execute("SELECT group_slug FROM xthread_groups WHERE thread_id=? AND status='joined'", (tid,)).fetchall():
+        try:
+            gd = open_group_db(row[0])
+        except Exception:
+            continue
+        try:
+            for m in gd.execute("SELECT * FROM members WHERE COALESCE(role,'')!='system'").fetchall():
+                if is_board(m, gd):
+                    try: push_member(gd, m, "chat", "%s asked to join" % from_name, title, "/groups/%s/switch?next=/manage/club/threads/xb:%d" % (row[0], tid))
+                    except Exception: pass
+        finally:
+            gd.close()
+@app.route("/n/<int:tid>", methods=["GET", "POST"])
+def network_page(tid):
+    """A public network (D-095, Figma A10 Network page · public 247:33927 / · another club's board 247:34047): About,
+    then its clubs, each opening its team page. Another club's board can ask to join; any member board approves."""
+    import xthreads
+    xp = pf(); xthreads.ensure(xp)
+    t = xthreads.get(xp, tid)
+    if not t or not t["public"]:
+        bar = components.top_bar("compact", "Discover", back_href="/discover", back_label="Discover")
+        resp = _cmp_page(str(bar) + str(components.empty("We can’t find that network", "The link may be old, or it went private.", icon_name="info")), tab="visiting")
+        resp.status_code = 404
+        return resp
+    m = me(); slug = current_group_slug()
+    mine = xthreads.status(xp, tid, slug) if m else ""
+    can_ask = bool(m) and bool(m["is_admin"] or is_board(m)) and mine not in ("joined", "invited", "requested")
+    if request.method == "POST":
+        if not can_ask: abort(403)
+        try:
+            xthreads.ask_to_join(xp, tid, slug); xp.commit()
+            start_bg(_xb_request_push, tid, org_name(), t["title"])
+            flash("Asked to join", "toast")
+        except ValueError as exc:
+            flash(str(exc), "toast")
+        return redirect(request.path)
+    clubs_ = [c for c in xthreads.clubs(xp, tid) if c["xstatus"] == "joined"]
+    out = [components.top_bar("large", t["title"], eyebrow="NETWORK · %d CLUB%s" % (len(clubs_), "" if len(clubs_) == 1 else "S"))]
+    if t["about"]:
+        out.append('<div class=cmp-info>%s</div>' % components.info_block("ABOUT", t["about"], "pin"))
+    out += [components.section("Clubs"), _cmp_list([components.row(c["name"], " · ".join(x for x in (c["sport_line"], c["city"]) if x),
+                                                                    ("/t/%s" % c["slug"]) if c["public_page"] else "", chevron=bool(c["public_page"])) for c in clubs_])]
+    if mine == "requested":
+        out.append(components.notice("Your club asked to join", "Any board in the network can let you in.", tone="neutral", icon_name="calendar", dismiss=False))
+    elif can_ask:
+        out.append('<form method=post>%s%s</form>' % (csrf_field(), components.button("Ask to join", "primary full")))
+    return _cmp_page("".join(str(x) for x in out), tab="visiting")
 @app.route("/t/<slug>/message", methods=["GET", "POST"])
 def team_message(slug):
     """Message a thread from a team page (D-093, A10 Group page · message 241:48023): needs a Regulars account, not
@@ -14493,57 +14569,78 @@ def club_threads():
                 bar_action=components.more_button("threadsMore", "Threads menu"))
 _THREAD_NOTES = {"coaches": ("One chat per sport", "Coaches see the chat for each sport they coach."),
                  "board": ("Only the roles ticked here", "Admins aren’t in it unless you tick Admin.")}
-_XB_NOTE = "Each club’s board accepts the invite. Members never see it, and each club can leave."
+_XB_NOTE = "Any club in it can invite clubs and approve requests. Each club can leave; none can remove another."
+_XB_PUBLIC = ("Why go public", "People find your clubs through the network and in search. Your team pages link to each other. "
+              "Other clubs can ask to join, and any board here can say yes.")
 def _xb_manage(key):
-    """Board-to-board thread (D-083, Figma Threads · New thread · boards 219:25983): name and About (the club that started
-    it), the clubs and where each stands, Invite a club; an invited club's board accepts or declines; others can leave."""
+    """Network (D-095, Figma Network · Bay Area boards 222:25943): every club in it is equal. Any joined club's board edits
+    the name, About and Visibility, invites clubs and answers requests to join; each club can only leave."""
     import xthreads
     xp = _xpf(); tid = xthreads.tid_of(key); slug = current_group_slug()
     t = xthreads.get(xp, tid)
     mine = xthreads.status(xp, tid, slug)
     if not t or mine not in ("joined", "invited"): abort(404)
-    owner = t["owner"] == slug
     if request.method == "POST":
         act = request.form.get("action") or "save"
         try:
             if act == "accept": xthreads.answer(xp, tid, slug, True); msg = "Joined"
             elif act == "decline": xthreads.answer(xp, tid, slug, False); msg = "Declined"
+            elif mine != "joined": abort(403)
             elif act == "leave": xthreads.leave(xp, tid, slug); msg = "Left"
-            elif act == "delete": xthreads.delete(xp, tid, slug); msg = "Deleted"
-            elif owner: xthreads.update(xp, tid, request.form.get("name"), request.form.get("about")); msg = "Saved"
-            else: abort(403)
+            elif act in ("approve", "refuse"):
+                xthreads.answer_request(xp, tid, request.form.get("club") or "", act == "approve"); msg = "Approved" if act == "approve" else "Declined"
+            elif act == "visibility":
+                xthreads.set_public(xp, tid, request.form.get("visibility") == "public"); msg = "Saved"
+            else: xthreads.update(xp, tid, request.form.get("name"), request.form.get("about")); msg = "Saved"
             xp.commit(); flash(msg, "toast")
         except ValueError as exc:
             flash(str(exc), "toast")
             return redirect(request.path)
-        return redirect("/manage/club/threads" if act in ("decline", "leave", "delete", "save") else "/chat?c=%s" % key)
+        if act == "accept":
+            return redirect("/chat?c=%s" % key)
+        return redirect("/manage/club/threads" if act in ("decline", "leave") else request.path)
+    clubs_ = xthreads.clubs(xp, tid)
     status_rows = [components.row(c["name"], xthreads.STATUS_WORDS.get(c["xstatus"], c["xstatus"]), chevron=False)
-                   for c in xthreads.clubs(xp, tid) if c["xstatus"] in ("joined", "invited")]
-    if mine == "joined":
-        status_rows.append(components.row("Invite a club", "Search Regulars or enter a join code", "/manage/club/threads/%s/invite" % key))
-    clubs = components.field_group("Clubs", status_rows)
+                   for c in clubs_ if c["xstatus"] in ("joined", "invited")]
+    extra = ""
     if mine == "invited":
         starter = (platform_groups.get(xp, t["owner"]) or {"name": "Another club"})["name"]
-        body = [components.notice("%s invited your board" % starter, (t["about"] + ". " if t["about"] else "") + _XB_NOTE, tone="neutral",
-                                  icon_name="calendar", dismiss=False), clubs,
+        body = [components.notice("%s invited your board" % starter, escape((t["about"] + ". " if t["about"] else "") + _XB_NOTE), tone="neutral",
+                                  icon_name="calendar", dismiss=False), components.field_group("Clubs", status_rows),
                 Markup('<div class=rg-shacts>%s%s</div>' % (components.button("Decline", "secondary", attrs="name=action value=decline"),
                                                              components.button("Join", "primary", attrs="name=action value=accept")))]
-    else:
-        fields = [components.text_field("name", "Name", t["title"], "", "text", "", "maxlength=40 required"),
-                  components.text_field("about", "About", t["about"], "", "text", "Optional", "maxlength=80")] if owner else []
-        body = fields + [clubs, components.notice("Only board roles from each club", _XB_NOTE, tone="neutral", icon_name="calendar", dismiss=False)] + \
-            ([components.button("Save", "primary full")] if owner else [])
+        form = '<form method=post class=mesform>%s%s</form>' % (csrf_field(), "".join(str(x) for x in body))
+        return page(components.screen("rg-meset", form), tab="admin", bar_self=True, bar_title=t["title"])
+    status_rows.append(components.row("Invite a club", "Any board in the network can invite", "/manage/club/threads/%s/invite" % key))
+    vis_words = "Public · people can find it and visit its clubs" if t["public"] else "Private · only the boards in it see it"
+    asked = [c for c in clubs_ if c["xstatus"] == "requested"]
+    req_rows = []
+    for c in asked:
+        did = "req-%s" % c["slug"]
+        req_rows.append(components.row(c["name"], "Asked to join · any board here can approve", extra=" data-open-dialog=%s" % did))
+        hid = '%s<input type=hidden name=club value="%s">' % (csrf_field(), escape(c["slug"]))
+        extra += str(components.confirm(did, "Let %s in?" % c["name"], "<p>Their board joins the network's thread.</p>", "Approve",
+                                        form_action=request.path, hidden=hid, cancel="Decline", value="approve", tone="primary", cancel_value="refuse"))
+    body = [components.text_field("name", "Name", t["title"], "", "text", "", "maxlength=40 required"),
+            components.text_field("about", "About", t["about"], "", "text", "Optional", "maxlength=80"),
+            components.row("Visibility", vis_words, extra=" data-open-dialog=xbVis"),
+            components.field_group("Clubs", status_rows)]
+    if req_rows:
+        body.append(components.field_group("Requests to join", req_rows))
+    body += [components.notice("Every board is equal", _XB_NOTE, tone="neutral", icon_name="calendar", dismiss=False),
+             components.button("Save", "primary full")]
     form = '<form method=post class=mesform>%s%s</form>' % (csrf_field(), "".join(str(x) for x in body))
-    extra, action = "", None
-    if mine == "joined":
-        word = "Delete thread" if owner else "Leave thread"
-        extra = str(components.menu("xbMore", [components.menu_item("Open the chat", "chat", href="/chat?c=%s" % key)],
-                                    destructive=components.menu_item(word, "trash", attrs="data-open-dialog=xbEnd", destructive=True))) + \
-            str(components.confirm("xbEnd", "%s?" % word, "<p>%s</p>" % ("The thread and its messages go away for every club." if owner else
-                                   "Your board stops seeing it. The other clubs keep talking."), "Delete" if owner else "Leave",
-                                   form_action=request.path, hidden=str(csrf_field()), value="delete" if owner else "leave"))
-        action = components.more_button("xbMore", "Thread menu")
-    return page(components.screen("rg-meset", form) + extra, tab="admin", bar_self=True, bar_title=t["title"], **({"bar_action": action} if action else {}))
+    leave = '<form method=post>%s</form>' % components.button("Leave network", "ghost destructive full", submit=False, attrs="data-open-dialog=xbEnd")
+    vis_body = (str(components.choice("visibility", "private", "Private", "Only the boards in it see it", checked=not t["public"], type="radio"))
+                + str(components.choice("visibility", "public", "Public", "People can find it and visit its clubs", checked=bool(t["public"]), type="radio"))
+                + str(components.notice(_XB_PUBLIC[0], _XB_PUBLIC[1], tone="neutral", icon_name="calendar", dismiss=False)))
+    extra += str(components.sheet("xbVis", "Visibility", vis_body, components.sheet_footer("Save", "visibility"), eyebrow=t["title"].upper(),
+                                  form_action=request.path, hidden=str(csrf_field())))
+    extra += str(components.confirm("xbEnd", "Leave %s?" % t["title"], "<p>Your board stops seeing it. The other clubs keep talking.</p>", "Leave",
+                                    form_action=request.path, hidden=str(csrf_field()), value="leave"))
+    menu = str(components.menu("xbMore", [components.menu_item("Open the chat", "chat", href="/chat?c=%s" % key)]))
+    return page(components.screen("rg-meset", form + leave) + extra + menu, tab="admin", bar_self=True, bar_title=t["title"],
+                bar_action=components.more_button("xbMore", "Network menu"))
 @app.route("/manage/club/threads/<key>/invite", methods=["GET", "POST"])
 @admin_required
 def club_thread_invite(key):
@@ -14588,7 +14685,10 @@ function sync(){var w=f.querySelector('input[name=who]:checked');var open=!!(w&&
 f.querySelectorAll('input[name=chat]').forEach(function(i){var a=f.querySelector('[data-asked="'+i.value+'"]');if(a)a.hidden=!(open||i.checked);});
 var any=open||[].some.call(f.querySelectorAll('input[name=chat]'),function(i){return i.checked});var rq=f.querySelector('input[name=requests]');var on=!!(rq&&rq.checked);
 var rt=f.querySelector('[data-reqtoggle]');if(rt)rt.hidden=boards;var g=f.querySelector('[data-askgroup]');if(g)g.hidden=!any||boards||!on;
-var bn=f.querySelector('[data-boardsnote]');if(bn)bn.hidden=!boards;var rn=f.querySelector('[data-rolesnote]');if(rn)rn.hidden=boards;}
+var bn=f.querySelector('[data-boardsnote]');if(bn)bn.hidden=!boards;var rn=f.querySelector('[data-rolesnote]');if(rn)rn.hidden=boards;
+var pub=!!f.querySelector('input[name=visibility][value=public]:checked');var vp=f.querySelector('[data-vispublic]'),vq=f.querySelector('[data-visprivate]');if(vp)vp.hidden=!pub;if(vq)vq.hidden=pub;
+var sb=f.querySelector('button.rg-btn.primary:last-of-type');if(sb&&sb.dataset.base===undefined)sb.dataset.base=sb.textContent;if(sb&&f.hasAttribute('data-newthread'))sb.textContent=boards?'Create network':sb.dataset.base;
+var rt=f.querySelector('[data-reqtoggle]');if(rt)rt.hidden=boards;}
 f.addEventListener('change',sync);sync();})();</script>"""
 @app.route("/manage/club/threads/<key>", methods=["GET", "POST"])
 @admin_required
@@ -14612,7 +14712,8 @@ def club_thread(key):
             open_ = request.form.get("who") == "everyone"
             if new and request.form.get("who") == "boards":
                 import xthreads
-                xp = _xpf(); tid = xthreads.create(xp, request.form.get("name"), request.form.get("about"), current_group_slug()); xp.commit()
+                xp = _xpf(); tid = xthreads.create(xp, request.form.get("name"), request.form.get("about"), current_group_slug(),
+                                                   request.form.get("visibility") == "public"); xp.commit()
                 return redirect("/manage/club/threads/xb:%d" % tid)  # next: invite clubs
             if new:
                 key = grouproles.create_thread(d, request.form.get("name"), me()["id"], request.form.get("about"), open_)
@@ -14652,13 +14753,18 @@ def club_thread(key):
     who = components.field_group("Who's in", [
         components.choice("who", "everyone", "Everyone in the club", "An open thread anyone can read and post in", checked=is_open, type="radio"),
         components.choice("who", "roles", "Only some roles", "Pick the roles below", checked=not is_open, type="radio")] +
-        ([components.choice("who", "boards", "Boards of other clubs", "A board-to-board thread with clubs you invite", type="radio")] if new else []))
+        ([components.choice("who", "boards", "A network of clubs", "Your board and the boards you invite share one thread", type="radio")] if new else []))
     body = ([components.text_field("name", "Name", "" if new else found[1], "", "text", "", "maxlength=40 required" + (" autofocus" if new else "")),
              components.text_field("about", "About", rules.get("about", ""), "", "text", "Optional", "maxlength=80"), who] if custom else []) + \
         [inn, req, asked, Markup('<div data-rolesnote>%s</div>' % components.notice(note[0], note[1], tone="neutral", icon_name="calendar", dismiss=False)),
-         Markup('<div data-boardsnote hidden>%s</div>' % components.notice("Only board roles from each club", _XB_NOTE, tone="neutral", icon_name="calendar", dismiss=False)) if new else "",
+         Markup('<div data-boardsnote hidden>%s%s</div>' % (components.field_group("Visibility", [
+             components.choice("visibility", "private", "Private", "Only the boards in it see it", checked=True, type="radio"),
+             components.choice("visibility", "public", "Public", "People can find it and visit its clubs", type="radio")]),
+             '<div data-visprivate>%s</div><div data-vispublic hidden>%s</div>' % (
+                 components.notice("Every board is equal", _XB_NOTE, tone="neutral", icon_name="calendar", dismiss=False),
+                 components.notice(_XB_PUBLIC[0], _XB_PUBLIC[1], tone="neutral", icon_name="calendar", dismiss=False)))) if new else "",
          components.button("Create thread" if new else "Save", "primary full")]
-    form = '<form method=post class=mesform data-threadform>%s%s</form>' % (csrf_field(), "".join(str(x) for x in body))
+    form = '<form method=post class=mesform data-threadform%s>%s%s</form>' % (" data-newthread" if new else "", csrf_field(), "".join(str(x) for x in body))
     extra, action = "", None
     if custom and not new:
         extra = str(components.menu("threadMore", [], destructive=components.menu_item("Delete thread", "trash", attrs="data-open-dialog=delThread", destructive=True))) + \

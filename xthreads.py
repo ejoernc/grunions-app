@@ -6,7 +6,8 @@ Status per club: invited → joined (its board accepted) · declined · left. Th
 import datetime as _dt
 import json
 
-STATUS_WORDS = {"joined": "Joined", "invited": "Invited · waiting for their board", "declined": "Declined", "left": "Left"}
+STATUS_WORDS = {"joined": "Joined", "invited": "Invited · waiting for their board", "declined": "Declined", "left": "Left",
+                "requested": "Asked to join"}
 
 
 def ensure(d):
@@ -20,6 +21,8 @@ def ensure(d):
     CREATE TABLE IF NOT EXISTS xthread_reads(thread_id INTEGER NOT NULL, group_slug TEXT NOT NULL, member_id INTEGER NOT NULL,
         last_read INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(thread_id, group_slug, member_id));
     """)
+    if "public" not in [r[1] for r in d.execute("PRAGMA table_info(xthreads)")]:
+        d.execute("ALTER TABLE xthreads ADD COLUMN public INTEGER NOT NULL DEFAULT 0")  # D-095: a public network is listed
 
 
 def _now():
@@ -61,12 +64,12 @@ def for_group(d, slug, statuses=("joined", "invited")):
         WHERE t.deleted=0 AND x.group_slug=? AND x.status IN (%s) ORDER BY t.title""" % q, (slug,) + tuple(statuses)).fetchall()
 
 
-def create(d, title, about, owner):
+def create(d, title, about, owner, public=False):
     title = " ".join((title or "").split())[:40]
     if len(title) < 2:
-        raise ValueError("Name the thread.")
-    tid = d.execute("INSERT INTO xthreads(title, about, owner, created_at) VALUES(?,?,?,?)",
-                    (title, " ".join((about or "").split())[:80], owner, _now())).lastrowid
+        raise ValueError("Name the network.")
+    tid = d.execute("INSERT INTO xthreads(title, about, owner, created_at, public) VALUES(?,?,?,?,?)",
+                    (title, " ".join((about or "").split())[:80], owner, _now(), 1 if public else 0)).lastrowid
     d.execute("INSERT INTO xthread_groups VALUES(?,?,?,?,?)", (tid, owner, "joined", owner, _now()))
     return tid
 
@@ -74,8 +77,37 @@ def create(d, title, about, owner):
 def update(d, tid, title, about):
     title = " ".join((title or "").split())[:40]
     if len(title) < 2:
-        raise ValueError("Name the thread.")
+        raise ValueError("Name the network.")
     d.execute("UPDATE xthreads SET title=?, about=? WHERE id=?", (title, " ".join((about or "").split())[:80], tid))
+
+
+def set_public(d, tid, public):
+    d.execute("UPDATE xthreads SET public=? WHERE id=?", (1 if public else 0, tid))
+
+
+# ---- D-095: every club in a network is equal. Any joined club can invite and approve; each club can only leave. ----
+def ask_to_join(d, tid, slug):
+    t = get(d, tid)
+    if not t or not t["public"]:
+        raise ValueError("That network isn't taking requests.")
+    if status(d, tid, slug) in ("joined", "invited", "requested"):
+        raise ValueError("Your club already has a place in it.")
+    d.execute("""INSERT INTO xthread_groups VALUES(?,?,?,?,?) ON CONFLICT(thread_id, group_slug)
+        DO UPDATE SET status='requested', invited_by=excluded.invited_by, at=excluded.at""", (tid, slug, "requested", slug, _now()))
+
+
+def answer_request(d, tid, slug, approve):
+    if status(d, tid, slug) != "requested":
+        raise ValueError("There's no request to answer.")
+    d.execute("UPDATE xthread_groups SET status=?, at=? WHERE thread_id=? AND group_slug=?",
+              ("joined" if approve else "declined", _now(), tid, slug))
+
+
+def public_for_group(d, slug):
+    """Public networks a club is in (its team page links to them)."""
+    return d.execute("""SELECT t.*, (SELECT COUNT(*) FROM xthread_groups y WHERE y.thread_id=t.id AND y.status='joined') AS n
+        FROM xthreads t JOIN xthread_groups x ON x.thread_id=t.id
+        WHERE t.deleted=0 AND t.public=1 AND x.group_slug=? AND x.status='joined' ORDER BY t.title""", (slug,)).fetchall()
 
 
 def invite(d, tid, slug, by):
@@ -96,9 +128,6 @@ def answer(d, tid, slug, accept):
 
 
 def leave(d, tid, slug):
-    t = get(d, tid)
-    if t and t["owner"] == slug:
-        raise ValueError("You started this thread. Delete it instead.")
     d.execute("UPDATE xthread_groups SET status='left', at=? WHERE thread_id=? AND group_slug=?", (_now(), tid, slug))
 
 

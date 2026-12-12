@@ -657,13 +657,17 @@ def text_field(name, label, value="", placeholder="", type="text", helper="", at
         " error" if error else "", _e(label), field, ('<small>%s</small>' % _e(helper)) if helper else ""))
 
 
-def confirm(dialog_id, question, body, primary, form_action="", hidden="", cancel="Keep it", name="action", value="", tone="danger"):
+def confirm(dialog_id, question, body, primary, form_action="", hidden="", cancel="Keep it", name="action", value="", tone="danger",
+            cancel_value=""):
     """Confirm dialog (Sheet presentation=Dialog + Body / Message, library 109:2198): 360 centered, the title is the
     question, one or two sentences on what happens, then Secondary (Keep it / Cancel) and the verb. body is safe HTML
     (message + optional field). Opening one closes the sheet it came from (push, don't stack)."""
-    foot = ('<div class=rg-shfoot><div class=rg-shacts><button type=button class="rg-btn secondary" onclick="%s">%s</button>'
+    # cancel_value: the secondary answers too (e.g. Decline a request) instead of only closing
+    second = ('<button class="rg-btn secondary" name="%s" value="%s">%s</button>' % (_e(name), _e(cancel_value), _e(cancel))) if cancel_value else \
+        ('<button type=button class="rg-btn secondary" onclick="%s">%s</button>' % (_CLOSE_SHEET, _e(cancel)))
+    foot = ('<div class=rg-shfoot><div class=rg-shacts>%s'
             '<button class="rg-btn %s" name="%s" value="%s">%s</button></div></div>') % (
-        _CLOSE_SHEET, _e(cancel), "danger" if tone == "danger" else "primary", _e(name), _e(value), _e(primary))
+        second, "danger" if tone == "danger" else "primary", _e(name), _e(value), _e(primary))
     inner = '<div class=rg-shhead><div class=rg-shtitles><h2>%s</h2></div></div><div class=rg-shbody>%s</div>%s' % (_e(question), body, foot)
     focus = "" if "autofocus" in str(body) else " tabindex=-1 autofocus"
     return Markup('<dialog class="modal rg-shell rg-confirm" id="%s"><form method=post action="%s" class=sheet%s>%s%s</form></dialog>' % (
