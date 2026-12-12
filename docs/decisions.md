@@ -32,10 +32,17 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 - **Decision:** Once you've answered, your group's count says You, with your face first: "You + 2 going", "You + 3 interested", "You’re going" when it's only you. On cards (Schedule, Lineup) this replaces the separate ✓ You're going line. On the Lineup event page the pills stay (to change or undo) and the count still says You. Past events keep "You went". Figma: Regulars Design System › 06 · Regulars › Events & RSVP › "You in the count · D-109".
 - **Eli:** "Can you design in figma.. maybe like you and 2 others going or you + 2 going.. Like consolidate" · "Let's go A and implement it" · "For the lineup events. Can it say you + 3 going and/or you + 3 interested.. to match the scheduled events" · **Decided:** 2026-12-12
 
-### D-101 · Everything and Discover off on live (Dec 12)
+### D-106 · Everything and Discover off on live (Dec 12)
 Eli, after the v3 merge: "Turn off everything for now.. it's not correct." `SHOW_EVERYTHING` and `SHOW_DISCOVER` are False.
 The crest menu has no Everything row; /discover goes to Schedule; /inbox (personal) goes to team Chat; /home stays
 (membership form, notices) with the team tabs and Schedule on. Tests of those pages switch them on with the `everything_on` fixture.
+### D-107 · The R mark everywhere (Dec 12)
+Eli: "Anywhere with the logo.. even the email templates and the embeds." Every logo asset is regenerated from Figma library
+Brand/Mark (39:30) and Brand/App icon (39:40 Lime, 39:43 Ink) by `scripts/make_logos.py`: app icons and favicons (lime tile,
+ink R at 63,64, 234 wide), maskable (R 200 wide for the safe circle), notification badge (white R), iOS splash (lime R at the boot
+size, 168 css px), crest menu and Everything nav (R at 50% of the coin, as Figma's crest icon), `regulars-logo.svg`, lockups
+(Brand/Lockup: R 47.9 + Space Grotesk Bold 48, −5%), email header mark (ink R, 16px, the brand minimum), the schedule embed
+(Ink app icon). Boot loader is #248's R fold.
 
 ## Open
 
@@ -337,6 +344,10 @@ Eli said yes to Q-023's stand-ins: the overview + opens Fit the schedule, a team
 - **Decision:** The public face of a club is its team page (D-091), reached from Explore: Discover's Teams near you opens each club's team page (Visiting) when it's on, else Join; your own club opens its Schedule. Public networks (D-095) list under Networks and open their page of clubs. The website schedule (/widget) stays the embed for a club's own site; it isn't designed as a separate screen.
 - From Explore, a club's team page is the way into that club as a visitor: its Schedule and Lineup tabs, and Message the coaches / board (visitor requests, D-093), all in the Visiting place.
 - **Eli:** "The public website should be surfaced in the explore page area." · "That's how you can access the schedule and request chats is that takes you to the grunions areas for that" · **Decided:** 2026-12-11
+
+### D-108 · Every search bar: clear with ×, results as you type
+- **Decision:** Every search bar (Input type search, and the Search field pill) shows a × at the right once something is typed (44 tap target, 20 close icon); tapping it empties the field and keeps the keyboard up. Every search bar updates as you type: lists already on the page filter in place (pickers, coaches, join groups, card views), and server searches (Participants, Manage, Check-in, Practice chats, Requests, classic People) refetch the page and swap only the block under the field (`form data-live` + `[data-live-results]`), so nothing above it moves. Participants matches the shown name (the first name they go by + last); email and legal first name stay off the page, so they aren't matched. Manage search shows People and Settings in place of the dashboard (it used to submit to a JSON endpoint). Check-in keeps Going · Here · Pass above the field while you search. Address and "Search sports or type your own" fields are pickers, not search bars, and are unchanged.
+- **Eli:** "Live search updating is not working and I'd like to add a x icon to the right to clear a typed search" · "It's all search bars though" · **Decided:** 2026-12-12
 
 ### D-105 · Practice tabs: Info · Coaches · Rides · Chat
 - **Decision:** The practice page's first tab is **Info** (was Going, which repeated the Going answer button above it). Info holds Check in (hosts), who's going, Pass, and, for admins, Details (Skill level, Division, Cover image). Details shows only on Info, no longer under every tab. Old `?tab=going` links open Info.

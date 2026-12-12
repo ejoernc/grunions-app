@@ -195,7 +195,7 @@ def render(blocks, first="Eli", practice_lookup=None, link=lambda url: url, pixe
                 '<td style="font-family:%s;font-size:17px;font-weight:700;color:%s;">%s%s</td>'
                 '<td align="right" style="font-family:%s;font-size:11px;font-weight:700;letter-spacing:1px;color:%s;">%s</td></tr></table>'
                 '%s<div style="margin:%s 0 0;font-family:%s;font-size:26px;line-height:30px;font-weight:700;letter-spacing:-.5px;color:%s;">%s</div>'
-                '</td></tr>' % (tone, tone, FONT, INK, ('<img src="%s" alt="" width="28" height="11" style="vertical-align:middle;margin-right:6px;border:0">' % _a(logo)) if logo else "",
+                '</td></tr>' % (tone, tone, FONT, INK, ('<img src="%s" alt="" width="16" height="16" style="vertical-align:middle;margin-right:6px;border:0">' % _a(logo)) if logo else "",
                                 _e(club or "regulars"), FONT, INK, _e(b.get("kicker") or ""), big, "10px" if big else "28px", FONT, INK, _e(b.get("title") or "")))
             parts.append('<tr><td bgcolor="%s" style="background:%s;padding:22px 24px 6px;">' % (body_bg, body_bg))
         elif kind == "text":
