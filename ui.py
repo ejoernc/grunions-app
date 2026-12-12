@@ -3024,35 +3024,41 @@ function nav3Follow(anchor){
  }, true);
  window.addEventListener('resize', function(){ nav3Place(false); });
 })();
-// Search fields (D-106): the × shows once something is typed and clears it; a list marked data-live-search
-// narrows as you type (rows carry data-find), with the count, the empty note and Export kept in step.
-function rgLiveSearch(q){
- var main=q.closest('main')||document, rows=main.querySelectorAll('[data-find]'), terms=q.value.trim().toLowerCase().split(/ +/).filter(Boolean), n=0, ids=[];
- rows.forEach(function(r){ var on=terms.every(function(t){ return r.getAttribute('data-find').indexOf(t)>=0; }); r.hidden=!on; if(on){ n++; var m=(r.getAttribute('href')||'').match(/(\\d+)$/); if(m) ids.push(m[1]); } });
- var list=rows.length&&rows[0].parentNode, none=list&&list.querySelector(':scope>.rg-note[data-live-none]');
- if(list&&!none){ none=document.createElement('p'); none.className='rg-note'; none.setAttribute('data-live-none',''); none.textContent='No one matches.'; list.appendChild(none); }
- if(none) none.hidden=n>0||!rows.length;
- var h=main.querySelector('.rg-sec h2');
- if(h&&/^\\d+ (people|person)$/.test(h.textContent.trim())) h.textContent=n+(n===1?' person':' people');
- var ex=main.querySelector('a.rg-btn[href^="/members.csv"]');
- if(ex){ if(!ex.hasAttribute('data-all')){ ex.setAttribute('data-all',ex.getAttribute('href')); ex.setAttribute('data-all-label',ex.textContent); }
-  var narrowed=terms.length&&n<rows.length;
-  ex.hidden=!n;
-  ex.setAttribute('href',narrowed?'/members.csv?ids='+ids.join(','):ex.getAttribute('data-all'));
-  ex.textContent=narrowed?'Export these '+n:ex.getAttribute('data-all-label'); }
+// Search fields (D-106): every search bar shows a × once something is typed, and clears it. A bar in a GET form
+// marked data-live updates its page as you type: the form's URL is fetched and each [data-live-results] block is
+// swapped in place (in page order), so the field keeps focus and the keyboard stays up. Client-side lists keep their own filters;
+// the × fires an input event so those run too.
+var rgLiveSeq=0, rgLiveT=0;
+// A field filled by the server or by a page script starts with its × showing.
+function rgSearchInit(){ document.querySelectorAll('input[type=search]').forEach(function(q){ var x=q.parentNode.querySelector(':scope>.rg-fieldclear'); if(x) x.hidden=!q.value; }); }
+document.addEventListener('DOMContentLoaded', rgSearchInit);
+function rgLiveRun(form){
+ var url=new URL(form.getAttribute('action')||location.pathname, location.href), fd=new FormData(form);
+ url.search=''; fd.forEach(function(v,k){ if(v!=='' ) url.searchParams.append(k,v); });
+ var mine=++rgLiveSeq, boxes=document.querySelectorAll('[data-live-results]');
+ if(!boxes.length){ location.href=url.href; return; }
+ fetch(url.href,{credentials:'same-origin',headers:{'X-Requested-With':'live-search'}}).then(function(r){ if(!r.ok) throw 0; return r.text(); }).then(function(html){
+  if(mine!==rgLiveSeq) return;
+  var doc=new DOMParser().parseFromString(html,'text/html'), next=doc.querySelectorAll('[data-live-results]');
+  if(next.length!==boxes.length){ location.href=url.href; return; }
+  boxes.forEach(function(b,i){ b.innerHTML=next[i].innerHTML; });
+  try{ history.replaceState(history.state,'',url.pathname+url.search); }catch(err){}
+ }).catch(function(){});
 }
 document.addEventListener('input',function(e){
- var q=e.target; if(!q.matches||!q.matches('.rg-input input[type=search]')) return;
+ var q=e.target; if(!q.matches||!q.matches('input[type=search]')) return;
  var x=q.parentNode.querySelector(':scope>.rg-fieldclear'); if(x) x.hidden=!q.value;
- if(q.hasAttribute('data-live-search')) rgLiveSearch(q);
+ var f=q.form; if(f&&f.hasAttribute('data-live')){ clearTimeout(rgLiveT); rgLiveT=setTimeout(function(){ rgLiveRun(f); }, q.value?220:0); }
 });
+document.addEventListener('submit',function(e){
+ var f=e.target; if(!f.hasAttribute||!f.hasAttribute('data-live')) return;
+ e.preventDefault(); e.stopPropagation(); clearTimeout(rgLiveT); rgLiveRun(f);
+ var q=f.querySelector('input[type=search]'); if(q) q.blur();
+}, true);
 document.addEventListener('click',function(e){
  var x=e.target.closest&&e.target.closest('.rg-fieldclear'); if(!x) return;
  var q=x.parentNode.querySelector('input[type=search]'); if(!q) return;
- e.preventDefault();
- var served=q.defaultValue; q.value=''; x.hidden=true;
- // A list the server already narrowed by ?q= can only show everyone again from the server.
- if(served&&q.form){ q.form.requestSubmit?q.form.requestSubmit():q.form.submit(); return; }
+ e.preventDefault(); q.value=''; x.hidden=true;
  q.dispatchEvent(new Event('input',{bubbles:true})); q.focus();
 });
 // Segmented control (D-101): the lime pill slides to the tapped segment like the main nav, and when the
@@ -3078,7 +3084,7 @@ function rgSegPlace(seg, from){
  else if(from){ slide.style.transition='none'; slide.style.left=on.offsetLeft+'px'; slide.style.width=on.offsetWidth+'px'; slide.offsetWidth; slide.style.transition=''; }
 }
 function rgSegs(){ return [].slice.call(document.querySelectorAll('main .rg-seg[data-seg]')).filter(function(s){ return s.querySelector(':scope>.rg-seg-slide'); }); }
-function rgSegInit(){ rgSegTop(); rgSegs().forEach(function(s){ rgSegPlace(s, null); }); }
+function rgSegInit(){ rgSegTop(); rgSegs().forEach(function(s){ rgSegPlace(s, null); }); rgSearchInit(); }
 function rgSegTap(a, hash){
  var seg=a.closest('.rg-seg'), slide=seg&&seg.querySelector(':scope>.rg-seg-slide');
  if(!slide||a.classList.contains('on')) return;
@@ -6160,7 +6166,7 @@ T["person"] = """<div class=profilehero>
 <p class='ty-muted ty-sm'>Which account is also {{ display_first(m) }} {{ m.last }}? We look for the same email, phone or name in Grunions.</p>
 <p class=rg-day>Likely matches</p>
 <div id=mergeMatches></div>
-<label>Search<input id=mergeSearch placeholder="Search name, email or phone" autocomplete=off></label>
+{{ rg_text_field('', 'Search', '', 'Search name, email or phone', 'search', '', 'id=mergeSearch autocomplete=off') }}
 <button type=button class="rg-btn primary full" id=mergeContinue disabled>Continue</button>
 </div>
 <div id=mergeKeep hidden>
@@ -7487,7 +7493,7 @@ T["event_new"] = """<form id=planForm method=post action=/events/new enctype=mul
 <label id=divCustom {% if not dup or dup.division != 'custom' %}hidden{% endif %}>Custom label<input name=division_custom value="{{ dup.division_custom if dup else '' }}" autocomplete=off></label>
 <button type=button class="rg-btn primary full" data-sheetdone>Done</button></div></dialog>
 <dialog class=botsheet id=sheetCoaches><div class=sheet><div class=grab></div><h2>Coaches</h2>
-<input class=sheetsearch placeholder="Search coaches" autocomplete=off data-sheetsearch>
+{{ rg_search('', 'Search coaches', attrs='data-sheetsearch') }}
 <div class=sheetlist data-sum=coaches data-empty="None · pick a head coach">
 {% for c in coaches %}<label class=coachrow data-search="{{ display_first(c) }} {{ c.last }}" data-label="{{ display_first(c) }} {{ c.last }}"><span class=avatar>{{ initials(c) }}</span><span class=grow><b>{{ display_first(c) }} {{ c.last }}</b></span><input type=checkbox name=coach value="{{ c.id }}"{% if dup and c.id in dup.coaches %} checked{% endif %} data-name="{{ display_first(c) }} {{ c.last }}"></label>
 {% else %}<p class='ty-muted ty-sm'>No coaches on the list yet.</p>{% endfor %}
@@ -7995,7 +8001,7 @@ T["practice"] = """{% set p = x.p %}
 </div>
 <div id=assignedCoaches class=list hidden></div>
 <dialog class=botsheet id=sheetCoaches><div class=sheet><div class=grab></div><h2>Coaches</h2><h3 class=rg-day>WHO'S COACHING</h3>
-<input class=sheetsearch name=coachq placeholder="Search coaches" autocomplete=off data-sheetsearch>
+{{ rg_search('', 'Search coaches', name='coachq', attrs='data-sheetsearch') }}
 <div class=sheetlist data-sum=coaches data-empty=None>
 {% for c in coach_choices %}<label class=coachrow data-search="{{ display_first(c) }} {{ c.last }}" data-label="{{ display_first(c) }} {{ c.last }}"><span class=avatar>{{ initials(c) }}</span><span class=grow><b>{{ display_first(c) }} {{ c.last }}</b> {{ coach_tag(c) }}</span><input type=checkbox name=coach value="{{ c.id }}" data-name="{{ display_first(c) }} {{ c.last }}" {% if c.id in x.coach_ids %}checked{% endif %}></label>
 {% else %}<p class="ty-muted ty-sm sm">No coaches yet. Add someone on People.</p>{% endfor %}
@@ -8253,7 +8259,7 @@ T["admin"] = ADMIN_NAV + """<div class="rg-screen rg-checkin">
 {% if events %}<nav class=cksessions aria-label="Sessions">{% for ev in events %}<a class="cksess{% if ev.key == evkey %} on{% endif %}" href="/admin?date={{ date }}&amp;ev={{ ev.key }}{{ fbit }}{{ qbit }}"><small>{{ ev.pill|upper }} · {{ ev.n_in }}/{{ ev.n_going }}</small><b>{{ ev.title }}</b></a>{% endfor %}</nav>{% endif %}
 {% if sel %}{% if sel.detail %}<a{% else %}<div{% endif %} id="ev-{{ sel.key }}" class="ckhero tone-{{ sel.tone or 'sun' }}{% if ev_pinned %} on{% endif %}"{% if sel.detail %} href="{{ sel.detail }}" aria-label="Open {{ sel.title }}"{% endif %}><b>{{ n_in_sel }} of {{ going|length }} in{% if n_look %} · {{ n_look }} need{{ 's' if n_look == 1 else '' }} a look{% endif %}</b><small>{{ sel.title }} · {{ sel.when }}{% if sel.place %} · {{ sel.place }}{% endif %}</small>{% if sel.detail %}<span class=ckherolink aria-hidden=true>›</span></a>{% else %}</div>{% endif %}
 {% elif week_empty %}<p class=rg-note>No events this week.</p>{% else %}<p class=rg-note>No sessions on this day. Pick another day above.</p>{% endif %}
-<form class=rg-cisearch method=get action=/admin><input type=hidden name=date value="{{ date }}">{% if filt != 'going' %}<input type=hidden name=filt value="{{ filt }}">{% endif %}{% if evkey %}<input type=hidden name=ev value="{{ evkey }}">{% endif %}<label class=rg-search>{{ rg_icon('search') }}<input name=q type=search value="{{ q }}" placeholder="Search people" enterkeyhint=search autocomplete=off></label></form>
+<form class=rg-cisearch method=get action=/admin><input type=hidden name=date value="{{ date }}">{% if filt != 'going' %}<input type=hidden name=filt value="{{ filt }}">{% endif %}{% if evkey %}<input type=hidden name=ev value="{{ evkey }}">{% endif %}{{ rg_search('', 'Search people', value=q, name='q') }}</form>
 {%- set ebit -%}{% if evkey %}&ev={{ evkey }}{% endif %}{%- endset -%}
 {%- set qq -%}{% if q %}&q={{ q|urlencode }}{% endif %}{%- endset -%}
 {{ rg_filters([('going', 'Going · ' ~ going|length, '/admin?date=' ~ date ~ qq ~ ebit), ('look', 'Needs a look · ' ~ n_look, '/admin?date=' ~ date ~ '&filt=look' ~ qq ~ ebit), ('in', 'In · ' ~ n, '/admin?date=' ~ date ~ '&filt=in' ~ qq ~ ebit), ('not', 'Not going · ' ~ n_not, '/admin?date=' ~ date ~ '&filt=not' ~ qq ~ ebit), ('else', 'Everyone else · ' ~ rest|length, '/admin?date=' ~ date ~ '&filt=else' ~ qq ~ ebit)], filt) }}
@@ -8439,13 +8445,13 @@ T["transfer"] = ADMIN_NAV + """<div class=rg-screen>
 
 T["members"] = ADMIN_NAV + """{% call admin_page(title) %}<a class="rg-btn ghost pageact" href=/members.csv>Export CSV</a>{% endcall %}
 <div class=peoplebar>
-<form method=get action=/members><input name=q value="{{q}}" placeholder="Search people..." autocomplete=off>{% if view != 'members' %}<input type=hidden name=view value="{{view}}">{% endif %}{% if filt %}<input type=hidden name=filt value="{{ filt }}">{% endif %}</form>
-<div class="rg-filters fchips chiprow" data-seg>
+<form method=get action=/members data-live>{{ rg_search('', 'Search people', value=q, name='q') }}{% if request.args.get('classic') %}<input type=hidden name=classic value=1>{% endif %}{% if view != 'members' %}<input type=hidden name=view value="{{view}}">{% endif %}{% if filt %}<input type=hidden name=filt value="{{ filt }}">{% endif %}</form>
+<div data-live-results><div class="rg-filters fchips chiprow" data-seg>
 <a href="/members{% if view != 'members' %}?view={{ view }}{% endif %}{% if q %}{{ '&amp;' if view != 'members' else '?' }}q={{ q|urlencode }}{% endif %}" {% if not filt %}class=on aria-current=true{% endif %}>All</a>
 <a href="/members?{% if view != 'members' %}view={{ view }}&amp;{% endif %}filt=expiring{% if q %}&amp;q={{ q|urlencode }}{% endif %}" {% if filt=='expiring' %}class=on aria-current=true{% endif %}>Expiring</a>
 <a href="/members?{% if view != 'members' %}view={{ view }}&amp;{% endif %}filt=uncleared{% if q %}&amp;q={{ q|urlencode }}{% endif %}" {% if filt=='uncleared' %}class=on aria-current=true{% endif %}>Not cleared</a>
 </div>
-{{ rg_counts([(rows|length, 'Total', 'graphite'), (c.verified, 'Verified', 'lime'), (c.pending, 'Pending', 'sun'), (c.expired, 'Expired', 'cherry'), (c.unknown, 'Unknown', 'tangerine')]) }}
+{{ rg_counts([(rows|length, 'Total', 'graphite'), (c.verified, 'Verified', 'lime'), (c.pending, 'Pending', 'sun'), (c.expired, 'Expired', 'cherry'), (c.unknown, 'Unknown', 'tangerine')]) }}</div>
 </div>
 {% macro prow(r, kind) %}<div class="li personrow">{% call person_link(r) %}{% for tag in person_tags(r) %}<span class=sporttag>{{ tag }}</span>{% endfor %}<span class=sporttag>{{ pay_label(r) }}</span>{% endcall %}
 <span class=more><button type=button class=morebtn aria-label="Actions for {{display_first(r)}} {{r.last}}" aria-haspopup=menu aria-expanded=false><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Z"/></svg></button>
@@ -8521,10 +8527,10 @@ T["members"] = ADMIN_NAV + """{% call admin_page(title) %}<a class="rg-btn ghost
  fillThrough();
 })();
 </script>
-<div class=people>
+<div data-live-results><div class=people>
 {% macro lettered() %}{% set ns = namespace(letter='') %}{% for r in rows %}{% set letter = ((r.last or '?')[:1])|upper %}{% if letter != ns.letter %}{% if ns.letter %}</div></div>{% endif %}<div class=lgroup><h3 class=alpha>{{ letter }}</h3><div class="list loose">{% set ns.letter = letter %}{% endif %}{% if view == 'coaches' %}{{ prow(r, 'coaches' if r.id in listed else 'eligible') }}{% elif view == 'referees' %}{{ prow(r, 'referees' if r.id in referees else 'ref_eligible') }}{% elif view == 'admins' %}{{ prow(r, 'admins') }}{% else %}{{ prow(r, 'members') }}{% endif %}{% else %}<div class="list loose"><div class=li><span class='ty-muted ty-sm'>{% if q %}No people match “{{ q }}”.{% else %}No one here.{% endif %}</span></div></div>{% endfor %}{% if ns.letter %}</div></div>{% endif %}{% endmacro %}
 {{ lettered() }}
-</div>
+</div></div>
 <script>
 (function(){var bar=document.querySelector('.peoplebar'); function pin(){ if(bar) document.documentElement.style.setProperty('--peoplepin', bar.offsetHeight+'px'); } pin(); window.addEventListener('resize', pin); if(window.ResizeObserver&&bar) new ResizeObserver(pin).observe(bar);})();
 </script>

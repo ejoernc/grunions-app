@@ -6660,11 +6660,11 @@ def practice_picker_html(d, m, query="", sheet=False):
         body += str(components.group("Earlier", "".join(html for _date, html in early_bits)))
     if not body:
         body = str(components.empty("No practice chats yet", "Tap Going on a practice and its chat shows up here.", icon_name="chat"))
-    search = ('<form method=get action=/chat class=rg-pcsearch><input type=hidden name=view value=practices>%s</form>'
+    search = ('<form method=get action=/chat class=rg-pcsearch data-live><input type=hidden name=view value=practices>%s</form>'
               % components.text_field("q", "Search", query or "", "Search all practice chats", type="search", lead_icon="search",
                                       attrs="enterkeyhint=search autocomplete=off"))
     bar = "" if sheet else str(components.top_bar("compact", "Chat", back_href="/chat?view=list", back_label="Chat"))
-    return bar + '<div class="chatlistpage rg-pcpage">%s%s</div>' % (search, body)
+    return bar + '<div class="chatlistpage rg-pcpage">%s%s%s%s</div>' % (search, components.live_results_open(), body, components.live_results_close())
 @app.route("/chat")
 @login_required
 def chat():
@@ -7729,9 +7729,10 @@ def requests_list_html(d, m):
         body += '<button type=button class="rg-btn primary rg-wide" data-open-request>%s<span>New request</span></button>' % components.icon("plus")
     staff = bool(m["is_admin"] or (m["role"] or "") == "coach" or is_board(m, d))
     # Coaches and the board can have many: search sits under the lists once there's something to search.
-    search = ('<form method=get action=/chat class=searchpill><input type=hidden name=c value=requests>%s'
-              '<input name=q value="%s" placeholder="Search all requests" aria-label="Search all requests"></form>' % (hidden, escape(q))) if staff and (open_rows or done or q) else ""
-    return head + '<div class="chatlistpage rg-requests">%s%s</div>' % (body, search)
+    search = ('<form method=get action=/chat class=reqsearch data-live><input type=hidden name=c value=requests>%s%s</form>' % (
+        hidden, components.text_field("q", "", q, "Search all requests", type="search", lead_icon="search",
+                                      attrs='aria-label="Search all requests" autocomplete=off enterkeyhint=search'))) if staff and (open_rows or done or q) else ""
+    return head + '<div class="chatlistpage rg-requests">%s%s%s%s</div>' % (components.live_results_open(), body, components.live_results_close(), search)
 def _request_list_href(row):
     if not row:
         return "/chat?c=requests"
@@ -13764,15 +13765,28 @@ def _manage_people_preview(d):
         })
     people.sort(key=lambda row: (row["rank"], row["name"]))
     return people[:8], needs, len(rows)
-def manage_hub_html(d):
+def manage_hub_html(d, q=""):
     """A9 · Manage (Figma 81:33202; coach 57:7414, Admin lite 57:7860): Top bar Large, Search, Reviews needed (people
     not cleared), Check-in (Wide: going to the next session; first, D-104), then one Stat tile per area this person
     can open (count of what's inside), then Attendance."""
     catalog = _manage_catalog(d)
     admin = is_club_admin()
+    q = " ".join((q or "").split())[:80]
     out = [components.top_bar("large", "Manage", eyebrow="Manage"),
-           '<form method=get action=/manage/search class=cksearch>%s</form>' % components.text_field(
-               "q", "Search", "", "Search settings, people, tools…", type="search", attrs="autocomplete=off enterkeyhint=search")]
+           '<form method=get action=/manage class=cksearch data-live>%s</form>' % components.text_field(
+               "q", "Search", q, "Search settings, people, tools…", type="search", attrs="autocomplete=off enterkeyhint=search"),
+           components.live_results_open()]
+    if q:  # D-106: typing in Search swaps the dashboard for People and Settings matches, live
+        found = _manage_search(d, q, admin)
+        if found["people"]:
+            out.append(components.group("People", "".join(str(components.row(p["name"], " · ".join(x for x in (p["role"], p["status"]) if x), p["href"]))
+                                                          for p in found["people"])))
+        if found["settings"]:
+            out.append(components.group("Settings", "".join(str(components.row(r["title"], r["desc"], r["href"])) for r in found["settings"])))
+        if not (found["people"] or found["settings"]):
+            out.append(components.empty("No matches for \u201c%s\u201d" % q, "Try a name, or a setting like plans, QR or usage.", icon_name="search"))
+        out.append(components.live_results_close())
+        return components.screen("rg-ck", "".join(str(x) for x in out))
     if admin:
         _, needs, people_n = _manage_people_preview(d)
         waiting = len(join_requests(d))
@@ -13805,6 +13819,7 @@ def manage_hub_html(d):
         avg = charts[0]["value"] if charts else "0"
         tiles.append(components.stat_tile("/manage/attendance", "Attendance", str(avg), "Checked in per practice · this year", unit="avg", wide=True))
     out.append(components.stat_tiles(tiles))
+    out.append(components.live_results_close())
     return components.screen("rg-ck", "".join(str(x) for x in out))
 @app.route("/manage/attendance")
 @admin_required
@@ -13846,7 +13861,7 @@ def manage_home():
     if not can_open_manage(): abort(403)
     d = db()
     if request.args.get("classic") != "1":
-        return page(manage_hub_html(d), tab="manage_hub")
+        return page(manage_hub_html(d, request.args.get("q") or ""), tab="manage_hub")
     catalog = _manage_catalog(d)
     admin = is_club_admin()
     club_rows = [_manage_row(row["title"], row["desc"], row["href"], row["icon"], row["count"], row["tone"]) for row in catalog if row["area"] == "club"]
@@ -16821,27 +16836,31 @@ def checkin_html(d, date, days, events, selected, filt, q, going, here, passed, 
             attrs = "type=button data-ckflag='%s'" % escape(json.dumps({"id": c["id"], "first": c["first"], "flags": c["flags"], "visit": c["ask_visit"], "pick": c["visit"]}))
         href = "/chat/person/%d?%s" % (c["id"], urllib.parse.urlencode([("ck", date)] + ([("ev", evkey)] if evkey else [])))
         return str(components.checkin_row(c["name"], c["sub"], href, c["meta"], "" if c["meta"] == "Fix" else hidden(c["id"]), attrs, c["checked"]))
-    search = ('<form method=get action=/admin class=cksearch><input type=hidden name=date value="%s">%s%s</form>' % (
+    search = ('<form method=get action=/admin class=cksearch data-live><input type=hidden name=date value="%s">%s%s</form>' % (
         escape(date), ('<input type=hidden name=ev value="%s">' % escape(evkey)) if evkey else "",
-        components.text_field("q", "Search", q, "Search people", type="search", helper="" if q else "Anyone in the club, for walk-ins",
+        components.text_field("q", "Search", q, "Search people", type="search", helper="Anyone in the club, for walk-ins",
                               attrs="autocomplete=off enterkeyhint=search")))
+    # D-106: everything above Search stays put while you type; only the block under it swaps (live search).
     if not selected:
         out.append(components.empty("Nothing on %s" % _ck_date_label(date), "Pick another day to check people in.", icon_name="calendar"))
         out.append(search)
-    elif q:
-        out.append(search)
-        out.append(components.row_stack([row(c) for c in found]) if found else components.empty("No one matches “%s”" % q, "Check the spelling, or add them from People.", icon_name="search"))
-        out.append(components.notice("Checking in marks them Going", "Walk-ins get the same check as everyone: insurance, waiver, payment.",
-                                     tone="neutral", icon_name="calendar", dismiss=False))
+        out.append(components.live_results_open())
     else:
         out.append(components.metric_row(components.metric(len(going), "Going", tone="surface"), components.metric(len(here), "Here", tone="surface"),
                                          components.metric(len(passed), "Pass", tone="surface")))
         base = lambda f: admin_href(date, evkey, f)
         out.append(components.seg([("going", "Going", base("going")), ("here", "Here", base("here")), ("pass", "Pass", base("pass"))], filt))
         out.append(search)
-        rows = {"going": going, "here": here, "pass": passed}[filt]
-        empty = {"going": "No one has said Going yet.", "here": "No one is checked in yet.", "pass": "No one has passed."}[filt]
-        out.append(components.row_stack([row(c) for c in rows], empty))
+        out.append(components.live_results_open())
+        if q:
+            out.append(components.row_stack([row(c) for c in found]) if found else components.empty("No one matches “%s”" % q, "Check the spelling, or add them from People.", icon_name="search"))
+            out.append(components.notice("Checking in marks them Going", "Walk-ins get the same check as everyone: insurance, waiver, payment.",
+                                         tone="neutral", icon_name="calendar", dismiss=False))
+        else:
+            rows = {"going": going, "here": here, "pass": passed}[filt]
+            empty = {"going": "No one has said Going yet.", "here": "No one is checked in yet.", "pass": "No one has passed."}[filt]
+            out.append(components.row_stack([row(c) for c in rows], empty))
+    out.append(components.live_results_close())
     ck = components.sheet("ckSheet", "Check in?", '%s<div id=ckVisit hidden>%s%s</div><div id=ckFlags></div>%s' % (components.note("", "ckLead"),
         components.choice("visit", "drop_in", "Drop-in", "Here for today", type="radio", attrs="form=ckForm"),
         components.choice("visit", "guest", "Guest", "Trying it out", type="radio", attrs="form=ckForm"),
@@ -17455,8 +17474,8 @@ def people_html(d, rows, q, args):
     people = []
     terms = q.lower().split()
     for r in rows:
-        # Search matches every word against the shown name (first as they go by + last), like the live filter
-        # (data-live-search) on the rows. Email and legal first name stay off the page, so they aren't matched either.
+        # Search matches every word against the shown name (first as they go by + last). Email and legal first
+        # name stay off the page, so they aren't matched either.
         if terms:
             hay = ("%s %s" % (display_first(r), r["last"] or "")).lower()
             if not all(t in hay for t in terms): continue
@@ -17488,19 +17507,18 @@ def people_html(d, rows, q, args):
     labels = {"role": dict(PEOPLE_FILTERS[0][2]), "clear": dict(PEOPLE_FILTERS[1][2]),
               "sport": {p["slug"]: p["name"] for p in progs}, "plan": dict([("any", "Has a plan"), ("none", "No plan")] + [(str(p["id"]), p["name"]) for p in plans])}
     chips = [(k, "%s ×" % labels[k].get(v, v), without(k)) for k, v in pick.items() if v]
-    search = '<form method=get action=/members class=cksearch>%s%s</form>' % (
+    search = '<form method=get action=/members class=cksearch data-live>%s%s</form>' % (
         "".join('<input type=hidden name="%s" value="%s">' % (k, escape(v)) for k, v in pick.items() if v),
-        components.text_field("q", "Search", q, "Search people", type="search", attrs="autocomplete=off enterkeyhint=search data-live-search"))
-    rows_html = [components.row(("%s %s" % (display_first(r), r["last"] or "")).strip(), line, "/chat/person/%d" % r["id"],
-                                extra=' data-push data-find="%s"' % escape(("%s %s" % (display_first(r), r["last"] or "")).lower()))
-                 for r, line in people]
+        components.text_field("q", "Search", q, "Search people", type="search", attrs="autocomplete=off enterkeyhint=search"))
+    rows_html = [components.row(("%s %s" % (display_first(r), r["last"] or "")).strip(), line, "/chat/person/%d" % r["id"], extra=" data-push") for r, line in people]
     n = len(people)
-    body = [search, components.section_count("%d %s" % (n, "person" if n == 1 else "people"), action_label="Filter · %d" % n_on if n_on else "Filter",
+    body = [search, components.live_results_open(), components.section_count("%d %s" % (n, "person" if n == 1 else "people"), action_label="Filter · %d" % n_on if n_on else "Filter",
                                               action_attrs="data-open-dialog=peopleFilter")]
     if chips: body.append(components.filters(chips, "", label="Filters"))
     body.append(components.row_stack(rows_html, "No one matches." if (q or n_on) else "No one has joined yet."))
     ids = ",".join(str(r["id"]) for r, _ in people)
     if n: body.append(components.button("Export these %d" % n if (q or n_on) else "Export CSV", "secondary", href="/members.csv" + (("?ids=" + ids) if (q or n_on) and ids else "")))
+    body.append(components.live_results_close())
     sheet_body = [components.day("Role"), components.choice_chips("role", PEOPLE_FILTERS[0][2], pick["role"]),
                   components.day("Sport"), components.choice_chips("sport", [("", "All")] + [(p["slug"], p["name"]) for p in progs], pick["sport"]),
                   components.day("Clearance"), components.choice_chips("clear", PEOPLE_FILTERS[1][2], pick["clear"]),
