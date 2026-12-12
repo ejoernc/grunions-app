@@ -5,6 +5,16 @@ os.environ.update(DATA_DIR=D, ADMIN_EMAIL="boss@example.com, second@example.com"
                   SMTP_HOST="smtp.test", SMTP_PORT="587", SMTP_USER="u", SMTP_PASSWORD="p", MAIL_FROM="Grunions <team@test>")
 os.environ.pop("GRUNIONS_DB", None); os.environ.pop("GRUNIONS_UPLOADS", None)
 import app as A
+
+
+import pytest as _pytest
+@_pytest.fixture
+def everything_on():
+    """Everything and Discover are off on live (D-106); these tests cover those pages, so switch them on."""
+    old = (A.SHOW_EVERYTHING, A.SHOW_DISCOVER); A.SHOW_EVERYTHING = A.SHOW_DISCOVER = True
+    yield
+    A.SHOW_EVERYTHING, A.SHOW_DISCOVER = old
+
 SENT = []
 A.send_email = lambda to, subj, text, html=None: SENT.append((to, subj, text))
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -23,6 +33,7 @@ def act(c, mid, a): return c.post("/admins", data=dict(csrf=csrf(c, "/profile/ed
 
 def test_data_dir_used(): assert A.DB == os.path.join(D, "grunions.db") and A.UPLOADS == os.path.join(D, "uploads") and os.path.exists(A.DB)
 def test_multi_admin_bootstrap(): assert is_admin("boss@example.com") and is_admin("second@example.com") and not is_admin("mem@example.com")
+@_pytest.mark.usefixtures("everything_on")
 def test_roles_page_admin_only():
     assert mem.get("/members").status_code == 403 and mem.get("/admins").status_code == 403
     page = boss.get("/members").get_data(as_text=True)
@@ -109,7 +120,7 @@ def test_deploy_files():
     assert body["theme_color"] == "#0B0B0C" and body["background_color"] == "#0B0B0C" and "maskable" in {i["purpose"] for i in body["icons"]}
     icon = c.get("/static/icons/icon-192.png"); assert icon.status_code == 200 and icon.data[:8] == b"\x89PNG\r\n\x1a\n"
     html = c.get("/join").get_data(as_text=True)
-    assert "rel=manifest" in html and "rel=icon" in html and "regulars-logo.svg" in html and "rel=apple-touch-icon" in html and 'name=theme-color content="#0B0B0C"' in html and "apple-mobile-web-app-title content=Regulars" in html and "<title>Regulars</title>" in html and "apple-touch-startup-image" in html
+    assert "rel=manifest" in html and "rel=icon" in html and "/static/brand/mark-lime.svg" in html and "rel=apple-touch-icon" in html and 'name=theme-color content="#0B0B0C"' in html and "apple-mobile-web-app-title content=Regulars" in html and "<title>Regulars</title>" in html and "apple-touch-startup-image" in html
 def _docker_ignored(rel):
     """True when .dockerignore would keep this path out of the build context."""
     rel = rel.replace(os.sep, "/").lstrip("/")
@@ -179,6 +190,7 @@ def test_preferred_first_migration():
     cols = [r[1] for r in raw.execute("PRAGMA table_info(members)")]
     assert "preferred_first" in cols and "trial_acknowledged_at" in cols
     assert raw.execute("SELECT preferred_first, trial_acknowledged_at FROM members").fetchone() == (None, None)
+@_pytest.mark.usefixtures("everything_on")
 def test_preferred_first_display_and_legal_verify():
     join_page = A.app.test_client().get("/join/grunions", follow_redirects=True).get_data(as_text=True)  # step 2, from a group's link (D-068)
     assert "Preferred first name (optional)" in join_page and "What teammates call you" in join_page  # A10 Join

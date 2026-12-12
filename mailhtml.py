@@ -122,7 +122,7 @@ def render_v2(base, hero, eyebrow, big, headline, first, paragraphs, org=ORG_NAM
     footer = '<div style="height:6px;line-height:6px;font-size:0;">&nbsp;</div>'.join(foot)
     pre = ('<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:%s;opacity:0;">%s&#8203;&nbsp;&#8203;&nbsp;&#8203;&nbsp;</div>'
            % (PAGE, _e(preheader))) if preheader else ""
-    mark = base.rstrip("/") + "/static/email-mark.png"
+    mark = base.rstrip("/") + "/static/email-mark.png?v=2"
     headline_html = ('<div style="height:18px;line-height:18px;font-size:0;">&nbsp;</div>'
                      '<div style="font-family:%s;font-size:28px;line-height:27.44px;font-weight:700;letter-spacing:-0.84px;color:%s;">%s</div>'
                      % (DISPLAY, FIXED_INK, _e(headline))) if headline else ""
@@ -138,7 +138,7 @@ def render_v2(base, hero, eyebrow, big, headline, first, paragraphs, org=ORG_NAM
         '<tr><td bgcolor="%s" style="background:%s;padding:22px 24px 26px;border-radius:36px 36px 0 0;">'
         '<table role="presentation" width="100%%" cellspacing="0" cellpadding="0" border="0"><tr>'
         '<td style="vertical-align:middle;"><table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr>'
-        '<td style="vertical-align:top;padding-top:2px;"><img src="%s" alt="" width="33" height="13" style="display:block;border:0;outline:none;width:33px;height:13px;"></td>'
+        '<td style="vertical-align:top;padding-top:2px;"><img src="%s" alt="Regulars" width="16" height="16" style="display:block;border:0;outline:none;width:16px;height:16px;"></td>'
         '<td style="padding-left:4px;font-family:%s;font-size:18px;line-height:18px;font-weight:700;letter-spacing:-0.54px;color:%s;white-space:nowrap;">regulars</td>'
         '</tr></table></td>'
         '<td align="right" style="vertical-align:middle;font-family:%s;font-size:10px;line-height:13px;font-weight:700;letter-spacing:.8px;color:%s;padding-left:12px;">%s</td>'

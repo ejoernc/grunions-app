@@ -20,6 +20,18 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ---
 
+### D-106 · Everything and Discover off on live (Dec 12)
+Eli, after the v3 merge: "Turn off everything for now.. it's not correct." `SHOW_EVERYTHING` and `SHOW_DISCOVER` are False.
+The crest menu has no Everything row; /discover goes to Schedule; /inbox (personal) goes to team Chat; /home stays
+(membership form, notices) with the team tabs and Schedule on. Tests of those pages switch them on with the `everything_on` fixture.
+### D-107 · The R mark everywhere (Dec 12)
+Eli: "Anywhere with the logo.. even the email templates and the embeds." Every logo asset is regenerated from Figma library
+Brand/Mark (39:30) and Brand/App icon (39:40 Lime, 39:43 Ink) by `scripts/make_logos.py`: app icons and favicons (lime tile,
+ink R at 63,64, 234 wide), maskable (R 200 wide for the safe circle), notification badge (white R), iOS splash (lime R at the boot
+size, 168 css px), crest menu and Everything nav (R at 50% of the coin, as Figma's crest icon), `regulars-logo.svg`, lockups
+(Brand/Lockup: R 47.9 + Space Grotesk Bold 48, −5%), email header mark (ink R, 16px, the brand minimum), the schedule embed
+(Ink app icon). Boot loader is #248's R fold.
+
 ## Open
 
 ### Q-058 · The after-practice social's note
