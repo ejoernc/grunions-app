@@ -17453,7 +17453,13 @@ def people_html(d, rows, q, args):
     plans = [p for p in clubadmin.visible_plans(d)]
     pick = {k: (args.get(k) or "") for k in ("role", "sport", "clear", "plan")}
     people = []
+    terms = q.lower().split()
     for r in rows:
+        # Search matches every word against the shown name (first as they go by + last), like the live filter
+        # (data-live-search) on the rows. Email and legal first name stay off the page, so they aren't matched either.
+        if terms:
+            hay = ("%s %s" % (display_first(r), r["last"] or "")).lower()
+            if not all(t in hay for t in terms): continue
         st = view_list_status(r, "members")
         word = {"Expiring soon": "Expiring", "Check pending": "Pending"}.get(st.get("word") or "", st.get("word") or "")
         clear = {"Cleared": "cleared", "Expiring": "expiring", "Not cleared": "notcleared"}.get(word, "")
@@ -17484,8 +17490,10 @@ def people_html(d, rows, q, args):
     chips = [(k, "%s ×" % labels[k].get(v, v), without(k)) for k, v in pick.items() if v]
     search = '<form method=get action=/members class=cksearch>%s%s</form>' % (
         "".join('<input type=hidden name="%s" value="%s">' % (k, escape(v)) for k, v in pick.items() if v),
-        components.text_field("q", "Search", q, "Search people", type="search", attrs="autocomplete=off enterkeyhint=search"))
-    rows_html = [components.row(("%s %s" % (display_first(r), r["last"] or "")).strip(), line, "/chat/person/%d" % r["id"], extra=" data-push") for r, line in people]
+        components.text_field("q", "Search", q, "Search people", type="search", attrs="autocomplete=off enterkeyhint=search data-live-search"))
+    rows_html = [components.row(("%s %s" % (display_first(r), r["last"] or "")).strip(), line, "/chat/person/%d" % r["id"],
+                                extra=' data-push data-find="%s"' % escape(("%s %s" % (display_first(r), r["last"] or "")).lower()))
+                 for r, line in people]
     n = len(people)
     body = [search, components.section_count("%d %s" % (n, "person" if n == 1 else "people"), action_label="Filter · %d" % n_on if n_on else "Filter",
                                               action_attrs="data-open-dialog=peopleFilter")]

@@ -321,6 +321,10 @@ Eli said yes to Q-023's stand-ins: the overview + opens Fit the schedule, a team
 - From Explore, a club's team page is the way into that club as a visitor: its Schedule and Lineup tabs, and Message the coaches / board (visitor requests, D-093), all in the Visiting place.
 - **Eli:** "The public website should be surfaced in the explore page area." · "That's how you can access the schedule and request chats is that takes you to the grunions areas for that" · **Decided:** 2026-12-11
 
+### D-106 · Search fields clear with ×, and People filters as you type
+- **Decision:** Every search field (Input, type search) shows a × at the right once something is typed; tapping it empties the field (and, if the page was already narrowed by the server, reloads it unfiltered). Participants narrows as you type: every word must match a person's shown name (the first name they go by, and last name; email and legal first name stay off the page, so they aren't matched), and the count, "No one matches." and Export follow. Enter still searches on the server with the same matching.
+- **Eli:** "Live search updating is not working and I'd like to add a x icon to the right to clear a typed search" · **Decided:** 2026-12-12
+
 ### D-105 · Practice tabs: Info · Coaches · Rides · Chat
 - **Decision:** The practice page's first tab is **Info** (was Going, which repeated the Going answer button above it). Info holds Check in (hosts), who's going, Pass, and, for admins, Details (Skill level, Division, Cover image). Details shows only on Info, no longer under every tab. Old `?tab=going` links open Info.
 - **Eli:** "Maybe that should be called Attendees?" · "Make that actually 'Info'" · "And have the Details fields only on that tab" · "With the who's going" · **Decided:** 2026-12-12

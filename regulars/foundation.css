@@ -2733,6 +2733,12 @@ html body .rg-pcpage .rg-row .rg-lead:has(.rg-datetile){width:auto;height:auto;p
 .rg-input .rg-field.lead>.rg-ic{left:16px;right:auto;color:var(--icon-primary)}
 .rg-input .rg-field.lead input{padding-left:44px;padding-right:var(--inset-default)}
 .rg-input input[type=search]{-webkit-appearance:none;appearance:none}
+/* D-106: a search field's clear (×) sits where a trailing icon would (20 icon, 44 tap target at the right edge) */
+.rg-input input[type=search]::-webkit-search-cancel-button{display:none}
+.rg-input .rg-field>.rg-fieldclear{position:absolute;top:2px;right:2px;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:var(--radius-full);background:transparent;color:var(--icon-secondary);cursor:pointer}
+.rg-input .rg-field>.rg-fieldclear[hidden]{display:none}
+.rg-input .rg-field>.rg-fieldclear .rg-ic{width:var(--size-icon-md);height:var(--size-icon-md)}
+.rg-input .rg-field:has(.rg-fieldclear) input{padding-right:44px}
 html body .rg-pcpage>*{margin:0}
 @media (max-width:599px){html body main:has(.rg-pcpage) .rg-topbar.compact{margin-left:-16px;margin-right:-16px}}
 /* A5 · 31 channel list: note, rows and the primary button, 24 apart */

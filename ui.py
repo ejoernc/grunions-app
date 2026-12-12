@@ -3024,6 +3024,37 @@ function nav3Follow(anchor){
  }, true);
  window.addEventListener('resize', function(){ nav3Place(false); });
 })();
+// Search fields (D-106): the × shows once something is typed and clears it; a list marked data-live-search
+// narrows as you type (rows carry data-find), with the count, the empty note and Export kept in step.
+function rgLiveSearch(q){
+ var main=q.closest('main')||document, rows=main.querySelectorAll('[data-find]'), terms=q.value.trim().toLowerCase().split(/ +/).filter(Boolean), n=0, ids=[];
+ rows.forEach(function(r){ var on=terms.every(function(t){ return r.getAttribute('data-find').indexOf(t)>=0; }); r.hidden=!on; if(on){ n++; var m=(r.getAttribute('href')||'').match(/(\\d+)$/); if(m) ids.push(m[1]); } });
+ var list=rows.length&&rows[0].parentNode, none=list&&list.querySelector(':scope>.rg-note[data-live-none]');
+ if(list&&!none){ none=document.createElement('p'); none.className='rg-note'; none.setAttribute('data-live-none',''); none.textContent='No one matches.'; list.appendChild(none); }
+ if(none) none.hidden=n>0||!rows.length;
+ var h=main.querySelector('.rg-sec h2');
+ if(h&&/^\\d+ (people|person)$/.test(h.textContent.trim())) h.textContent=n+(n===1?' person':' people');
+ var ex=main.querySelector('a.rg-btn[href^="/members.csv"]');
+ if(ex){ if(!ex.hasAttribute('data-all')){ ex.setAttribute('data-all',ex.getAttribute('href')); ex.setAttribute('data-all-label',ex.textContent); }
+  var narrowed=terms.length&&n<rows.length;
+  ex.hidden=!n;
+  ex.setAttribute('href',narrowed?'/members.csv?ids='+ids.join(','):ex.getAttribute('data-all'));
+  ex.textContent=narrowed?'Export these '+n:ex.getAttribute('data-all-label'); }
+}
+document.addEventListener('input',function(e){
+ var q=e.target; if(!q.matches||!q.matches('.rg-input input[type=search]')) return;
+ var x=q.parentNode.querySelector(':scope>.rg-fieldclear'); if(x) x.hidden=!q.value;
+ if(q.hasAttribute('data-live-search')) rgLiveSearch(q);
+});
+document.addEventListener('click',function(e){
+ var x=e.target.closest&&e.target.closest('.rg-fieldclear'); if(!x) return;
+ var q=x.parentNode.querySelector('input[type=search]'); if(!q) return;
+ e.preventDefault();
+ var served=q.defaultValue; q.value=''; x.hidden=true;
+ // A list the server already narrowed by ?q= can only show everyone again from the server.
+ if(served&&q.form){ q.form.requestSubmit?q.form.requestSubmit():q.form.submit(); return; }
+ q.dispatchEvent(new Event('input',{bubbles:true})); q.focus();
+});
 // Segmented control (D-101): the lime pill slides to the tapped segment like the main nav, and when the
 // segment's link points at the block holding the control (#pqTabs), that block scrolls up under the top bar.
 // The page swap replaces the control, so the pill's position is carried across and finishes its slide there.

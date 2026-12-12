@@ -650,7 +650,10 @@ def text_field(name, label, value="", placeholder="", type="text", helper="", at
     error: State=Error (2px status border, helper in the status color). trail_icon: e.g. chevron_down on a date.
     lead_icon: the leading icon of a search field (search), 20 at 16 in, value 8 after it."""
     field = '<input type="%s" name="%s" value="%s" placeholder="%s" %s>' % (_e(type), _e(name), _e(value), _e(placeholder), attrs)
-    if lead_icon:
+    if type == "search":  # every search field gets a clear (×) at the right once something is typed (D-106)
+        field = '<span class="rg-field%s">%s%s<button type=button class=rg-fieldclear aria-label="Clear search"%s>%s</button></span>' % (
+            " lead" if lead_icon else "", icon(lead_icon) if lead_icon else "", field, "" if value else " hidden", icon("close"))
+    elif lead_icon:
         field = '<span class="rg-field lead">%s%s</span>' % (icon(lead_icon), field)
     elif trail_icon:
         field = '<span class=rg-field>%s%s</span>' % (field, icon(trail_icon))
