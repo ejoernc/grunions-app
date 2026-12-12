@@ -3024,7 +3024,7 @@ function nav3Follow(anchor){
  }, true);
  window.addEventListener('resize', function(){ nav3Place(false); });
 })();
-// Search fields (D-106): every search bar shows a × once something is typed, and clears it. A bar in a GET form
+// Search fields (D-108): every search bar shows a × once something is typed, and clears it. A bar in a GET form
 // marked data-live updates its page as you type: the form's URL is fetched and each [data-live-results] block is
 // swapped in place (in page order), so the field keeps focus and the keyboard stays up. Client-side lists keep their own filters;
 // the × fires an input event so those run too.

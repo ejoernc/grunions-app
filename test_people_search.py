@@ -1,4 +1,4 @@
-"""Search bars (D-106): every search field has a clear (×); server searches update live (form data-live swaps the
+"""Search bars (D-108): every search field has a clear (×); server searches update live (form data-live swaps the
 [data-live-results] blocks); Participants' ?q= narrows the list. Run: .venv/bin/python -m pytest -q test_people_search.py"""
 import os, re, tempfile
 D = tempfile.mkdtemp()

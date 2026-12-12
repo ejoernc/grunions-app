@@ -650,7 +650,7 @@ def text_field(name, label, value="", placeholder="", type="text", helper="", at
     error: State=Error (2px status border, helper in the status color). trail_icon: e.g. chevron_down on a date.
     lead_icon: the leading icon of a search field (search), 20 at 16 in, value 8 after it."""
     field = '<input type="%s" name="%s" value="%s" placeholder="%s" %s>' % (_e(type), _e(name), _e(value), _e(placeholder), attrs)
-    if type == "search":  # every search field gets a clear (×) at the right once something is typed (D-106)
+    if type == "search":  # every search field gets a clear (×) at the right once something is typed (D-108)
         field = '<span class="rg-field%s">%s%s<button type=button class=rg-fieldclear aria-label="Clear search"%s>%s</button></span>' % (
             " lead" if lead_icon else "", icon(lead_icon) if lead_icon else "", field, "" if value else " hidden", icon("close"))
     elif lead_icon:
@@ -693,7 +693,7 @@ def practice_actions(href, label="Practice Chat", count=0, more_href=""):
 
 
 def live_results_open():
-    """D-106: start of the block a live search bar (form data-live) swaps as you type. Lays out as if absent
+    """D-108: start of the block a live search bar (form data-live) swaps as you type. Lays out as if absent
     (display:contents), so the page's own gaps still apply. Close with live_results_close()."""
     return Markup('<div data-live-results aria-live=polite>')
 
@@ -704,7 +704,7 @@ def live_results_close():
 
 def search_field(input_id, placeholder, action_href="", action_icon="settings", clear_id="", value="", name="", attrs=""):
     """2.0 / Search field (02 C, 349:617): graphite pill, search icon, input, lime round action.
-    D-106: always has the clear (×) once something is typed; clear_id only names it for older scripts."""
+    D-108: always has the clear (×) once something is typed; clear_id only names it for older scripts."""
     clear = '<button type=button class="rg-sclear rg-fieldclear"%s%s aria-label="Clear search">%s</button>' % (
         (' id="%s"' % _e(clear_id)) if clear_id else "", "" if value else " hidden", icon("close"))
     act = ('<a class=rg-sact href="%s" aria-label="Settings">%s</a>' % (_e(action_href), icon(action_icon, "sm"))) if action_href else ""

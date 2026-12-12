@@ -13776,7 +13776,7 @@ def manage_hub_html(d, q=""):
            '<form method=get action=/manage class=cksearch data-live>%s</form>' % components.text_field(
                "q", "Search", q, "Search settings, people, tools…", type="search", attrs="autocomplete=off enterkeyhint=search"),
            components.live_results_open()]
-    if q:  # D-106: typing in Search swaps the dashboard for People and Settings matches, live
+    if q:  # D-108: typing in Search swaps the dashboard for People and Settings matches, live
         found = _manage_search(d, q, admin)
         if found["people"]:
             out.append(components.group("People", "".join(str(components.row(p["name"], " · ".join(x for x in (p["role"], p["status"]) if x), p["href"]))
@@ -16840,7 +16840,7 @@ def checkin_html(d, date, days, events, selected, filt, q, going, here, passed, 
         escape(date), ('<input type=hidden name=ev value="%s">' % escape(evkey)) if evkey else "",
         components.text_field("q", "Search", q, "Search people", type="search", helper="Anyone in the club, for walk-ins",
                               attrs="autocomplete=off enterkeyhint=search")))
-    # D-106: everything above Search stays put while you type; only the block under it swaps (live search).
+    # D-108: everything above Search stays put while you type; only the block under it swaps (live search).
     if not selected:
         out.append(components.empty("Nothing on %s" % _ck_date_label(date), "Pick another day to check people in.", icon_name="calendar"))
         out.append(search)
