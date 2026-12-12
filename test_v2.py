@@ -109,7 +109,7 @@ def test_deploy_files():
     assert body["theme_color"] == "#0B0B0C" and body["background_color"] == "#0B0B0C" and "maskable" in {i["purpose"] for i in body["icons"]}
     icon = c.get("/static/icons/icon-192.png"); assert icon.status_code == 200 and icon.data[:8] == b"\x89PNG\r\n\x1a\n"
     html = c.get("/join").get_data(as_text=True)
-    assert "rel=manifest" in html and "rel=icon" in html and "regulars-logo.svg" in html and "rel=apple-touch-icon" in html and 'name=theme-color content="#0B0B0C"' in html and "apple-mobile-web-app-title content=Regulars" in html and "<title>Regulars</title>" in html and "apple-touch-startup-image" in html
+    assert "rel=manifest" in html and "rel=icon" in html and "/static/brand/mark-lime.svg" in html and "rel=apple-touch-icon" in html and 'name=theme-color content="#0B0B0C"' in html and "apple-mobile-web-app-title content=Regulars" in html and "<title>Regulars</title>" in html and "apple-touch-startup-image" in html
 def _docker_ignored(rel):
     """True when .dockerignore would keep this path out of the build context."""
     rel = rel.replace(os.sep, "/").lstrip("/")

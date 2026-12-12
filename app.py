@@ -1753,9 +1753,9 @@ def webmanifest():
         "name": "Regulars", "short_name": "Regulars", "start_url": "/", "scope": "/", "display": "standalone",
         "background_color": "#0B0B0C", "theme_color": "#0B0B0C",
         "icons": [
-            {"src": "/static/icons/icon-192.png?v=121", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-            {"src": "/static/icons/icon-512.png?v=121", "sizes": "512x512", "type": "image/png", "purpose": "any"},
-            {"src": "/static/icons/maskable-512.png?v=121", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+            {"src": "/static/icons/icon-192.png?v=122", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+            {"src": "/static/icons/icon-512.png?v=122", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+            {"src": "/static/icons/maskable-512.png?v=122", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
         ],
     }), mimetype="application/manifest+json")
     resp.headers["Cache-Control"] = "no-cache"
@@ -19355,7 +19355,7 @@ self.addEventListener('push', function(event) {
       } catch (e) {}
     }
     return self.registration.showNotification(data.title || 'Regulars', {
-      body: data.body || '', icon: '/static/icons/icon-192.png?v=121', badge: '/static/icons/badge-96.png?v=1',
+      body: data.body || '', icon: '/static/icons/icon-192.png?v=122', badge: '/static/icons/badge-96.png?v=2',
       image: data.image || undefined, tag: target, renotify: true, data: {url: target}
     });
   })];

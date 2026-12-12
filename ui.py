@@ -10,19 +10,19 @@ BASE = """<!doctype html><html lang=en data-theme="{{ ui_theme or 'dark' }}" sty
 <meta charset=utf-8><meta name=grunions-build content="{{ build_id }}"><meta name=color-scheme content="{{ 'light dark' if ui_theme == 'system' else (ui_theme or 'dark') }}"><meta name=theme-color content="#0B0B0C">
 <meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name=apple-mobile-web-app-capable content=yes><meta name=apple-mobile-web-app-title content=Regulars>
-<link rel=manifest href=/manifest.webmanifest?v=119>
-<link rel=icon href=/static/icons/app-icon.svg?v=121 type=image/svg+xml><link rel=icon href=/static/icons/favicon-32.png?v=121 sizes=32x32 type=image/png>
-<link rel=apple-touch-icon href=/static/icons/apple-touch-icon-180.png?v=121>
-<link rel=apple-touch-startup-image href=/static/splash/splash-1170x2532.png?v=118 media="screen and (device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
-<link rel=apple-touch-startup-image href=/static/splash/splash-1284x2778.png?v=118 media="screen and (device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
-<link rel=apple-touch-startup-image href=/static/splash/splash-1125x2436.png?v=118 media="screen and (device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
-<link rel=apple-touch-startup-image href=/static/splash/splash-1242x2688.png?v=118 media="screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
-<link rel=apple-touch-startup-image href=/static/splash/splash-828x1792.png?v=118 media="screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
-<link rel=apple-touch-startup-image href=/static/splash/splash-750x1334.png?v=118 media="screen and (device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
-<link rel=apple-touch-startup-image href=/static/splash/splash-1290x2796.png?v=118 media="screen and (device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
-<link rel=apple-touch-startup-image href=/static/splash/splash-1179x2556.png?v=118 media="screen and (device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
-<link rel=apple-touch-startup-image href=/static/splash/splash-1206x2622.png?v=118 media="screen and (device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
-<link rel=apple-touch-startup-image href=/static/splash/splash-1320x2868.png?v=118 media="screen and (device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel=manifest href=/manifest.webmanifest?v=120>
+<link rel=icon href=/static/icons/app-icon.svg?v=122 type=image/svg+xml><link rel=icon href=/static/icons/favicon-32.png?v=122 sizes=32x32 type=image/png>
+<link rel=apple-touch-icon href=/static/icons/apple-touch-icon-180.png?v=122>
+<link rel=apple-touch-startup-image href=/static/splash/splash-1170x2532.png?v=119 media="screen and (device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel=apple-touch-startup-image href=/static/splash/splash-1284x2778.png?v=119 media="screen and (device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel=apple-touch-startup-image href=/static/splash/splash-1125x2436.png?v=119 media="screen and (device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel=apple-touch-startup-image href=/static/splash/splash-1242x2688.png?v=119 media="screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel=apple-touch-startup-image href=/static/splash/splash-828x1792.png?v=119 media="screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel=apple-touch-startup-image href=/static/splash/splash-750x1334.png?v=119 media="screen and (device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel=apple-touch-startup-image href=/static/splash/splash-1290x2796.png?v=119 media="screen and (device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel=apple-touch-startup-image href=/static/splash/splash-1179x2556.png?v=119 media="screen and (device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel=apple-touch-startup-image href=/static/splash/splash-1206x2622.png?v=119 media="screen and (device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel=apple-touch-startup-image href=/static/splash/splash-1320x2868.png?v=119 media="screen and (device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
 <title>Regulars</title>
 <style>{{ foundation_css|safe }}
 html,body{background:var(--color-bg);color:var(--color-text)}html{color-scheme:dark}html[data-theme=light]{color-scheme:light}@media (prefers-color-scheme: light){html[data-theme=system]{color-scheme:light}}
@@ -1087,9 +1087,9 @@ nav.nav3::before{content:"";position:absolute;inset:0;border-radius:inherit;back
 nav.nav3[data-place="me"] .nav3-crest-face{background:var(--r2-paper);color:var(--r2-ink)}
 nav.nav3[data-place="everything"] .nav3-crest-face{background:var(--r2-ink);color:var(--r2-lime);border:1px solid var(--r2-smoke)}
 .nav3-logo{display:none}
-nav.nav3[data-place="everything"] .nav3-logo.lg.lime{display:block;width:32px;height:12.525px}
+nav.nav3[data-place="everything"] .nav3-logo.lg.lime{display:block;width:auto;height:28px}
 [data-theme="light"] nav.nav3[data-place="everything"] .nav3-logo.lg.lime{display:none}
-[data-theme="light"] nav.nav3[data-place="everything"] .nav3-logo.lg.ink{display:block;width:32px;height:12.525px}
+[data-theme="light"] nav.nav3[data-place="everything"] .nav3-logo.lg.ink{display:block;width:auto;height:28px}
 .nav3-initials{display:none}
 .nav3-photo{display:none;width:100%;height:100%;object-fit:cover;border-radius:inherit}
 nav.nav3[data-place="me"] .nav3-initials,nav.nav3[data-place="team"] .nav3-initials{display:block}
@@ -1125,7 +1125,7 @@ dialog.crestmenu::backdrop{background:rgba(11,11,12,.45)}
 .crestmark.brand{background:var(--r2-lime)}
 .crestmark.who{background:var(--r2-paper);color:var(--r2-ink)}
 .crestmark.team{background:var(--r2-sun)}
-.crestmark img{width:26px;height:10px;display:block}
+.crestmark img{width:auto;height:20px;display:block}
 .rolechip{margin-left:auto;padding:5px 10px;border-radius:var(--r2-radius-pill);font:700 11px/normal var(--r2-font-sans);display:inline-flex;align-items:center;flex:none}
 .role-member{background:var(--r2-graphite);color:var(--r2-paper)}
 .role-coach{background:var(--r2-sky);color:var(--r2-fixed-ink)}
@@ -1278,7 +1278,7 @@ button.switchrow{width:100%;border:0;background:transparent;text-align:left;curs
  .nav3-crest-face{width:40px;height:40px;font-size:14px;letter-spacing:-0.42px}
  nav.nav3[data-place="everything"] .nav3-crest-face{background:var(--r2-lime);border:0}
  nav.nav3[data-place="everything"] .nav3-logo.lg{display:none}
- nav.nav3[data-place="everything"] .nav3-logo.sm.ink{display:block;width:26px;height:10px}
+ nav.nav3[data-place="everything"] .nav3-logo.sm.ink{display:block;width:auto;height:20px}
  .nav3-menu-label,.nav3-rule,.nav3-more{display:none}
  .nav3-glyph{display:block}
  .nav3-dot{display:none}
@@ -2780,14 +2780,14 @@ BASE = (BASE[:_css_at] + '<style>{{ critical_css|safe }}</style><link rel=styles
         + BASE[_css_end + len("</style>"):])
 
 TABS = ("""</main>{% set nav = nav_context() %}{% if nav.show and not (nav_kind == 'sheet' and tab == 'flow') and tab != 'auth' and tab != 'event_new' and tab != 'create' and tab != 'lineup_edit' and tab != 'series_edit' and not (tab=='practice' and editing) %}<nav class="nav3 noprint" data-place="{{ nav.place }}" aria-label="Places">
-<button type="button" class="nav3-crest" aria-expanded="false" aria-controls="crestMenu" aria-label="Open places"><span class="nav3-crest-face"{% if nav.crest_tone %} style="--crest-tone:var(--team-{{ nav.crest_tone }})"{% endif %}><img class="nav3-logo lg lime" src="/static/nav/mark-lime.svg" width="32" height="13" alt=""><img class="nav3-logo lg ink" src="/static/nav/mark-ink.svg" width="32" height="13" alt=""><img class="nav3-logo sm ink" src="/static/nav/mark-ink.svg" width="26" height="10" alt="">{% if nav.place == 'me' and me().photo %}<img class="nav3-photo" src="/avatar/{{ me().id }}?v={{ me().photo }}" alt="">{% endif %}<span class="nav3-initials">{{ nav.crest }}</span></span><span class="nav3-more" aria-hidden="true">⋯</span><span class="nav3-switch-copy"><b>{{ nav.switch_title }}</b><small>{{ nav.switch_sub }}</small></span><span class="nav3-chevron" aria-hidden="true"></span></button>
+<button type="button" class="nav3-crest" aria-expanded="false" aria-controls="crestMenu" aria-label="Open places"><span class="nav3-crest-face"{% if nav.crest_tone %} style="--crest-tone:var(--team-{{ nav.crest_tone }})"{% endif %}><img class="nav3-logo lg lime" src="/static/nav/mark-lime.svg" width="28" height="28" alt=""><img class="nav3-logo lg ink" src="/static/nav/mark-ink.svg" width="28" height="28" alt=""><img class="nav3-logo sm ink" src="/static/nav/mark-ink.svg" width="20" height="20" alt="">{% if nav.place == 'me' and me().photo %}<img class="nav3-photo" src="/avatar/{{ me().id }}?v={{ me().photo }}" alt="">{% endif %}<span class="nav3-initials">{{ nav.crest }}</span></span><span class="nav3-more" aria-hidden="true">⋯</span><span class="nav3-switch-copy"><b>{{ nav.switch_title }}</b><small>{{ nav.switch_sub }}</small></span><span class="nav3-chevron" aria-hidden="true"></span></button>
 <p class="nav3-menu-label">Menu</p>
 <span class="nav3-rule"></span>
 <div class="nav3-tabs"><span class="nav3-slide" aria-hidden="true"></span>{% for key, label, href, on in nav.tabs %}<a href="{{ href }}" data-tab="{{ key }}" {% if on %}class=on aria-current=page {% endif %}{% if label == 'Chat' %}data-badge=nav_chat{% endif %}>{{ nav_icon(key)|safe }}<span class="nav3-dot"></span><span class="nav3-meta"><span class="nav3-label">{{ label }}</span>{% if label == 'Chat' and nav.chat_unread %}<span class=nav3-badge>{{ nav.chat_unread }}</span>{% endif %}</span></a>{% endfor %}</div>
 </nav>
 <dialog id="crestMenu" class="crestmenu" tabindex="-1">
 <p class="crestlabel">GO TO</p>
-{% if nav.show_everything %}<a class="crestrow{% if nav.place == 'everything' %} here{% endif %}" href="{{ nav.everything_href }}"><span class="crestmark brand"><img src="/static/nav/mark-ink.svg" width="26" height="10" alt=""></span><span><b>Everything</b><small>{{ nav.everything_sub }}</small></span></a>{% endif %}
+{% if nav.show_everything %}<a class="crestrow{% if nav.place == 'everything' %} here{% endif %}" href="{{ nav.everything_href }}"><span class="crestmark brand"><img src="/static/nav/mark-ink.svg" width="20" height="20" alt=""></span><span><b>Everything</b><small>{{ nav.everything_sub }}</small></span></a>{% endif %}
 {% if me() %}<a class="crestrow{% if nav.place == 'me' %} here{% endif %}" href="/calendar"><span class="crestmark who">{% if me().photo %}<img src="/avatar/{{ me().id }}?v={{ me().photo }}" alt="">{% else %}{{ initials(me()) }}{% endif %}</span><span><b>{{ nav.name }}</b><small>Calendar · chat · profile</small></span></a>{% endif %}
 {% if me() %}<span class="crestline"></span>
 <p class="crestlabel">YOUR GROUPS</p>
@@ -2797,7 +2797,7 @@ TABS = ("""</main>{% set nav = nav_context() %}{% if nav.show and not (nav_kind 
 <p class="crestlabel">COMPETITIONS</p>
 {% for c in nav.competitions %}<a class="crestrow{% if nav.place == 'competition' and nav.switch_title == c.name %} here{% endif %}" href="/competitions/{{ c.id }}"><span class="crestmark team" style="background:var(--team-{{ c.tone }})">{{ c.crest }}</span><span><b>{{ c.name }}</b><small>{{ c.sub }}</small></span><span class="rolechip role-member">{{ c.chip }}</span></a>
 {% endfor %}{% endif %}{% if nav.show_find %}<a class="crestgo" href="/join">+ Find or join a group</a>{% endif %}
-{% if regulars_admin() %}<a class="crestrow" href="/regulars"><span class="crestmark brand"><img src="/static/nav/mark-ink.svg" width="26" height="10" alt=""></span><span><b>Regulars admin</b><small>Teams to approve</small></span></a>{% endif %}
+{% if regulars_admin() %}<a class="crestrow" href="/regulars"><span class="crestmark brand"><img src="/static/nav/mark-ink.svg" width="20" height="20" alt=""></span><span><b>Regulars admin</b><small>Teams to approve</small></span></a>{% endif %}
 <a class="crestout" href="/logout">Log out</a>{% endif %}
 </dialog>{% endif %}
 {% if me() and request.args.get('panel') != '1' %}{{ rg_sheet('evPanel', 'Event', '<iframe class=evframe title="Event"></iframe>', rg_button('Open page', 'secondary full', href='#', attrs='data-evpage')) }}{% endif %}
