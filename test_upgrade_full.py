@@ -58,7 +58,7 @@ sp = ada.get("/practices/%d" % d.execute("SELECT id FROM practices WHERE locatio
 if "Series Pool" not in sp: problems.append("series practice page")
 ck = ada.get("/admin?date=2025-06-01").get_data(as_text=True)
 if "Ben Old" not in ck: problems.append("past check-in: Ben not listed")
-if ("In · 1" not in ck) and ("1 of 1" not in ck): problems.append("past check-in count missing: " + str([x for x in ["In · ", "of 1"] if x in ck]))
+if "<b>1</b><span>Here</span>" not in ck: problems.append("past check-in count missing")  # A7 v3: the Here metric
 past = ben.get("/practices?view=list&when=past").get_data(as_text=True)
 if "Past Pool" not in past: problems.append("Ben's past list missing Past Pool")
 evp = ada.get("/lineup/1").get_data(as_text=True)
