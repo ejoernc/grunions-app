@@ -30,6 +30,8 @@ Every correction from Eli, newest first: `date · what went wrong · the rule ·
 - 2026-12-10 · Part-time coaches were a fixed "Coach lite" role · Roles belong to the group (name, access, coaches' pass) in Manage › Club › Roles; outside Manage a coach-access role still shows as Coach · D-078
 - 2026-12-11 · The automatic Sport:80 lookup was only switched off (stubs, a 410 API, an always-False flag), so its code and tests stayed in the app · When Eli removes a feature for legal reasons, delete it: routes, helpers, settings, docs and tests. Keep only the hand process and stored data; never stub it
 - 2026-12-12 · Swiping weeks on Calendar did a full page load each time (location.href), with no feedback while dragging, and dates without a dot sat lower than dates with one · Swipes follow the finger and swap prefetched pages in place (grunionsApply); a row of cells reserves the space of optional marks
+- 2026-12-12 · Regulars admin showed two headers (‹ Discover from the shell, then × Regulars admin from the page) · A page that draws its own top bar is a sheet in nav.py, so the shell doesn't add one
+- 2026-12-12 · Wrapping results in a display:contents block (D-108) moved them out of `.rg-ck>*`, so the section header got its 24/12 margins back on top of the stack's 24 gap (48 above "60 people", 36 below) · A wrapper that lays out as absent must be added to every child-combinator rule of its parent (`.rg-ck>[data-live-results]>*`)
 - 2026-12-12 · The Participants search sent ?q= but people_html never read it, so searching showed everyone · A field that sends a value needs a test that the value changes the result
 - 2026-12-12 · Fixed search on one page when Eli meant every search bar; Manage's search was also submitting to a JSON endpoint · When Eli names a control, fix the class: inventory every instance (grep the component and raw markup) before building
 - 2026-12-12 · Participants' back pointed at /manage/area/people, which redirects to /members, so back reloaded the same page · A parent that redirects to its child is a loop: point back at where the redirect lands from (Manage); filtered views go up to the list · nav.py _members_parent
@@ -44,3 +46,5 @@ Ideas for checks a hook could run. Eli adds them to `.cursor/hooks.json` (protec
 - Cursor `stop` (`stop_review.py`, protected): require the Spread to block when files changed, like the Claude Code stop gate.
 
 - 2026-12-12 · Merged v3 to live with Everything/Discover still on, though app.py said "the first live Grunions push turns both off." · Before any merge to main, grep for live-only switches and "live push" notes and set them first.
+
+- 2026-12-12 · D-108 changed the Manage search form but test_public.py still checked the old action, so main carried a new failure hidden under "advisory". · After changing markup, grep every test file for the old string, and read the advisory CI log before merging, not only its pass count.

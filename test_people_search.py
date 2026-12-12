@@ -69,3 +69,12 @@ def test_clear_and_live_filter_script_and_styles():
     css = A.ui.APP_CSS
     assert ".rg-input .rg-field>.rg-fieldclear{position:absolute;top:2px;right:2px" in css
     assert ".rg-input input[type=search]::-webkit-search-cancel-button{display:none}" in css
+
+
+def test_live_block_keeps_the_stack_spacing():
+    assert "html body .rg-ck>*,html body .rg-ck>[data-live-results]>*,html body .rg-ck .cksearch>*{margin:0}" in A.ui.APP_CSS
+
+
+def test_regulars_admin_has_one_header():
+    import nav
+    assert nav.R["regulars_home"]["kind"] == "sheet" and nav.R["regulars_team"]["kind"] == "sheet"

@@ -2476,7 +2476,7 @@ def regulars_home():
     """Regulars admin (A10 253:7565): support and admin across the app; for now, Teams to approve. Regulars admins only."""
     if not regulars_admin(): abort(404)
     rows = clubstart.pending(pf())
-    body = [_start_bar("Regulars admin", "/discover")]
+    body = [_start_bar("Regulars admin", "/home")]  # opened from the crest menu, so × goes home (Discover is off on live, D-106)
     if rows:
         body.append(_cmp_list([components.row(r["name"], "%s · %s · from %s" % (clubstart.sport_line(clubstart.payload(r)), clubstart.payload(r).get("city", ""), r["who"]),
                                               "/regulars/teams/%d" % r["id"]) for r in rows]))
