@@ -304,24 +304,53 @@ def date_tile(weekday, day, tone="sun"):
 _CHECK = '<svg width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4.5 10.5L8.25 14.25L15.5 6.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 
 
-def attendance(people=(), going_n=0, tone="sun", label="going", interested=(), interested_n=0):
+def _with_you(faces, n, you):
+    """D-107: your face first and "You + 2" ("You’re" when it's only you). you = your initials, or True if unknown."""
+    mine = [you] if isinstance(you, str) else []
+    others = list(faces)
+    if mine and you in others: others.remove(you)
+    rest = max(int(n or 0), 1) - 1
+    return mine + others[:3 - len(mine)], ("You + %d" % rest) if rest else "You’re"
+
+
+def attendance(people=(), going_n=0, tone="sun", label="going", interested=(), interested_n=0, you="", you_in="going"):
     """Attendance (library 28:250): up to 3 faces (24, coin ring in the card's tone), then the number + label.
-    Lineup events at the interest stage add an Interested group: dashed faces (Avatar XS Ring=Interested)."""
+    Lineup events add an Interested group: dashed faces (Avatar XS Ring=Interested).
+    you = your initials when you've answered (D-107); you_in = the group you're in (going | interested). That group
+    reads "You + 2 going" / "You + 3 interested" with your face first ("You’re going" alone), which replaces the
+    separate ✓ You're going line on cards."""
     def group(faces, n, lbl, cls):
         f = "".join('<i>%s</i>' % _e(p) for p in list(faces)[:3])
         return '<span class=rg-attgroup>%s<span class=rg-attn><b>%s</b> %s</span></span>' % (
             ('<span class="rg-faces3%s" aria-hidden=true>%s</span>' % (cls, f)) if f else "", _e(n), _e(lbl))
+    if you and you_in == "interested":
+        interested, interested_n = _with_you(interested, interested_n, you)
+    elif you:
+        people, going_n = _with_you(people, going_n, you)
     out = group(people, going_n, label, "") if (going_n or not interested_n) else ""
     if interested_n:
         out += group(interested, interested_n, "interested", " dashed")
     return Markup('<span class="rg-attend tone-%s">%s</span>' % (_tone(tone, "sun"), out))
 
 
-def rsvp_bar_lineup(eid, mine, csrf_html, base_html="", back="/lineup", page=False, full=False):
+def rsvp_bar_lineup(eid, mine, csrf_html, base_html="", back="/lineup", page=False, full=False, interest=False):
     """RSVP bar · Lineup (library 68:450): Interested (hand, dashed until chosen) · Going · Pass (D-037). Interested
     and Pass stay highlighted and tapping one again clears it; Going replaces the bar with "You're going". On the event page
     (page=True) Going stays a pill too, highlighted, so tapping it again deselects it. Going reads "Waitlist"
-    when the event is full (or you're on it)."""
+    when the event is full (or you're on it).
+    interest=True: the event is at an open interest check (D-108), so the same pills answer it (/lineup/<id>/interest,
+    choice=interested|going|pass). An interest answer can be changed but not cleared, so the picked pill stays put."""
+    if interest:
+        ans = {"going": "going", "waitlist": "going", "interested": "interested", "notgoing": "pass"}.get(mine or "", "")
+        def opt(val, label, ic, cls="", extra=""):
+            on = ans == val
+            return '<button class="rg-rsvpopt%s%s" name=choice value="%s" aria-pressed="%s"%s>%s<span>%s</span></button>' % (
+                cls, " on" if on else "", val, "true" if on else "false", extra, icon(ic, "sm"), label)
+        # base_html carries the dates you already picked (hidden pick inputs) so answering here keeps them
+        return Markup('<form method=post action="/lineup/%d/interest" class="rg-rsvp lineup">%s<input type=hidden name=action value=answer>%s%s%s%s</form>' % (
+            int(eid), csrf_html, base_html, opt("interested", "Interested", "hand", " dashed"),
+            opt("going", "Waitlist" if full and ans != "going" else "Going", "check"),
+            opt("pass", "Pass", "close", " pass", ' aria-label="Pass, not going"')))
     if mine in ("going", "waitlist") and not page:
         return Markup('<span class=rg-rsvpdone>%s<span>%s</span></span>' % (icon("check", "sm"), "You’re going" if mine == "going" else "You’re on the waitlist"))
     picked = mine == "interested"
@@ -352,21 +381,27 @@ def rsvp_bar(pid, mine, csrf_html, base_html="", back="home"):
 
 
 def event_card(href, sport, title, clock, meridiem="", duration="", venue="", people=(), going_n=0, going=False,
-               tone="sun", chip_label="", went=False, rsvp="", interested=(), interested_n=0, who_dialog="", image=""):
+               tone="sun", chip_label="", went=False, rsvp="", interested=(), interested_n=0, who_dialog="", image="", me="", mine=""):
     """Event card · Scheduled, Banner=Tone (library 28:623). Sport chip + ↗, Title, Display/S time, venue,
-    attendance, then the RSVP bar (rsvp markup) or the answer: You're going / You went / chip_label
-    (e.g. Event passed). href makes the whole card open the event; no href = on the event page (no ↗).
+    attendance, then the RSVP bar (rsvp markup) or the answer: You went / chip_label (e.g. Event passed).
+    Going (not yet past) has no answer line: attendance reads "You + 2 going" with your face first (D-107; me =
+    your initials). mine = going | interested puts you in that group even where the pills stay (the Lineup event
+    page): "You + 3 interested". href makes the whole card open the event; no href = on the event page (no ↗).
     duration is kept for callers; the card does not show it."""
     t = _tone(tone, "sun")
     title_html = ('<a class=rg-eclink href="%s">%s</a>' % (_e(href), _e(title))) if href else _e(title)
     act = ('<span class=rg-ecact aria-hidden=true>%s</span>' % icon("arrow_up_right", "sm")) if href else ""
-    if going:
-        answer = '<span class=rg-rsvpdone>%s<span>%s</span></span>' % (icon("check", "sm"), "You went" if went else "You’re going")
+    if going and went:
+        answer = '<span class=rg-rsvpdone>%s<span>You went</span></span>' % icon("check", "sm")
+    elif going:
+        answer = ""  # D-107: "You + N going" in the attendance says it
     elif chip_label:
         answer = '<span class=rg-rsvpdone><span>%s</span></span>' % _e(chip_label)
     else:
         answer = str(rsvp or "")
-    who = str(attendance(people, going_n, t, "went" if went else "going", interested, interested_n)) if (going_n or interested_n) else ""
+    you_in = "going" if (going and not went) else (mine if mine in ("going", "interested") and not went else "")
+    you = (me or True) if you_in else ""
+    who = str(attendance(people, going_n, t, "went" if went else "going", interested, interested_n, you, you_in or "going")) if (going_n or interested_n or you) else ""
     if who and who_dialog:  # Attendance tap → Who's going sheet (library Attendance)
         who = '<button type=button class=rg-attbtn data-open-dialog="%s" aria-label="Who’s going">%s</button>' % (_e(who_dialog), who)
     resp = ('<span class=rg-ecresp>%s%s</span>' % (who, answer)) if (who or answer) else ""

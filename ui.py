@@ -2442,7 +2442,7 @@ dialog.memberedit .help a{color:var(--t1)}
 {%- set _in = went and (me_checked_in(pid) if pid else you) -%}
 {%- if went and not _in -%}{{ rg_event_card(href, sport, title, clock, meridiem, duration, venue, inits, people|length, false, tone or 'sun', 'Event passed', true) }}
 {%- elif not went and not you and pid -%}{{ rg_event_card(href, sport, title, clock, meridiem, duration, venue, inits, people|length, false, tone or 'sun', '', false, rg_rsvp_bar(pid, mine, csrf_field(), rsvp_base('p' ~ pid), 'home')) }}
-{%- else -%}{{ rg_event_card(href, sport, title, clock, meridiem, duration, venue, inits, people|length, you or _in, tone or 'sun', '' if (you or _in) else extra, went) }}{%- endif -%}
+{%- else -%}{{ rg_event_card(href, sport, title, clock, meridiem, duration, venue, inits, people|length, you or _in, tone or 'sun', '' if (you or _in) else extra, went, me=initials(me()) if me() else '') }}{%- endif -%}
 {%- endmacro %}
 {% macro r2_event_row(href, variant, kicker, title, meta, count, kind='', went=false) -%}
 {%- if variant == 'cancelled' -%}{{ rg_event_row(href, kicker, title, meta, none, '', 'graphite') }}
@@ -2581,7 +2581,7 @@ dialog.memberedit .help a{color:var(--t1)}
 {%- else -%}var(--team-mango)
 {%- endif -%}
 {%- endmacro %}
-{% macro line_sport_chips(selected) %}<div class=rg-day>Sport</div>
+{% macro line_sport_chips(selected, needs=none) %}<div class=rg-day>Sport</div>
 <div class="typechips sportchips" role=group aria-label="Sport" id=lineSportChips><input type=hidden name=line_sport_on value=1>{% for s in lineup_sport_options(selected) %}<label><input type=checkbox name=line_sport value="{{ s }}"{% if s in selected %} checked{% endif %}><span>{{ s }}</span></label>{% endfor %}<button type=button class=sportmore id=lineSportMore aria-expanded=false>+ Another sport</button></div>
 <div class=sportadd id=lineSportAdd hidden><input id=lineSportName list=lineSportList maxlength=40 autocomplete=off placeholder="Search sports or type your own" aria-label="Another sport"><button type=button class="rg-btn secondary" id=lineSportAddBtn>Add</button>
 <datalist id=lineSportList>{% for n in all_sport_names() %}<option value="{{ n }}">{% endfor %}</datalist></div>
@@ -2598,7 +2598,13 @@ dialog.memberedit .help a{color:var(--t1)}
   inp.value=''; box.hidden=true; more.setAttribute('aria-expanded','false');
  }
  go.onclick=add; inp.addEventListener('keydown', function(e){ if(e.key==='Enter'){ e.preventDefault(); add(); } });
-})();</script>{% endmacro %}
+})();</script>
+{# D-109: needs a governing-body membership (USAWP…). Follows the type (Tournament, Competition) until the organizer changes it. #}
+<input type=hidden name=needs_membership_shown value=1>{{ rg_toggle('needs_membership', 'Needs sport insurance', 'Like a USA Water Polo membership. Tournaments and competitions usually do; Who’s going then shows who’s cleared.', needs if needs is not none else false, attrs='data-needs-membership' ~ (' data-set' if needs is not none else '')) }}
+<script>(function(){var t=document.querySelector('[data-needs-membership]');if(!t||t.hasAttribute('data-set'))return;var by=['Tournament','Competition'];
+function sync(){if(t.dataset.touched)return;var s=document.querySelector('[name=event_type]');if(s)t.checked=by.indexOf(s.value)>=0;}
+t.addEventListener('change',function(){t.dataset.touched=1;});document.addEventListener('change',function(e){if(e.target.name==='event_type')sync();});document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('#typeChips'))setTimeout(sync,0);});sync();})();</script>
+{% endmacro %}
 {% macro lineup_card(e, back='/lineup', mode='compact', past=false) %}
 {%- set title = e.title -%}
 {%- set place = e.city or e.venue -%}
@@ -6983,7 +6989,7 @@ T["lineup"] = """{# Figma A4 · Lineup · upcoming (81:1606): When chips · type
 {{ rg_sheet('lnTypes', 'Filter', opts, rg_sheet_footer('Show', when, 'when'), 'Event type', '/lineup', '', 'get') }}
 {% if not group %}<div class=rg-metrics>{{ rg_metric(lineup_hours|round|int, 'Hours', 'surface') }}{{ rg_metric(lineup_registered, 'Signed up', 'surface') }}{{ rg_metric(lineup_decide, 'To decide', 'surface') }}</div>{% endif %}
 {% if when != 'past' and featured %}{{ rg_section('Pinned') }}{% for e in featured %}{% set clk = fmt_clock(e.start).split(' ') if e.start else [] %}{% set ini = [] %}{% for r in e.people[:3] %}{% set _ = ini.append(initials(r)) %}{% endfor %}{% set ini2 = [] %}{% for r in e.interested[:3] %}{% set _ = ini2.append(initials(r)) %}{% endfor %}
-{{ rg_event_card('/lineup/' ~ e.id, (e.sports[0] if e.sports else (e.type_name or 'Event')), e.title, clk[0] if clk else e.span_label, clk[1] if clk|length > 1 else '', '', [e.card_date if clk else '', e.where]|select|join(' · '), ini, e.going_n, false, event_tone(e.event_type, false, e.color), '', false, rg_rsvp_bar_lineup(e.id, e.mine, csrf_field(), rsvp_base('e' ~ e.id), '/lineup?when=' ~ when ~ gq) if e.status == 'published' else '', ini2, e.interested_n if e.intent == 'considering' else 0, '', ('/lineup-image/' ~ e.id) if e.banner else '') }}{% endfor %}{% endif %}
+{{ rg_event_card('/lineup/' ~ e.id, (e.sports[0] if e.sports else (e.type_name or 'Event')), e.title, clk[0] if clk else e.span_label, clk[1] if clk|length > 1 else '', '', [e.card_date if clk else '', e.where]|select|join(' · '), ini, e.going_n, e.mine == 'going' and e.status == 'published', event_tone(e.event_type, false, e.color), '', false, rg_rsvp_bar_lineup(e.id, e.mine, csrf_field(), rsvp_base('e' ~ e.id), '/lineup?when=' ~ when ~ gq) if e.status == 'published' else '', ini2, e.interested_n, '', ('/lineup-image/' ~ e.id) if e.banner else '', initials(me()) if me() else '', e.mine) }}{% endfor %}{% endif %}
 {% if empty_public %}{{ rg_empty('Nothing on the Lineup yet.', 'Trips, tournaments, socials and volunteer days show up here.') }}{% endif %}
 {% if when != 'past' and upcoming %}{{ rg_section('Coming up') }}{{ lineup_list(upcoming) }}{% elif when == 'upcoming' and not featured and not empty_public %}{{ rg_empty('Nothing coming up.', 'Past events are under Past.') }}{% endif %}
 {% if when != 'upcoming' and past %}{{ rg_section('Past') }}{{ lineup_list(past, true) }}{% elif when == 'past' and not empty_public %}{{ rg_empty('Nothing yet.', 'Events show up here once they’re over.') }}{% endif %}
@@ -6993,25 +6999,22 @@ T["lineup_event"] = """{# Figma A4 · Event · interest check (81:1609) / offici
 {% set considering = e.intent == 'considering' %}{% set icopen = ic and ic.status == 'open' %}{% set live = e.status == 'published' %}
 {% set clk = fmt_clock(e.start).split(' ') if e.start and e.precision == 'exact' and e.date == e.end_date else [] %}
 {% set ini = [] %}{% for r in e.people[:3] %}{% set _ = ini.append(initials(r)) %}{% endfor %}{% set ini2 = [] %}{% for r in e.interested[:3] %}{% set _ = ini2.append(initials(r)) %}{% endfor %}
-{% set kick = e.sports[0] if e.sports else (e.type_name or e.event_type or 'Event') %}
+{% set kick = e.sports[0] if e.sports else (e.type_name or e.event_type or 'Event') %}{% set ic_keep %}{% if icopen and ic_mine %}{% for o in ic_mine.picks %}<input type=hidden name=pick value="{{ o }}">{% endfor %}{% endif %}{% endset %}
 <div class=lnevent>
 {% if e.status == 'draft' and ic_host %}<div class=createfoot><p class="ty-muted ty-sm">Preview. Only organizers can see this. Save posts it to the Lineup and emails everyone.</p>
 <form method=post action="/lineup/{{ e.id }}" class="evnav two">{{ csrf_field() }}<a class="rg-btn secondary" href="{{ draft_back or ('/lineup/' ~ e.id ~ '/edit') }}">Edit</a><button class="rg-btn primary" name=action value=publish>Save</button></form></div>{% endif %}
 {{ rg_event_card('', kick, e.title, clk[0] if clk else (e.when if e.precision != 'exact' else (e.card_date if e.date == e.end_date else e.span_label)), clk[1] if clk|length > 1 else '', '',
    [e.venue or e.city, 'dates to decide' if e.precision != 'exact' else '']|select|join(' · '), ini, e.going_n, false, tone,
-   ('' if live else e.status_label), false, rg_rsvp_bar_lineup(e.id, e.mine, csrf_field(), rsvp_base('e' ~ e.id), '/lineup/' ~ e.id, true, e.full) if live and not considering else '',
-   ini2, e.interested_n if considering else 0, 'whoSheet' if who else '', ('/lineup-image/' ~ e.id) if e.banner else '') }}
+   ('' if live else e.status_label), false, rg_rsvp_bar_lineup(e.id, e.mine, csrf_field(), ic_keep if (considering and icopen) else rsvp_base('e' ~ e.id), '/lineup/' ~ e.id, true, e.full, live and considering and icopen) if live else '',
+   ini2, e.interested_n, 'whoSheet' if who else '', ('/lineup-image/' ~ e.id) if e.banner else '', initials(me()) if me() else '', e.mine if live else '') }}
 {% if e.status == 'canceled' and cancel_reason %}{{ rg_notice('Cancelled', cancel_reason, 'neutral', 'info', false) }}{% endif %}
 {% if live and considering %}{% set ans = 'going' if e.mine in ('going', 'waitlist') else ('pass' if e.mine == 'notgoing' else ('interested' if e.mine == 'interested' else '')) %}
 {% set by = fmt_d(ic.answer_by) if icopen and ic.answer_by else '' %}
 {% if ans == 'pass' %}{{ rg_notice('You passed', 'Changed your mind? Tap Interested or Going any time' ~ (' before ' ~ by.split(' ', 1)[1] if by else '') ~ '.', 'neutral', 'calendar', false) }}{% endif %}
-<form method=post action="/lineup/{{ e.id }}{{ '/interest' if icopen else '' }}" class=lnanswer>{{ csrf_field() }}{% if icopen %}<input type=hidden name=action value=answer>{% else %}<input type=hidden name=event_id value="{{ e.id }}">{{ rsvp_base('e' ~ e.id) }}{% endif %}
-<section class=lnsec>{{ rg_section('Your answer') }}<div class=rg-choices role=radiogroup aria-label="Your answer">
-{% set nm = 'choice' if icopen else 'action' %}{{ rg_choice(nm, 'interested', 'Interested', '', ans == 'interested', 'radio', 'onchange=this.form.requestSubmit()') }}{{ rg_choice(nm, 'going', 'Waitlist' if e.full and ans != 'going' else 'Going', '', ans == 'going', 'radio', 'onchange=this.form.requestSubmit()') }}{{ rg_choice(nm, 'pass' if icopen else 'notgoing', 'Pass', '', ans == 'pass', 'radio', 'onchange=this.form.requestSubmit() aria-label="Pass, not going"') }}
-</div></section>
-{% if icopen and ic.options %}<section class=lnsec>{{ rg_section('Which work for you?') }}<div class=rg-choices role=group aria-label="Which work for you?">{% for o in ic.options %}{{ rg_choice('pick', o, o, '', o in ic_mine.picks, 'checkbox', 'onchange=lnPick(this)') }}{% endfor %}</div></section>{% endif %}
-<noscript><button class="rg-btn primary">Save</button></noscript></form>
-<script>function lnPick(x){var f=x.form;if(!f.querySelector('[name=choice]:checked')){var i=f.querySelector('[name=choice][value=interested]');if(i)i.checked=true;}f.requestSubmit();}</script>
+{# D-108: answer with the pills on the card, like every Lineup event; the dates that work stay here. #}
+{% if icopen and ic.options %}<form method=post action="/lineup/{{ e.id }}/interest" class=lnanswer>{{ csrf_field() }}<input type=hidden name=action value=answer><input type=hidden name=choice value="{{ ans or 'interested' }}">
+<section class=lnsec>{{ rg_section('Which work for you?') }}<div class=rg-choices role=group aria-label="Which work for you?">{% for o in ic.options %}{{ rg_choice('pick', o, o, '', o in ic_mine.picks, 'checkbox', 'onchange=this.form.requestSubmit()') }}{% endfor %}</div></section>
+<noscript><button class="rg-btn primary">Save</button></noscript></form>{% endif %}
 {% if ans != 'pass' %}{{ rg_notice('You won’t be signed up or charged', 'Interested and Going are kept until it’s official. Then you’ll be asked to confirm, and pay if it costs anything.', 'neutral', 'calendar', false) }}{% endif %}
 {% elif not considering %}
 <div class=lninfo>{{ rg_info_block('When', (e.card_date ~ ' · ' ~ fmt_clock(e.start) ~ ((' – ' ~ fmt_clock(e.end)) if e.end else '')) if clk else e.when, 'calendar') }}
@@ -7736,7 +7739,7 @@ T["lineup_edit"] = """<form id=eventForm method=post action="{{ action }}" encty
 {{ upload_field('banner', src=('/lineup-image/' ~ event_id ~ '?v=' ~ banner) if banner and event_id else '', clear_name='banner_clear') }}
 </div>
 <label>Type{{ type_select(event_types, values.event_type) }}</label>
-{{ line_sport_chips(lineup_sports(line_sport) if line_sport is defined else ['Water Polo']) }}
+{{ line_sport_chips(lineup_sports(line_sport) if line_sport is defined else ['Water Polo'], needs_membership if needs_membership is defined else none) }}
 {% if event_color is defined %}{{ rg_color_dots('event_color_line', event_color) }}{% endif %}
 <div class=rg-day>Who's hosting?</div>
 <div class="actseg hostseg" id=whoHost role=radiogroup aria-label="Who's hosting?">

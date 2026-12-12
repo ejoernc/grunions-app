@@ -369,6 +369,19 @@ def migrate_members(d):
     if "phone" in cols and "joined" in cols:
         d.execute("""UPDATE members SET joined=1 WHERE COALESCE(joined,0)=0 AND COALESCE(role,'')!='system'
                      AND trim(COALESCE(phone,''))!=''""")
+LINEUP_MEMBERSHIP_TYPES = ("Tournament", "Competition")
+
+
+def lineup_needs_membership(row):
+    """D-109: does this Lineup event need a governing-body membership (USA Water Polo…)? The organizer's toggle wins;
+    unset = tournaments and competitions do, everything else (socials, trips, clinics…) doesn't."""
+    keys = row.keys() if hasattr(row, "keys") else ()
+    if "needs_membership" in keys and row["needs_membership"] is not None:
+        return bool(row["needs_membership"])
+    kind = (row["event_type"] if "event_type" in keys else "") or ""
+    return kind in LINEUP_MEMBERSHIP_TYPES or ((row["kind"] if "kind" in keys else "") or "").lower().endswith("tournament")
+
+
 def migrate_lineup(d):
     """Away and hosted lineup events. Existing databases gain the tables and columns without touching practices."""
     d.execute("""CREATE TABLE IF NOT EXISTS lineup_events(id INTEGER PRIMARY KEY, kind TEXT NOT NULL, title TEXT NOT NULL,
@@ -394,6 +407,8 @@ def migrate_lineup(d):
         d.execute("ALTER TABLE lineup_events ADD COLUMN hosting TEXT")
     if "cancel_reason" not in cols:
         d.execute("ALTER TABLE lineup_events ADD COLUMN cancel_reason TEXT")
+    if "needs_membership" not in cols:  # D-109: needs a governing-body membership (USAWP…); NULL = by type
+        d.execute("ALTER TABLE lineup_events ADD COLUMN needs_membership INTEGER")
     # Legacy single-field kinds, only before hosting is filled in. New rows already store Tournament, Clinic, or Social.
     d.execute("UPDATE lineup_events SET kind='Away tournament' WHERE kind='Tournament' AND (hosting IS NULL OR trim(hosting)='')")
     d.execute("UPDATE lineup_events SET kind='Team trip' WHERE kind IN ('Social', 'Team trip/Social') AND (hosting IS NULL OR trim(hosting)='')")
@@ -11697,6 +11712,8 @@ def _save_lineup(d, existing=None):
     comp = sports.pack_format(request.form.get("comp_format")) if slug == "travel" else ""
     d.execute("UPDATE lineup_events SET skill_levels=?, divisions=?, division_custom=?, comp_format=?, sport=? WHERE id=?",
               (levels, divs, custom, comp, sport_value, info["id"]))
+    if form.get("needs_membership_shown"):  # D-109 toggle on the event form
+        d.execute("UPDATE lineup_events SET needs_membership=? WHERE id=?", (1 if form.get("needs_membership") else 0, info["id"]))
     d.commit()
     return info
 @app.route("/api/places")
@@ -12719,7 +12736,8 @@ def lineup_detail(eid):
             who.append({"state": r["state"], "name": ((r["preferred_first"] or r["first"] or "") + " " + (r["last"] or "")).strip(),
                         "initials": initials(r), "photo": r["photo"], "ago": days_ago(r["at"]) if r["at"] else "", "id": r["id"]})
     # Clearance coins in Who's going (Q-007 → D-043): coaches and admins only, so they can see who is cleared and paying.
-    if who and (is_staff() or is_club_admin()):
+    # Only when the event needs a governing-body membership (D-109): a party or trip doesn't, so no WP coins there.
+    if who and (is_staff() or is_club_admin()) and lineup_needs_membership(row):
         code = sport_short(packed["sports"][0] if packed.get("sports") else "Water Polo")
         for w in who:
             m = d.execute("SELECT * FROM members WHERE id=?", (w["id"],)).fetchone()
@@ -12941,6 +12959,7 @@ def lineup_edit(eid):
     ctx["sports_row"] = row
     ctx["event_color"] = components.row_color(row)
     ctx["line_sport"] = (row["sport"] if "sport" in row.keys() else "") or ""
+    ctx["needs_membership"] = lineup_needs_membership(row)
     ended = lineup_ended(row)
     ctx["show_cancel"] = can_host_practice() and (row["status"] or "") == "published" and not ended
     ctx["show_delete"] = (not ended) and (can_host_practice() or (row["created_by"] == me()["id"] and (row["status"] or "") in ("draft", "declined", "changes_requested")))
