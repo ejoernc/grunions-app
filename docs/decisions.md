@@ -300,6 +300,10 @@ Eli said yes to Q-023's stand-ins: the overview + opens Fit the schedule, a team
 - From Explore, a club's team page is the way into that club as a visitor: its Schedule and Lineup tabs, and Message the coaches / board (visitor requests, D-093), all in the Visiting place.
 - **Eli:** "The public website should be surfaced in the explore page area." · "That's how you can access the schedule and request chats is that takes you to the grunions areas for that" · **Decided:** 2026-12-11
 
+### D-099 · App icon: lime with the black mark
+- **Decision:** The app icon (home screen, browser tab, the icon shown on notifications) is the Regulars mark in --ink on a --lime background. The Android status-bar badge stays the white mark silhouette (Android colors it). Icon files are regenerated from static/icons/app-icon.svg; cache versions bumped so installed apps pick it up.
+- **Eli:** "I'd like the app icon to the the lime green background and black icon" · **Decided:** 2026-12-11
+
 ### D-098 · No automatic membership lookup, ever
 - **Decision:** The automatic Sport:80 lookup is deleted from the code: the verification API (/api/verify-requests and its result route), the outbound webhook and its settings, the Ask Grunions action, the bot's chat cleanup and the always-False template flag. Regulars never contacts Sport:80 or any governing body's site for a club. Verification stays by hand: a member's number or an admin opens a pending request, an admin checks Sport:80 themselves (Verify <name> on Sport:80 · Copy legal name) and records it with Recheck, which answers the request and pushes the member the result. Stored requests and their old columns stay (no data removed). /api/attendance (read-only roster for the club's own key) is unrelated and stays.
 - **Eli:** "Remove the auto-lookup completely from the code. It's illegal" · **Decided:** 2026-12-11
