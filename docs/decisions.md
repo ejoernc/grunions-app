@@ -20,6 +20,10 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ---
 
+### D-113 · Editing a profile cancels with × left of the name
+- **Decision:** The profile edit header (your profile and an admin editing a member) uses a × (Cancel editing) left of the name instead of the word Cancel, like × New email, so a long name never runs under it. Save stays on the right.
+- **Eli:** "Fix that..." · "Maybe it's an x to the left of the name" · **Decided:** 2026-12-12
+
 ### D-112 · Tap a name on the practice to check them in
 - **Decision:** On a practice's Info tab, coaches and admins (hosts) tap anyone in Who's going to open that person's sheet with its check-in context (Manage: Check in / Undo, membership, paying), the same sheet Check-in opens. Members' rows stay plain.
 - **Eli:** "I should be able to tap their name and their slide up info for check-in should appear" · **Decided:** 2026-12-12
