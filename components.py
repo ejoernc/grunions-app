@@ -650,7 +650,10 @@ def text_field(name, label, value="", placeholder="", type="text", helper="", at
     error: State=Error (2px status border, helper in the status color). trail_icon: e.g. chevron_down on a date.
     lead_icon: the leading icon of a search field (search), 20 at 16 in, value 8 after it."""
     field = '<input type="%s" name="%s" value="%s" placeholder="%s" %s>' % (_e(type), _e(name), _e(value), _e(placeholder), attrs)
-    if lead_icon:
+    if type == "search":  # every search field gets a clear (×) at the right once something is typed (D-108)
+        field = '<span class="rg-field%s">%s%s<button type=button class=rg-fieldclear aria-label="Clear search"%s>%s</button></span>' % (
+            " lead" if lead_icon else "", icon(lead_icon) if lead_icon else "", field, "" if value else " hidden", icon("close"))
+    elif lead_icon:
         field = '<span class="rg-field lead">%s%s</span>' % (icon(lead_icon), field)
     elif trail_icon:
         field = '<span class=rg-field>%s%s</span>' % (field, icon(trail_icon))
@@ -689,12 +692,25 @@ def practice_actions(href, label="Practice Chat", count=0, more_href=""):
         _e(href), icon("chat"), _e(label), badge))
 
 
-def search_field(input_id, placeholder, action_href="", action_icon="settings", clear_id=""):
-    """2.0 / Search field (02 C, 349:617): graphite pill, search icon, input, lime round action."""
-    clear = ('<button type=button class=rg-sclear id="%s" hidden aria-label="Clear search">×</button>' % _e(clear_id)) if clear_id else ""
+def live_results_open():
+    """D-108: start of the block a live search bar (form data-live) swaps as you type. Lays out as if absent
+    (display:contents), so the page's own gaps still apply. Close with live_results_close()."""
+    return Markup('<div data-live-results aria-live=polite>')
+
+
+def live_results_close():
+    return Markup('</div>')
+
+
+def search_field(input_id, placeholder, action_href="", action_icon="settings", clear_id="", value="", name="", attrs=""):
+    """2.0 / Search field (02 C, 349:617): graphite pill, search icon, input, lime round action.
+    D-108: always has the clear (×) once something is typed; clear_id only names it for older scripts."""
+    clear = '<button type=button class="rg-sclear rg-fieldclear"%s%s aria-label="Clear search">%s</button>' % (
+        (' id="%s"' % _e(clear_id)) if clear_id else "", "" if value else " hidden", icon("close"))
     act = ('<a class=rg-sact href="%s" aria-label="Settings">%s</a>' % (_e(action_href), icon(action_icon, "sm"))) if action_href else ""
-    return Markup('<label class=rg-search>%s<input id="%s" type=search enterkeyhint=search placeholder="%s" autocomplete=off autocapitalize=off>%s%s</label>'
-                  % (icon("search"), _e(input_id), _e(placeholder), clear, act))
+    return Markup('<label class=rg-search>%s<input%s%s type=search enterkeyhint=search placeholder="%s" value="%s" autocomplete=off autocapitalize=off%s>%s%s</label>'
+                  % (icon("search"), (' id="%s"' % _e(input_id)) if input_id else "", (' name="%s"' % _e(name)) if name else "",
+                     _e(placeholder), _e(value), (" " + attrs) if attrs else "", clear, act))
 
 
 def stat_card(label, value, delta="", bars=()):
