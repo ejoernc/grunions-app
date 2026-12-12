@@ -2664,7 +2664,7 @@ dialog.memberedit .help a{color:var(--t1)}
 <a class=newrow href="/events/new?lane=lineup"><span class=grow><b>Lineup event</b><small>Tournaments, camps, trips and socials</small></span><span class=chatgo>›</span></a>
 </div>
 </div></dialog>{% endif %}
-{% if tab != 'auth' %}{% for cat, msg in get_flashed_messages(with_categories=true) %}{% if cat == 'toast' %}<div class="toast noprint" role=status>{{msg}}</div>{% else %}<div class=note>{{msg|safe}}</div>{% endif %}{% endfor %}{% endif %}
+{% if tab != 'auth' %}{% set _inweek = (tab=='home' or tab=='practices') and me() and sched_home %}{% for cat, msg in get_flashed_messages(with_categories=true) %}{% if cat == 'toast' %}<div class="toast noprint" role=status>{{msg}}</div>{% elif not _inweek %}<div class=note>{{msg|safe}}</div>{% endif %}{% endfor %}{% endif %}
 <script>document.querySelectorAll('.toast').forEach(function(t){setTimeout(function(){t.remove()},3000)})</script>
 {% macro push_card() %}{{ rg_callout_card('Notifications', 'Allow notifications for chat, practice reminders, and membership expiry. This works on Android, and on iPhone once Regulars is on your Home Screen (iOS 16.4 or later).', 'Allow notifications', 'allowPush', 'Notification settings', '/notifications', 'lavender', 'pushCard', '<p id=iosPushHint hidden>On iPhone or iPad, add Regulars to your Home Screen to get notifications. Tap Share, then Add to Home Screen, and open the app from there (iOS 16.4 or later).</p><p id=pushDenied hidden>Notifications are blocked in this browser. Allow them in the site settings, then come back.</p>', True) }}{% endmacro %}"""
 
@@ -5430,7 +5430,8 @@ T["home"] = """{% if (tab=='home' or sched_home) and pins %}
 <button type=button class=sheetgrab id=sheetGrab aria-label="Drag the week"></button>
 {% if not_cleared %}{% if clear_expired %}{{ rg_notice(clear_expired ~ '.', 'Renew it to say Going.', 'lime', 'info', false, '/profile#membership') }}{% else %}{{ rg_notice('Add your USAWP number to go to practice.', 'Takes 2 minutes. Coaches can see you once it’s verified.', 'lime', 'info', false, '/profile#membership') }}{% endif %}{% endif %}
 <div class=weekbody id=weekBody>
-{% if tab == 'home' or notices %}<div class=homealerts>{% if tab == 'home' %}{{ push_card() }}{% endif %}{% for n in notices %}{{ rg_notice(n.body, '', 'neutral', 'bell', false) }}{% endfor %}</div>{% endif %}
+{% set _notes = [] %}{% if sched_home %}{% for cat, msg in get_flashed_messages(with_categories=true) %}{% if cat != 'toast' %}{% set _ = _notes.append(msg) %}{% endif %}{% endfor %}{% endif %}
+{% if tab == 'home' or notices or _notes %}<div class=homealerts>{% for m in _notes %}{{ rg_notice(m|striptags, '', 'neutral', 'info', false) }}{% endfor %}{% if tab == 'home' %}{{ push_card() }}{% endif %}{% for n in notices %}{{ rg_notice(n.body, '', 'neutral', 'bell', false) }}{% endfor %}</div>{% endif %}
 {% if tab == 'home' %}{% if not (me().usawp_number or '')|trim %}{{ rg_usawp_card(csrf_field(), not trial_window(me()), TRIAL_JOIN_URL) }}{% endif %}{% endif %}
 {% if ann %}{{ rg_announcement(ann_author, ann.body, short_ago(ann.at), initials(ann)) }}{% endif %}
 {% if wx_req %}<form method=post action="/weather/{{ wx_req.id }}/act" class=wxhome>{{ csrf_field() }}{{ rg_notice(wx_req.title, wx_req.body, 'neutral', 'calendar', false) }}<div class=wxhomeopts>{{ rg_choice('choice', 'post', 'Post a heads-up in the team chat', '', true) }}{{ rg_choice('choice', 'email', 'Email everyone in ' ~ wx_req.sport) }}{% if wx_req.cancel %}{{ rg_choice('choice', 'cancel', 'Cancel practice', 'Going and Pass get a push') }}{% endif %}</div>{{ rg_button('Send', 'primary') }}</form>{% endif %}

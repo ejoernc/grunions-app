@@ -1311,3 +1311,17 @@ def test_assign_coaches_sheet_sets_the_head_coach():
                                           "coach": [str(i) for i in ids], "lead": str(ids[1])})
     rows = sql("SELECT member_id, is_lead FROM practice_coaches WHERE practice_id=? ORDER BY member_id", (pid,))
     assert rows == [(ids[0], 0), (ids[1], 1)]
+
+
+def test_schedule_messages_sit_in_the_week_sheet_not_under_the_greeting():
+    """Dec 11: on the Schedule home layout a message (e.g. the welcome after joining) was drawn at the top of the page,
+    under the fixed "Hi, <name>" greeting. It now sits in the week sheet with the other notices."""
+    c = A.app.test_client()
+    with c.session_transaction() as s_:
+        s_["mid"] = sql("SELECT id FROM members WHERE is_admin=0 ORDER BY id LIMIT 1")[0][0]
+        s_["_flashes"] = [("message", "Welcome check message")]
+    html = c.get("/practices").get_data(as_text=True)
+    if "schedhome" not in html:
+        return  # the classic list layout keeps the page message
+    assert "<div class=note>Welcome check message" not in html
+    assert "Welcome check message" in html.split("class=homealerts", 1)[1][:1500]
