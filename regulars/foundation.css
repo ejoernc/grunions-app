@@ -440,13 +440,19 @@
 .rg-head{display:grid;gap:14px;margin:0 0 14px}
 .rg-who{display:grid;gap:2px;padding-left:16px}.rg-who b{font:700 15px/1.2 var(--font-sans);color:var(--paper)}.rg-who small{font:600 11px/1.2 var(--font-sans);color:var(--smoke)}
 .rg-title{margin:0;font:700 64px/.9 var(--font-display);letter-spacing:-.05em;color:var(--paper)}
-.rg-seg{display:flex;width:100%;height:40px;box-sizing:border-box;gap:4px;margin:0 0 14px;padding:4px;border-radius:var(--radius-full);background:var(--surface-raised)}
+.rg-seg{position:relative;display:flex;width:100%;height:40px;box-sizing:border-box;gap:4px;margin:0 0 14px;padding:4px;border-radius:var(--radius-full);background:var(--surface-raised)}
 .rg-filters{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
 .rg-seg a{display:flex;flex:1 1 0;align-items:center;justify-content:center;min-width:0;height:32px;padding:0 var(--inset-tight);border-radius:var(--radius-full);background:transparent;color:var(--text-secondary);font:var(--style-small-strong);letter-spacing:var(--style-small-strong-tracking);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-decoration:none}
 .rg-filters a{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:var(--gap-hairline);box-sizing:border-box;max-width:240px;min-height:32px;padding:4px var(--inset-compact);border-radius:var(--radius-full);background:var(--surface-raised);color:var(--text-primary);font:var(--style-small-strong);white-space:nowrap;text-decoration:none}
 .rg-filters a::after{content:"";position:absolute;inset:-6px 0}
 .rg-filters a .rg-ic{width:var(--size-icon-sm);height:var(--size-icon-sm);margin:0}
 .rg-seg a.on{background:var(--action-primary);color:var(--text-on-color)}
+/* D-101: once placed by script, the selected fill is the sliding pill; without script the link keeps its own fill. */
+.rg-seg a{position:relative;z-index:1;transition:color var(--duration-slide) var(--easing-enter)}
+.rg-seg-slide{position:absolute;z-index:0;left:0;top:4px;width:0;height:32px;border-radius:var(--radius-full);background:var(--action-primary);pointer-events:none;opacity:0;transition:left var(--duration-slide) var(--easing-enter),width var(--duration-slide) var(--easing-enter)}
+.rg-seg.slid .rg-seg-slide{opacity:1}
+.rg-seg.slid a.on{background:transparent}
+@media (prefers-reduced-motion:reduce){.rg-seg a,.rg-seg-slide{transition:none}}
 .rg-segform{align-items:center}
 .rg-segform label{position:relative;display:flex;flex:1 1 0;min-width:0;margin:0;padding:0;min-height:0}
 .rg-segform input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
@@ -1517,7 +1523,8 @@ body.practicepage:not(.editor):has(.pq) main{padding-left:16px;padding-right:16p
 .pqh{margin:0;color:var(--text-primary);font:var(--style-heading-s);letter-spacing:var(--style-heading-s-tracking)}
 .pqnotes{display:flex;flex-direction:column;gap:8px}.pqnotes p{margin:0;color:var(--text-secondary);font:var(--style-body);white-space:pre-wrap}
 .pq [data-pqdrive] .rg-row{margin:0}
-.pqtabs{display:flex;flex-direction:column;gap:16px}
+/* D-101: tapping a tab brings this block up under the top bar, so it is always tall enough to reach there. */
+.pqtabs{display:flex;flex-direction:column;gap:16px;min-height:calc(100dvh - var(--toph,0px) - 8px);scroll-margin-top:calc(var(--toph,0px) + 8px)}
 .pqrows{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}.pqrows .rg-row{margin:0}
 button.rg-row{height:auto;min-height:56px;padding:var(--inset-compact) var(--inset-default);border:0;font:inherit;text-align:left;cursor:pointer;color:var(--text-primary)}
 .pqcheckin{display:flex;margin-bottom:8px}.pqcheckin .rg-btn{flex:1 1 0;width:100%}.pqtabs>.rg-seg{margin:0}.pqtabs .rg-row{margin:0}
@@ -1976,6 +1983,7 @@ html body .m .rg-poll{width:min(78vw,360px);box-sizing:border-box}
   --duration-base: 250ms;
   --duration-slow: 400ms;
   --duration-ambient: 700ms;
+  --duration-slide: 280ms;
   --easing-standard: cubic-bezier(0.2, 0, 0, 1);
   --easing-enter: cubic-bezier(0.22, 1, 0.36, 1);
   --easing-exit: cubic-bezier(0.4, 0, 1, 1);
@@ -2943,9 +2951,9 @@ html body .createform .rg-reveal[hidden]{display:none}
 /* A9 area rows: the meta is Small secondary (Figma List row meta) */
 html body .rg-ck .rg-row .rg-trail{color:var(--text-secondary);font:var(--style-small);white-space:nowrap}
 /* Stat tile (56:4419): 168 square, radius lg, 16 inset, top and bottom pushed apart; ↗ 32 ink disc */
-html body .rg-stattiles{display:flex;flex-wrap:wrap;gap:12px}
-html body .rg-stattiles>.rg-stattile{flex:0 0 168px;width:168px}
-html body .rg-stattiles>.rg-stattile.wide{flex:0 0 348px;width:348px}
+/* D-104: the tiles share the full width (two columns, a Wide tile spans both), so wider phones and foldables leave no gap. */
+html body .rg-stattiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+html body .rg-stattiles>.rg-stattile.wide{grid-column:1/-1}
 html body .rg-stattile{display:flex;flex-direction:column;justify-content:space-between;gap:12px;box-sizing:border-box;min-width:0;height:168px;padding:16px;border-radius:var(--radius-lg);color:var(--fixed-ink);text-decoration:none}
 html body .rg-stattile.sun{background:var(--color-accent-sun)}html body .rg-stattile.sky{background:var(--color-accent-sky)}
 html body .rg-stattile.tangerine{background:var(--color-accent-tangerine)}html body .rg-stattile.lavender{background:var(--color-accent-lavender)}

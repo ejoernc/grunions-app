@@ -47,6 +47,13 @@ def _member_parent(args):
     return ("members", {"view": view} if view != "members" else {})
 
 
+def _members_parent(args):
+    # Manage › People opens /members (A9: People is the list), so the list itself goes up to Manage; a filtered
+    # view (coaches, admins…) goes up to the list. Pointing at /manage/area/people looped back to this page.
+    view = _a(args, "view", "members")
+    return ("members", {}) if view != "members" else ("manage_home", {})
+
+
 def _members_title(args):
     return PEOPLE_VIEWS.get(_a(args, "view", "members"), "People")
 
@@ -135,10 +142,10 @@ route("member_charges_view", "Charges", "admin", "manage", "sheet")
 route("plan_request", "Review request", "admin", "manage", "sheet")
 route("me_owe", "What you owe", "profile", "profile", "sheet")
 route("approvals", "Requests", "manage_requests", "manage", "redirect")
-route("members", _members_title, ("manage_area", {"area": "people"}), "manage")
+route("members", _members_title, _members_parent, "manage")
 route("member_status_sheet", "Status", "members", "manage", "sheet")
 route("admins", "Admins", "members", "manage", "redirect")
-route("expiring", "Expiring", ("manage_area", {"area": "people"}), "manage")
+route("expiring", "Expiring", ("members", {}), "manage")
 route("member_page", "Member", _member_parent, "manage")
 route("requirements_page", "Sports", "club_programs", "manage", "redirect")
 route("club_programs", "Sports", ("manage_area", {"area": "club"}), "manage")
