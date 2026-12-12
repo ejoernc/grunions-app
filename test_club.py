@@ -15,7 +15,7 @@ import app as A
 import pytest as _pytest
 @_pytest.fixture
 def everything_on():
-    """Everything and Discover are off on live (D-101); these tests cover those pages, so switch them on."""
+    """Everything and Discover are off on live (D-106); these tests cover those pages, so switch them on."""
     old = (A.SHOW_EVERYTHING, A.SHOW_DISCOVER); A.SHOW_EVERYTHING = A.SHOW_DISCOVER = True
     yield
     A.SHOW_EVERYTHING, A.SHOW_DISCOVER = old
@@ -104,7 +104,7 @@ def test_nav_3_lands_on_schedule_and_lists_only_grunions():
     assert tabs.find(">Schedule<") < tabs.find(">Lineup<")
     assert "--r2-ink" in schedule and "#C8FF3C" in schedule and "#4A6A00" in schedule
     menu = schedule.split('id="crestMenu"', 1)[1].split("</dialog>", 1)[0]
-    # Live (Dec 11, D-101): Everything and Discover are off for now; Find or join a group stays hidden.
+    # Live (Dec 11, D-106): Everything and Discover are off for now; Find or join a group stays hidden.
     assert ">Grunions<" in menu and ">Log out<" in menu
     assert ">Everything<" not in menu and 'class="crestgo"' not in menu
     assert not A.SHOW_DISCOVER and not A.SHOW_EVERYTHING and not A.SHOW_FIND_TEAM

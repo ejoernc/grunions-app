@@ -1246,7 +1246,7 @@ body:has(.rg-authhead)>header{display:none}
 .rg-field .rg-chipset{margin:4px 0 0}
 
 .rg-brand{display:inline-flex;align-items:center;gap:8px;margin:4px 0 22px;color:var(--paper)}
-.rg-brandmark{display:block;width:40px;height:17px;background:var(--lime);-webkit-mask:url(/static/regulars-logo.svg) center/contain no-repeat;mask:url(/static/regulars-logo.svg) center/contain no-repeat}
+.rg-brandmark{display:block;width:28px;height:28px;background:var(--lime);-webkit-mask:url(/static/regulars-logo.svg) center/contain no-repeat;mask:url(/static/regulars-logo.svg) center/contain no-repeat}
 [data-theme="light"] .rg-brandmark{background:var(--paper)}
 .rg-brand b{font:600 22px/1 var(--font-display);letter-spacing:-.02em}
 .rg-authtitle.xl{font-size:clamp(84px,27vw,120px);line-height:.84;letter-spacing:-.065em}
