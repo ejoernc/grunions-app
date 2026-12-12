@@ -4978,7 +4978,11 @@ def compute_unread(d, member):
     practices = {str(r["practice_id"]): r["cnt"] for r in rows}
     schedule = sum(practices.values())
     chat = team + coaches
-    return {"team": team, "coaches": coaches, "chat": chat, "schedule": schedule, "total": chat + schedule, "practices": practices}
+    try:  # the Chat tab's own count (every chat they can see, muted ones skipped), so the nav bubble can refresh live
+        nav_chat = chat_tab_unread(d, mid, bool(member["is_admin"] or (member["role"] or "") == "coach"))
+    except Exception:
+        nav_chat = chat
+    return {"team": team, "coaches": coaches, "chat": chat, "nav_chat": nav_chat, "schedule": schedule, "total": chat + schedule, "practices": practices}
 def unread_for_me():
     m = me()
     if not m: return empty_unread()
@@ -17917,7 +17921,10 @@ def transfer_v3(stats=None):
                                    components.row("Payments recorded", "CSV", "/export/payments.csv"),
                                    components.row("Everything", "ZIP", "/export/all.zip")])]
     if sheet_configured():
+        st = sheet_status() or {}
+        last = ("Last sync %s PT · %s" % (st["at"], st.get("label") or "")) if st.get("at") else "Not synced yet"
         body += [components.section("Google Sheet"),
+                 components.row_stack([components.row("Sync status", last + ((" · " + st["detail"]) if st.get("detail") else ""), chevron=False)]),
                  '<form method=post action=/export/sheet>%s%s</form>' % (csrf_field(), components.button("Sync to Google Sheet now", "secondary full"))]
     dialog = T["transfer"][T["transfer"].index("<dialog id=importSheet"):T["transfer"].index("</dialog>") + len("</dialog>")]
     return page(str(components.screen("rg-ck", "".join(str(x) for x in body))) + dialog, tab="admin", bar_self=True)

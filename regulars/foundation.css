@@ -1444,7 +1444,7 @@ a.ckhero{text-decoration:none}
 [data-theme="light"] .rg-seeall{color:var(--paper);text-decoration:underline}
 #pqGoing>[hidden]{display:none}
 #pqMore .rg-btn.danger{background:var(--team-tangerine);color:var(--fixed-ink)}
-/* Practice · Edit practice full form (Figma 63 · 8): compact solid header, caps section labels, one Save at the bottom */
+/* Figma 63 · 8: compact solid header, caps section labels, one Save at the bottom */
 #practiceForm.editorform{background:transparent;border:0;padding:0;box-shadow:none}
 #practiceForm .formsec{margin:0 0 16px}
 #practiceForm .formsec>h2{margin:16px 0 8px;color:var(--smoke);font:700 11px/1.2 var(--font-sans);letter-spacing:.08em;text-transform:uppercase}
@@ -1459,7 +1459,7 @@ header.profilebar h1.editonly{visibility:hidden}
 body.profile-edit header.profilebar h1.editonly{visibility:visible}
 .rg-tbdisc.morebtn .rg-ic,[data-open-dialog=pqMore] .rg-ic{width:20px;height:20px}
 .rg-sexq>span{text-transform:none;letter-spacing:0;font:700 15px/1.3 var(--font-sans);color:var(--paper)}
-/* Edit practice (Figma 63 · 8) */
+/* Figma 63 · 8 */
 .pqedit .pqrows{display:grid;gap:8px;margin:0 0 8px}
 .pqedit .rg-srow{width:100%;text-align:left}
 .pqedit .rg-srow .rg-srvalue{max-width:58%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1561,7 +1561,7 @@ button.rg-row{height:auto;min-height:56px;padding:var(--inset-compact) var(--ins
 .pq .rg-pabadge{padding:0 8px;border-radius:999px}
 .rg-drvtop{min-height:25px}
 
-/* ===== Edit practice · Figma 63 frame 8 (2523:20244), exact values ===== */
+/* ===== Figma 63 frame 8 (2523:20244), exact values ===== */
 body.practicepage.editor main{padding:12px 16px 24px}
 .pqedit{display:flex;flex-direction:column;gap:20px}
 .pqedit>*{margin:0 !important}
@@ -1583,7 +1583,7 @@ body.practicepage.editor main{padding:12px 16px 24px}
 body.practicepage .pqedit .actseg span{height:32px !important;min-height:32px !important;padding:0 14px 0 12px !important;font:700 13px/normal var(--font-sans) !important}
 body.practicepage .pqedit>textarea.planfield{min-height:96px !important;border-radius:32px !important;padding:16px !important}
 body.practicepage .pqedit .li.selfield{padding:18px 16px 18px 20px !important;gap:12px !important;font:700 16px/normal var(--font-sans)}
-/* Social screen · Figma 63 frame 10 (pushed from Edit practice) */
+/* Figma 63 frame 10 (pushed from frame 8) */
 dialog.pqscreen{position:fixed;inset:0;width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:0;border:0;background:var(--ink);color:var(--paper);overflow-y:auto}
 dialog.pqscreen::backdrop{background:var(--ink)}
 .pqscreenin{display:flex;flex-direction:column;gap:20px;max-width:480px;margin:0 auto;padding:0 16px 24px}

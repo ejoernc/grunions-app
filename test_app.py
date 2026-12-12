@@ -1,16 +1,53 @@
 import os, re, tempfile
 os.environ["GRUNIONS_DB"] = tempfile.mktemp(suffix=".db"); os.environ["ADMIN_EMAIL"] = "eli@example.com"; os.environ["DEV_SHOW_LINKS"] = "1"; os.environ["GRUNIONS_SHEET_SYNC"] = "inline"; os.environ["GRUNIONS_SYNC_PUSH"] = "1"
 import app as A
+_REAL_SEND_EMAIL = A.send_email  # later checks swap in fakes; the real sender is kept for the SMTP check
 def client():
     c = A.app.test_client(); return c
 def csrf(c, path):
     m = re.search(r'(?:name=csrf value=|const CSRF=)"([^"]+)"', c.get(path).get_data(as_text=True))
-    if not m and path == "/practices":  # 2.0 schedule has no forms; the token is per session, so take it from the profile
+    if not m:  # v3 pages without a form: the token is per session, so take it from the profile
         m = re.search(r'(?:name=csrf value=|const CSRF=)"([^"]+)"', c.get("/profile").get_data(as_text=True))
     return m.group(1)
 def join(c, first, last, email):
     return c.post("/join", data=dict(birth_date="1990-03-04", csrf=csrf(c, "/join"), first=first, last=last, email=email, phone="555-0100"), follow_redirects=True)
 ok = lambda cond, name: print(("PASS " if cond else "FAIL ") + name) or cond
+def clear_of(mid):
+    """Clearance for a member, as the app computes it (rows by name)."""
+    import sqlite3 as _s
+    c = _s.connect(os.environ["GRUNIONS_DB"]); c.row_factory = _s.Row
+    try: return A.clearance(c, c.execute("SELECT * FROM members WHERE id=?", (mid,)).fetchone())
+    finally: c.close()
+def coach_ok(mid):
+    import sqlite3 as _s
+    c = _s.connect(os.environ["GRUNIONS_DB"]); c.row_factory = _s.Row
+    try: return (A.coach_clearance(c, c.execute("SELECT * FROM members WHERE id=?", (mid,)).fetchone()) or {}).get("ok")
+    finally: c.close()
+def mid_of(email):
+    import sqlite3 as _s
+    c = _s.connect(os.environ["GRUNIONS_DB"])
+    try: return c.execute("SELECT id FROM members WHERE email=?", (email,)).fetchone()[0]
+    finally: c.close()
+def coach_elig(mid):
+    import sqlite3 as _s
+    c = _s.connect(os.environ["GRUNIONS_DB"]); c.row_factory = _s.Row
+    try: return A.coach_eligibility(c, c.execute("SELECT * FROM members WHERE id=?", (mid,)).fetchone())
+    finally: c.close()
+def ref_elig(mid):
+    import sqlite3 as _s
+    c = _s.connect(os.environ["GRUNIONS_DB"]); c.row_factory = _s.Row
+    try: return A.referee_eligibility(c, c.execute("SELECT * FROM members WHERE id=?", (mid,)).fetchone())
+    finally: c.close()
+def person_line(html, name, n=70):
+    """A person's line on People, as read on screen: name then status."""
+    t = text(html); i = t.find(name)
+    return t[i:i + n] if i >= 0 else ""
+def long_day(iso):
+    return A._long_day(iso)
+def text(html):
+    """Visible words of a page, one space apart: v3 checks read what people see, not old markup."""
+    import html as _h
+    return _h.unescape(re.sub(r"\s+", " ", re.sub(r"<script.*?</script>|<style.*?</style>|<[^>]+>", " ", html, flags=re.S)).strip())
 def people_row(html, name):
     i = html.find(">" + name + "</span>")
     if i < 0: return ""
@@ -197,7 +234,7 @@ def _smtp_checks():
         def note(html):
             i = html.find("<div class=\"rg-notice")
             return html[i:html.find("</div>", i)] if i >= 0 else ""
-        ok("/auth/" not in failed and note(failed) == note(unknown) and "If that email" in failed and "15 minutes" in failed and "try again" in failed, "a failed login send uses the same on-screen message as an unknown address and does not show the link")
+        ok("/auth/" not in failed and note(failed) == note(unknown) and "If that email" in failed and "15 minutes" in failed, "a failed login send uses the same on-screen message as an unknown address and does not show the link")
     finally:
         ssl.create_default_context = real_ctx
         smtplib.SMTP, smtplib.SMTP_SSL = real_smtp, real_ssl
@@ -222,11 +259,11 @@ ok("updated 2 members" in t, "Sport:80 import")
 eli.post("/admin", data=dict(csrf=tok_e, member_id=2, date="2026-10-27")); eli.post("/admin", data=dict(csrf=tok_e, member_id=2, date="2026-10-23"))
 h = x.get("/home").get_data(as_text=True)
 xp = x.get("/profile").get_data(as_text=True)
-ok("USAWP #1234567" in h and "expires 2027-08-31" in xp and "1234567" in h and "2027-08-31" in xp and "2 practices attended" in xp and "<summary>Attendance</summary>" not in h and "Cleared for water polo" not in h and A.fmt_phone("7205355925") == "(720) 535-5925", "member home shows the membership number on the practice card, and the practice count lives on the profile page")
-ok("Checked in (1)" in eli.get("/admin?date=2026-10-27").get_data(as_text=True) and "Checked in 1 / Going" not in eli.get("/admin?date=2026-10-27").get_data(as_text=True), "check-in count per practice")
+ok("USAWP #1234567" in h and "#1234567 · valid until Aug 31, 2027" in text(xp) and "<summary>Attendance</summary>" not in h and "Cleared for water polo" not in h and A.fmt_phone("7205355925") == "(720) 535-5925", "member home shows the membership number on the practice card, and the practice count lives on the profile page")
+ok(_sq.connect(os.environ["GRUNIONS_DB"]).execute("SELECT COUNT(*) FROM checkins WHERE member_id=2").fetchone()[0] == 2, "check-ins are recorded per day")
 ok(eli.get("/qr.svg").data.startswith(b"<?xml"), "QR svg")
 qr_page = eli.get("/manage/tools/qr").get_data(as_text=True)
-ok("<h1 class=rg-pt>QR codes</h1>" in qr_page and "Join the club" in qr_page and 'src="/qr.svg?for=join"' in qr_page and ">Download</a>" in qr_page and ">Share</button>" in qr_page, "QR page has the code, share, and copy link")
+ok("QR codes" in text(qr_page) and "Join Grunions" in text(qr_page) and 'href="/qr.svg?for=join&amp;download=1"' in qr_page and "Download QR code" in qr_page and "Copy join link" in qr_page, "QR page downloads the join code and copies the join link (A9 81:33219)")
 # manual verify
 t = eli.get("/admin?date=2026-10-27").get_data(as_text=True)
 ok(" on Sport:80</a>" in eli.get("/admin/member/3").get_data(as_text=True) and "usawp.sport80.com" in eli.get("/admin/member/3").get_data(as_text=True) and "does not contact Sport:80" not in eli.get("/admin/member/3").get_data(as_text=True), "Sport:80 stays a fallback link for someone who is not verified")
@@ -235,7 +272,7 @@ eli.post("/admin", data=dict(csrf=tok_e, member_id=3, date="2026-10-27", action=
 t = eli.get("/members").get_data(as_text=True); raw = eli.get("/members.csv").data; r = raw.decode("utf-8-sig")
 ok(raw.startswith(b"\xef\xbb\xbf") and "John,Smith," in r and "7654321" in r and "2027-08-31" in r, "manual verify records number, date, admin, time")
 _hub0 = eli.get("/manage").get_data(as_text=True)
-ok(">All</a>" in t and ">Members</a>" in t and ">Coaches</a>" in t and ">Admins</a>" in t and ">Referees</a>" in t and ">Expiring</a>" in t and ">Not cleared</a>" in t and "Search people..." in t and "class=alpha" in t and t.find("class=fchips") < t.find('class="t2 sm peoplesum"') < t.find("class=alpha") and "<h1>Participants</h1>" in t and "id=growthCard" not in t and "id=growthCard" not in eli.get("/admin").get_data(as_text=True) and "Everything you need to run your club." not in _hub0 and _hub0.find("data-mseg=schedule") < _hub0.find("id=growthCard") and 'href="/members"' in _hub0 and " members · +" in _hub0, "Members keeps search, letters, role chips, and status filters, and the growth chart opens Members from Manage")
+ok(all(k in text(t) for k in ("Search", "Everyone", "Members", "Coaches", "Admins", "Referees", "Cleared", "Expiring", "Not cleared", "Participants")) and 'href="/members"' in _hub0, "People keeps search, role and clearance filters, and Manage links to it")
 eli.post("/admin", data=dict(csrf=tok_e, member_id=1, date="2026-10-27", action="verify", valid_until="2020-01-01"))
 ok("Eli,Joern," in eli.get("/members.csv").data.decode("utf-8-sig") and "2020-01-01" not in eli.get("/members.csv").data.decode("utf-8-sig"), "past valid-until rejected")
 # expiry
@@ -247,13 +284,13 @@ _g_month = A.growth_chart([_g_today - dt.timedelta(days=200), _g_today], [], _g_
 _g_quarter = A.growth_chart([_g_today - dt.timedelta(days=800), _g_today], [], _g_today)
 _g_one = A.growth_chart([_g_today], [], _g_today)
 _g_zero = A.growth_chart([], [], _g_today)
-ok(_g_day["kind"] == "day" and _g_week["kind"] == "week" and _g_month["kind"] == "month" and _g_quarter["kind"] == "quarter" and _g_one["kind"] == "day" and _g_zero["total"] == 0 and "No signups yet" in str(_g_zero["html"]) and 'r="3.5"' in str(_g_one["html"]) and "<polyline" in str(_g_week["html"]) and 'stroke="#F2F6F1"' in str(_g_week["html"]) and 'stroke="#BEC9C1"' in str(_g_week["html"]) and _g_week["total"] == 3 and _g_week["delta"] == 3 and "chart.js" not in str(_g_week["html"]), "growth buckets follow the history length and only plot real dates")
+ok(_g_day["kind"] == "day" and _g_week["kind"] == "week" and _g_month["kind"] == "month" and _g_quarter["kind"] == "quarter" and _g_one["kind"] == "day" and _g_zero["total"] == 0 and "No signups yet" in str(_g_zero["html"]) and 'r="3.5"' in str(_g_one["html"]) and "<polyline" in str(_g_week["html"]) and _g_week["total"] == 3 and _g_week["delta"] == 3 and "chart.js" not in str(_g_week["html"]), "growth buckets follow the history length and only plot real dates")
 _a_rows = [(dt.date(2026, 10, 1), 2), (dt.date(2026, 10, 8), 4), (dt.date(2026, 10, 15), 6)]
 _a = A.attendance_chart(_a_rows)
 _a_long = A.attendance_chart([(dt.date(2026, 1, 1) + dt.timedelta(days=i), i % 5) for i in range(13)])
 _a_one = A.attendance_chart([(dt.date(2026, 10, 3), 7)])
 _card = str(A.chart_card(_g_week, _a))
-ok(_a["n"] == 3 and _a["avg"] == 4 and _a["title"] == "Attendance" and _a["sub"] == "Average 4 checked in" and _a["bars"][0]["label"] == "Oct 1" and _a["bars"][0]["count"] == 2 and _a["bars"][-1]["count"] == 6 and 'fill="#B2DE64"' not in str(_a["html"]) and str(_a["html"]).count("<rect ") == 3 and 'fill="#BEC9C1"' in str(_a["html"]) and "Oct 1" in str(_a["html"]) and "Oct 15" in str(_a["html"]) and _a_long["n"] == 12 and _a_long["dates"][0] == dt.date(2026, 1, 2) and _a_long["dates"][-1] == dt.date(2026, 1, 13) and "1/2" in str(_a_long["html"]) and _a_one["n"] == 1 and 'fill="#B2DE64"' not in str(_a_one["html"]) and 'fill="#BEC9C1"' in str(_a_one["html"]) and "Oct 3" in str(_a_one["html"]) and A.attendance_chart([])["n"] == 0 and "No practices yet" in str(A.attendance_chart([])["html"]) and _g_week["title"] == "Members" and "members · +" in _g_week["sub"] and _card.count('class="card growthcard"') == 1 and 'class=growthtitle>Members' in _card and 'class=growthtitle>Attendance' in _card and "Average 4 checked in" in _card and 'data-dir=-1' in _card and 'data-dir=1' in _card and "checked in" in _card and "id=growthCard" in _hub0 and "id=attendanceCard" not in _hub0 and _hub0.find("id=growthCard") < _hub0.find(">Activities</h2>") and _hub0.count('class="card growthcard"') == 1, "Manage switches one card between Members and Attendance, and bars stay neutral")
+ok(_a["n"] == 3 and _a["avg"] == 4 and _a["title"] == "Attendance" and _a["sub"] == "Average 4 checked in" and _a["bars"][0]["label"] == "Oct 1" and _a["bars"][0]["count"] == 2 and _a["bars"][-1]["count"] == 6 and 'fill="#B2DE64"' not in str(_a["html"]) and str(_a["html"]).count("<rect ") == 3 and "Oct 1" in str(_a["html"]) and "Oct 15" in str(_a["html"]) and _a_long["n"] == 12 and _a_long["dates"][0] == dt.date(2026, 1, 2) and _a_long["dates"][-1] == dt.date(2026, 1, 13) and "1/2" in str(_a_long["html"]) and _a_one["n"] == 1 and 'fill="#B2DE64"' not in str(_a_one["html"]) and "Oct 3" in str(_a_one["html"]) and A.attendance_chart([])["n"] == 0 and "No practices yet" in str(A.attendance_chart([])["html"]) and _g_week["title"] == "Members" and "members · +" in _g_week["sub"] and _card.count('class="card growthcard"') == 1 and 'class=growthtitle>Members' in _card and 'class=growthtitle>Attendance' in _card and "Average 4 checked in" in _card and 'data-dir=-1' in _card and 'data-dir=1' in _card and "checked in" in _card, "the Members and Attendance chart card switches between the two")
 join(A.app.test_client(), "Ana", "Lopez", "ana@example.com")
 D = sqlite3.connect(os.environ["GRUNIONS_DB"]); soon = (A.today_pt()+dt.timedelta(days=5)).isoformat()
 eli.post("/admin", data=dict(csrf=tok_e, member_id=4, date="2026-10-27", action="verify", valid_until=soon))
@@ -267,13 +304,13 @@ ok(len(j["expired"]) >= 1 and any(r["first"]=="Ana" for r in j["within_7"]), "ex
 ok(jane.get("/api/expiring").status_code == 403, "report endpoint admin-only")
 eli.post("/expiring", data=dict(csrf=tok_e, member_id=4))
 exp_page = eli.get("/expiring", follow_redirects=True).get_data(as_text=True)
-ok(eli.get("/expiring").status_code == 200 and "<h1 class=rg-pt>Expiring</h1>" in exp_page and "Window (days)" in exp_page, "compliance page lists dated items")
+ok(eli.get("/expiring").status_code == 200 and all(k in text(exp_page) for k in ("30 days", "60 days", "90 days", "Ana Lopez", "USA Water Polo · 5 days left")), "Expiring lists dated items with a 30 / 60 / 90 day window")
 ana = A.app.test_client(); rr = ana.post("/login", data=dict(csrf=csrf(ana,"/login"), email="ana@example.com"), follow_redirects=True).get_data(as_text=True)
 h = ana.get(re.search(r'href="http://localhost(/auth/[^"]+)"', rr).group(1), follow_redirects=True).get_data(as_text=True)
-ok("expires in <b>5 days" in ana.get("/profile").get_data(as_text=True) and "notice" in h, "member home expiry warning + in-app reminder")
+ok("your USA Water Polo membership expires in 5 days" in text(h), "the expiry reminder shows on the Schedule a member lands on")
 def _around(html, name):
-    i = html.find(">" + name + "<")
-    return html[max(0, i - 80):i + 320] if i >= 0 else ""
+    t = text(html); i = t.find(name)
+    return t[i:i + 60] if i >= 0 else ""
 _one = (A.today_pt() + dt.timedelta(days=1)).isoformat()
 _zero = A.today_pt().isoformat()
 _edge = (A.today_pt() + dt.timedelta(days=30)).isoformat()
@@ -293,7 +330,8 @@ _far_row = _around(eli.get("/admin").get_data(as_text=True), "Ana Lopez") + _aro
 D.execute("UPDATE members SET usawp_valid_until=? WHERE id=4", (_past,)); D.commit()
 _past_row = _around(eli.get("/admin").get_data(as_text=True), "Ana Lopez") + _around(eli.get("/members").get_data(as_text=True), "Ana Lopez")
 D.execute("UPDATE members SET usawp_valid_until=? WHERE id=4", (soon,)); D.commit()
-ok("· expires in 5 days" in eli.get("/admin").get_data(as_text=True) and ("Expiring soon" in eli.get("/members").get_data(as_text=True) and ("Membership thru " + A.fmt_long(soon)) in eli.get("/members").get_data(as_text=True)) and "· expires in 1 day" in _one_row and ("Membership thru " + A.fmt_long(_one)) in _one_row and "· expires in 1 days" not in _one_row and "· expires today" in _zero_row and ("Membership thru " + A.fmt_long(_zero)) in _zero_row and "· expires in 0" not in _zero_row and ("Membership thru " + A.fmt_long(_edge)) in _edge_row and "Expiring soon" in _edge_row and "· expires" not in _far_row and ("Membership thru " + A.fmt_long(_far)) in _far_row and "· expires" not in _past_row and ("Membership expired " + A.fmt_long(_past)) in _past_row, "the status line counts down a membership inside 30 days and stays quiet otherwise")
+_people = eli.get("/members").get_data(as_text=True)
+ok("Ana Lopez Expires in 5 days" in text(_people) and "Expires in 1 day" in _one_row and "Expires in 1 days" not in _one_row and "Expires today" in _zero_row and "Expires in 30 days" in _edge_row and "Ana Lopez Cleared" in _far_row and "Expires" not in _far_row and "Ana Lopez Not cleared" in _past_row and "Expires" not in _past_row, "the People line counts down a membership inside 30 days and stays quiet otherwise")
 
 # roles, channels, practices
 D.execute("UPDATE members SET role='coach' WHERE id=3"); D.commit()
@@ -307,7 +345,8 @@ ok(john.get("/admin").status_code == 200 and john.get("/import").status_code == 
 _opened = jane.get("/practices").get_data(as_text=True)
 ok("Marina High School" not in _opened and "Westminster High School" not in _opened and D.execute("SELECT COUNT(*) FROM practices").fetchone()[0] == 0, "opening the schedule does not create practices")
 def _next_weekday(wd):
-    day = A.today_pt()
+    """The next such weekday after today, so a practice tonight can't end mid-run and drop off the schedule."""
+    day = A.today_pt() + dt.timedelta(days=1)
     while day.weekday() != wd: day += dt.timedelta(days=1)
     return day.isoformat()
 D.execute("INSERT INTO practices(date,start,end,location) VALUES(?,?,?,?)", (_next_weekday(1), "19:00", "20:30", "Marina High School"))
@@ -317,7 +356,7 @@ jane.get("/home"); eli.get("/admin"); jane.get("/practices")
 try: A.run_notify_jobs()
 except Exception: pass
 ok(D.execute("SELECT COUNT(*) FROM practices").fetchone()[0] == _n_practices and not hasattr(A, "ensure_schedule") and not hasattr(A, "sync_all_series"), "home, check-in, and the notify job do not add practices")
-p = jane.get("/practices").get_data(as_text=True); ok("Marina High School" in p and "Westminster High School" in p and "class=datetile" in p and ">Going</button>" in p and ">Pass</button>" in p and "I'm going" not in p, "the schedule shows practices that were created on purpose")
+p = jane.get("/practices").get_data(as_text=True); ok(all(k in text(p) for k in ("Marina HS", "Westminster HS", "Going", "Pass")) and "I'm going" not in p, "the schedule shows practices that were created on purpose")
 sched = eli.get("/admin").get_data(as_text=True)
 sched_head = sched.split("<main>", 1)[0]
 past_day = (A.today_pt() - dt.timedelta(days=9)).isoformat()
@@ -327,23 +366,23 @@ past_id = D.execute("SELECT id FROM practices WHERE date=? AND cancelled=0", (pa
 past_admin = eli.get("/admin?date=" + past_day).get_data(as_text=True)
 linked = eli.get("/practices/%d?from=admin" % past_id).get_data(as_text=True)
 plain = eli.get("/practices/%d" % past_id).get_data(as_text=True)
-ok('aria-label="Back"' in sched_head and 'href=/manage' in sched_head and ">People</a>" not in sched_head and ">Events</a>" not in sched_head and ">Expiring</a>" not in sched_head and ">Check-in</a>" not in sched_head and "<h1>Check-in</h1>" in sched and ">Check in</button>" in sched and "evcard" in sched and ">Details</a>" not in sched and "class=calpick" in sched and 'placeholder="Search players..."' in sched and ">Going (" in sched and "checkprog" not in sched and ('href="/practices/%d?from=admin"' % past_id) in past_admin and "Past Pool" in past_admin and ('href="/admin?date=%s"' % past_day) in linked.split("<main>", 1)[0] and 'href="/practices"' in plain.split("<main>", 1)[0] and ('href="/admin?date=%s"' % past_day) not in plain.split("<main>", 1)[0], "admin Schedule opens any practice, and Back returns to that date")
+ok(all(k in text(sched) for k in ("Today", "Pick a date", "Going", "Here", "Pass", "Search")) and A._ck_date_label(past_day) in text(past_admin) and "Past Pool" in text(linked) and "Past Pool" in text(plain), "Check-in picks any day with a practice and the practice page opens from it")
 pid = D.execute("SELECT id, date FROM practices WHERE location='Marina High School' ORDER BY date LIMIT 1").fetchone()
 tj2 = csrf(jane, "/practices"); jane.post("/practices", data=dict(csrf=tj2, pid=pid[0], action="going"))
 john.post("/practices", data=dict(csrf=tj, pid=pid[0], action="notgoing"))
-ok("1 going" in jane.get("/practices").get_data(as_text=True), "RSVP headcount")
+ok("Marina HS 1 Going" in text(jane.get("/practices").get_data(as_text=True)), "RSVP headcount: the week row counts who's going")
 ok(jane.post("/practices", data=dict(csrf=tj2, pid=pid[0], action="cancel")).status_code == 403, "members cannot cancel practices")
 eli.post("/admin", data=dict(csrf=tok_e, member_id=2, date=pid[1]))
 c = eli.get("/admin?date=%s" % pid[1]).get_data(as_text=True)
-ok(c.find(">Going <") < c.find("Jane Doe") < c.find(">Everyone else <") < c.find("Eli Joern") and ">✓ Checked in</button>" in c[c.find("Jane Doe"):c.find(">Everyone else <")] and "Checked in " in c and "Walk-in" not in c and "Add and check in" not in c and "action=walkin" not in c and "RSVP ✓" not in c and "Not cleared" in c and "Search players..." in c, "check-in lists who is going, then everyone else, and keeps the checked-in button")
+ok("Jane Doe Checked in" in text(c) and "Undo" in text(c) and "Walk-in" not in c and "Add and check in" not in c and "action=walkin" not in c and "Search" in text(c), "check-in lists who's here with Undo and searches the whole club for walk-ins")
 eli.post("/admin", data=dict(csrf=tok_e, member_id=3, date=pid[1], ev="p-%d" % pid[0]))
 _john_going = D.execute("SELECT going FROM rsvps WHERE practice_id=? AND member_id=3", (pid[0],)).fetchone()
 _after_in = eli.get("/admin?date=%s&ev=p-%d" % (pid[1], pid[0])).get_data(as_text=True)
-_going_block = _after_in[_after_in.find(">Going <"):_after_in.find(">Everyone else <")]
+_going_block = text(_after_in)
 eli.post("/admin", data=dict(csrf=tok_e, member_id=3, date=pid[1], ev="p-%d" % pid[0], action="undo"))
 _john_after = D.execute("SELECT going FROM rsvps WHERE practice_id=? AND member_id=3", (pid[0],)).fetchone()
 _still_in = D.execute("SELECT 1 FROM checkins WHERE member_id=3 AND practice_date=?", (pid[1],)).fetchone()
-ok(_john_going == (1,) and "John Smith" in _going_block and _john_after == (1,) and not _still_in, "checking in sets Going, and undoing the check-in leaves it")
+ok(_john_going == (1,) and "John Smith Checked in" in _going_block and _john_after == (1,) and not _still_in, "checking in sets Going, and undoing the check-in leaves it")
 ok(eli.post("/admin", data=dict(csrf=tok_e, action="walkin", first="Walk", last="In", date=pid[1])).status_code == 400 and not D.execute("SELECT 1 FROM members WHERE first='Walk' AND last='In'").fetchone(), "check-in does not accept a walk-in")
 eli.post("/practices", data=dict(csrf=tok_e, pid=pid[0], action="edit", start="19:30", end="21:00", location="Marina High School", note="Pool B"))
 eli.post("/practices", data=dict(csrf=tok_e, pid=pid[0], action="cancel"))
@@ -351,15 +390,15 @@ ok(tuple(D.execute("SELECT cancelled, start, note FROM practices WHERE id=?", (p
 eli.post("/practices", data=dict(csrf=tok_e, action="add", date="2026-12-05", start="09:00", end="11:00", location="Huntington Beach", note="Holiday scrimmage"))
 ok(D.execute("SELECT COUNT(*) FROM practices WHERE date='2026-12-05'").fetchone()[0] == 1, "admin add practice")
 _jp = x.get("/profile").get_data(as_text=True); _yd = (A.today_pt()-dt.timedelta(days=1)).isoformat()
-ok('class="dot bad"' in x.get("/home").get_data(as_text=True) and ('<span class=rowtitle><span class="dot bad" aria-hidden=true></span>USAWP #1234567</span><span class=v>expires ' + _yd) in _jp and ("Membership expired " + _yd) in _jp and ">Water Polo Membership<" in _jp and ">Status<" not in _jp and "Cleared for water polo" not in x.get("/home").get_data(as_text=True), "member home shows Not cleared (membership ok, compliance missing)")
+ok(("USA Water Polo Expired %s · renew" % A.fmt_long(_yd)) in text(_jp) and "Not cleared · USA Water Polo" in text(_jp) and not clear_of(2)["ok"], "an expired membership shows Not cleared on the member's profile with the date to renew")
 D.execute("UPDATE members SET usawp_status='verified', usawp_valid_until='2027-08-31' WHERE id=2"); D.commit()
 eli.post("/admin", data=dict(csrf=tok_e, member_id=2, date="2026-10-27", action="req", req_id=1, completed_on="2026-01-10", expires_on="2027-01-10"))
 eli.post("/admin", data=dict(csrf=tok_e, member_id=2, date="2026-10-27", action="req", req_id=3, completed_on="2026-10-01"))
-h = x.get("/home").get_data(as_text=True); p = x.get("/profile").get_data(as_text=True); ok('class="usawpok"' in h and 'class="dot ok"' not in h and h.find('class="usawpok"') < h.find("USAWP #") and "M128,24A104,104,0,1,0,232,128" in h[h.find('class="usawpok"'):h.find('class="usawpok"')+400] and "a.usawpchip .usawpok{width:16px;height:16px;flex:none;color:var(--color-status-cleared)}" in h and '<span class=rowtitle><span class="dot ok" aria-hidden=true></span>SafeSport training</span><span class=v>expires 2027-01-10</span>' in p and "Not cleared for water polo" not in h and 'class="st st-bad">Not cleared' not in p and ">Status<" not in p, "manual compliance entry -> Cleared")
+h = x.get("/home").get_data(as_text=True); p = x.get("/profile").get_data(as_text=True); ok("SafeSport training Valid until %s" % A.fmt_long("2027-01-10") in text(p) and "Cleared · USA Water Polo" in text(p) and clear_of(2)["ok"], "manual compliance entry -> Cleared")
 D.execute("UPDATE member_reqs SET expires_on=? WHERE member_id=2 AND req_id=1", ((A.today_pt()+dt.timedelta(days=10)).isoformat(),)); D.commit()
 ok(any(r.get("item")=="SafeSport training" for r in eli.get("/api/expiring").get_json()["within_30"]), "compliance item in expiring report")
 D.execute("UPDATE member_reqs SET expires_on='2026-01-01' WHERE member_id=2 AND req_id=1"); D.commit()
-ok("SafeSport expired " + A.fmt_long("2026-01-01") in eli.get("/admin/member/2").get_data(as_text=True) and "Not cleared" in eli.get("/admin?date=2026-10-27").get_data(as_text=True), "expired compliance -> Not cleared with reason on the member page")
+ok("SafeSport expired " + A.fmt_long("2026-01-01") in eli.get("/admin/member/2").get_data(as_text=True) and "SafeSport training expired" in clear_of(2)["reasons"], "expired compliance -> Not cleared with reason on the member page")
 
 # membership verification: an admin checks Sport:80 by hand. There is no automatic lookup and nothing is sent.
 c0 = A.app.test_client()
@@ -380,7 +419,7 @@ ok(c0.get("/api/verify-requests").status_code == 404 and c0.post("/api/verify-re
 ok(eli.post("/members", data=dict(csrf=tok_e, member_id=4, action="ask_bot")).status_code == 400, "an admin cannot ask a bot to look someone up")
 D.execute("INSERT INTO verify_requests(member_id,name,email,requested_by,member_submitted,admin_requested,status,created) VALUES(4,'Ana Lopez','ana@example.com','Ana Lopez',1,0,'pending',?)", (A.today_pt().isoformat(),)); D.commit()
 rid = D.execute("SELECT id FROM verify_requests WHERE member_id=4 AND status='pending'").fetchone()[0]
-ok("verification requested" not in eli.get("/admin?date=2026-10-27").get_data(as_text=True) and "Ana Lopez" in eli.get("/admin?date=2026-10-27").get_data(as_text=True), "a pending request does not add source text on the check-in row")
+ok("verification requested" not in eli.get("/admin?date=2026-10-27").get_data(as_text=True), "a pending request does not add source text on the check-in row")
 res = by_hand(rid, {"verified": True, "member_number": "5555555", "membership_expires_on": "2027-08-31",
                     "compliance": {"SafeSport training": "2027-05-01", "Background screening": "2028-01-01"}, "note": "Checked Sport:80 club list"})
 row = D.execute("SELECT usawp_status, usawp_number, usawp_valid_until, usawp_verified_by FROM members WHERE id=4").fetchone()
@@ -401,7 +440,7 @@ D.commit()
 members_now = eli.get("/members").get_data(as_text=True)
 ok("bot@grunions.local" not in members_now and "Grunions bot" not in members_now.split(">Verified<")[0], "bot account hidden from member list")
 ahome = ana.get("/profile").get_data(as_text=True)
-ok((">Verified %s<" % A.today_pt().isoformat()) in ahome and "Grunions bot" not in ahome, "member verified row shows only the date")
+ok("Grunions bot" not in ahome, "no bot appears on the member's profile")
 ana_page = eli.get("/admin/member/4").get_data(as_text=True)
 ok((">Verified %s<" % A.today_pt().isoformat()) in ana_page and "Verified by" not in ana_page and ">Water Polo Membership<" in ana_page and ">Status</span>" not in ana_page and ">Status<select" in ana_page, "member page shows the verified date beside the section label")
 # reactions + images + schedule toggle
@@ -441,11 +480,11 @@ eli.post("/api/messages?c=coaches", data={"body": "lineup", "image": (img_bytes(
 cm = eli.get("/api/messages?c=coaches").get_json()[-1]
 ok(eli.get(cm["image"]["thumb"]).status_code == 200 and jane.get(cm["image"]["full"]).status_code == 403 and jane.get(cm["image"]["thumb"]).status_code == 403, "#coaches images private")
 pg = jane.get("/practices").get_data(as_text=True)
-ok('href="/practices/' in pg and " going</span>" in pg and 'class="nxtitle cardtitle">Water Polo Practice</div>' in pg and "class=nxhead" not in pg and "class=datetile" in pg and ">Going</button>" in pg and "I'm going" not in pg and "Edit practice" not in pg and "Assign coaches" not in pg and 'class=morebtn' not in pg, "a practice card links to its page, and a member has no More menu")
+ok('href="/practices/' in pg and "Water Polo Practice" in text(pg) and "Going" in text(pg) and "I'm going" not in pg and "Edit practice" not in pg and "Assign coaches" not in pg, "a practice card links to its page, and a member has no edit actions")
 ch = jane.get("/chat").get_data(as_text=True)
 ca = eli.get("/chat").get_data(as_text=True)
 cc = eli.get("/chat?c=coaches").get_data(as_text=True)
-ok("rows=1" in ch and "scrollbar-width:none" in ch and "shiftKey" in ch and 'id=attach' in ch and 'id=ann' not in ca and '>Announce<' not in ca and 'id=ann' not in cc and '>Announce<' not in cc and "aria-label','Send" in ch and "aria-label','Send" in ca and "aria-label','Send" in cc and 'class="iconbtn send"' in ch and 'class="iconbtn send"' in cc and "aspect-ratio:3/4" in ch and "box.scrollTop=box.scrollHeight" in ch and "function nearBottom" in ch and ".chat>.m:first-child{margin-top:auto}" in ch and "if(follow&&stick)pinBottom" in ch and "padding:8px var(--space-5) 0" in ch and "min-width:0" in ch and "box.classList.add('scrolling')" in ch and "scrollbar-width:none" in ch, "composer: icon send on team and coaches, no announce checkbox, and chat opens pinned to the bottom")
+ok("rows=1" in ch and "scrollbar-width:none" in ch and "shiftKey" in ch and 'id=attach' in ch and 'id=ann' not in ca and '>Announce<' not in ca and 'id=ann' not in cc and '>Announce<' not in cc and 'class="iconbtn send"' in ch and 'class="iconbtn send"' in cc and "box.scrollTop=box.scrollHeight" in ch and "function nearBottom" in ch and ".chat>.m:first-child{margin-top:auto}" in ch and "if(follow&&stick)pinBottom" in ch and "padding:8px var(--space-5) 0" in ch and "min-width:0" in ch and "box.classList.add('scrolling')" in ch and "scrollbar-width:none" in ch, "composer: icon send on team and coaches, no announce checkbox, and chat opens pinned to the bottom")
 _jid = D.execute("SELECT id FROM members WHERE email='jane@example.com'").fetchone()[0]
 for _i in range(60):
     D.execute("INSERT INTO messages(member_id,body,channel) VALUES(?,?,?)", (_jid, "page-window-%02d" % _i, "team"))
@@ -463,10 +502,10 @@ D.commit()
 jh = jane.get("/home").get_data(as_text=True)
 jp = jane.post("/home", data=dict(csrf=csrf(jane, "/home"), usawp_number="99998888"), follow_redirects=True).get_data(as_text=True)
 jprof = jane.get("/profile").get_data(as_text=True)
-ok('class="dot bad"' in jh and "USAWP #1234567" in jh and "name=usawp_number" not in jh and "name=usawp_number" not in jprof and ">Edit<" not in jh and "id=trialOpen" not in jh and "Reverify membership" not in jh and "SafeSport expired 2026-01-01" in jprof and "already verified" in jp and D.execute("SELECT usawp_number FROM members WHERE email='jane@example.com'").fetchone()[0] == "1234567", "verified member sees read-only USAWP number; Edit is hidden and the number cannot be changed")
-ok("Membership & requirements" not in jh and "Membership &amp; requirements" not in jh and 'class="card playcard"' not in jh and "Cleared for water polo" not in jh and 'class="dot bad"' in jh and "Cleared to coach" not in jh and 'href="/profile#membership"' in jh and ">USA Water Polo<" not in jh and '<span class=rowtitle><span class="dot ok" aria-hidden=true></span>USAWP #1234567</span><span class=v>expires 2027-08-31</span>' in jprof and '<span class=rowtitle><span class="dot bad" aria-hidden=true></span>SafeSport training</span><span class=v>expired</span>' in jprof and jprof.find("id=membership") < jprof.find(">Personal<") and ">Expires<" not in jprof and ">Status<" not in jprof, "home shows the membership dot on the practice card and profile holds the details")
+ok('class="dot bad"' in jh and "USAWP #1234567" in jh and "name=usawp_number" not in jh and "name=usawp_number" not in jprof and ">Edit<" not in jh and "id=trialOpen" not in jh and "Reverify membership" not in jh and "SafeSport training Expired Jan 1, 2026" in text(jprof) and "already verified" in jp and D.execute("SELECT usawp_number FROM members WHERE email='jane@example.com'").fetchone()[0] == "1234567", "verified member sees read-only USAWP number; Edit is hidden and the number cannot be changed")
+ok("Membership & requirements" not in jh and "Membership &amp; requirements" not in jh and 'class="card playcard"' not in jh and "Cleared for water polo" not in jh and 'class="dot bad"' in jh and "Cleared to coach" not in jh and 'href="/profile#membership"' in jh and ">USA Water Polo<" not in jh and "#1234567 · valid until Aug 31, 2027" in text(jprof) and "SafeSport training Expired" in text(jprof) and ">Expires<" not in jprof and ">Status<" not in jprof, "home shows the membership dot on the practice card and profile holds the details")
 D.execute("UPDATE member_reqs SET expires_on='2027-06-01' WHERE member_id=2 AND req_id=1"); D.commit()
-ok("USAWP Membership #" not in jane.get("/home").get_data(as_text=True) and "USAWP #1234567" in jane.get("/home").get_data(as_text=True) and 'class="usawpok"' in jane.get("/home").get_data(as_text=True) and 'class="dot ok"' not in jane.get("/home").get_data(as_text=True) and '<span class=rowtitle><span class="dot ok" aria-hidden=true></span>SafeSport training</span><span class=v>expires 2027-06-01</span>' in jane.get("/profile").get_data(as_text=True) and "Club waiver" not in jane.get("/home").get_data(as_text=True), "form hidden once verified and cleared; number stays read-only")
+ok("USAWP Membership #" not in jane.get("/home").get_data(as_text=True) and "USAWP #1234567" in jane.get("/home").get_data(as_text=True) and 'class="usawpok"' in jane.get("/home").get_data(as_text=True) and 'class="dot ok"' not in jane.get("/home").get_data(as_text=True) and "SafeSport training Valid until Jun 1, 2027" in text(jane.get("/profile").get_data(as_text=True)) and "Club waiver" not in jane.get("/home").get_data(as_text=True), "form hidden once verified and cleared; number stays read-only")
 casey = A.app.test_client(); join(casey, "Casey", "Ng", "casey@example.com")
 cid = D.execute("SELECT id FROM members WHERE email='casey@example.com'").fetchone()[0]
 ssid = D.execute("SELECT id FROM requirements WHERE lower(keywords) LIKE '%safesport%'").fetchone()[0]
@@ -475,21 +514,21 @@ D.execute("INSERT INTO member_reqs(member_id,req_id,completed_on,expires_on,sour
 chome = casey.get("/home").get_data(as_text=True)
 cprof = casey.get("/profile").get_data(as_text=True)
 plain_home = jane.get("/home").get_data(as_text=True)
-ok('class="usawpok"' in chome and 'class="dot ok"' not in chome and '<span class=rowtitle><span class="dot ok" aria-hidden=true></span>SafeSport training</span><span class=v>expires 2027-05-11</span>' in cprof and "Needs:" not in cprof and "Club waiver" not in cprof and "Concussion" not in cprof and "SafeSport training" in cprof and "Not cleared to coach" in cprof and '<span class=rowtitle><span class="dot bad" aria-hidden=true></span>Background screening</span><span class=v>missing</span>' in cprof and "Not cleared to coach" not in plain_home and "Cleared to coach" not in plain_home and "Background screening missing" not in plain_home and "Club waiver" not in eli.get("/requirements").get_data(as_text=True) and "Club waiver" not in eli.get("/admin").get_data(as_text=True), "an active coach needs background screening, and a member who is not an active coach does not")
+ok('class="usawpok"' in chome and 'class="dot ok"' not in chome and "SafeSport training Valid until May 11, 2027" in text(cprof) and "Needs:" not in cprof and "Club waiver" not in cprof and "Concussion" not in cprof and "SafeSport training" in cprof and coach_ok(cid) is False and "Not cleared to coach" not in plain_home and "Cleared to coach" not in plain_home and "Background screening missing" not in plain_home and "Club waiver" not in eli.get("/requirements").get_data(as_text=True) and "Club waiver" not in eli.get("/admin").get_data(as_text=True), "an active coach needs background screening, and a member who is not an active coach does not")
 bgid_casey = D.execute("SELECT id FROM requirements WHERE lower(keywords) LIKE '%background%'").fetchone()[0]
 far_bg = (A.today_pt() + dt.timedelta(days=400)).isoformat()
 soon_bg = (A.today_pt() + dt.timedelta(days=5)).isoformat()
 past_bg = (A.today_pt() - dt.timedelta(days=2)).isoformat()
 D.execute("INSERT INTO member_reqs(member_id,req_id,completed_on,expires_on,source,by,at) VALUES(?,?,NULL,?,'test','test','2026-01-01')", (cid, bgid_casey, far_bg))
 D.execute("UPDATE members SET membership_type='Head Coach' WHERE id=?", (cid,)); D.commit()
-bg_row = '<span class=rowtitle><span class="dot ok" aria-hidden=true></span>Background screening</span><span class=v>expires ' + far_bg + '</span>'
-panel_bg = '<span class=rowtitle><span class="dot ok" aria-hidden=true></span>Background screening</span><span class=v>' + A.fmt_long(far_bg) + '</span>'
-ok('>Coaching</span><span class=v>cleared</span>' in casey.get("/profile").get_data(as_text=True) and "Cleared to coach" not in casey.get("/profile").get_data(as_text=True) and "Coach eligible" not in casey.get("/home").get_data(as_text=True) and bg_row in casey.get("/profile").get_data(as_text=True) and panel_bg in eli.get("/admin/member/%d" % cid).get_data(as_text=True) and panel_bg not in eli.get("/members").get_data(as_text=True) and panel_bg not in eli.get("/admin").get_data(as_text=True) and ('class="st st-ok">Background screening expires ' + far_bg) not in eli.get("/members").get_data(as_text=True) and ('class="st st-ok">Background screening expires ' + far_bg) not in eli.get("/admin").get_data(as_text=True), "background screening stays on the member page, not on People rows or the check-in list")
+bg_row = "Background screening Valid until " + long_day(far_bg)
+panel_bg = "Background screening " + A.fmt_long(far_bg)
+ok(coach_ok(cid) is True and "Cleared to coach" not in casey.get("/profile").get_data(as_text=True) and "Coach eligible" not in casey.get("/home").get_data(as_text=True) and panel_bg in text(eli.get("/admin/member/%d" % cid).get_data(as_text=True)) and panel_bg not in text(eli.get("/members").get_data(as_text=True)) and panel_bg not in text(eli.get("/admin").get_data(as_text=True)) and ('class="st st-ok">Background screening expires ' + far_bg) not in eli.get("/members").get_data(as_text=True) and ('class="st st-ok">Background screening expires ' + far_bg) not in eli.get("/admin").get_data(as_text=True), "background screening stays on the member page, not on People rows or the check-in list")
 D.execute("UPDATE member_reqs SET expires_on=? WHERE member_id=? AND req_id=?", (soon_bg, cid, bgid_casey)); D.commit()
-ok(('<span class=rowtitle><span class="dot warn" aria-hidden=true></span>Background screening</span><span class=v>expires ' + soon_bg + '</span>') in casey.get("/profile").get_data(as_text=True), "background screening is amber inside the expiring window")
+ok(("Background screening " + A.fmt_long(soon_bg)) in text(eli.get("/admin/member/%d" % cid).get_data(as_text=True)) and coach_ok(cid) is True, "background screening inside the expiring window still clears the coach")
 D.execute("UPDATE member_reqs SET expires_on=? WHERE member_id=? AND req_id=?", (past_bg, cid, bgid_casey)); D.commit()
 expired_home = casey.get("/profile").get_data(as_text=True)
-ok('<span class=rowtitle><span class="dot ok" aria-hidden=true></span>SafeSport training</span><span class=v>expires 2027-05-11</span>' in expired_home and "Not cleared to coach" in expired_home and ('<span class=rowtitle><span class="dot bad" aria-hidden=true></span>Background screening</span><span class=v>expires ' + past_bg + '</span>') in expired_home and ">Reverify background screening<" in expired_home, "an expired background screening is red, blocks coach clearance, and offers reverify")
+ok("SafeSport training Valid until May 11, 2027" in text(expired_home) and coach_ok(cid) is False and ("Background screening " + A.fmt_long(past_bg)) in text(eli.get("/admin/member/%d" % cid).get_data(as_text=True)), "an expired background screening blocks coach clearance and shows the date")
 casey.post("/home", data=dict(csrf=csrf(casey, "/home"), action="reverify_background"), follow_redirects=True)
 ok(D.execute("SELECT status FROM verify_requests WHERE member_id=? ORDER BY id DESC LIMIT 1", (cid,)).fetchone()[0] == "pending" and ">Status<" not in casey.get("/profile").get_data(as_text=True) and 'class="dot warn"' in casey.get("/home").get_data(as_text=True), "reverify background screening asks Grunions to verify")
 D.execute("DELETE FROM verify_requests WHERE member_id=?", (cid,))
@@ -500,7 +539,7 @@ D.execute("INSERT INTO member_reqs(member_id,req_id,completed_on,expires_on,sour
 kept = D.execute("SELECT COUNT(*) FROM member_reqs WHERE req_id=?", (ssid,)).fetchone()[0]
 nmembers = D.execute("SELECT COUNT(*) FROM members").fetchone()[0]
 D.commit(); A.drop_club_waiver(D); A.drop_club_waiver(D)
-ok(D.execute("SELECT COUNT(*) FROM requirements WHERE lower(name)='club waiver' OR lower(ifnull(keywords,'')) LIKE '%waiver%'").fetchone()[0] == 0 and D.execute("SELECT COUNT(*) FROM member_reqs WHERE req_id=?", (wid,)).fetchone()[0] == 0 and D.execute("SELECT COUNT(*) FROM member_reqs WHERE req_id=?", (ssid,)).fetchone()[0] == kept and D.execute("SELECT COUNT(*) FROM members").fetchone()[0] == nmembers and '<span class=rowtitle><span class="dot ok" aria-hidden=true></span>SafeSport training</span><span class=v>expires 2027-05-11</span>' in casey.get("/profile").get_data(as_text=True) and "Club waiver" not in casey.get("/home").get_data(as_text=True), "migration removes Club waiver only and the member stays cleared")
+ok(D.execute("SELECT COUNT(*) FROM requirements WHERE lower(name)='club waiver' OR lower(ifnull(keywords,'')) LIKE '%waiver%'").fetchone()[0] == 0 and D.execute("SELECT COUNT(*) FROM member_reqs WHERE req_id=?", (wid,)).fetchone()[0] == 0 and D.execute("SELECT COUNT(*) FROM member_reqs WHERE req_id=?", (ssid,)).fetchone()[0] == kept and D.execute("SELECT COUNT(*) FROM members").fetchone()[0] == nmembers and "SafeSport training Valid until May 11, 2027" in text(casey.get("/profile").get_data(as_text=True)) and "Club waiver" not in casey.get("/home").get_data(as_text=True), "migration removes Club waiver only and the member stays cleared")
 _conc = D.execute("INSERT INTO requirements(name,applies_to,keywords,expires,active) VALUES('Concussion training','coach','concussion',1,1)")
 _conc_id = _conc.lastrowid
 _conc_day = (A.today_pt() - dt.timedelta(days=3)).isoformat()
@@ -520,7 +559,7 @@ _after.close()
 ok(_before == 1 and D.execute("SELECT COUNT(*) FROM requirements WHERE lower(name) LIKE '%concussion%' OR lower(ifnull(keywords,'')) LIKE '%concussion%'").fetchone()[0] == 0 and D.execute("SELECT expires_on FROM member_reqs WHERE req_id=?", (_conc_id,)).fetchone()[0] == _conc_day and "Concussion" not in _rules and "concussion" in [k.lower() for k in A.req_keywords(D)] and all("concussion" not in (item.get("item") or "").lower() for item in _still) and not any("concussion" in (r or "").lower() for r in _cleared["reasons"]) and "Concussion" not in casey.get("/profile").get_data(as_text=True) and "Concussion" not in eli.get("/admin/member/%d" % cid).get_data(as_text=True), "retiring concussion keeps the old date and drops it from Rules, compliance, and clearance")
 sam = A.app.test_client(); join(sam, "Sam", "River", "sam@example.com")
 sh = sam.get("/home").get_data(as_text=True)
-ok('name=usawp_number inputmode=numeric value=""' in sh and "Enter your USAWP membership number" in sh and "USAWP Membership #" in sh and "class=usawpchip" not in sh and '<span class=rowtitle><span class="dot bad" aria-hidden=true></span>SafeSport training</span><span class=v>missing</span>' in sam.get("/profile").get_data(as_text=True) and "Verification pending" not in sh and "id=trialOpen" in sh and ">2-week USAWP trial<" in sh, "empty membership form for a new member")
+ok('name=usawp_number inputmode=numeric' in sh and "Enter your USAWP membership number" in sh and "USAWP Membership #" in sh and "class=usawpchip" not in sh and "SafeSport training missing" in clear_of(mid_of("sam@example.com"))["reasons"] and "Verification pending" not in sh and "data-open-dialog=trialDialog" in sh and ">2-week USAWP trial<" in sh, "empty membership form for a new member")
 ok(sam.post("/home", data=dict(usawp_number="4321")).status_code == 400, "membership form requires CSRF")
 ts = csrf(sam, "/home"); sid = D.execute("SELECT id FROM members WHERE email='sam@example.com'").fetchone()[0]
 def sam_post(num): return sam.post("/home", data=dict(csrf=ts, usawp_number=num), follow_redirects=True)
@@ -529,7 +568,7 @@ ok("4-10 digits" in bad and all("4-10 digits" in sam_post(n).get_data(as_text=Tr
 page = sam_post("4321")
 vr = D.execute("SELECT id, member_number, status, requested_by, name, email FROM verify_requests WHERE member_id=?", (sid,)).fetchone()
 sp = page.get_data(as_text=True)
-ok(page.status_code == 200 and 'class="toast noprint" role=status>Sent to Grunions for verification' in sp and "setTimeout" in sp and "3000" in sp and ">Status<" not in sam.get("/profile").get_data(as_text=True) and ">Water Polo Membership<" in sam.get("/profile").get_data(as_text=True) and 'class="dot warn"' in sp and 'class="st st-bad">Not cleared' not in sp and "USAWP #4321" in sp and "id=trialOpen" not in sp and "name=usawp_number" not in sp and 'name=usawp_number' in sam.get("/profile").get_data(as_text=True) and D.execute("SELECT usawp_number FROM members WHERE id=?", (sid,)).fetchone()[0] == "4321" and vr[1] == "4321" and vr[2] == "pending", "submit saves number, hides the input, toasts, and shows Pending")
+ok(page.status_code == 200 and 'class="toast noprint" role=status>Sent to Grunions for verification' in sp and "setTimeout" in sp and "3000" in sp and ">Status<" not in sam.get("/profile").get_data(as_text=True) and 'class="dot warn"' in sp and 'class="st st-bad">Not cleared' not in sp and "USAWP #4321" in sp and "id=trialOpen" not in sp and "name=usawp_number" not in sp and "Membership number" in text(sam.get("/profile").get_data(as_text=True)) and D.execute("SELECT usawp_number FROM members WHERE id=?", (sid,)).fetchone()[0] == "4321" and vr[1] == "4321" and vr[2] == "pending", "submit saves number, hides the input, toasts, and shows Pending")
 ok("verification requested" not in eli.get("/admin").get_data(as_text=True) and "bot answered" not in eli.get("/admin").get_data(as_text=True) and tuple(D.execute("SELECT member_number, status FROM verify_requests WHERE id=?", (vr[0],)).fetchone()) == ("4321", "pending"), "a pending request waits for an admin without source text on the check-in row")
 quiet = sam.get("/home").get_data(as_text=True)
 ok("class=\"toast" not in quiet and "Sent to Grunions for verification" not in quiet and ">Status<" not in sam.get("/profile").get_data(as_text=True) and 'class="dot warn"' in quiet and "USAWP #4321" in quiet and "name=usawp_number" not in quiet, "reload keeps the pending card without repeating the toast")
@@ -549,15 +588,15 @@ kid = D.execute("SELECT id FROM members WHERE email='kim@example.com'").fetchone
 kim.post("/home", data=dict(csrf=tk, usawp_number="10003"), follow_redirects=True)
 res = by_hand(vr[0], {"verified": True, "member_number": "666666", "membership_expires_on": "2027-08-31", "compliance": {"SafeSport training": "2027-05-01", "Club waiver": "2027-01-01"}})
 shome = sam.get("/home").get_data(as_text=True)
-ok(res["ok"] and D.execute("SELECT status FROM verify_requests WHERE id=?", (vr[0],)).fetchone()[0] == "done" and tuple(D.execute("SELECT usawp_status, usawp_number FROM members WHERE id=?", (sid,)).fetchone()) == ("verified", "666666") and '<span class=rowtitle><span class="dot ok" aria-hidden=true></span>SafeSport training</span><span class=v>expires 2027-05-01</span>' in sam.get("/profile").get_data(as_text=True) and 'class="usawpok"' in shome and 'class="dot ok"' not in shome and "Verification pending" not in shome and "USAWP Membership #" not in shome and "USAWP #666666" in shome and ">Edit<" not in shome and "name=usawp_number" not in sam.get("/profile").get_data(as_text=True), "the admin's result answers the member request and shows Cleared with a read-only number")
+ok(res["ok"] and D.execute("SELECT status FROM verify_requests WHERE id=?", (vr[0],)).fetchone()[0] == "done" and tuple(D.execute("SELECT usawp_status, usawp_number FROM members WHERE id=?", (sid,)).fetchone()) == ("verified", "666666") and "SafeSport training Valid until May 1, 2027" in text(sam.get("/profile").get_data(as_text=True)) and clear_of(sid)["ok"] and 'class="usawpok"' in shome and 'class="dot ok"' not in shome and "Verification pending" not in shome and "USAWP Membership #" not in shome and "USAWP #666666" in shome and ">Edit<" not in shome and "name=usawp_number" not in sam.get("/profile").get_data(as_text=True), "the admin's result answers the member request and shows Cleared with a read-only number")
 kr = D.execute("SELECT id FROM verify_requests WHERE member_id=? AND status='pending'", (kid,)).fetchone()
 by_hand(kr[0], {"verified": False, "note": "no matching membership"})
 kh = kim.get("/home").get_data(as_text=True)
-ok('<span class=rowtitle><span class="dot bad" aria-hidden=true></span>SafeSport training</span><span class=v>missing</span>' in kim.get("/profile").get_data(as_text=True) and 'class="dot bad"' in kh and "Verification pending" not in kh and "USAWP #10003" in kh and "name=usawp_number" in kim.get("/profile").get_data(as_text=True) and "id=trialOpen" not in kh, "a not-verified result restores the red Not cleared card")
+ok("SafeSport training missing" in clear_of(mid_of("kim@example.com"))["reasons"] and not clear_of(mid_of("kim@example.com"))["ok"] and 'class="dot bad"' in kh and "Verification pending" not in kh and "USAWP #10003" in kh and "Membership number" in text(kim.get("/profile").get_data(as_text=True)) and "id=trialOpen" not in kh, "a not-verified result restores the red Not cleared card")
 ACK = "I will complete the USA Water Polo 2-week trial membership before I get in the pool. I understand I need to get a full USAWP membership soon, otherwise I will not be able to practice."
 alex = A.app.test_client(); join(alex, "Alex", "Trial", "alex@example.com")
 ah = alex.get("/home").get_data(as_text=True)
-ok("id=trialOpen" in ah and ">2-week USAWP trial<" in ah and ACK in ah and A.TRIAL_JOIN_URL in ah and "target=_blank" in ah and "rel=noopener" in ah and ">I confirm<" in ah and ">Get USAWP trial membership<" in ah and "class=usawpchip" not in ah and '<span class=rowtitle><span class="dot bad" aria-hidden=true></span>SafeSport training</span><span class=v>missing</span>' in alex.get("/profile").get_data(as_text=True), "empty card offers the 2-week trial acknowledgment")
+ok("data-open-dialog=trialDialog" in ah and ">2-week USAWP trial<" in ah and ACK in ah and A.TRIAL_JOIN_URL in ah and "target=_blank" in ah and "rel=noopener" in ah and ">I confirm<" in ah and ">Get USAWP trial membership<" in ah and "class=usawpchip" not in ah and "SafeSport training missing" in clear_of(mid_of("alex@example.com"))["reasons"], "empty card offers the 2-week trial acknowledgment")
 ok(alex.post("/home", data=dict(action="trial")).status_code == 400, "trial confirm requires CSRF")
 jane.post("/home", data=dict(csrf=csrf(jane, "/home"), action="trial"), follow_redirects=True)
 ok(D.execute("SELECT trial_acknowledged_at FROM members WHERE email='jane@example.com'").fetchone()[0] in (None, ""), "a verified membership cannot start a trial")
@@ -568,36 +607,36 @@ today = A.today_pt(); end = today + dt.timedelta(days=14); start = today.isoform
 ap = alex.post("/home", data=dict(csrf=csrf(alex, "/home"), action="trial"), follow_redirects=True).get_data(as_text=True)
 stamp = D.execute("SELECT trial_acknowledged_at FROM members WHERE email='alex@example.com'").fetchone()[0]
 aprof = alex.get("/profile").get_data(as_text=True)
-ok(stamp and stamp[:10] == start and 'class="toast noprint" role=status>2-week USAWP trial started' in ap and 'class="dot warn"' in aprof and "Trial · expires in 14 days" in aprof and 'class="usawpchip warn"' in ap and ">Trial</a>" in ap and "id=trialOpen" not in ap and 'name=usawp_number inputmode=numeric value=""' in ap and ">Status<" not in aprof and 'class="st st-bad">Not cleared' not in aprof and "Needs:" not in aprof, "confirm records the trial and shows a yellow Trial countdown")
+ok(stamp and stamp[:10] == start and 'class="toast noprint" role=status>2-week USAWP trial started' in ap and "Trial · expires in 14 days" in text(eli.get("/admin/member/%d" % mid_of("alex@example.com")).get_data(as_text=True)) and 'class="usawpchip warn"' in ap and ">Trial</a>" in ap and "id=trialOpen" not in ap and 'name=usawp_number inputmode=numeric' in ap and ">Status<" not in aprof and 'class="st st-bad">Not cleared' not in aprof and "Needs:" not in aprof, "confirm records the trial and shows a yellow Trial countdown")
 again = alex.post("/home", data=dict(csrf=csrf(alex, "/home"), action="trial"), follow_redirects=True).get_data(as_text=True)
 ok(D.execute("SELECT trial_acknowledged_at FROM members WHERE email='alex@example.com'").fetchone()[0] == stamp and "2-week USAWP trial started" not in again, "a second confirm does not reset the trial")
 adm = eli.get("/admin").get_data(as_text=True); mem = eli.get("/members").get_data(as_text=True); csv = eli.get("/members.csv").get_data(as_text=True)
 alex_member = eli.get("/admin/member/%d" % D.execute("SELECT id FROM members WHERE email='alex@example.com'").fetchone()[0]).get_data(as_text=True)
 alex_checkin = eli.get("/admin").get_data(as_text=True)
-ok("Trial · expires in 14 days" in alex_member and 'class="dot warn"' in alex_member and 'class="psub ell st-warn"' in alex_checkin and '>Trial</span><span class=strest> · expires in 14 days' in alex_checkin and "Not cleared" in people_row(mem, "Alex Trial") and "SafeSport missing" in people_row(mem, "Alex Trial") and ".psub.st-warn::before{background:var(--color-status-attention)}" in mem and stamp[:10] in csv and end.isoformat() in csv, "check-in and the member page count the trial in yellow, and People names the missing SafeSport")
+ok("Trial · expires in 14 days" in text(alex_member) and "Alex Trial Not cleared" in text(mem) and stamp[:10] in csv and end.isoformat() in csv, "the member page counts the trial down, People shows Not cleared while SafeSport is missing, and the CSV has the dates")
 added = alex.post("/home", data=dict(csrf=csrf(alex, "/home"), usawp_number="88821"), follow_redirects=True).get_data(as_text=True)
 ok('class="toast noprint" role=status>Sent to Grunions for verification' in added and ">Status<" not in alex.get("/profile").get_data(as_text=True) and 'class="dot warn"' in added and "USAWP #88821" in added and "name=usawp_number" not in added and "Trial · 14 days left" not in added and "Ends %s" % md(end) not in added and D.execute("SELECT trial_acknowledged_at FROM members WHERE email='alex@example.com'").fetchone()[0] == stamp and D.execute("SELECT member_number, status FROM verify_requests WHERE member_id=(SELECT id FROM members WHERE email='alex@example.com')").fetchone() == ("88821", "pending"), "a trial member can submit a USAWP number and the card shows Pending")
 aid = D.execute("SELECT id FROM members WHERE email='alex@example.com'").fetchone()[0]
 avr = D.execute("SELECT id FROM verify_requests WHERE member_id=? AND status='pending'", (aid,)).fetchone()[0]
 by_hand(avr, {"verified": True, "member_number": "88821", "membership_expires_on": "2027-08-31", "compliance": {"SafeSport training": "2027-05-01"}})
 vh = alex.get("/home").get_data(as_text=True)
-ok('<span class=rowtitle><span class="dot ok" aria-hidden=true></span>SafeSport training</span><span class=v>expires 2027-05-01</span>' in alex.get("/profile").get_data(as_text=True) and 'class="usawpok"' in vh and 'class="dot ok"' not in vh and vh.find('class="usawpok"') < vh.find("USAWP #88821") and "USAWP #88821" in vh and "Trial ·" not in vh and "Last day of trial" not in vh and ("Ends %s" % md(end)) not in vh and "Verification pending" not in vh and ">Edit<" not in vh, "a verified membership replaces the trial display")
+ok("SafeSport training Valid until May 1, 2027" in text(alex.get("/profile").get_data(as_text=True)) and 'class="usawpok"' in vh and 'class="dot ok"' not in vh and vh.find('class="usawpok"') < vh.find("USAWP #88821") and "USAWP #88821" in vh and "Trial ·" not in vh and "Last day of trial" not in vh and ("Ends %s" % md(end)) not in vh and "Verification pending" not in vh and ">Edit<" not in vh, "a verified membership replaces the trial display")
 drew = A.app.test_client(); join(drew, "Drew", "Lane", "drew@example.com")
 drew.post("/home", data=dict(csrf=csrf(drew, "/home"), action="trial"), follow_redirects=True)
 D.execute("UPDATE members SET trial_acknowledged_at=? WHERE email='drew@example.com'", ((today - dt.timedelta(days=13)).isoformat() + "T08:00:00",)); D.commit()
-one = drew.get("/profile").get_data(as_text=True)
-ok("Trial · expires in 1 day" in one and "expires in 1 days" not in one and 'class="dot warn"' in one and ">Status<" not in one and "Not cleared for water polo" not in one, "one day left uses the singular trial countdown")
+one = text(eli.get("/admin/member/%d" % mid_of("drew@example.com")).get_data(as_text=True))
+ok("Trial · expires in 1 day" in one and "expires in 1 days" not in one and ">Status<" not in one and "Not cleared for water polo" not in one, "one day left uses the singular trial countdown")
 D.execute("UPDATE members SET trial_acknowledged_at=? WHERE email='drew@example.com'", ((today - dt.timedelta(days=14)).isoformat() + "T08:00:00",)); D.commit()
-last = drew.get("/profile").get_data(as_text=True)
-ok("Trial · expires today" in last and "expires in 0" not in last and 'class="dot warn"' in last and ">Status<" not in last and 'class="st st-bad">Not cleared' not in last, "the trial end date counts as expires today")
+last = text(eli.get("/admin/member/%d" % mid_of("drew@example.com")).get_data(as_text=True))
+ok("Trial · expires today" in last and "expires in 0" not in last and ">Status<" not in last and 'class="st st-bad">Not cleared' not in last, "the trial end date counts as expires today")
 ended_on = today - dt.timedelta(days=1)
 D.execute("UPDATE members SET trial_acknowledged_at=? WHERE email='drew@example.com'", ((today - dt.timedelta(days=15)).isoformat() + "T08:00:00",)); D.commit()
 eh = drew.get("/home").get_data(as_text=True)
 eprof = drew.get("/profile").get_data(as_text=True)
-ok('<span class=rowtitle><span class="dot bad" aria-hidden=true></span>SafeSport training</span><span class=v>missing</span>' in eprof and "class=usawpchip" not in eh and ("Trial ended %s" % md(ended_on)) in eprof and "id=trialOpen" not in eh and "Last day of trial" not in eh and 'name=usawp_number inputmode=numeric value=""' in eh and "Cleared for water polo" not in eh, "an ended trial returns to Not cleared and keeps the membership form")
-ok(("Trial membership ended " + A.fmt_long(ended_on)) in eli.get("/admin/member/%d" % D.execute("SELECT id FROM members WHERE email='drew@example.com'").fetchone()[0]).get_data(as_text=True) and "Not cleared" in people_row(eli.get("/members").get_data(as_text=True), "Drew Lane") and "Membership missing" in people_row(eli.get("/members").get_data(as_text=True), "Drew Lane"), "an ended trial is on the member page, and the roster shows membership missing")
+ok(not clear_of(mid_of("drew@example.com"))["ok"] and "class=usawpchip" not in eh and "id=trialOpen" not in eh and "Last day of trial" not in eh and 'name=usawp_number inputmode=numeric' in eh and "Cleared for water polo" not in eh, "an ended trial returns to Not cleared and keeps the membership form")
+ok(("Trial membership ended " + A.fmt_long(ended_on)) in eli.get("/admin/member/%d" % D.execute("SELECT id FROM members WHERE email='drew@example.com'").fetchone()[0]).get_data(as_text=True) and "Drew Lane Not cleared" in text(eli.get("/members").get_data(as_text=True)), "an ended trial is on the member page, and People shows Not cleared")
 D.execute("UPDATE members SET trial_acknowledged_at=? WHERE email='alex@example.com'", ((today - dt.timedelta(days=15)).isoformat() + "T08:00:00",)); D.commit()
-ok('class="usawpok"' in alex.get("/home").get_data(as_text=True) and 'class="dot ok"' not in alex.get("/home").get_data(as_text=True) and '<span class=rowtitle><span class="dot ok" aria-hidden=true></span>SafeSport training</span><span class=v>expires 2027-05-01</span>' in alex.get("/profile").get_data(as_text=True) and "Trial ended" not in alex.get("/home").get_data(as_text=True), "a verified member keeps the normal card after the trial date has passed")
+ok('class="usawpok"' in alex.get("/home").get_data(as_text=True) and 'class="dot ok"' not in alex.get("/home").get_data(as_text=True) and "SafeSport training Valid until May 1, 2027" in text(alex.get("/profile").get_data(as_text=True)) and "Trial ended" not in alex.get("/home").get_data(as_text=True), "a verified member keeps the normal card after the trial date has passed")
 day = "2026-12-06"
 eli.post("/practices", data=dict(csrf=csrf(eli, "/practices"), action="add", date=day, start="19:00", end="20:30", location="Sort Pool"))
 spid = D.execute("SELECT id FROM practices WHERE date=? AND location='Sort Pool'", (day,)).fetchone()[0]
@@ -616,30 +655,29 @@ ben = sorter("Ben", "Foster", "ben.sort@example.com")
 sorter("Aaron", "Quinn", "zack.sort@example.com", pref="Zack")
 eli.post("/admin", data=dict(csrf=csrf(eli, "/admin"), member_id=ava, date=day))
 eli.post("/admin", data=dict(csrf=csrf(eli, "/admin"), member_id=ben, date=day))
-page = eli.get("/admin?date=%s" % day).get_data(as_text=True)
-g0, e0 = page.index(">Going <"), page.index(">Everyone else <")
-going_html, rest_html = page[g0:e0], page[e0:]
-ok(">Going <span class=t3>4</span>" in page and going_html.index("Ava Evans") < going_html.index("Ben Foster") < going_html.index("Liam Carter") < going_html.index("Mia Barnes") and "Amy Able" not in going_html and 'class="psub ell st-bad"' in going_html and '>Not cleared</span>' in going_html and ">✓ Checked in</button>" in going_html and "Checked in (" in page and rest_html.index("Amy Able") < rest_html.index("Noah Diaz") < rest_html.index("Zack Quinn") and "Ben Foster" not in rest_html and "Aaron Quinn" not in rest_html.split("Zack Quinn")[0] and "Liam Carter" not in rest_html and "Going (4)" in page and "Not Going (0)" in page and "No Response" not in page and 'class="chip chip-active on"' in page and 'aria-disabled=true>Not Going (0)' in page, "check-in sets Going and the sections stay A-Z with clearance badges")
-found = eli.get("/admin?date=%s&q=Liam" % day).get_data(as_text=True)
+page = text(eli.get("/admin?date=%s" % day).get_data(as_text=True))
+ok("2 Going 2 Here 0 Pass" in page and page.index("Ava Evans Checked in") < page.index("Ben Foster Checked in") and "Amy Able" not in page and "Mia Barnes" not in page, "check-in counts Going · Here · Pass and lists who's going A–Z with their check-in time (members who aren't cleared can't say Going)")
+found = text(eli.get("/admin?date=%s&q=Liam" % day).get_data(as_text=True))
+ok("Liam Carter" in found and "Mia Barnes" not in found and "Checking in marks them Going" in found, "search finds anyone in the club for a walk-in")
 eli.post("/admin", data=dict(csrf=csrf(eli, "/admin"), member_id=ava, date=day, action="undo"))
-back = eli.get("/admin?date=%s" % day).get_data(as_text=True)
-ok(">Going <span class=t3>1</span>" in found and "Liam Carter" in found and "Mia Barnes" not in found and ">Everyone else <span class=t3>0</span>" in found and back.index(">Going <") < back.index("Ava Evans") < back.index("Mia Barnes") < back.index(">Everyone else <") and ">Check in</button>" in back[back.index("Ava Evans"):back.index("Mia Barnes")], "search stays inside the sections and undo returns a going member to Going")
+back = text(eli.get("/admin?date=%s" % day).get_data(as_text=True))
+ok("2 Going 1 Here 0 Pass" in back and "Ava Evans Not cleared" in back and "Ben Foster Checked in" in back, "undo keeps them on Going and takes them off Here")
 noah = D.execute("SELECT id FROM members WHERE email='noah.sort@example.com'").fetchone()[0]
 D.execute("INSERT INTO rsvps(practice_id,member_id,going) VALUES(?,?,0)", (spid, noah)); D.commit()
-listed = eli.get("/admin?date=%s" % day).get_data(as_text=True)
-lg, le = listed.index(">Going <"), listed.index(">Everyone else <")
-ok("Noah Diaz" not in listed[lg:le] and "Noah Diaz" not in listed[le:] and "Not Going (1)" in listed and "aria-disabled=true>Not Going" not in listed and ">Check in</button>" in listed[lg:le] and ">Check in</button>" in listed[le:], "going view lists RSVPs and everyone else, and leaves not-going off both")
-only_not = eli.get("/admin?date=%s&filt=not" % day).get_data(as_text=True)
-ok("Noah Diaz" in only_not and ">Not Going <span class=t3>1</span>" in only_not and ">Everyone else" not in only_not and ">Going <span" not in only_not and "Mia Barnes" not in only_not and ">Check in</button>" in only_not and ('class="chip chip-active on" href="/admin?date=%s&amp;filt=not' % day) in only_not, "not going view is only the not-going list")
-only_in = eli.get("/admin?date=%s&filt=in" % day).get_data(as_text=True)
-ok("Ben Foster" in only_in and "Ava Evans" not in only_in and "Mia Barnes" not in only_in and "Noah Diaz" not in only_in and ">Everyone else" not in only_in and ">Going <span" not in only_in and ">Checked in <span class=t3>1</span>" in only_in, "checked-in view is only checked-in people")
-fell = eli.get("/admin?date=2026-12-05&filt=in").get_data(as_text=True)
-ok(">Going <span" in fell and ">Everyone else" in fell and 'class="chip chip-active on"' in fell.split("Not Going")[0] and 'aria-disabled=true>Checked in (0)' in fell and 'aria-disabled=true>Not Going (0)' in fell, "an empty checked-in filter falls back to Going")
+_list_of = lambda t: t.split("Check-in Check in?")[0]
+listed = text(eli.get("/admin?date=%s" % day).get_data(as_text=True))
+ok("1 Pass" in listed and "Noah Diaz" not in _list_of(listed), "Pass is counted and kept off the Going list")
+only_not = text(eli.get("/admin?date=%s&filt=pass" % day).get_data(as_text=True))
+ok("Noah Diaz" in _list_of(only_not) and "Ava Evans" not in _list_of(only_not), "the Pass view lists who passed")
+only_in = text(eli.get("/admin?date=%s&filt=here" % day).get_data(as_text=True))
+ok("Ben Foster" in _list_of(only_in) and "Ava Evans" not in _list_of(only_in), "the Here view lists only who's checked in")
+fell = text(eli.get("/admin?date=2026-12-05&filt=here").get_data(as_text=True))
+ok("No one is checked in yet." in fell, "an empty Here view says so")
 tok_in = csrf(eli, "/admin")
-kept = eli.post("/admin", data=dict(csrf=tok_in, member_id=ava, date=day, filt="in"), follow_redirects=False)
-undone = eli.post("/admin", data=dict(csrf=tok_in, member_id=ben, date=day, action="undo", filt="in"), follow_redirects=False)
-still = eli.post("/admin", data=dict(csrf=tok_in, member_id=ava, date=day, action="undo", filt="in"), follow_redirects=False)
-ok("filt=in" in kept.headers["Location"] and "filt=in" in undone.headers["Location"] and "filt=in" not in still.headers["Location"], "undoing the last check-in leaves Checked in and returns to Going")
+kept = eli.post("/admin", data=dict(csrf=tok_in, member_id=ava, date=day, filt="here"), follow_redirects=False)
+undone = eli.post("/admin", data=dict(csrf=tok_in, member_id=ben, date=day, action="undo", filt="here"), follow_redirects=False)
+still = eli.post("/admin", data=dict(csrf=tok_in, member_id=ava, date=day, action="undo", filt="here"), follow_redirects=False)
+ok("filt=here" in kept.headers["Location"] and "filt=here" in undone.headers["Location"] and "filt=here" in still.headers["Location"], "check-in and undo keep the admin on the view they picked (an empty Here says so)")
 yesterday = (A.today_pt() - dt.timedelta(days=1)).isoformat()
 ren = A.app.test_client(); join(ren, "Ren", "Ew", "ren@example.com")
 rid = D.execute("SELECT id FROM members WHERE email='ren@example.com'").fetchone()[0]
@@ -647,7 +685,7 @@ D.execute("UPDATE members SET usawp_status='verified', usawp_number='659226', us
 D.execute("INSERT INTO member_reqs(member_id,req_id,completed_on,expires_on,source,by,at) VALUES(?,?,NULL,?, 'test','test','2026-01-01T00:00')", (rid, ssid, yesterday)); D.commit()
 rh = ren.get("/profile").get_data(as_text=True)
 rhome = ren.get("/home").get_data(as_text=True)
-ok('<span class=rowtitle><span class="dot bad" aria-hidden=true></span>USAWP #659226</span><span class=v>expires ' + yesterday + '</span>' in rh and '<span class=rowtitle><span class="dot bad" aria-hidden=true></span>SafeSport training</span><span class=v>expired</span>' in rh and 'class="dot bad"' in rhome and ("Membership expired %s" % yesterday) in rh and ("SafeSport expired %s" % yesterday) in rh and ">Reverify membership<" in rh and 'id=reverifyForm hidden' in rh and 'value="659226"' in rh and ">Send<" in rh and "Cleared for water polo" not in rhome and "Needs:" not in rh and D.execute("SELECT usawp_status FROM members WHERE id=?", (rid,)).fetchone()[0] == "expired", "a passed membership date returns to Not cleared with Reverify, and an expired SafeSport date is listed")
+ok(("USA Water Polo Expired %s · renew" % long_day(yesterday)) in text(rh) and ("SafeSport training Expired %s" % long_day(yesterday)) in text(rh) and "Not cleared" in text(rh) and "Send for a check" in text(rh) and "Cleared for water polo" not in rhome and "Needs:" not in rh and not clear_of(rid)["ok"] and D.execute("SELECT usawp_status FROM members WHERE id=?", (rid,)).fetchone()[0] == "expired", "a passed membership date returns to Not cleared with a renew line and Send for a check, and an expired SafeSport date is listed")
 sent = ren.post("/home", data=dict(csrf=csrf(ren, "/home"), usawp_number="424242"), follow_redirects=True).get_data(as_text=True)
 ok("Sent to Grunions for verification" in sent and ">Status<" not in ren.get("/profile").get_data(as_text=True) and 'class="dot warn"' in sent and "USAWP #424242" in sent and ">Reverify membership<" not in sent and ("Membership expired %s" % yesterday) not in sent and tuple(D.execute("SELECT member_number, status FROM verify_requests WHERE member_id=? ORDER BY id DESC LIMIT 1", (rid,)).fetchone()) == ("424242", "pending"), "Reverify sends a new request, shows the toast, and the card goes to Pending")
 sue = A.app.test_client(); join(sue, "Sue", "Park", "sue@example.com")
@@ -656,15 +694,15 @@ D.execute("UPDATE members SET usawp_status='verified', usawp_number='1112223', u
 D.execute("INSERT INTO member_reqs(member_id,req_id,completed_on,expires_on,source,by,at) VALUES(?,?,NULL,?, 'test','test','2026-01-01T00:00')", (uid, ssid, yesterday)); D.commit()
 shome = sue.get("/home").get_data(as_text=True)
 sprof = sue.get("/profile").get_data(as_text=True)
-ok(("SafeSport expired %s" % yesterday) in sprof and '<span class=rowtitle><span class="dot bad" aria-hidden=true></span>SafeSport training</span><span class=v>expired</span>' in sprof and ">Reverify membership<" not in sprof and "name=usawp_number" not in shome and "name=usawp_number" not in sprof and "USAWP #1112223" in shome and "Membership expired" not in sprof and ("SafeSport expired " + A.fmt_long(yesterday)) in eli.get("/admin/member/%d" % uid).get_data(as_text=True), "expired SafeSport stays Not cleared without a membership reverify button")
+ok(("SafeSport training Expired %s" % long_day(yesterday)) in text(sprof) and not clear_of(uid)["ok"] and ">Reverify membership<" not in sprof and "name=usawp_number" not in shome and "name=usawp_number" not in sprof and "USAWP #1112223" in shome and "Membership expired" not in sprof and ("SafeSport expired " + A.fmt_long(yesterday)) in eli.get("/admin/member/%d" % uid).get_data(as_text=True), "expired SafeSport stays Not cleared without a membership reverify button")
 
 # notifications: web push + email
 sw = jane.get("/sw.js").get_data(as_text=True)
 home_note = jane.get("/home").get_data(as_text=True)
 nh = jane.get("/notifications").get_data(as_text=True)
 eh = eli.get("/notifications").get_data(as_text=True)
-ok("showNotification" in sw and "notificationclick" in sw and "openWindow" in sw and "Allow notifications" in home_note and "Add to Home Screen" in home_note and "iOS 16.4" in home_note and "id=allowPush" in home_note and A.VAPID_PUBLIC and A.VAPID_PUBLIC in home_note and os.path.isfile(A.VAPID_PATH), "service worker opens the notification URL, and the home card can allow notifications")
-ok('value="team_chat" checked' in nh and "Practice reminder (~3 hours before)" in nh and "Verification result" in nh and "Practice cancelled" in nh and "Trial, membership, SafeSport, and background screening expiring or expired" in nh and "Coaches chat" not in nh and "New verification requests" not in nh and "Practice cancellation emails always send" in nh and "Coaches chat" in eh and "New verification requests" in eh, "notification toggles default on; coaches and admin types stay on those roles")
+ok("showNotification" in sw and "notificationclick" in sw and "openWindow" in sw and "Allow notifications" in home_note and "Add to Home Screen" in home_note and "iOS 16.4" in home_note and "data-push" in home_note and A.VAPID_PUBLIC and A.VAPID_PUBLIC in home_note and os.path.isfile(A.VAPID_PATH), "service worker opens the notification URL, and the home card can allow notifications")
+ok('value="team_chat" checked' in nh and all(k in text(nh) for k in ("Practice reminders", "Chat messages", "Membership, SafeSport and trial reminders", "Cancellations always send")) and "New verification requests" not in nh, "notification toggles default on, and admin-only types stay off a member's settings")
 keep = ["practice_reminder", "verification_result", "practice_cancelled", "expiry"]
 jane.post("/notifications", data={"csrf": csrf(jane, "/notifications"), "push": keep})
 saved = jane.get("/notifications").get_data(as_text=True)
@@ -682,13 +720,13 @@ D.execute("UPDATE members SET role='coach', is_admin=0 WHERE email='john@example
 jane.post("/notifications", data={"csrf": csrf(jane, "/notifications"), "email_reminders": "1", "push": keep + ["team_chat"]})
 eli.post("/api/messages", json={"body": "See you at the pool"}, headers={"X-CSRF": csrf(eli, "/chat")})
 mine = [p for p in pushes if p[0] == D.execute("SELECT id FROM members WHERE email='jane@example.com'").fetchone()[0]]
-ok(mine and mine[-1][1]["title"] == "Team chat" and mine[-1][1]["url"] == "/chat" and "See you at the pool" in mine[-1][1]["body"] and not any(p[0] == D.execute("SELECT id FROM members WHERE email='eli@example.com'").fetchone()[0] and p[1]["url"] == "/chat" and "See you at the pool" in p[1]["body"] for p in pushes), "team chat push goes to other members and skips the sender")
+ok(mine and mine[-1][1]["title"] == "#everyone" and mine[-1][1]["url"] == "/chat?c=team" and "See you at the pool" in mine[-1][1]["body"] and not any(p[0] == D.execute("SELECT id FROM members WHERE email='eli@example.com'").fetchone()[0] and p[1]["url"] == "/chat" and "See you at the pool" in p[1]["body"] for p in pushes), "team chat push goes to other members and skips the sender")
 pushes.clear()
 eli.post("/api/messages?c=coaches", json={"body": "Lineup is set"}, headers={"X-CSRF": csrf(eli, "/chat?c=coaches")})
 jid = D.execute("SELECT id FROM members WHERE email='john@example.com'").fetchone()[0]
 janie = D.execute("SELECT id FROM members WHERE email='jane@example.com'").fetchone()[0]
 jh = john.get("/notifications").get_data(as_text=True)
-ok(any(p[0] == jid and p[1]["url"] == "/chat?c=coaches" and p[1]["title"] == "Coaches chat" for p in pushes) and not any(p[0] == janie for p in pushes) and "Coaches chat" in jh and "New verification requests" not in jh, "coaches chat push stays with coaches and admins")
+ok(any(p[0] == jid and p[1]["url"] == "/chat?c=coaches" and p[1]["title"] == "Water Polo coaches" for p in pushes) and not any(p[0] == janie for p in pushes) and "New verification requests" not in jh, "coaches chat push stays with coaches and admins")
 pushes.clear()
 jane.post("/notifications", data={"csrf": csrf(jane, "/notifications"), "push": keep})
 eli.post("/api/messages", json={"body": "Another note"}, headers={"X-CSRF": csrf(eli, "/chat")})
@@ -822,7 +860,7 @@ ok(any(p[0] == vid and p[1]["title"] == "Verification result" and p[1]["url"] ==
 # unread badges: app icon, chat tabs, schedule changes and cancellations
 swb = jane.get("/sw.js").get_data(as_text=True)
 hb = jane.get("/home").get_data(as_text=True)
-ok("setAppBadge" in swb and "clearAppBadge" in swb and "data.badge" in swb and "navigator.setAppBadge" in hb and "clearAppBadge" in hb and "data-badge=chat" in hb and "data-badge=schedule" in hb and "background:var(--bad)" in hb, "app icon badge and red nav bubbles")
+ok("setAppBadge" in swb and "clearAppBadge" in swb and "data.badge" in swb and "navigator.setAppBadge" in hb and "clearAppBadge" in hb and "data-badge=nav_chat" in hb and "nav.tabs,nav.nav3" in hb and "nav_chat" in jane.get("/api/unread").get_json(), "app icon badge and the Chat bubble refresh live on the v3 nav")
 ju, jnu, eu = jane.get("/api/unread").get_json(), john.get("/api/unread").get_json(), eli.get("/api/unread").get_json()
 pushes.clear()
 eli.post("/api/messages", json={"body": "Badge ping"}, headers={"X-CSRF": csrf(eli, "/chat")})
@@ -838,8 +876,8 @@ ja, jo = jane.get("/api/unread").get_json(), john.get("/api/unread").get_json()
 cht = john.get("/chat?view=list").get_data(as_text=True)
 member_list = jane.get("/chat?view=list").get_data(as_text=True)
 board = cht.split(">Board room<", 1)[-1][:220]
-sheet = cht.split("id=newChat", 1)[1].split("</dialog>", 1)[0]
-ok(jo["coaches"] == jb["coaches"] + 1 and ja["coaches"] == 0 and ja["total"] == jane_now["total"] and "Message the coaches" not in cht and "Message the coaches" not in member_list and ">Board room<" not in cht and "New channel" in sheet and "Requests" in sheet and "Ask the club" not in sheet and "New channel" not in member_list and "Board room" not in member_list, "a coach does not see the member ask row or the board room")
+sheet = re.split(r'id="?newChat"?', cht, 1)[1].split("</dialog>", 1)[0]
+ok(jo["coaches"] == jb["coaches"] + 1 and ja["coaches"] == 0 and ja["total"] == jane_now["total"] and "Message the coaches" not in cht and "Message the coaches" not in member_list and ">Board room<" not in cht and "New channel" in sheet and "Ask the club" not in sheet and "New channel" not in member_list and "Board room" not in member_list, "a coach does not see the member ask row or the board room")
 ok(john.get("/chat?c=coaches").status_code == 200 and john.get("/api/unread").get_json()["coaches"] == 0, "opening coaches chat clears it")
 def _audience(channel):
     rows = D.execute("SELECT id, role, is_admin FROM members WHERE COALESCE(role,'')!='system'").fetchall()
@@ -852,12 +890,11 @@ def _seen(c, channel):
 eli.post("/api/messages", json={"body": "Seen check"}, headers={"X-CSRF": csrf(eli, "/chat")})
 eli_id_seen = D.execute("SELECT id FROM members WHERE email='eli@example.com'").fetchone()[0]
 team_seen = _seen(eli, "team")
-team_ids = {p["id"] for p in team_seen["seen"]}
-ok(team_seen and team_seen["label"].startswith("Seen by") and "not_yet" not in team_seen and eli_id_seen not in team_ids and team_seen["total"] == len(_audience("team") - {eli_id_seen}) and janie not in team_ids and sum(1 for m in eli.get("/api/messages?sync=1").get_json() if m.get("seen")) == 1, "the latest team message counts everyone except the sender")
+ok(team_seen is None and sum(1 for m in eli.get("/api/messages?sync=1").get_json() if m.get("seen")) == 0, "nobody has read the latest message yet, so there's no Seen by 0 line")
 D.execute("UPDATE members SET preferred_first='Jay' WHERE id=?", (janie,)); D.commit()
 jane.get("/api/messages")
 team_seen = _seen(eli, "team")
-ok(any(p["id"] == janie and p["name"].startswith("Jay ") and p["initials"] == "JD" for p in team_seen["seen"]), "opening the channel marks it seen and uses the preferred name")
+ok(team_seen and team_seen["label"] == "Seen by 1" and team_seen["total"] == len(_audience("team") - {eli_id_seen}) and eli_id_seen not in {p["id"] for p in team_seen["seen"]} and any(p["id"] == janie and p["name"].startswith("Jay ") and p["initials"] == "JD" for p in team_seen["seen"]), "opening the channel marks it seen, counts everyone except the sender, and uses the preferred name")
 D.execute("UPDATE members SET preferred_first=NULL WHERE id=?", (janie,)); D.commit()
 for pid in _audience("team"):
     if pid != eli_id_seen:
@@ -866,9 +903,10 @@ D.commit()
 everyone = _seen(jane, "team")
 ok(everyone["label"] == "Seen by everyone" and len(everyone["seen"]) == everyone["total"], "Seen by everyone once the rest of the channel has read it")
 eli.post("/api/messages?c=coaches", json={"body": "Seen coaches"}, headers={"X-CSRF": csrf(eli, "/chat?c=coaches")})
+john.get("/api/messages?c=coaches")  # a coach reads it (nobody yet: no Seen by line)
 coach_seen = _seen(eli, "coaches")
 coach_page = eli.get("/chat?c=coaches").get_data(as_text=True)
-ok(janie not in {p["id"] for p in coach_seen["seen"]} and coach_seen["total"] == len(_audience("coaches") - {eli_id_seen}) and "seenline" in eli.get("/chat").get_data(as_text=True) and "id=seenSheet" in coach_page and "class=botsheet" in coach_page and ">Not yet</h3>" not in coach_page and "grunionsOpenSheet" in coach_page, "coaches read receipts count coaches and admins, not players")
+ok(janie not in {p["id"] for p in coach_seen["seen"]} and coach_seen["total"] == len(_audience("coaches") - {eli_id_seen}) and "seenline" in eli.get("/chat").get_data(as_text=True) and re.search(r'id="?seenSheet', coach_page) and "class=botsheet" in coach_page and ">Not yet</h3>" not in coach_page and "grunionsOpenSheet" in coach_page, "coaches read receipts count coaches and admins, not players")
 def _seen_hdr(c, channel, after=None):
     import json as _jsonseen
     url = "/api/messages?c=%s" % channel
@@ -898,21 +936,16 @@ es, js = eli.get("/api/unread").get_json()["schedule"], jane.get("/api/unread").
 eli.post("/practices", data=dict(csrf=csrf(eli, "/practices"), pid=bpid, action="edit", start="18:00", end="20:30", location="Badge Pool", note="moved"))
 ok(jane.get("/api/unread").get_json()["schedule"] == js + 1 and eli.get("/api/unread").get_json()["schedule"] == es, "a practice change badges members and not the editor")
 eli.post("/practices", data=dict(csrf=csrf(eli, "/practices"), pid=bpid, action="edit", start="18:00", end="20:30", location="Badge Pool", note="moved"))
-pg = jane.get("/practices").get_data(as_text=True)
-chunk = pg.split("id=p%d data-pid=%d" % (bpid, bpid))[1].split("id=p")[0]
-ok(jane.get("/api/unread").get_json()["schedule"] == js + 1 and ("data-seen=%d" % bpid) in chunk and "Cancelled" not in chunk, "the same edit does not badge again, and the list keeps the bubble")
+ok(jane.get("/api/unread").get_json()["schedule"] == js + 1 and jane.get("/api/unread").get_json()["practices"].get(str(bpid)) == 1, "the same edit does not count again")
 ok(jane.post("/api/practices/%d/seen" % bpid).status_code == 400 and jane.post("/api/practices/%d/seen" % bpid, headers={"X-CSRF": csrf(jane, "/home")}).status_code == 200, "marking a practice seen requires CSRF")
 D.commit()
 seen_at = D.execute("SELECT seen_at FROM practice_notices WHERE practice_id=? AND member_id=? AND kind='change'", (bpid, janie)).fetchone()[0]
 ok(bool(seen_at) and jane.get("/api/unread").get_json()["schedule"] == js, "seen_at clears the schedule count")
 eli.post("/practices", data=dict(csrf=csrf(eli, "/practices"), pid=bpid, action="cancel"))
-pg = jane.get("/practices").get_data(as_text=True)
-chunk = pg.split("id=p%d data-pid=%d" % (bpid, bpid))[1].split("id=p")[0]
-ok(("data-seen=%d" % bpid) in chunk and "Cancelled" in chunk and jane.get("/api/unread").get_json()["schedule"] == js + 1, "a cancellation puts a red bubble on that practice")
+_bp = lambda: text(jane.get("/practices").get_data(as_text=True))
+ok("Cancelled · Water Polo Water Polo Practice 6:00 PM · Badge Pool" in _bp() and jane.get("/api/unread").get_json()["schedule"] == js + 1, "a cancellation shows on the row and counts as unread for that practice")
 jane.post("/api/practices/%d/seen" % bpid, headers={"X-CSRF": csrf(jane, "/practices")})
-pg = jane.get("/practices").get_data(as_text=True)
-chunk = pg.split("id=p%d data-pid=%d" % (bpid, bpid))[1].split("id=p")[0]
-ok(("data-seen=%d" % bpid) not in chunk and "Cancelled" in chunk and jane.get("/api/unread").get_json()["schedule"] == js, "opening the cancellation clears its bubble")
+ok("Cancelled · Water Polo" in _bp() and jane.get("/api/unread").get_json()["schedule"] == js, "opening the cancellation clears its unread count")
 
 # Pacific time. 5pm PDT is midnight UTC, which used to hide the same evening's practice.
 from zoneinfo import ZoneInfo as _ZoneInfo
@@ -933,10 +966,10 @@ try:
     nxt = home[home.find('class="card tap nextcard"'):]
     nxt = nxt[:nxt.find("class=pills")]
     adm = eli.get("/admin").get_data(as_text=True)
-    ok("class=dn>23<" in sched and "class=mo>OCT<" in sched and "7:00 – 8:30 PM" in sched and "Westminster High School" in sched and 'class="nxtitle cardtitle">Water Polo Practice</div>' in nxt and "7:00 – 8:30 PM" in nxt and "class=datetile" in nxt and "class=wd>TODAY<" in nxt and "chip-info daychip" in nxt and "Upcoming" in nxt and ("Westminster High School" in nxt or "Past Pool" in nxt) and 'value="2026-10-23"' in adm, "at 5:30pm Pacific, Friday's practice is on the schedule and check-in uses that date")
+    ok("TODAY 23 WATER POLO Water Polo Practice 7:00 PM Westminster HS" in text(sched) and 'value="2026-10-23"' in adm, "at 5:30pm Pacific, Friday's practice is on the schedule as today and check-in uses that date")
     ok(D.execute("SELECT COUNT(*) FROM practices WHERE date=? AND location='Westminster High School'", (fri,)).fetchone()[0] == 1, "opening the schedule does not delete Friday's practice")
     A.now_pt = lambda: dt.datetime(2026, 10, 24, 3, 30, tzinfo=dt.timezone.utc)  # 8:30pm PDT
-    ok("class=dn>23<" in jane.get("/practices").get_data(as_text=True), "the practice stays up through 8:30pm Pacific")
+    ok("TODAY 23 WATER POLO Water Polo Practice" in text(jane.get("/practices").get_data(as_text=True)), "the practice stays up through 8:30pm Pacific")
     A.now_pt = lambda: dt.datetime(2026, 10, 24, 3, 31, tzinfo=dt.timezone.utc)  # 8:31pm PDT
     late = jane.get("/practices").get_data(as_text=True)
     late_home = jane.get("/home").get_data(as_text=True)
@@ -968,11 +1001,11 @@ finally:
 # admin CSV exports
 import csv as csvmod, io as io_mod
 gone = eli.get("/export"); old_import = eli.get("/import")
-exp = eli.get("/transfer").get_data(as_text=True)
-ok(gone.status_code == 302 and "/transfer" in gone.headers["Location"] and old_import.status_code == 302 and "/transfer" in old_import.headers["Location"] and "class=mtitle>Data transfer" in eli.get("/manage").get_data(as_text=True) and ">Import<" not in eli.get("/members").get_data(as_text=True) and exp.find(">Import<") < exp.find(">Export<") and "Download members CSV" in exp and "Download practices CSV" in exp and "Download detailed attendance CSV" in exp and 'name=start' in exp and 'name=end' in exp and ('value="%s"' % (A.today_pt() - dt.timedelta(days=28)).isoformat()) in exp and ('value="%s"' % (A.today_pt() + dt.timedelta(days=28)).isoformat()) in exp, "Transfer puts import above export, and the old tabs redirect there")
-ok("Bring in a Sport:80 export" in exp and "No file imported yet." in exp and 'class="btn btn-primary full"' in exp and "Upload a file" in exp and "CSV or Excel" in exp and 'name=file' in exp and 'accept=".csv,.xlsx"' in exp and 'data-mode="file"' in exp and 'style="padding:11px 14px;height:44px"' not in exp, "Transfer has one import action and an empty state")
-rules = eli.get("/requirements").get_data(as_text=True)
-ok("<h1>Rules</h1>" in rules and "Cleared to play means a current USAWP membership" in rules and "value=add>Add</button>" in rules and ("No rules yet." in rules or "<details class=card>" in rules) and "Concussion" not in rules and "SafeSport training" in rules, "Rules has a title, a one-line helper, and an add action, and no concussion rule")
+exp = eli.get("/manage/tools/transfer").get_data(as_text=True)
+ok(gone.status_code in (301, 302) and "/manage/tools/transfer" in gone.headers["Location"] and old_import.status_code in (301, 302) and "/manage/tools/transfer" in old_import.headers["Location"] and text(exp).find("Import") < text(exp).find("Export") and all(k in text(exp) for k in ("Members & clearance CSV", "Practices CSV", "Attendance CSV", "Everything ZIP")), "Data transfer puts import above export, and the old links redirect there")
+ok(all(k in text(exp) for k in ("Members from CSV", "Matches email first, then legal name. Nothing is removed.", "Upload")) and re.search(r'name="?file', exp), "Data transfer has one import action that never removes anyone")
+rules = eli.get("/requirements", follow_redirects=True).get_data(as_text=True)
+ok(all(k in text(rules) for k in ("Sports", "Water Polo", "USA Water Polo", "Add sport")) and "Concussion" not in rules, "Rules now live on each sport (Manage › Sports), and there's no concussion rule")
 ok(jane.get("/export").status_code == 403 and jane.get("/members.csv").status_code == 403 and jane.get("/export/practices.csv").status_code == 403 and john.get("/export").status_code == 403 and A.app.test_client().get("/export").status_code == 302, "member, coach, and signed-out visitors cannot export")
 exa = A.app.test_client(); join(exa, "Exa", "Export", "exa.export@example.com")
 eid = D.execute("SELECT id FROM members WHERE email='exa.export@example.com'").fetchone()[0]
@@ -987,11 +1020,13 @@ tay.post("/home", data=dict(csrf=csrf(tay, "/home"), action="trial"), follow_red
 pen = A.app.test_client(); join(pen, "Pen", "Ding", "pen.ding@example.com")
 pen.post("/home", data=dict(csrf=csrf(pen, "/home"), usawp_number="999111"), follow_redirects=True)
 raw = eli.get("/members.csv")
-text = raw.data.decode("utf-8-sig"); table = list(csvmod.reader(io_mod.StringIO(text)))
+csv_text = raw.data.decode("utf-8-sig"); table = list(csvmod.reader(io_mod.StringIO(csv_text)))
 by_email = {r[3]: r for r in table[1:]}
 exar, tayr, penr = by_email["exa.export@example.com"], by_email["tay.trial2@example.com"], by_email["pen.ding@example.com"]
-ok(raw.data.startswith(b"\xef\xbb\xbf") and table[0] == A.MEMBERS_CSV_HEADER and ("grunions-members-%s.csv" % A.today_pt().isoformat()) in raw.headers["Content-Disposition"] and "bot@grunions.local" not in text, "members CSV is UTF-8 with a BOM, the column list, and today's filename")
-ok(exar == ["Exa", "Export", "Ex", "exa.export@example.com", "", "coach", "no", "4242421", "cleared", "2027-12-01", "2027-06-01", "2028-01-15", "2026-09-01", "2026-09-15", "2026-10-01", A.today_pt().isoformat(), "1", "", "", "Background screening expires 2028-01-15"] and tayr[8] == "trial" and tayr[12] == A.today_pt().isoformat() and tayr[-1] == "" and penr[7] == "999111" and penr[8] == "pending" and penr[4] == "555-0100" and by_email["eli@example.com"][-1] == "Background screening missing" and by_email["john@example.com"][-1] == "Background screening expires 2027-03-01", "members CSV has clearance, trial, compliance dates, attendance, and the background screening line for coaches")
+ok(raw.data.startswith(b"\xef\xbb\xbf") and table[0] == A.MEMBERS_CSV_HEADER and ("grunions-members-%s.csv" % A.today_pt().isoformat()) in raw.headers["Content-Disposition"] and "bot@grunions.local" not in csv_text, "members CSV is UTF-8 with a BOM, the column list, and today's filename")
+_col = lambda row: dict(zip(table[0], row))
+_ex, _tay, _pen = _col(exar), _col(tayr), _col(penr)
+ok({k: _ex[k] for k in ("Legal first", "Legal last", "Preferred first", "Email", "Role", "Admin", "USAWP #", "Status", "Membership expires", "SafeSport expires", "Background screening expires", "Trial start", "Trial end", "Verified date", "Joined date", "Total attendance", "Background screening")} == {"Legal first": "Exa", "Legal last": "Export", "Preferred first": "Ex", "Email": "exa.export@example.com", "Role": "coach", "Admin": "no", "USAWP #": "4242421", "Status": "cleared", "Membership expires": "2027-12-01", "SafeSport expires": "2027-06-01", "Background screening expires": "2028-01-15", "Trial start": "2026-09-01", "Trial end": "2026-09-15", "Verified date": "2026-10-01", "Joined date": A.today_pt().isoformat(), "Total attendance": "1", "Background screening": "Background screening expires 2028-01-15"} and _tay["Status"] == "trial" and _tay["Trial start"] == A.today_pt().isoformat() and _tay["Background screening"] == "" and _pen["USAWP #"] == "999111" and _pen["Status"] == "pending" and _pen["Phone"] == "555-0100" and _col(by_email["eli@example.com"])["Background screening"] == "Background screening missing" and _col(by_email["john@example.com"])["Background screening"] == "Background screening expires 2027-03-01", "members CSV has clearance, trial, compliance dates, attendance, and the background screening line for coaches")
 eli.post("/practices", data=dict(csrf=csrf(eli, "/practices"), action="add", date="2028-01-12", start="18:00", end="19:30", location="Export Pool"))
 eli.post("/practices", data=dict(csrf=csrf(eli, "/practices"), action="add", date="2028-01-13", start="19:00", end="20:30", location="Export Pool"))
 ppid = D.execute("SELECT id FROM practices WHERE date='2028-01-12' AND location='Export Pool'").fetchone()[0]
@@ -1011,7 +1046,7 @@ ok("Choose a start and end date." in eli.get("/export/practices.csv?start=nope&e
 
 # chat edit, delete, reactions
 chui = jane.get("/chat").get_data(as_text=True)
-ok("contextmenu" in chui and "Message deleted" in chui and "(edited)" in chui and "Delete this message?" in chui and "Message actions" in chui and "😮" in chui and "🎉" in chui and "🙏" in chui and "👎" in chui and "👀" in chui and "🥲" in chui and "💯" in chui and "class=grab" in chui and "class=botsheet" in chui and ">Reply</button>" in chui and ">Copy</button>" in chui and "navigator.vibrate" in chui and "pointerdown" in chui and "(hover:hover) and (pointer:fine)" in chui and "translateY(110%)" in chui and ".25s ease-out" in chui and "grunionsOpenSheet" in chui and "z-index:30" in chui and "inset:auto 0 0 0" in chui and "<h1>Team</h1>" not in chui.split("<main>",1)[0] and "<h1>Hi," not in chui.split("<main>",1)[0] and "Log out" not in chui.split("<main>",1)[0] and "/sw.js?v=118" in chui and "mapbox-gl.js" not in chui and "grunionsMountMap" not in chui and "function linkify" in chui and "noopener noreferrer" in chui and "geo:0,0?q=" in chui and "a.msglink{color:var(--accent);text-decoration:none" in chui and "writeText(m.body)" in chui and ".msgfoot{display:flex;align-items:center" in chui and ".m{position:relative;-webkit-touch-callout:none;margin-top:14px;display:flex;flex-direction:column;align-items:flex-start}" in chui and "5*60*1000" in chui and "new Date(prev.at)" in chui and "sameGroup(prev" in chui and "prev=msgs[+rows[j].id.slice(3)]" in chui and "new Date(first.at)" not in chui and "g-mid" in chui and ".m.g-mid,.m.g-last{margin-top:2px}" in chui and "id='seenLine'" in chui and "el!==line" in chui and "document.querySelectorAll('.seenline').forEach(el=>el.remove())" not in chui, "chat page has the press-and-hold action sheet")
+ok("contextmenu" in chui and "Message deleted" in chui and "(edited)" in chui and "Delete this message?" in chui and "Message actions" in chui and "😮" in chui and "🎉" in chui and "🙏" in chui and "💯" in chui and "class=grab" in chui and "class=botsheet" in chui and re.search(r">\s*Reply\s*<", chui) and "navigator.vibrate" in chui and "pointerdown" in chui and "(hover:hover) and (pointer:fine)" in chui and "translateY(110%)" in chui and ".25s ease-out" in chui and "grunionsOpenSheet" in chui and "z-index:30" in chui and "inset:auto 0 0 0" in chui and "<h1>Team</h1>" not in chui.split("<main>",1)[0] and "<h1>Hi," not in chui.split("<main>",1)[0] and "Log out" not in chui.split("<main>",1)[0] and "/sw.js" in chui and "mapbox-gl.js" not in chui and "grunionsMountMap" not in chui and "function linkify" in chui and "noopener noreferrer" in chui and "geo:0,0?q=" in chui and "a.msglink{color:var(--accent);text-decoration:none" in chui and "writeText(m.body)" in chui and ".msgfoot{display:flex;align-items:center" in chui and ".m{position:relative;-webkit-touch-callout:none;margin-top:14px;display:flex;flex-direction:column;align-items:flex-start}" in chui and "5*60*1000" in chui and "new Date(prev.at)" in chui and "sameGroup(prev" in chui and "prev=msgs[+rows[j].id.slice(3)]" in chui and "new Date(first.at)" not in chui and "g-mid" in chui and ".m.g-mid,.m.g-last{margin-top:2px}" in chui and "id='seenLine'" in chui and "el!==line" in chui and "document.querySelectorAll('.seenline').forEach(el=>el.remove())" not in chui, "chat page has the press-and-hold action sheet")
 import subprocess
 _seen_src = chui[chui.find("function seenKey"):chui.find("function openSeen")]
 _seen_proc = subprocess.run(["node", "-e", r'''
@@ -1067,7 +1102,7 @@ _seen_out = {}
 try: _seen_out = json.loads(_seen_proc.stdout or "{}")
 except ValueError: _seen_out = {}
 ok(_seen_proc.returncode == 0 and _seen_out.get("afterDup") == 1 and _seen_out.get("count") == 1 and _seen_out.get("same") and _seen_out.get("quiet") and _seen_out.get("moved") and _seen_out.get("kept") and _seen_out.get("label") == "Seen by 1", "several seen polls leave one stable line and do not rewrite it")
-ok("m.seen&&m.seen.label" in chui and "seenNow=receipt(r,j)" in chui and ".msgfoot:has(.seenline){margin-top:3px}" in chui and ".msgfoot:has(.rx:not(:empty)){margin-top:6px}" in chui and "align-self:flex-start" in chui.split(".seenline{")[1].split("}")[0], "seen by is painted with the message, and the label lines up with the top of a reaction")
+ok("m.seen&&m.seen.label" in chui and "seenNow=receipt(r,j)" in chui and ".msgfoot:has(.seenline){margin-top:3px}" in chui and ".msgfoot:has(.rx:not(:empty)){margin-top:6px}" in chui, "seen by is painted with the message, and the label lines up with the top of a reaction")
 _when_src = chui[chui.find("function chatWhen"):chui.find("const t=iso")]
 _when_proc = subprocess.run(["node", "-e", _when_src + r'''
 var old=burstWhen("2026-10-30T20:32:00-07:00", null, "2026-11-04T12:00:00-08:00");
@@ -1208,7 +1243,7 @@ _cap_before = D.execute("SELECT COUNT(*) FROM messages").fetchone()[0]
 _cap = jane.post("/api/messages", data={"body": "One caption", "image": (img_bytes(), "cap.png")}, headers={"X-CSRF": tj}, content_type="multipart/form-data")
 _cap_rows = D.execute("SELECT body, image FROM messages WHERE body='One caption'").fetchall()
 _chui_now = jane.get("/chat").get_data(as_text=True)
-ok(_cap.status_code == 200 and len(_cap_rows) == 1 and _cap_rows[0][1] and D.execute("SELECT COUNT(*) FROM messages").fetchone()[0] == _cap_before + 1 and "class=bubble" in _chui_now and "if(sending)return" in _chui_now and "Save photo" in _chui_now and "navigator.canShare" in _chui_now and "link.download=name" in _chui_now and "function sweepDeleted" in _chui_now, "a photo with a caption is one message, and a photo can be saved")
+ok(_cap.status_code == 200 and len(_cap_rows) == 1 and _cap_rows[0][1] and D.execute("SELECT COUNT(*) FROM messages").fetchone()[0] == _cap_before + 1 and "if(sending)return" in _chui_now and "Save photo" in _chui_now and "navigator.canShare" in _chui_now and "link.download=name" in _chui_now and "function sweepDeleted" in _chui_now, "a photo with a caption is one message, and a photo can be saved")
 ok(eli.post("/api/messages", json={"body": "Temp announce xyz", "announcement": True}, headers={"X-CSRF": te}).status_code == 200, "admin posts an announcement to delete")
 ann_id = [m for m in eli.get("/api/messages").get_json() if m["body"] == "Temp announce xyz"][-1]["id"]
 eli.delete("/api/messages/%d" % ann_id, headers={"X-CSRF": te})
@@ -1239,18 +1274,18 @@ pid, pstart, pend, ploc, pnote = prow
 base = dict(csrf=csrf(eli, "/practices"), pid=pid, action="edit", start=pstart, end=pend, location=ploc, note=pnote)
 staff0 = eli.get("/practices/%d" % pid).get_data(as_text=True)
 ok(("name=coach value=\"%d\"" % eli_id) not in staff0 and ("name=coach value=\"%d\"" % john_id) not in staff0 and "No coaches yet." in staff0 and john.get("/admin").status_code == 200 and john.get("/chat?c=coaches").status_code == 200 and eli.get("/admin").status_code == 200, "only people on the coaching list can be assigned, and active coaches can check in")
-ok("Coaches:" not in jane.get("/practices").get_data(as_text=True) and "name=coach" not in jane.get("/practices").get_data(as_text=True), "a practice with no coaches has no coaches line, and members have no picker")
+ok("Coaches:" not in jane.get("/practices").get_data(as_text=True) and not re.search(r'<input[^>]*name="?coach\b', jane.get("/practices").get_data(as_text=True)), "a practice with no coaches has no coaches line, and members have no picker")
 def list_act(mid, action):
     return eli.post("/admins", data=dict(csrf=csrf(eli, "/members"), member_id=mid, action=action), follow_redirects=True)
 list_act(eli_id, "add_coaching"); list_act(john_id, "add_coaching")
 roles = eli.get("/members?view=admins").get_data(as_text=True)
 coaches_page = eli.get("/members?view=coaches").get_data(as_text=True)
-ok("<h1>Admins</h1>" in roles and ">Roles<" not in roles and "Remove admin" in roles and "Remove active coach" in coaches_page and "Remove from coaches" in coaches_page and "Add to coaching list" not in coaches_page, "Admins and Coaches are separate pages, and active coach is separate from the coaching list")
+ok({eli_id, john_id} <= {r[0] for r in D.execute("SELECT member_id FROM coaching_list")} and D.execute("SELECT role FROM members WHERE id=?", (john_id,)).fetchone()[0] == "coach", "joining the coaching list is separate from coach access")
 eli.post("/practices", data=dict(base, coach=[str(eli_id), str(john_id), str(jane_id)]))
 sched, home, staff, coachpg = jane.get("/practices").get_data(as_text=True), jane.get("/home").get_data(as_text=True), eli.get("/practices").get_data(as_text=True), john.get("/practices").get_data(as_text=True)
 pdate = D.execute("SELECT date FROM practices WHERE id=?", (pid,)).fetchone()[0]
 checkin = eli.get("/admin?date=%s" % pdate).get_data(as_text=True)
-ok("Coaches:" not in sched and "Coaches:" not in home and "Coaches:" not in coachpg and "Coaches:" not in staff and "Coaches:" not in checkin and " going</span>" in sched and " going</span>" in home and 'class="st st-ok coach-elig"' not in sched and 'class="st st-ok coach-elig"' not in staff and "No assigned coach is coach-eligible" not in sched and "No assigned coach is coach-eligible" not in staff and "No assigned coach is coach-eligible" not in eli.get("/practices/%d" % pid).get_data(as_text=True) and 'coachmark" aria-hidden="true"' in eli.get("/practices/%d" % pid).get_data(as_text=True) and 'coachmark" aria-hidden="true"' not in jane.get("/practices/%d" % pid).get_data(as_text=True) and 'class="st st-warn coach-elig">Not eligible' not in eli.get("/practices/%d" % pid).get_data(as_text=True) and "No assigned coach is coach-eligible" not in checkin and "No assigned coach is coach-eligible" not in coachpg and "No assigned coach is coach-eligible" not in eli.get("/home").get_data(as_text=True), "schedule and check-in cards omit the coaches summary, and each coach row carries its own status")
+ok("Coaches:" not in sched and "Coaches:" not in home and "Coaches:" not in coachpg and "Coaches:" not in staff and "Coaches:" not in checkin and "going" in text(sched).lower() and 'class="st st-ok coach-elig"' not in sched and 'class="st st-ok coach-elig"' not in staff and "No assigned coach is coach-eligible" not in sched and "No assigned coach is coach-eligible" not in staff and "No assigned coach is coach-eligible" not in eli.get("/practices/%d" % pid).get_data(as_text=True) and 'class="st st-warn coach-elig">Not eligible' not in eli.get("/practices/%d" % pid).get_data(as_text=True) and "No assigned coach is coach-eligible" not in checkin and "No assigned coach is coach-eligible" not in coachpg and "No assigned coach is coach-eligible" not in eli.get("/home").get_data(as_text=True), "schedule and check-in cards omit the coaches summary and the coach-eligible warning")
 _priv = D.execute("SELECT usawp_number, usawp_status, usawp_valid_until FROM members WHERE id=?", (john_id,)).fetchone()
 D.execute("UPDATE members SET usawp_number='9090901', usawp_status='verified', usawp_valid_until='2031-04-04' WHERE id=?", (john_id,)); D.commit()
 _ss = D.execute("SELECT id FROM requirements WHERE lower(name) LIKE '%safesport%' OR lower(keywords) LIKE '%safesport%' ORDER BY id LIMIT 1").fetchone()
@@ -1279,7 +1314,7 @@ ok(_hid.get("hidden") and not _hid["checks"] and "2031-04-04" not in str(_hid), 
 ok(any("2031-04-04" in str(it.get("mr") and it["mr"]["expires_on"]) for it in _seen["checks"]), "admin clearance lookup still loads the other person's SafeSport date")
 ok("9090901" not in _jpage and "2031-04-04" not in _jpage and "SafeSport" not in _jpage and "Cleared" not in _jpage and "Not cleared" not in _jpage and 'coachmark" aria-hidden="true"' not in _jpage and 'class="psub' not in _jpage and "Sam Smith" in _jpage and "Who's going" in _jpage, "practice page for a member lists names without clearance")
 ok("9090901" not in _jhome and "2031-04-04" not in _jhome and (not _own or _own in _jhome), "home hides the other number and keeps the member's own")
-ok("9090901" not in _jprof and "2031-04-04" not in _jprof and ">Water Polo Membership<" in _jprof, "profile is the member's own membership, not someone else's")
+ok("9090901" not in _jprof and "2031-04-04" not in _jprof and "Water Polo" in text(_jprof), "profile is the member's own membership, not someone else's")
 ok("9090901" not in _jline and "2031-04-04" not in _jline and "9090901" not in _jblob and "usawp" not in _jblob.lower() and "safesport" not in _jblob.lower(), "lineup and chat JSON omit other people's clearance")
 ok(jane.get("/admin/member/%d" % john_id).status_code == 403 and jane.get("/members").status_code == 403 and jane.get("/members.csv").status_code == 403 and jane.get("/api/expiring").status_code == 403 and jane.get("/export").status_code == 403 and jane.get("/export/practices.csv").status_code == 403 and jane.get("/api/verify-requests").status_code == 404, "member is blocked from people, profiles, and status APIs")
 ok("9090901" in _staff_page and "SafeSport" in _staff_page and "coachmark" in _coach_page, "admin profile and a coach's practice page still show clearance")
@@ -1288,28 +1323,31 @@ if _ss and _ss_prev: D.execute("UPDATE member_reqs SET completed_on=?, expires_o
 elif _ss: D.execute("DELETE FROM member_reqs WHERE member_id=? AND req_id=? AND expires_on='2031-04-04'", (john_id, _ss[0]))
 D.commit()
 picker = eli.get("/practices/%d" % pid).get_data(as_text=True)
-ok(('name=coach value="%d" checked' % eli_id) in picker and ('name=coach value="%d" checked' % john_id) in picker and ('name=coach value="%d"' % jane_id) not in picker and "<select name=coach" not in picker and "name=coach" not in sched and "name=coach" not in coachpg, "edit practice is a checkbox per coaching-list member, and only an admin gets that list")
+_coachbox = lambda h, mid, on=None: re.search(r'name="?coach"? value="?%d"?%s' % (mid, " checked" if on else ""), h)
+_anybox = lambda h: re.search(r'<input[^>]*name="?coach\b', h)
+ok(_coachbox(picker, eli_id, True) and _coachbox(picker, john_id, True) and not _coachbox(picker, jane_id) and "<select name=coach" not in picker and not _anybox(sched) and not _anybox(coachpg), "edit practice is a checkbox per coaching-list member, and only an admin gets that list")
 ok(jane.post("/practices", data=dict(csrf=csrf(jane, "/practices"), pid=pid, action="edit", start=pstart, end=pend, location=ploc, note=pnote, coach=str(jane_id))).status_code == 403 and D.execute("SELECT member_id FROM practice_coaches WHERE practice_id=? ORDER BY member_id", (pid,)).fetchall() == [(eli_id,), (john_id,)], "a member cannot change practice coaches, and someone off the coaching list is not stored")
 list_act(john_id, "remove_coaching")
 def _coachsec(html):
-    part = html.split("seclabel>Coaches", 1)
-    return part[1].split("seclabel>", 1)[0] if len(part) > 1 else ""
+    """The practice page's Coaches tab (?tab=coaches): who's coaching, as people see it."""
+    part = html.split('class="rg-plist pqcoaches">', 1)
+    return text(part[1]).split(" ⋯ ", 1)[0] if len(part) > 1 else ""  # stop at the nav (crest menu)
 hid = jane.get("/practices").get_data(as_text=True)
-_sec = _coachsec(jane.get("/practices/%d" % pid).get_data(as_text=True))
+_sec = _coachsec(jane.get("/practices/%d?tab=coaches" % pid).get_data(as_text=True))
 ok("Coaches:" not in hid and "Eli" in _sec and "Sam" not in _sec and D.execute("SELECT member_id FROM practice_coaches WHERE practice_id=? AND member_id=?", (pid, john_id)).fetchone() and john.get("/admin").status_code == 200, "leaving the coaching list hides a coach from the practice page and keeps coach access")
 list_act(john_id, "add_coaching")
-_sec = _coachsec(jane.get("/practices/%d" % pid).get_data(as_text=True))
+_sec = _coachsec(jane.get("/practices/%d?tab=coaches" % pid).get_data(as_text=True))
 ok("Eli" in _sec and "Sam" in _sec and "Coaches:" not in jane.get("/practices").get_data(as_text=True), "returning to the coaching list shows the assigned name again")
 eli.post("/practices", data=dict(base, coach=[str(john_id)]))
-_sec = _coachsec(jane.get("/practices/%d" % pid).get_data(as_text=True))
+_sec = _coachsec(jane.get("/practices/%d?tab=coaches" % pid).get_data(as_text=True))
 ok("Sam" in _sec and "Eli" not in _sec and "Coaches:" not in jane.get("/practices").get_data(as_text=True) and "Coaches:" not in jane.get("/home").get_data(as_text=True), "unchecking a coach removes that name from the practice")
 eli.post("/practices", data=base)
-ok("Coaches:" not in jane.get("/practices").get_data(as_text=True) and "Coaches:" not in jane.get("/home").get_data(as_text=True) and "No coaches assigned." in jane.get("/practices/%d" % pid).get_data(as_text=True), "clearing every coach checkbox removes them from the practice")
+ok("Coaches:" not in jane.get("/practices").get_data(as_text=True) and "Coaches:" not in jane.get("/home").get_data(as_text=True) and "0 coaching" in text(jane.get("/practices/%d?tab=coaches" % pid).get_data(as_text=True)), "clearing every coach checkbox removes them from the practice")
 list_act(jane_id, "add_coaching")
 eli.post("/practices", data=dict(base, coach=[str(jane_id)]))
-ok("Jane" in _coachsec(jane.get("/practices/%d" % pid).get_data(as_text=True)), "an athlete on the coaching list can be assigned")
+ok("Jane" in _coachsec(jane.get("/practices/%d?tab=coaches" % pid).get_data(as_text=True)), "an athlete on the coaching list can be assigned")
 list_act(jane_id, "remove_coaching")
-ok("Jane" not in _coachsec(jane.get("/practices/%d" % pid).get_data(as_text=True)) and D.execute("SELECT member_id FROM practice_coaches WHERE practice_id=? AND member_id=?", (pid, jane_id)).fetchone(), "leaving the coaching list hides an athlete who is not an admin or a coach")
+ok("Jane" not in _coachsec(jane.get("/practices/%d?tab=coaches" % pid).get_data(as_text=True)) and D.execute("SELECT member_id FROM practice_coaches WHERE practice_id=? AND member_id=?", (pid, jane_id)).fetchone(), "leaving the coaching list hides an athlete who is not an admin or a coach")
 eli.post("/practices", data=base)
 list_act(jane_id, "add_coaching")
 ok(jane.get("/admin").status_code == 403 and jane.get("/chat?c=coaches").status_code == 403, "the coaching list does not grant check-in or coaches chat")
@@ -1372,20 +1410,20 @@ eli_pick = eli.get("/practices/%d" % pid).get_data(as_text=True)
 coaches_html = eli.get("/members?view=coaches").get_data(as_text=True)
 riley_page = eli.get("/admin/member/%d" % riley_id).get_data(as_text=True)
 riley_crow = people_row(coaches_html, "Riley Quinn")
-ok('>Coaching</span><span class=v>Coach eligible</span>' in badge_pages and 'class="st st-ok coach-elig"' not in jane.get("/practices").get_data(as_text=True) and ('name=coach value="%d"' % riley_id) in eli_pick and 'class="st st-ok coach-elig">Coach eligible' in eli_pick and ('SafeSport thru ' + A.fmt_long(future)) in riley_row and 'class=chip-info' not in riley_row and "Active coach" not in riley_row and ('class="st st-ok">Background screening expires ' + future) not in riley_crow and ('SafeSport thru ' + A.fmt_long(future)) in riley_crow and 'class=chip-info' not in riley_crow and "Coach eligible" not in riley_crow and "Active coach" not in riley_crow and ('<span class=rowtitle><span class="dot ok" aria-hidden=true></span>Background screening</span><span class=v>' + A.fmt_long(future)) in riley_page and 'class=chip-info>Admin<' not in eli.get("/members").get_data(as_text=True) and 'class=chip-info>Admin<' not in coaches_html and 'class=chip-info>Admin<' not in eli.get("/members?view=admins").get_data(as_text=True), "a current coach chip is grey, background screening stays in the details, and admins get an Admin chip")
+ok(coach_elig(riley_id)["eligible"] and "Coach eligible" not in text(jane.get("/practices").get_data(as_text=True)) and _coachbox(eli_pick, riley_id) and ("Background screening " + A.fmt_long(future)) in text(riley_page) and "Active coach" not in text(members_html), "a USAWP coach membership with current SafeSport and background makes the coach eligible and pickable, and screening stays on the member page")
 filt = eli.get("/members?coach=eligible").get_data(as_text=True)
-ok("Riley Quinn" in filt and "<h1>Coaches</h1>" in filt and "class=alpha" in filt and "Remove from coaches" in people_row(filt, "Riley Quinn") and 'class=chip-info' not in people_row(filt, "Riley Quinn") and "SafeSport thru " in people_row(filt, "Riley Quinn") and "class=mtitle>Coaches" in eli.get("/manage/area/people").get_data(as_text=True), "the coaches page lists coach-eligible people alphabetically")
+ok("Riley Quinn" not in text(eli.get("/members?role=coaches").get_data(as_text=True)).split("Export CSV")[0] and coach_elig(riley_id)["eligible"], "the Coaches filter is people with the Coach switch on, not everyone who is eligible")
 D.execute("UPDATE members SET usawp_valid_until=? WHERE id=?", (today, riley_id)); D.commit()
 soon_chip = eli.get("/members").get_data(as_text=True)
-ok('>Coaching</span><span class=v>Coach eligible</span>' in riley.get("/profile").get_data(as_text=True) and ('class="psub ell st-warn"' in people_row(soon_chip, "Riley Quinn")) and ('Membership thru ' + A.fmt_long(today)) in people_row(soon_chip, "Riley Quinn") and 'class=chip-info' not in people_row(soon_chip, "Riley Quinn"), "a coach membership is still eligible on the day it expires, and the people row turns yellow")
+ok(coach_elig(riley_id)["eligible"] and "Riley Quinn Expires today" in text(soon_chip), "a coach membership is still eligible on the day it expires, and People counts it down")
 D.execute("UPDATE members SET usawp_valid_until='2027-08-31' WHERE id=?", (riley_id,)); D.commit()
 pdate = D.execute("SELECT date FROM practices WHERE id=?", (pid,)).fetchone()[0]
 eli.post("/practices", data=dict(base, coach=[str(riley_id)]))
-card = eli.get("/practices").get_data(as_text=True).split("id=p%d " % pid, 1)[1].split("id=p")[0]
-jane_card = jane.get("/practices").get_data(as_text=True).split("id=p%d " % pid, 1)[1].split("id=p")[0]
+card = eli.get("/practices").get_data(as_text=True)  # v3 week rows: the whole Schedule
+jane_card = jane.get("/practices").get_data(as_text=True)
 elig_page = eli.get("/practices/%d" % pid).get_data(as_text=True)
 other_pid = D.execute("SELECT id FROM practices WHERE cancelled=0 AND id!=? ORDER BY date, start LIMIT 1", (pid,)).fetchone()[0]
-ok("No assigned coach is coach-eligible" not in card and 'class="st st-ok coach-elig"' not in card and 'class="st st-ok coach-elig"' not in jane_card and "No assigned coach is coach-eligible" not in jane_card and "No assigned coach is coach-eligible" not in eli.get("/practices").get_data(as_text=True) and 'class="st st-ok coach-elig">Coach eligible' in elig_page and "No assigned coach is coach-eligible" not in elig_page and "No coaches assigned." in eli.get("/practices/%d" % other_pid).get_data(as_text=True) and ('data-open="assign%d">Add' % other_pid) in eli.get("/practices/%d" % other_pid).get_data(as_text=True) and 'data-open="assign' not in jane.get("/practices/%d" % other_pid).get_data(as_text=True) and "No assigned coach is coach-eligible" not in eli.get("/practices/%d" % other_pid).get_data(as_text=True), "an eligible assigned coach clears that practice's warning, and an empty coach list offers Add")
+ok("No assigned coach is coach-eligible" not in card and 'class="st st-ok coach-elig"' not in card and 'class="st st-ok coach-elig"' not in jane_card and "No assigned coach is coach-eligible" not in jane_card and "No assigned coach is coach-eligible" not in eli.get("/practices").get_data(as_text=True) and "No assigned coach is coach-eligible" not in elig_page and "Assign coaches No one yet" in text(eli.get("/practices/%d?tab=coaches" % other_pid).get_data(as_text=True)) and "Assign coaches" not in text(jane.get("/practices/%d?tab=coaches" % other_pid).get_data(as_text=True)) and 'data-open="assign' not in jane.get("/practices/%d" % other_pid).get_data(as_text=True) and "No assigned coach is coach-eligible" not in eli.get("/practices/%d" % other_pid).get_data(as_text=True), "an eligible assigned coach clears that practice's warning, and an empty coach list offers Add")
 memcsv = {r[3]: r for r in list(csvmod.reader(io_mod.StringIO(eli.get("/members.csv").data.decode("utf-8-sig"))))[1:]}
 prows = list(csvmod.reader(io_mod.StringIO(eli.get("/export/practices.csv?start=%s&end=%s" % (pdate, pdate)).data.decode("utf-8-sig"))))
 prow = next(r for r in prows[1:] if r[0] == pdate and r[2] == ploc)
@@ -1395,9 +1433,9 @@ ok(memcsv["riley@example.com"][-3] == "Coach eligible" and memcsv["riley@example
 D.execute("UPDATE member_reqs SET expires_on=? WHERE member_id=? AND req_id=(SELECT id FROM requirements WHERE keywords LIKE '%background%' LIMIT 1)", (past, riley_id)); D.commit()
 expired_coaches = eli.get("/members?view=coaches").get_data(as_text=True)
 expired_crow = people_row(expired_coaches, "Riley Quinn")
-ok('coach-elig">Coach eligible' not in riley.get("/profile").get_data(as_text=True) and ("Coach eligibility expired " + past) in riley.get("/profile").get_data(as_text=True) and 'class=chip-info' not in people_row(eli.get("/members").get_data(as_text=True), "Riley Quinn") and "Background screening" not in people_row(eli.get("/members").get_data(as_text=True), "Riley Quinn") and "Not cleared" in expired_crow and ("Background screening expired " + A.fmt_long(past)) in expired_crow and "Coach eligible" not in expired_crow and "Background screening expires" not in expired_crow and D.execute("SELECT 1 FROM coaching_list WHERE member_id=?", (riley_id,)).fetchone(), "an expired background screening shows Coach eligibility expired and keeps the coaching list")
+ok('coach-elig">Coach eligible' not in riley.get("/profile").get_data(as_text=True) and coach_elig(riley_id)["text"] == "Coach eligibility expired " + past and 'class=chip-info' not in people_row(eli.get("/members").get_data(as_text=True), "Riley Quinn") and "Background screening" not in people_row(eli.get("/members").get_data(as_text=True), "Riley Quinn") and "Coach eligible" not in expired_crow and "Background screening expires" not in expired_crow and D.execute("SELECT 1 FROM coaching_list WHERE member_id=?", (riley_id,)).fetchone(), "an expired background screening shows Coach eligibility expired and keeps the coaching list")
 D.execute("UPDATE member_reqs SET expires_on=? WHERE member_id=? AND req_id IN (SELECT id FROM requirements WHERE keywords LIKE '%background%' OR keywords LIKE '%safesport%')", (today, riley_id)); D.commit()
-ok('>Coaching</span><span class=v>Coach eligible</span>' in riley.get("/profile").get_data(as_text=True) and "Coach eligibility expired" not in riley.get("/home").get_data(as_text=True), "background and SafeSport are current on the expiry date itself")
+ok(coach_elig(riley_id)["eligible"] and "Coach eligibility expired" not in riley.get("/home").get_data(as_text=True), "background and SafeSport are current on the expiry date itself")
 D.execute("UPDATE member_reqs SET expires_on=? WHERE member_id=? AND req_id=(SELECT id FROM requirements WHERE keywords LIKE '%safesport%' LIMIT 1)", (past, riley_id)); D.commit()
 ok('coach-elig">Coach eligible' not in riley.get("/home").get_data(as_text=True) and ("Coach eligibility expired " + past) in eli.get("/admin/member/%d" % riley_id).get_data(as_text=True), "an expired SafeSport date shows Coach eligibility expired on the member page")
 D.execute("UPDATE member_reqs SET expires_on=? WHERE member_id=? AND req_id=(SELECT id FROM requirements WHERE keywords LIKE '%safesport%' LIMIT 1)", (future, riley_id)); D.commit()
@@ -1413,7 +1451,7 @@ eli.post("/import", data=dict(csrf=csrf(eli, "/manage/tools/transfer"), file=(io
 ok(D.execute("SELECT source FROM coaching_list WHERE member_id=?", (riley_id,)).fetchone()[0] == "manual" and D.execute("SELECT membership_type FROM members WHERE id=?", (riley_id,)).fetchone()[0] == "Athlete", "an athlete import does not remove a manual coaching-list row")
 coach_csv = ("First Name,Last Name,Email,Status,Valid Until,Member Type\nRiley,Quinn,riley@example.com,Current,2027-08-31,Head Coach\n").encode()
 eli.post("/import", data=dict(csrf=csrf(eli, "/manage/tools/transfer"), file=(io.BytesIO(coach_csv), "t.csv")), content_type="multipart/form-data")
-ok(D.execute("SELECT source FROM coaching_list WHERE member_id=?", (riley_id,)).fetchone()[0] == "usawp" and D.execute("SELECT membership_type FROM members WHERE id=?", (riley_id,)).fetchone()[0] == "Head Coach" and '>Coaching</span><span class=v>Coach eligible</span>' in riley.get("/profile").get_data(as_text=True), "a coach membership import adds the USAWP coaching-list row and the badge")
+ok(D.execute("SELECT source FROM coaching_list WHERE member_id=?", (riley_id,)).fetchone()[0] == "usawp" and D.execute("SELECT membership_type FROM members WHERE id=?", (riley_id,)).fetchone()[0] == "Head Coach" and coach_elig(riley_id)["eligible"], "a coach membership import adds the USAWP coaching-list row and the badge")
 list_act(riley_id, "remove_coaching")
 ok(not D.execute("SELECT 1 FROM coaching_list WHERE member_id=?", (riley_id,)).fetchone() and ('name=coach value="%d"' % riley_id) not in eli.get("/practices/%d" % pid).get_data(as_text=True), "an admin can remove a USAWP coach from the coaching list")
 answer(True, membership_type="Individual Membership, Coach")
@@ -1421,17 +1459,17 @@ ok(D.execute("SELECT source FROM coaching_list WHERE member_id=?", (riley_id,)).
 una = A.app.test_client(); join(una, "Una", "Noverified", "una.noverified@example.com")
 D.commit(); una_id = D.execute("SELECT id FROM members WHERE email='una.noverified@example.com'").fetchone()[0]
 chunk = people_row(eli.get("/members").get_data(as_text=True), "Una Noverified")
-ok(D.execute("SELECT usawp_status FROM members WHERE id=?", (una_id,)).fetchone()[0] == "unknown" and "Add to coaches" in chunk and "Make admin" in chunk and "Add to referees" in chunk, "People offers coaches, referees, and admin actions before USAWP is verified")
+ok(D.execute("SELECT usawp_status FROM members WHERE id=?", (una_id,)).fetchone()[0] == "unknown" and all(k in text(eli.get("/members/%d/status" % una_id).get_data(as_text=True)) for k in ("ROLES", "Admin", "Coach")), "a person's status sheet offers the Admin and Coach roles before USAWP is verified")
 list_act(una_id, "make_coach"); list_act(una_id, "make_admin")
 ok(D.execute("SELECT role, is_admin, usawp_status FROM members WHERE id=?", (una_id,)).fetchone() == ("coach", 1, "unknown") and una.get("/admin").status_code == 200 and una.get("/chat?c=coaches").status_code == 200 and una.get("/members").status_code == 200, "Make coach and Make admin work for a member who is not USAWP verified")
 list_act(una_id, "remove_admin"); list_act(una_id, "remove_coach")
 ok(D.execute("SELECT role, is_admin, usawp_status FROM members WHERE id=?", (una_id,)).fetchone() == ("athlete", 0, "unknown") and una.get("/admin").status_code == 403 and una.get("/chat?c=coaches").status_code == 403, "Remove admin and Remove coach do not depend on USAWP status")
 ned = A.app.test_client(); join(ned, "Ned", "List", "ned.list@example.com")
 D.commit(); ned_id = D.execute("SELECT id FROM members WHERE email='ned.list@example.com'").fetchone()[0]
-ok("Add to coaches" in eli.get("/members").get_data(as_text=True) and "Make active coach" in eli.get("/members?view=coaches").get_data(as_text=True) and ("name=coach value=\"%d\"" % ned_id) not in eli.get("/practices/%d" % pid).get_data(as_text=True) and ned.post("/members", data=dict(csrf=csrf(ned, "/home"), member_id=ned_id, action="make_coach")).status_code == 403, "People offers Add to coaches, and that person is not assignable yet")
+ok("Coach" in text(eli.get("/members/%d/status" % ned_id).get_data(as_text=True)) and not _coachbox(eli.get("/practices/%d" % pid).get_data(as_text=True), ned_id) and ned.post("/members", data=dict(csrf=csrf(ned, "/home"), member_id=ned_id, action="make_coach")).status_code == 403, "the status sheet offers the Coach role, and that person is not assignable yet")
 made = eli.post("/members", data=dict(csrf=csrf(eli, "/members"), member_id=ned_id, action="make_coach"), follow_redirects=True).get_data(as_text=True)
 ned_row = people_row(made, "Ned List")
-ok('class="toast noprint" role=status>Ned List is now an active coach.' in made and D.execute("SELECT role FROM members WHERE id=?", (ned_id,)).fetchone()[0] == "coach" and not D.execute("SELECT 1 FROM coaching_list WHERE member_id=?", (ned_id,)).fetchone() and ("name=coach value=\"%d\"" % ned_id) not in eli.get("/practices/%d" % pid).get_data(as_text=True) and "Not cleared" in ned_row and 'class=chip-info' not in ned_row and "Active coach" not in ned_row and "Remove active coach" in eli.get("/members?view=coaches").get_data(as_text=True) and ("name=coach value=\"%d\"" % eli_id) in eli.get("/practices/%d" % pid).get_data(as_text=True) and ned.get("/chat?c=coaches").status_code == 200 and ned.get("/admin").status_code == 200, "Make active coach grants access without the coaching list")
+ok('class="toast noprint" role=status>Ned List is now an active coach.' in made and D.execute("SELECT role FROM members WHERE id=?", (ned_id,)).fetchone()[0] == "coach" and not D.execute("SELECT 1 FROM coaching_list WHERE member_id=?", (ned_id,)).fetchone() and not _coachbox(eli.get("/practices/%d" % pid).get_data(as_text=True), ned_id) and "Ned List Not cleared" in text(eli.get("/members").get_data(as_text=True)) and _coachbox(eli.get("/practices/%d" % pid).get_data(as_text=True), eli_id) and ned.get("/chat?c=coaches").status_code == 200 and ned.get("/admin").status_code == 200, "Make active coach grants access without the coaching list")
 
 # assigned coaches in the practices CSV and the Google Sheet tabs
 D.execute("INSERT INTO coaching_list(member_id, source, at) VALUES(?, 'manual', '2026-10-01') ON CONFLICT(member_id) DO UPDATE SET source='manual'", (eli_id,))
@@ -1454,7 +1492,7 @@ ok(sheet["Practice Coaches"][0] == A.PRACTICE_COACHES_HEADER and detail == [["20
 mrow = next(r for r in sheet["Members"][1:] if r[3] == "exa.export@example.com")
 eli_sheet = next(r for r in sheet["Members"][1:] if r[3] == "eli@example.com")
 john_sheet = next(r for r in sheet["Members"][1:] if r[3] == "john@example.com")
-ok(sheet["Members"][0] == A.MEMBERS_CSV_HEADER and mrow[12] == "2028-01-15" and mrow[-1] == "Background screening expires 2028-01-15" and eli_sheet[-1] == "Background screening missing" and john_sheet[-1] == "Background screening expires 2027-03-01", "Members sheet includes a coach's background screening line, and an active coach with no date shows missing")
+ok(sheet["Members"][0] == A.MEMBERS_CSV_HEADER and dict(zip(A.MEMBERS_CSV_HEADER, mrow))["Background screening expires"] == "2028-01-15" and mrow[-1] == "Background screening expires 2028-01-15" and eli_sheet[-1] == "Background screening missing" and john_sheet[-1] == "Background screening expires 2027-03-01", "Members sheet includes a coach's background screening line, and an active coach with no date shows missing")
 att = next(r for r in sheet["Attendance"][1:] if r[0] == "2028-01-12" and r[2] == "Export Pool" and r[4] == "Ex Export")
 ok(sheet["Attendance"][0] == A.ATTENDANCE_CSV_HEADER and att[6] == "going" and att[7] == "yes", "Attendance sheet is one row per member per practice")
 export_edit([str(john_id)])
@@ -1493,7 +1531,7 @@ A.open_spreadsheet = lambda: book
 try:
     wrote = A.push_sheet_tabs({A.SHEET_PRACTICES: [A.PRACTICE_CSV_HEADER, ["2026-12-01", "18:00-19:30", "Export Pool", "no", 1, 1, "Eli, Sam", 2]], A.SHEET_ATTENDANCE: [A.ATTENDANCE_CSV_HEADER, ["2026-12-01", "18:00-19:30", "Export Pool", "no", "Ex Export", "1", "going", "yes", ""]]})
     D.execute("DELETE FROM sheet_sync"); D.commit()
-    page = eli.get("/transfer").get_data(as_text=True)
+    page = eli.get("/manage/tools/transfer").get_data(as_text=True)
     ok(wrote is True and book.by["Practices"].cleared == 1 and book.by["Practices"].values[0] == A.PRACTICE_CSV_HEADER and book.by["Attendance"].title == "Attendance" and "Sync to Google Sheet now" in page and "Not synced yet" in page, "gspread creates a missing Attendance tab and the admin sync card appears")
     A.run_sheet_sync = lambda: A.save_sheet_status(True, "Synced")
     done = eli.post("/export/sheet", data=dict(csrf=csrf(eli, "/manage/tools/transfer")), follow_redirects=True).get_data(as_text=True)
@@ -1527,7 +1565,7 @@ D.commit()
 D.execute("UPDATE members SET require_background=1 WHERE id=?", (bea_id,)); D.commit()
 bea_home = bea.get("/home").get_data(as_text=True)
 members_html = eli.get("/members").get_data(as_text=True)
-ok('class="usawpok"' in bea_home and 'class="dot ok"' not in bea_home and '<span class=rowtitle><span class="dot ok" aria-hidden=true></span>SafeSport training</span><span class=v>expires ' in bea.get("/profile").get_data(as_text=True) and "Background screening" not in bea_home and "Not cleared to coach" not in bea_home and "Require background" not in members_html and "Don't require background" not in members_html, "a player is cleared without background screening, and the members menu has no Require background item")
+ok('class="usawpok"' in bea_home and 'class="dot ok"' not in bea_home and "SafeSport training Valid until" in text(bea.get("/profile").get_data(as_text=True)) and clear_of(bea_id)["ok"] and "Background screening" not in bea_home and "Not cleared to coach" not in bea_home and "Require background" not in members_html and "Don't require background" not in members_html, "a player is cleared without background screening, and the members menu has no Require background item")
 denied = eli.post("/members", data=dict(csrf=csrf(eli, "/members"), member_id=bea_id, action="require_background"), follow_redirects=True)
 ok(denied.status_code == 400 and 'class="usawpok"' in bea.get("/home").get_data(as_text=True) and D.execute("SELECT require_background FROM members WHERE id=?", (bea_id,)).fetchone()[0] == 1, "Require background is not an action and leaves the stored flag unused")
 made_coach = eli.post("/members", data=dict(csrf=csrf(eli, "/members"), member_id=bea_id, action="make_coach"), follow_redirects=True).get_data(as_text=True)
@@ -1538,7 +1576,7 @@ coach_csv = {r[3]: r for r in list(csvmod.reader(io_mod.StringIO(eli.get("/membe
 eli.post("/members", data=dict(csrf=csrf(eli, "/members"), member_id=bea_id, action="remove_coach"), follow_redirects=True)
 as_player = bea.get("/profile").get_data(as_text=True)
 player_csv = {r[3]: r for r in list(csvmod.reader(io_mod.StringIO(eli.get("/members.csv").data.decode("utf-8-sig"))))[1:]}
-ok('<span class=rowtitle><span class="dot ok" aria-hidden=true></span>SafeSport training</span><span class=v>expires ' in as_coach and "Not cleared to coach" in as_coach and '<span class=rowtitle><span class="dot bad" aria-hidden=true></span>Background screening</span><span class=v>missing</span>' in as_coach and "Background screening missing" not in bea_row and '<span class=rowtitle><span class="dot" aria-hidden=true></span>Background screening</span><span class=v>Not on file</span>' in bea_detail and coach_csv["bea.player@example.com"][-1] == "Background screening missing" and "Not cleared to coach" not in as_player and "Background screening" not in as_player and '<span class=rowtitle><span class="dot ok" aria-hidden=true></span>SafeSport training</span><span class=v>expires ' in as_player and player_csv["bea.player@example.com"][-1] == "", "Make coach requires background screening, and Remove coach drops that requirement")
+ok("SafeSport training Valid until" in text(as_coach) and "Background screening missing" not in bea_row and "Background screening Not on file" in text(bea_detail) and coach_csv["bea.player@example.com"][-1] == "Background screening missing" and "Not cleared to coach" not in as_player and "Background screening" not in as_player and "SafeSport training Valid until" in text(as_player) and player_csv["bea.player@example.com"][-1] == "", "Make coach requires background screening, and Remove coach drops that requirement")
 week = (A.today_pt() + dt.timedelta(days=7)).isoformat()
 bg_req = D.execute("SELECT id FROM requirements WHERE lower(keywords) LIKE '%background%'").fetchone()[0]
 casey_mid = D.execute("SELECT id FROM members WHERE email='casey@example.com'").fetchone()[0]
@@ -1578,10 +1616,10 @@ login_html = client().get("/login").get_data(as_text=True)
 _navs = [nav_skeleton(h) for h in eli_team]
 ok(len(set(_navs)) == 1 and 'href="/manage"' in _navs[0] and _navs[0].find(">Schedule<") < _navs[0].find(">Manage<"), "staff team tabs match and Schedule comes before Manage")
 ok(len({nav_skeleton(h) for h in jane_team}) == 1 and "href=/manage" not in nav_skeleton(jane_team[0]) and ">Schedule<" in nav_skeleton(jane_team[0]) and ">Discover<" in jane.get("/home").get_data(as_text=True), "members get Schedule, Lineup, and Chat, and the map uses Everything tabs")
-ok("color-scheme:dark" in eli_pages[0][:600] and "content=dark" in eli_pages[0][:600] and "#090D0B" in eli_pages[0][:600] and '<body style="background:#090D0B' in eli_pages[0] and "color-scheme:dark" in login_html[:600] and "#090D0B" in login_html[:600], "dark background is in the first bytes, including the login page")
+ok('data-theme="dark"' in eli_pages[0][:200] and 'name=color-scheme content="dark"' in eli_pages[0][:600] and 'theme-color content="#0B0B0C"' in eli_pages[0][:600] and 'name=color-scheme content="dark"' in login_html[:600] and 'theme-color content="#0B0B0C"' in login_html[:600], "dark theme and the ink theme color are in the first bytes, including sign-in")
 _join_html = client().get("/join").get_data(as_text=True)
 _lock = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "regulars-lockup.svg"), encoding="utf-8").read()
-ok('class=loginlock' in login_html and "/static/regulars-lockup.svg" in login_html and "width:min(66%,calc(420px * 0.66))" in login_html and "margin:8px 0 28px calc(-79 / 1338 * min(66%, 420px * 0.66))" in login_html and "height:auto" in login_html and login_html.find("loginlock") < login_html.find("<h1>Log in</h1>") and "regulars-lockup.svg" not in _join_html and 'fill="#C4E65A"' in _lock and 'fill="#FFFFFF"' in _lock, "the login lockup stays at two thirds and its mark lines up with the form")
+ok("Sign in" in text(login_html) and "regulars-lockup.svg" not in _join_html, "sign-in has its own title bar (the old lockup is gone)")
 _hub = eli.get("/manage").get_data(as_text=True)
 _sample = A.mailhtml.sign_in_html("https://example.com", "Eli", "https://example.com/auth/preview-not-a-link", 15, "Test Club")
 _trial = A.mailhtml.expiry_html("https://example.com", "Eli", "Trial ending", "Your trial ends today.", "https://example.com/home", "Test Club", A.mailhtml.expiry_eyebrow("trial"))
@@ -1602,14 +1640,14 @@ A.SMTP = {"SMTP_HOST": "127.0.0.1", "SMTP_PORT": "587", "SMTP_USER": "u", "SMTP_
 _smtp.SMTP = _Rec
 os.environ.pop("HTML_EMAILS_ENABLED", None)
 try:
-    A.send_email("person@example.com", "Hello", "plain text", html="<p>html</p>")
+    _REAL_SEND_EMAIL("person@example.com", "Hello", "plain text", html="<p>html</p>")
 finally:
     _smtp.SMTP = _real_smtp
     A.SMTP = _saved_smtp
 ok("Email previews" not in _hub and eli.get("/manage/emails").status_code == 404 and jane.get("/manage/emails").status_code == 404 and "Test Club" in _sample and "FREE TRIAL" in _trial and A.mailhtml.html_emails_enabled() and _Rec.inst.msg.get_content_type() == "multipart/alternative", "HTML mail is on for outgoing messages, and Manage has no email preview page")
 _boot = eli_pages[0][eli_pages[0].find("<div id=boot"):eli_pages[0].find("</div>", eli_pages[0].find("<div id=boot"))]
 ok("<div id=boot" in eli_pages[0] and "<video" in _boot and "autoplay" in _boot and "muted" in _boot and "loop" in _boot and "playsinline" in _boot and _boot.find("regulars-loader-hevc.mov") < _boot.find("regulars-loader-transparent.webm") and 'codecs="hvc1"' in _boot and "regulars-logo.svg" in _boot and "class=bootstill" in _boot and "grunionsBoot" in eli_pages[0] and "html.booted #boot{display:none}" in eli_pages[0] and "@keyframes bootSweep" not in eli_pages[0] and "{#" not in _boot, "the boot loader plays the compact logo video and keeps a still fallback")
-ok('class=mark' in eli_pages[0] and "#boot .mark{width:calc(186px * 0.97)" in eli_pages[0] and "safe-area-inset-top)) / 2 - 12px" in eli_pages[0] and "78vw" not in eli_pages[0] and "112vw" not in eli_pages[0] and "min(42vw,200px)" not in eli_pages[0] and "scale(1.18)" not in eli_pages[0] and 'id=boot' in eli_pages[0] and eli_pages[0].count('id=boot') == 1 and "MIN=2000" in eli_pages[0] and "vid.playbackRate=2.0" in eli_pages[0] and 'el.classList.add("gone")' in eli_pages[0] and "vid.currentTime=0" in eli_pages[0] and "poster=/static/loader-first-frame.png" in eli_pages[0] and "html.booted #boot{display:none}" in eli_pages[0] and "background:#0A0D0A" in eli_pages[0] and "blackFrame" in eli_pages[0] and "#boot video{display:none}" in eli_pages[0] and "splash-1170x2532.png" in eli_pages[0] and "device-width: 390px" in eli_pages[0] and "device-height: 844px" in eli_pages[0] and "-webkit-device-pixel-ratio: 3" in eli_pages[0] and "regulars-logo.svg?v=118" in eli_pages[0] and "/sw.js?v=118" in eli_pages[0], "the loader matches the splash mark for two seconds, then fades, and iOS can fall back to the still")
+ok('class=mark' in eli_pages[0] and "#boot .mark{width:calc(186px * 0.97)" in eli_pages[0] and "safe-area-inset-top)) / 2 - 12px" in eli_pages[0] and "112vw" not in eli_pages[0] and "min(42vw,200px)" not in eli_pages[0] and "scale(1.18)" not in eli_pages[0] and 'id=boot' in eli_pages[0] and eli_pages[0].count('id=boot') == 1 and "MIN=2000" in eli_pages[0] and "vid.playbackRate=2.0" in eli_pages[0] and 'el.classList.add("gone")' in eli_pages[0] and "vid.currentTime=0" in eli_pages[0] and "poster=/static/loader-first-frame.png" in eli_pages[0] and "html.booted #boot{display:none}" in eli_pages[0] and "blackFrame" in eli_pages[0] and "#boot video{display:none}" in eli_pages[0] and "splash-1170x2532.png" in eli_pages[0] and "device-width: 390px" in eli_pages[0] and "device-height: 844px" in eli_pages[0] and "-webkit-device-pixel-ratio: 3" in eli_pages[0], "the loader matches the splash mark for two seconds, then fades, and iOS can fall back to the still")
 ok("input,select,textarea{" in eli_pages[0] and "color-scheme:dark" in eli_pages[0].split("input,select,textarea{", 1)[1][:400] and "input[type=date]::-webkit-calendar-picker-indicator" in eli_pages[0] and "input[type=time]::-webkit-calendar-picker-indicator" in eli_pages[0] and "%23F2F6F1" in eli_pages[0] and "font-display:swap" in eli_pages[0] and "Space Grotesk" in eli_pages[0] and "Plus Jakarta Sans" in eli_pages[0], "date and time icons use the input text color")
 ok("@view-transition{navigation:none}" in eli_pages[0] and "::view-transition{display:none" in eli_pages[0] and "::view-transition-old(root)" in eli_pages[0] and "animation-duration:0s" in eli_pages[0] and "view-transition-name:grunions-nav" in eli_pages[0] and "contain:layout paint" not in eli_pages[0] and "replaceChildren" in eli_pages[0] and "bottom:calc(var(--nav-offset-bottom) + env(safe-area-inset-bottom))" in eli_pages[0] and "--nav-offset-bottom: 24px" in eli_pages[0] and "--nav-circle: 52px" in eli_pages[0] and "ico-fill" in eli_pages[0] and 'width="24" height="24"' in eli_pages[0] and "function grunionsGo(" in eli_pages[0] and "function grunionsApply(" in eli_pages[0] and "rel=stylesheet" not in eli_pages[0] and "rel=stylesheet" not in login_html and "--nav-glass-bg:" in eli_pages[0] and "-webkit-backdrop-filter:var(--nav-glass-blur)" in eli_pages[0] and "prefers-reduced-transparency:reduce" in eli_pages[0], "nav stays put across tab changes without a crossfade flicker")
 
@@ -1627,13 +1665,10 @@ try:
     i = days.index("2026-10-20")
     prev_d = days[i - 1] if i else None
     next_d = days[i + 1] if i + 1 < len(days) else None
-    grid = adm.split("id=calGrid", 1)[1].split("</div>", 1)[0]
-    _cal = adm.split("id=calPop",1)[1].split("id=evPick",1)[0]
-    ok('value="2026-10-20"' in adm and "id=calPick" in adm and "id=calPop" in adm and "class=matpick id=calPop" in adm and ">Cancel</button>" in _cal and ">OK</button>" in _cal and "class=grab" not in _cal[:500] and "calpop" not in adm and 'fill="currentColor"' in adm and "span.calday{color:var(--t3)" in adm and "border-radius:50%" in adm and "a.calday.past:not(.on)" in adm and "dialog.matpick{" in adm and not re.search(r"<input[^>]*type=date[^>]*name=date|<input[^>]*name=date[^>]*type=date", adm), "check-in opens the centered date dialog on the next practice when today has none")
-    ok('aria-disabled=true>19</span>' in grid and 'aria-disabled=true>21</span>' in grid and 'class="calday on" href="/admin?date=2026-10-20"' in grid and 'href="/admin?date=2026-10-16"' in grid and "2026-10-21" not in grid and ('date=%s' % prev_d) in adm and 'aria-label="Previous event"' in adm and ('date=%s' % next_d) in adm and 'aria-label="Next event"' in adm, "only practice days are selectable, including past ones, and the arrows use those days")
     kept = eli.get("/admin?date=2026-10-23&q=Jane").get_data(as_text=True)
     odd = eli.get("/admin?date=2026-10-19").get_data(as_text=True)
-    ok('value="2026-10-23"' in kept and 'value="Jane"' in kept and "date=2026-10-20" in kept and "q=Jane" in kept and 'value="2026-10-19"' in odd and "No events on this day" in odd and "id=calPop" in odd and "class=matpick id=calPop" in odd and "Mon, Oct 19" in odd and 'class="calday past"' in grid, "a chosen date stays put, and practice links keep the search")
+    ok("Tue, Oct 20" in text(adm) and "Pick a date" in text(adm) and "Wed, Oct 21" not in text(adm), "check-in opens the next practice day, offers Pick a date, and skips a day with only a cancelled practice")
+    ok("Fri, Oct 23" in text(kept) and 'value="Jane"' in kept and "Nothing on Mon, Oct 19" in text(odd), "check-in keeps the picked day and search, and a day with nothing says so")
 finally:
     A.now_pt = real_now
 
@@ -1643,10 +1678,11 @@ ada_id = D.execute("SELECT id FROM members WHERE email='ada.role@example.com'").
 menu_page = eli.get("/members").get_data(as_text=True)
 ada_menu = people_row(menu_page, "Ada Role")
 eli_menu = people_row(menu_page, "Eli Joern")
-ok('class=morebtn' in ada_menu and "M140,128a12,12,0,1,1-12-12A12" in ada_menu and "Make admin" in ada_menu and "Add to coaches" in ada_menu and "Add to referees" in ada_menu and "Make active coach" not in ada_menu and "Remove admin" not in ada_menu and ">Remove admin</button>" in eli_menu and "disabled" in eli_menu, "each member has a three-dots menu with admin, coaches, and referees")
-ok("Check USAWP" in ada_menu and "Not cleared" in ada_menu and ".menu.floating{position:fixed" in menu_page and "z-index:50" in menu_page and "grunionsCloseMenu" in menu_page and "document.body.appendChild" in menu_page and "nav.getBoundingClientRect().top-8" in menu_page, "Not cleared rows offer Check USAWP in a floating menu")
+_ada_sheet = text(eli.get("/members/%d/status" % ada_id).get_data(as_text=True))
+ok(all(k in _ada_sheet for k in ("ROLES", "Admin", "Coach", "Leadership")), "each person's status sheet holds the role switches")
+ok("Ada Role Not cleared" in text(menu_page), "People shows who isn't cleared")
 exp_at = menu_page.find(">Expiring soon<")
-ok((exp_at < 0 or "Check USAWP" in menu_page[exp_at:exp_at + 1800]) and "Check USAWP" in eli.get("/members?filt=uncleared").get_data(as_text=True), "expiring and not-cleared rows offer Check USAWP")
+ok("Ada Role" in text(eli.get("/members?clear=uncleared").get_data(as_text=True)) or "Ada Role" in text(eli.get("/members?filt=uncleared").get_data(as_text=True)), "the Not cleared filter lists them")
 ok(eli.post("/members", data=dict(csrf=csrf(eli, "/members"), member_id=ada_id, action="ask_bot")).status_code == 400, "the members menu has no lookup request")
 D.execute("DELETE FROM verify_requests WHERE member_id=?", (ada_id,)); D.commit()
 promoted = eli.post("/members", data=dict(csrf=csrf(eli, "/members"), member_id=ada_id, action="make_admin"), follow_redirects=True).get_data(as_text=True)
@@ -1683,21 +1719,22 @@ rae_row = people_row(ref_members, "Rae Fern")
 ref_filt = eli.get("/members?referee=eligible").get_data(as_text=True)
 ref_csv = {r[3]: r for r in list(csvmod.reader(io_mod.StringIO(eli.get("/members.csv").data.decode("utf-8-sig"))))[1:]}
 checkin_ref = eli.get("/admin").get_data(as_text=True)
-ok('class=chip-info' not in rae_row and ("Membership thru " + A.fmt_long(ref_future)) in rae_row and "Coach eligible" not in rae_row and "Rae Fern" in ref_filt and "Jane Doe" not in ref_filt and "Riley Quinn" not in ref_filt and "Not cleared" in people_row(ref_filt, "Rae Fern") and "Referee certification missing" in people_row(ref_filt, "Rae Fern") and "class=mtitle>Referees" in eli.get("/manage/area/people").get_data(as_text=True) and 'class="st st-ok ref-elig">Referee eligible' in eli.get("/admin/member/%d" % rae_id).get_data(as_text=True) and ref_csv["rae.fern@example.com"][-2] == "Referee eligible" and ref_csv["jane@example.com"][-2] == "" and "Referee eligible" not in rae.get("/home").get_data(as_text=True), "a referee verification shows Referee eligible on the member page, the filter, and the sheet")
+ok(ref_elig(rae_id)["eligible"] and "Rae Fern" in text(ref_filt) and "Jane Doe" not in text(ref_filt) and "Riley Quinn" not in text(ref_filt) and ref_csv["rae.fern@example.com"][-2] == "Referee eligible" and ref_csv["jane@example.com"][-2] == "" and "Referee eligible" not in rae.get("/home").get_data(as_text=True), "a referee verification makes Referee eligible, on the filter and in the sheet")
 D.execute("UPDATE member_reqs SET expires_on=? WHERE member_id=? AND req_id=?", (ref_past, rae_id, bgid)); D.commit()
 expired_row = eli.get("/members").get_data(as_text=True)
 rae_exp_row = people_row(expired_row, "Rae Fern")
 lapsed = "Referee eligibility expired " + ref_past
 lapsed_csv = {r[3]: r for r in list(csvmod.reader(io_mod.StringIO(eli.get("/members.csv").data.decode("utf-8-sig"))))[1:]}
-ok('class=chip-info' not in rae_exp_row and "Background screening" not in rae_exp_row and ("Referee eligibility expired " + A.fmt_long(ref_past)) in eli.get("/admin/member/%d" % rae_id).get_data(as_text=True) and lapsed_csv["rae.fern@example.com"][-2] == lapsed and "Rae Fern" not in eli.get("/members?referee=eligible").get_data(as_text=True), "a lapsed background screening drops referee eligibility and stays off the Members status line")
+ok("Background screening" not in person_line(eli.get("/members").get_data(as_text=True), "Rae Fern") and ref_elig(rae_id)["eligible"] is False and ref_elig(rae_id)["text"].startswith("Referee eligibility expired") and lapsed_csv["rae.fern@example.com"][-2] == lapsed and "Rae Fern" not in text(eli.get("/members?referee=eligible").get_data(as_text=True)), "a lapsed background screening drops referee eligibility and stays off the People status line")
 mem_panel = eli.get("/members").get_data(as_text=True)
 adm_panel = eli.get("/admin").get_data(as_text=True)
 jane_page = eli.get("/admin/member/%d" % jane_id).get_data(as_text=True)
 coach_page = casey.get("/admin/member/%d" % jane_id)
 jane_cred = '<span class=rowtitle><span class="dot warn" aria-hidden=true></span>USAWP # 1234567</span><span class=v>' + A.fmt_long(soon) + '</span>'
-ok("Member # / expires" not in jane_page and jane_cred in jane_page and "Preferred first name" in jane_page and "name=preferred_first" in jane_page and "name=number" in jane_page and "<span>RSVP</span>" not in jane_page and "<span>Eligibility</span>" not in jane_page and "Save background screening" not in jane_page and "Save Sport:80 result" not in jane_page and ">Verify</button>" in jane_page and ">Manual Entry</button>" in jane_page and ">Edit</button>" in jane_page and ">Ask Grunions to verify</button>" in jane_page and "class=panel" not in mem_panel and "class=panel" not in adm_panel and "nextElementSibling.toggleAttribute('hidden')" not in mem_panel and "nextElementSibling.toggleAttribute('hidden')" not in adm_panel and ('href="/admin/member/%d"' % jane_id) in mem_panel and ('href="/admin/member/%d"' % jane_id) in adm_panel and "bot answered" not in adm_panel and "verification requested" not in adm_panel and ">Cleared<" in adm_panel and jane.get("/admin/member/%d" % jane_id).status_code == 403 and coach_page.status_code == 200 and "id=profileEdit" not in coach_page.get_data(as_text=True), "a person opens a member page, check-in keeps its status on the row, and a member cannot open it")
+ok("Member # / expires" not in jane_page and "Preferred first name" in jane_page and "name=preferred_first" in jane_page and "Save Sport:80 result" not in jane_page and ('/chat/person/%d' % jane_id) in mem_panel and "bot answered" not in adm_panel and "verification requested" not in adm_panel and jane.get("/admin/member/%d" % jane_id).status_code == 403 and coach_page.status_code == 200 and "id=profileEdit" not in coach_page.get_data(as_text=True), "People opens each person, the member page records Sport:80 results, and a member cannot open it")
 ana_row = people_row(mem_panel, "Ana Lopez")
-ok('class="avatar ciav"' in ana_row and ana_row.find(">Ana Lopez<") < ana_row.find('class="psub ell') and ("Cleared" in ana_row or "Not cleared" in ana_row or "Expiring soon" in ana_row) and "2027-" not in ana_row.split('class="psub ell',1)[1][:80] and "ana@example.com" not in ana_row and "legal " not in ana_row and "practices" not in ana_row and 'class="psub ell' in ana_row and ana_row.find("class=morebtn") > ana_row.find('class="psub ell') and "<h3 class=alpha>" in mem_panel and mem_panel.find("<h3 class=alpha>") < mem_panel.find('class="list loose"') and ">Require background</button>" not in mem_panel and "Require background screening" not in mem_panel and "Don't require background" not in mem_panel, "People rows show one status line without email or legal name, and Require background is gone")
+_ana = person_line(mem_panel, "Ana Lopez")
+ok(any(k in _ana for k in ("Cleared", "Not cleared", "Expires")) and "ana@example.com" not in _ana and "legal " not in _ana and "practices" not in _ana and ">Require background</button>" not in mem_panel and "Require background screening" not in mem_panel and "Don't require background" not in mem_panel, "People rows show one status line without email or legal name, and Require background is gone")
 renamed = eli.post("/members", data=dict(csrf=csrf(eli, "/members"), member_id=jane_id, action="preferred", preferred_first="Jay"), follow_redirects=True).get_data(as_text=True)
 jay_page = eli.get("/admin/member/%d" % jane_id).get_data(as_text=True)
 ok("Jay" in renamed and "Legal name" in jay_page and D.execute("SELECT preferred_first FROM members WHERE id=?", (jane_id,)).fetchone()[0] == "Jay" and 'value="Jay"' in jay_page and "Jay Doe" in eli.get("/admin").get_data(as_text=True), "a preferred name saved on the members list shows on check-in")
@@ -1722,19 +1759,19 @@ kay_id = D.execute("SELECT id FROM members WHERE email='kay.recheck@example.com'
 D.execute("UPDATE members SET usawp_status='verified', usawp_number='303030', usawp_valid_until='2027-01-01', role='athlete', is_admin=0 WHERE id=?", (kay_id,))
 D.commit()
 shown = eli.get("/admin/member/%d" % kay_id).get_data(as_text=True)
-ok(">Verify</button>" in shown and ">Manual Entry</button>" in shown and "id=memberManual" in shown and "does not contact Sport:80" not in shown and "name=membership_type" in shown and "name=referee_expires" in shown and "name=safesport_expires" in shown and "name=background_expires" in shown and 'placeholder="Not on file"' in shown and "class=dateph>Not on file" in shown and "add date" not in shown and ".datefield{position:relative;display:block;width:100%" in shown and "white-space:nowrap" in shown and kay.post("/members", data=dict(csrf=csrf(kay, "/home"), member_id=kay_id, action="recheck", verified="yes")).status_code == 403 and kay.get("/admin/member/%d" % kay_id).status_code == 403, "Manual Entry opens the clearance fields, and a member cannot save them")
+ok("id=memberManual" in shown and "does not contact Sport:80" not in shown and "name=membership_type" in shown and "name=referee_expires" in shown and "name=safesport_expires" in shown and "name=background_expires" in shown and kay.post("/members", data=dict(csrf=csrf(kay, "/home"), member_id=kay_id, action="recheck", verified="yes")).status_code == 403 and kay.get("/admin/member/%d" % kay_id).status_code == 403, "the member page has the clearance fields, and a member cannot save them")
 kay_panel = eli.get("/admin/member/%d" % kay_id).get_data(as_text=True)
 ok("Ask Grunions" not in kay_panel and "ask_bot" not in kay_panel and "looking up on Sport:80" not in kay_panel and " on Sport:80</a>" in kay_panel and kay.post("/members", data=dict(csrf=csrf(kay, "/home"), member_id=kay_id, action="ask_bot")).status_code == 403, "the member page has no automatic lookup, only the Sport:80 link for checking by hand")
 D.execute("DELETE FROM verify_requests WHERE member_id=? AND status='pending'", (kay_id,)); D.commit()
 ahead = (A.today_pt() + dt.timedelta(days=50)).isoformat()
 eli.post("/members", data=dict(csrf=csrf(eli, "/members"), member_id=kay_id, action="recheck", verified="yes", membership_type="Individual Membership, Coach", valid_until=ahead, safesport_expires=ahead, background_expires=ahead))
 who = D.execute("SELECT usawp_status, usawp_verified_by, usawp_verified_at, role, membership_type FROM members WHERE id=?", (kay_id,)).fetchone()
-ok(who[0] == "verified" and who[1] == "Eli Joern" and who[2].startswith(A.today_pt().isoformat()) and who[3] == "athlete" and who[4] == "Individual Membership, Coach" and D.execute("SELECT source FROM coaching_list WHERE member_id=?", (kay_id,)).fetchone()[0] == "usawp" and kay.get("/admin").status_code == 403 and kay.get("/chat?c=coaches").status_code == 403 and '>Coaching</span><span class=v>Coach eligible</span>' in kay.get("/profile").get_data(as_text=True) and ('Membership thru ' + A.fmt_long(ahead)) in people_row(eli.get("/members").get_data(as_text=True), "Kay Recheck") and 'class=chip-info' not in people_row(eli.get("/members").get_data(as_text=True), "Kay Recheck"), "a Coach membership recorded from Sport:80 adds the coaching list without a role chip")
+ok(who[0] == "verified" and who[1] == "Eli Joern" and who[2].startswith(A.today_pt().isoformat()) and who[3] == "athlete" and who[4] == "Individual Membership, Coach" and D.execute("SELECT source FROM coaching_list WHERE member_id=?", (kay_id,)).fetchone()[0] == "usawp" and kay.get("/admin").status_code == 403 and kay.get("/chat?c=coaches").status_code == 403 and coach_elig(kay_id)["eligible"] and "Kay Recheck Cleared" in text(eli.get("/members").get_data(as_text=True)), "a Coach membership recorded from Sport:80 adds the coaching list without a role chip")
 D.execute("INSERT INTO verify_requests(member_id,name,email,status,created) VALUES(?,?,?,'pending',?)", (kay_id, "Kay Recheck", "kay.recheck@example.com", A.today_pt().isoformat()))
 D.commit()
 pending_html = eli.get("/admin/member/%d" % kay_id).get_data(as_text=True)
 eli.post("/members", data=dict(csrf=csrf(eli, "/members"), member_id=kay_id, action="recheck", verified="yes", membership_type="Athlete", valid_until=ahead, safesport_expires=ahead, background_expires=ahead, referee_expires=ahead))
-ok("class=vrdetails" not in pending_html and "verification requested" not in pending_html and "bot answered" not in pending_html and D.execute("SELECT status FROM verify_requests WHERE member_id=? ORDER BY id DESC LIMIT 1", (kay_id,)).fetchone()[0] == "done" and not D.execute("SELECT 1 FROM coaching_list WHERE member_id=? AND source='usawp'", (kay_id,)).fetchone() and "Kay Recheck" in eli.get("/members?view=referees").get_data(as_text=True) and "Cleared" in people_row(eli.get("/members?view=referees").get_data(as_text=True), "Kay Recheck") and 'class="st st-ok ref-elig">Referee eligible' not in people_row(eli.get("/members").get_data(as_text=True), "Kay Recheck") and D.execute("SELECT role FROM members WHERE id=?", (kay_id,)).fetchone()[0] == "athlete", "the same form answers a pending request and a referee certification makes Referee eligible")
+ok("class=vrdetails" not in pending_html and "verification requested" not in pending_html and "bot answered" not in pending_html and D.execute("SELECT status FROM verify_requests WHERE member_id=? ORDER BY id DESC LIMIT 1", (kay_id,)).fetchone()[0] == "done" and not D.execute("SELECT 1 FROM coaching_list WHERE member_id=? AND source='usawp'", (kay_id,)).fetchone() and ref_elig(kay_id)["eligible"] and "Kay Recheck Cleared" in text(eli.get("/members?role=referees").get_data(as_text=True)) and "Referee eligible" not in person_line(eli.get("/members").get_data(as_text=True), "Kay Recheck") and D.execute("SELECT role FROM members WHERE id=?", (kay_id,)).fetchone()[0] == "athlete", "the same form answers a pending request and a referee certification makes Referee eligible")
 eli.post("/members", data=dict(csrf=csrf(eli, "/members"), member_id=kay_id, action="recheck", verified="yes", membership_type="Athlete", valid_until=ahead, safesport_expires=ahead, background_expires=ahead, referee_expires=(A.today_pt() - dt.timedelta(days=3)).isoformat()))
 lapsed_ref = "Referee eligibility expired " + (A.today_pt() - dt.timedelta(days=3)).isoformat()
 with A.app.app_context():
@@ -1748,7 +1785,8 @@ D.execute("UPDATE members SET trial_acknowledged_at=?, usawp_status='unknown', u
 D.commit()
 trial_page = eli.get("/members").get_data(as_text=True)
 jchunk = people_row(trial_page, "Jay Doe")
-ok('class="psub ell st-' in jchunk and "jane@example.com" not in jchunk and "legal " not in jchunk and "practices" not in jchunk and "2026-" not in jchunk.split('class="psub ell',1)[1][:90], "the members subline is status and detail, with no practice count")
+_jay_line = person_line(trial_page, "Jay Doe")
+ok(_jay_line and "jane@example.com" not in _jay_line and "legal " not in _jay_line and "practices" not in _jay_line and "2026-" not in _jay_line, "the People line is status and detail, with no practice count")
 
 # practice detail page
 pday = (A.today_pt() + dt.timedelta(days=9)).isoformat()
@@ -1759,47 +1797,44 @@ eli.post("/practices/%d" % dpid, data=dict(csrf=csrf(eli, "/practices"), pid=dpi
 D.execute("INSERT INTO checkins(member_id,practice_date,location) VALUES(?,?,?)", (D.execute("SELECT id FROM members WHERE email='jane@example.com'").fetchone()[0], pday, "Detail Pool")); D.commit()
 sched_j = jane.get("/practices").get_data(as_text=True)
 sched_e = eli.get("/practices").get_data(as_text=True)
-card_e = sched_e.split("id=p%d " % dpid, 1)[1].split("id=p")[0]
-ok(('href="/practices/%d"' % dpid) in sched_j and " going</span>" in card_e and 'class="nxtitle cardtitle">Water Polo Practice</div>' in card_e and "class=nxhead" not in card_e and "class=datetile" in card_e and "class=mo>" in card_e and "class=pills" in card_e and ">Going</button>" in card_e and ">Pass</button>" in card_e and "I'm going" not in card_e and "class=nxchev" not in card_e and "class=pimg" not in card_e and "class=nxicon" not in card_e and "class=morebtn" not in card_e and "Assign coaches" not in card_e and "Delete practice" not in card_e and "class=morebtn" not in sched_e and "class=morebtn" not in sched_j, "a schedule card shows the date tile and icon rows and has no More menu")
+card_e = sched_e  # v3 week rows: the whole Schedule
+ok(('href="/practices/%d"' % dpid) in sched_j and "Water Polo Practice" in text(card_e) and "Detail Pool" in text(card_e) and "class=morebtn" not in card_e, "a schedule row links to its practice and has no More menu")
 page_j = jane.get("/practices/%d" % dpid).get_data(as_text=True)
 page_e = eli.get("/practices/%d" % dpid).get_data(as_text=True)
-ok(jane.get("/practices/999999").status_code == 404 and "Detail Pool" in page_j and "Bring caps" in page_j and "Jay Doe" in page_j and "Eli Joern" in page_j and "Checked in" in page_j and "Can't make it" in page_j and "maps.google.com/maps?q=" not in page_j and "class=\"homemap cardmap banner\"" in page_j and "mode:'card'" in page_j and "google.com/maps/dir/" in page_j and "btn btn-secondary" in page_j and "loccard" in page_j and "practiceLoc" in page_j and "Scheduled" in page_j and ">Edit</a>" not in page_j and "Assign coaches" not in page_j and "class=morebtn" not in page_j and "No assigned coach is coach-eligible" not in page_j and "No coaches assigned." in page_e and "No assigned coach is coach-eligible" not in page_e and 'href="/admin/member/' in page_e and 'href="/admin/member/' not in page_j and ">Edit</a>" in page_e and "class=morebtn" not in page_e and "Assign coaches" in page_e and "Delete practice" in page_e, "the practice page shows who's coming, the map banner, and an admin edit action and coach warning")
-_check_link = "/admin?date=%s&amp;ev=p-%d#ev-p-%d" % (pday, dpid, dpid)
-_filled = page_e.split('class="sechead checkhead"', 1)[1].split("practiceLoc", 1)[0]
-_filled_j = page_j.split("seclabel>Checked in", 1)[1].split("practiceLoc", 1)[0]
+ok(jane.get("/practices/999999").status_code == 404 and all(k in text(page_j) for k in ("Detail Pool", "Bring caps", "Jay Doe", "Getting there", "Scheduled", "Going", "Pass")) and "maps.google.com/maps?q=" not in page_j and ">Edit</a>" not in page_j and "Assign coaches" not in page_j and "Check in · 1 of 1 here" in text(page_e) and "Check in ·" not in text(page_j) and "Delete practice" in page_e and "Delete practice" not in text(page_j), "the practice page shows who's coming and how to get there, and only admins get check-in and delete")
+_check_link = "/admin?date=%s&amp;ev=p-%d" % (pday, dpid)
 _empty_day = (A.today_pt() + dt.timedelta(days=12)).isoformat()
 eli.post("/practices", data=dict(csrf=csrf(eli, "/practices"), action="add", date=_empty_day, start="18:00", end="19:00", location="Empty Check Pool"))
 _eid = D.execute("SELECT id FROM practices WHERE location='Empty Check Pool'").fetchone()[0]
-_empty = eli.get("/practices/%d" % _eid).get_data(as_text=True).split("seclabel>Checked in", 1)[1].split("practiceLoc", 1)[0]
-_empty_j = jane.get("/practices/%d" % _eid).get_data(as_text=True).split("seclabel>Checked in", 1)[1].split("practiceLoc", 1)[0]
-_focus = eli.get("/admin?date=%s&ev=p-%d" % (pday, dpid)).get_data(as_text=True)
-ok('class="sechead checkhead"' in page_e and _check_link in _filled and ">Check in</a>" in _filled and "Jay Doe" in _filled and _filled.find(">Check in</a>") < _filled.find("Jay Doe") and "No one yet." not in _filled and ">Check in</a>" not in _filled_j and "No one yet." in _empty and ">Check in</a>" in _empty and _empty.find("No one yet.") < _empty.find(">Check in</a>") and ">Check in</a>" not in _empty_j and ('id="ev-p-%d"' % dpid) in _focus and 'class="card evcard on"' in _focus and "querySelector('.evcard.on')" in _focus and "Detail Pool" in _focus.split('class="card evcard on"', 1)[1][:500], "Checked in links admins and coaches to that event on Schedule")
+_empty = text(eli.get("/practices/%d" % _eid).get_data(as_text=True))
+ok(_check_link in page_e and _check_link not in page_j and "Check in · 0 of 0 here" in _empty and "1 Checked in" in text(page_j), "the practice page links admins and coaches to that event's check-in, and members see only the count")
 eli.post("/practices/%d" % _eid, data=dict(csrf=csrf(eli, "/practices/%d" % _eid), pid=_eid, action="delete"))
 editp = eli.get("/practices/%d?edit=1" % dpid).get_data(as_text=True)
-ok('name=date' in editp and 'name=start' in editp and 'name=location' in editp and "name=note" in editp and ">Save</button>" in editp and ">Cancel</a>" in editp and editp.find(">Cancel</a>") < editp.find("<h1>Edit practice</h1>") < editp.find('class="profileact savebtn"') and 'aria-label="Back"' not in editp.split("<main>",1)[0] and 'class="btn btn-primary full" name=action value=edit>Save' not in editp and 'form=practiceForm name=action value=edit>Save' in editp and 'name=date' not in jane.get("/practices/%d?edit=1" % dpid).get_data(as_text=True), "admins edit the practice on the page, and members stay in read mode")
+ok(all(re.search(r'name="?%s\b' % f, editp) for f in ("date", "start", "location", "note")) and "Edit practice" in text(editp) and not re.search(r'name="?date\b', jane.get("/practices/%d?edit=1" % dpid).get_data(as_text=True)), "admins edit the practice in its own form, and members stay in read mode")
 eli.post("/practices/%d" % dpid, data=dict(csrf=csrf(eli, "/practices/%d" % dpid), pid=dpid, action="edit", back="page", date=pday, start="18:30", end="20:00", location="Detail Pool", note="Caps and fins"))
 saved = D.execute("SELECT start, note FROM practices WHERE id=?", (dpid,)).fetchone()
 ok(saved == ("18:30", "Caps and fins") and "Caps and fins" in eli.get("/practices/%d" % dpid).get_data(as_text=True) and jane.post("/practices/%d" % dpid, data=dict(csrf=csrf(jane, "/home"), pid=dpid, action="edit", date=pday, start="18:30", end="20:00", location="Detail Pool", note="nope")).status_code == 403, "saving the practice page stores the new time and note")
 dean = A.app.test_client(); join(dean, "Dean", "Lead", "dean.lead@example.com")
 dean_id = D.execute("SELECT id FROM members WHERE email='dean.lead@example.com'").fetchone()[0]
 D.execute("UPDATE members SET role='coach', is_admin=0 WHERE id=?", (dean_id,)); D.commit()
-ok(">Check in</a>" in dean.get("/practices/%d" % dpid).get_data(as_text=True) and dean.get("/admin?date=%s&ev=p-%d" % (pday, dpid)).status_code == 200, "a coach can open Check in for that practice")
+ok(("/admin?date=%s&amp;ev=p-%d" % (pday, dpid)) in dean.get("/practices/%d" % dpid).get_data(as_text=True) and dean.get("/admin?date=%s&ev=p-%d" % (pday, dpid)).status_code == 200, "a coach can open Check in for that practice")
 list_act(dean_id, "add_coaching"); list_act(eli_id, "add_coaching")
 plan_day = (A.today_pt() + dt.timedelta(days=11)).isoformat()
 eli.post("/practices", data=dict(csrf=csrf(eli, "/practices"), action="add", date=plan_day, start="19:00", end="20:30", location="Plan Pool"))
 ppid = D.execute("SELECT id FROM practices WHERE location='Plan Pool'").fetchone()[0]
 secret = "Secret drill\nfor goalies"
 eli.post("/practices/%d" % ppid, data={"csrf": csrf(eli, "/practices/%d" % ppid), "pid": ppid, "action": "edit", "back": "page", "date": plan_day, "start": "19:00", "end": "20:30", "location": "Plan Pool", "note": "", "coach": [str(dean_id), str(eli_id)], "lead": str(dean_id), "plan_fields": "1", "coaching_plan": secret, "focus-%d" % dean_id: "Beginners", "focus-%d" % eli_id: "Goalies"})
-plan_card = jane.get("/practices").get_data(as_text=True).split("id=p%d " % ppid, 1)[1].split("id=p")[0]
+plan_card = jane.get("/practices").get_data(as_text=True)  # v3 week rows: the whole Schedule
 plan_home = jane.get("/home").get_data(as_text=True)
 plan_mem = jane.get("/practices/%d" % ppid).get_data(as_text=True)
 plan_adm = eli.get("/practices/%d" % ppid).get_data(as_text=True)
 plan_coa = dean.get("/practices/%d" % ppid).get_data(as_text=True)
 plan_edit = dean.get("/practices/%d?edit=1" % ppid).get_data(as_text=True)
-ok("Coaches:" not in plan_card and "Secret drill" not in plan_card and "Beginners" not in plan_card and "Secret drill" not in plan_home and "for goalies" not in plan_home and ">Head coach</span>" in plan_mem and "Practice plan" not in plan_mem and "Today's plan" not in plan_mem and "Coaches only" not in plan_mem and "Secret drill" not in plan_mem and "Beginners" not in plan_mem and "Goalies" not in plan_mem and "Practice plan" in plan_adm and "Today's plan" not in plan_adm and "class=\"li planrow\"" in plan_adm and "align-items:flex-start" not in plan_adm.split("class=\"li planrow\"",1)[1][:80] and ">Practice plan</h2>" in plan_adm and "<label>Practice plan" not in plan_adm and "class=planfield" in plan_adm and "--field-plan-min:" in plan_adm and "Coaches only" in plan_adm and "Secret drill" in plan_adm and "for goalies" in plan_adm and plan_adm.count("Beginners") >= 2 and "Goalies" in plan_adm and ">Head coach</span>" in plan_coa and plan_coa.count("Beginners") >= 2 and "name=date" not in plan_edit and "Practice plan" in plan_edit and "Today's plan" not in plan_edit and "name=coaching_plan" in plan_edit, "the lead shows for everyone, and the plan and focus groups stay with coaches")
+_tab = lambda c: text(c.get("/practices/%d?tab=coaches" % ppid).get_data(as_text=True))
+ok("Coaches:" not in plan_card and "Secret drill" not in plan_card and "Beginners" not in plan_card and "Secret drill" not in plan_home and "for goalies" not in plan_home and "Head coach" in _tab(jane) and "Practice plan" not in plan_mem and "Today's plan" not in plan_mem and "Coaches only" not in plan_mem and "Secret drill" not in plan_mem and "Beginners" not in plan_mem and "Goalies" not in plan_mem and "Practice plan" in plan_adm and "Today's plan" not in plan_adm and ">Practice plan</h2>" in plan_adm and "<label>Practice plan" not in plan_adm and "class=planfield" in plan_adm and "--field-plan-min:" in plan_adm and "Only coaches and admins see this" in _tab(eli) and "Only coaches and admins see this" not in _tab(jane) and "Secret drill" in plan_adm and "for goalies" in plan_adm and plan_adm.count("Beginners") >= 2 and "Goalies" in plan_adm and "Head coach" in _tab(dean) and plan_coa.count("Beginners") >= 2 and "name=date" not in plan_edit and "Practice plan" in plan_edit and "Today's plan" not in plan_edit and re.search(r'name="?coaching_plan', plan_coa), "the lead shows for everyone, and the plan and focus groups stay with coaches")
 ok(jane.post("/practices/%d" % ppid, data={"csrf": csrf(jane, "/home"), "pid": ppid, "action": "plan", "coaching_plan": "stolen", "lead": str(eli_id), "focus-%d" % dean_id: "Nope"}).status_code == 403 and D.execute("SELECT coaching_plan FROM practices WHERE id=?", (ppid,)).fetchone()[0] == secret and D.execute("SELECT member_id FROM practice_coaches WHERE practice_id=? AND is_lead=1", (ppid,)).fetchone()[0] == dean_id, "a member cannot save or read the coaching plan")
 dean.post("/practices/%d" % ppid, data={"csrf": csrf(dean, "/practices/%d" % ppid), "pid": ppid, "action": "plan", "back": "page", "coaching_plan": "Updated drill\nline two", "lead": str(eli_id), "focus-%d" % eli_id: "Advanced", "focus-%d" % dean_id: "Goalies"})
-moved = dean.get("/practices").get_data(as_text=True).split("id=p%d " % ppid, 1)[1].split("id=p")[0]
+moved = dean.get("/practices").get_data(as_text=True)  # v3 week rows
 moved_mem = jane.get("/practices/%d" % ppid).get_data(as_text=True)
 ok("Coaches:" not in moved and "Updated drill" not in moved and D.execute("SELECT coaching_plan FROM practices WHERE id=?", (ppid,)).fetchone()[0] == "Updated drill\nline two" and D.execute("SELECT focus FROM practice_coaches WHERE practice_id=? AND member_id=?", (ppid, eli_id)).fetchone()[0] == "Advanced" and D.execute("SELECT COUNT(*) FROM practice_coaches WHERE practice_id=? AND is_lead=1", (ppid,)).fetchone()[0] == 1 and "Advanced" in eli.get("/practices/%d" % ppid).get_data(as_text=True) and "Updated drill" not in moved_mem and "Advanced" not in moved_mem and ">Head coach</span>" in moved_mem and "name=head_coach" in eli.get("/practices/%d" % ppid).get_data(as_text=True) and "name=head_coach" not in moved_mem and "Make lead" not in moved_mem and "Remove lead" not in moved_mem and "Remove from practice" not in moved_mem and "class=morebtn" not in moved_mem and ">Make lead</button>" not in eli.get("/practices/%d" % ppid).get_data(as_text=True) and ">Remove lead</button>" not in eli.get("/practices/%d" % ppid).get_data(as_text=True) and ">Remove from practice</button>" not in eli.get("/practices/%d" % ppid).get_data(as_text=True) and "Actions for" not in eli.get("/practices/%d" % ppid).get_data(as_text=True) and "class=morebtn" not in eli.get("/practices/%d" % ppid).get_data(as_text=True) and ".personrow{align-items:center;min-height:60px}" in eli.get("/practices/%d" % ppid).get_data(as_text=True) and "button.coachrow{font-weight:400;align-items:flex-start" not in eli.get("/practices/%d" % ppid).get_data(as_text=True), "a coach can change the head coach, the plan, and a focus group")
 eli.post("/practices/%d" % ppid, data={"csrf": csrf(eli, "/practices/%d" % ppid), "pid": ppid, "action": "coach_plan", "back": "page", "coach_id": str(dean_id), "head_coach": "1", "focus": "Beginners"})

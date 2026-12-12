@@ -22,6 +22,20 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ## Open
 
+### Q-057 · Showing which practice changed
+- **Context:** When a practice's time, place or note changes, or it's cancelled, members get a push and the app counts it as unread (schedule count), but the v3 Schedule rows and nav have no marker for it. v1 had a red bubble on that practice and on the Schedule tab. Found while updating the old tests (Dec 11).
+- **Options:** A) a small dot on the event row until they open it, plus a count on the Schedule tab like Chat; B) only the row dot; C) push only (today).
+- **Recommendation:** A, using the nav badge the Chat tab already has.
+- **Blocks:** nothing; changes and cancellations still push and show "Cancelled" on the row.
+- **Raised:** 2026-12-11 by Claude (old test file)
+
+### Q-056 · Who counts as a coach for background screening
+- **Context:** Found on the live data (Dec 11). Coach clearance (check-in, "Not cleared to coach") treats anyone with the Coach role as a coach, so it needs background screening. Profile and the sport rules treat someone as a coach only when they coach a sport (Manage › Sports › coaches). On live, Elliott and Sara have the Coach role but coach no sport: their profile shows Cleared with no background screening row, while coach clearance says they need one.
+- **Options:** A) a coach is whoever coaches a sport: drop the role check from coach clearance; B) the Coach role counts too: the profile adds the background screening row for role coaches; C) when someone gets the Coach role, ask which sport and add them to it.
+- **Recommendation:** C, so there is one meaning (coaches belong to a sport, D-076) and nobody falls between the two.
+- **Blocks:** nothing urgent; the two views disagree only for role-only coaches.
+- **Raised:** 2026-12-11 by Claude (live-data test)
+
 ### Q-020 · Chat in the Competition nav bar
 - **Context:** A11 · library Nav bar Place=Competition is Schedule · Standings · Chat · About. There's no competition chat yet (no Figma frame, no channel), and Chat is being rebuilt in parallel.
 - **Options:** A) a channel per competition (`comp:<id>`: organizer + captains + players) opened by the Chat tab; B) leave Chat out of the Competition place.

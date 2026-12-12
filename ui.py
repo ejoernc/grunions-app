@@ -2754,7 +2754,7 @@ TABS = ("""</main>{% set nav = nav_context() %}{% if nav.show and not (nav_kind 
 <button type="button" class="nav3-crest" aria-expanded="false" aria-controls="crestMenu" aria-label="Open places"><span class="nav3-crest-face"{% if nav.crest_tone %} style="--crest-tone:var(--team-{{ nav.crest_tone }})"{% endif %}><img class="nav3-logo lg lime" src="/static/nav/mark-lime.svg" width="32" height="13" alt=""><img class="nav3-logo lg ink" src="/static/nav/mark-ink.svg" width="32" height="13" alt=""><img class="nav3-logo sm ink" src="/static/nav/mark-ink.svg" width="26" height="10" alt="">{% if nav.place == 'me' and me().photo %}<img class="nav3-photo" src="/avatar/{{ me().id }}?v={{ me().photo }}" alt="">{% endif %}<span class="nav3-initials">{{ nav.crest }}</span></span><span class="nav3-more" aria-hidden="true">⋯</span><span class="nav3-switch-copy"><b>{{ nav.switch_title }}</b><small>{{ nav.switch_sub }}</small></span><span class="nav3-chevron" aria-hidden="true"></span></button>
 <p class="nav3-menu-label">Menu</p>
 <span class="nav3-rule"></span>
-<div class="nav3-tabs"><span class="nav3-slide" aria-hidden="true"></span>{% for key, label, href, on in nav.tabs %}<a href="{{ href }}" data-tab="{{ key }}" {% if on %}class=on aria-current=page {% endif %}>{{ nav_icon(key)|safe }}<span class="nav3-dot"></span><span class="nav3-meta"><span class="nav3-label">{{ label }}</span>{% if label == 'Chat' and nav.chat_unread %}<span class=nav3-badge>{{ nav.chat_unread }}</span>{% endif %}</span></a>{% endfor %}</div>
+<div class="nav3-tabs"><span class="nav3-slide" aria-hidden="true"></span>{% for key, label, href, on in nav.tabs %}<a href="{{ href }}" data-tab="{{ key }}" {% if on %}class=on aria-current=page {% endif %}{% if label == 'Chat' %}data-badge=nav_chat{% endif %}>{{ nav_icon(key)|safe }}<span class="nav3-dot"></span><span class="nav3-meta"><span class="nav3-label">{{ label }}</span>{% if label == 'Chat' and nav.chat_unread %}<span class=nav3-badge>{{ nav.chat_unread }}</span>{% endif %}</span></a>{% endfor %}</div>
 </nav>
 <dialog id="crestMenu" class="crestmenu" tabindex="-1">
 <p class="crestlabel">GO TO</p>
@@ -3262,12 +3262,12 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'){document.qu
  if(e.target.tagName==='DIALOG'&&e.target.open&&e.target.classList.contains('modal')) e.target.close();});}
 function grunionsAppBadge(n){try{if(!navigator.setAppBadge)return;if((n|0)>0)navigator.setAppBadge(n|0);else if(navigator.clearAppBadge)navigator.clearAppBadge();}catch(e){}}
 function grunionsBadges(u){if(!u)return;grunionsAppBadge(u.total);
- document.querySelectorAll('[data-badge]').forEach(function(el){var n=u[el.getAttribute('data-badge')]|0;var b=el.querySelector('.badge');
-  if(!n){if(b)b.remove();return;}if(!b){b=document.createElement('span');b.className='badge';el.appendChild(b);}b.textContent=n>99?'99+':String(n);});
+ document.querySelectorAll('[data-badge]').forEach(function(el){var n=u[el.getAttribute('data-badge')]|0;var v3=el.querySelector('.nav3-meta');var b=el.querySelector(v3?'.nav3-badge':'.badge');
+  if(!n){if(b)b.remove();return;}if(!b){b=document.createElement('span');b.className=v3?'nav3-badge':'badge';(v3||el).appendChild(b);}b.textContent=n>99?'99+':String(n);});
  document.querySelectorAll('[data-pid]').forEach(function(card){var n=(u.practices&&u.practices[card.getAttribute('data-pid')])|0;var slot=card.querySelector('.pdate');if(!slot)return;
   var b=slot.querySelector('.badge');if(!n){if(b)b.remove();return;}if(!b){b=document.createElement('span');b.className='badge';b.setAttribute('data-seen',card.getAttribute('data-pid'));slot.appendChild(b);}b.textContent=n>99?'99+':String(n);});}
 function grunionsRefresh(){fetch('/api/unread').then(function(r){return r.ok?r.json():null;}).then(grunionsBadges).catch(function(){});}
-var navBadges=document.querySelector('nav.tabs');if(navBadges){grunionsAppBadge(navBadges.getAttribute('data-total'));setInterval(grunionsRefresh,15000);
+var navBadges=document.querySelector('nav.tabs,nav.nav3');if(navBadges){if(navBadges.hasAttribute('data-total'))grunionsAppBadge(navBadges.getAttribute('data-total'));else grunionsRefresh();setInterval(grunionsRefresh,15000);
  document.addEventListener('visibilitychange',function(){if(!document.hidden)grunionsRefresh();});}
 function grunionsSeen(id){return fetch('/api/practices/'+id+'/seen',{method:'POST',headers:{'X-CSRF':window.PUSH_CSRF},keepalive:true}).then(function(){grunionsRefresh();}).catch(function(){});}
 document.addEventListener('click',function(e){var card=e.target.closest&&e.target.closest('[data-pid]');if(card)grunionsSeen(card.getAttribute('data-pid'));});
@@ -5405,8 +5405,8 @@ T["home"] = """{% if (tab=='home' or sched_home) and pins %}
 <button type=button class=sheetgrab id=sheetGrab aria-label="Drag the week"></button>
 {% if not_cleared %}{% if clear_expired %}{{ rg_notice(clear_expired ~ '.', 'Renew it to say Going.', 'lime', 'info', false, '/profile#membership') }}{% else %}{{ rg_notice('Add your USAWP number to go to practice.', 'Takes 2 minutes. Coaches can see you once it’s verified.', 'lime', 'info', false, '/profile#membership') }}{% endif %}{% endif %}
 <div class=weekbody id=weekBody>
-{% if tab == 'home' %}<div class=homealerts>{{ push_card() }}{% for n in notices %}{{ rg_notice(n.body, '', 'neutral', 'bell', false) }}{% endfor %}</div>
-{% if not (me().usawp_number or '')|trim %}{{ rg_usawp_card(csrf_field(), not trial_window(me()), TRIAL_JOIN_URL) }}{% endif %}{% endif %}
+{% if tab == 'home' or notices %}<div class=homealerts>{% if tab == 'home' %}{{ push_card() }}{% endif %}{% for n in notices %}{{ rg_notice(n.body, '', 'neutral', 'bell', false) }}{% endfor %}</div>{% endif %}
+{% if tab == 'home' %}{% if not (me().usawp_number or '')|trim %}{{ rg_usawp_card(csrf_field(), not trial_window(me()), TRIAL_JOIN_URL) }}{% endif %}{% endif %}
 {% if ann %}{{ rg_announcement(ann_author, ann.body, short_ago(ann.at), initials(ann)) }}{% endif %}
 {% if wx_req %}<form method=post action="/weather/{{ wx_req.id }}/act" class=wxhome>{{ csrf_field() }}{{ rg_notice(wx_req.title, wx_req.body, 'neutral', 'calendar', false) }}<div class=wxhomeopts>{{ rg_choice('choice', 'post', 'Post a heads-up in the team chat', '', true) }}{{ rg_choice('choice', 'email', 'Email everyone in ' ~ wx_req.sport) }}{% if wx_req.cancel %}{{ rg_choice('choice', 'cancel', 'Cancel practice', 'Going and Pass get a push') }}{% endif %}</div>{{ rg_button('Send', 'primary') }}</form>{% endif %}
 <div class=weekhead><h2>{{ week_label or 'This week' }}</h2><a href="/practices?view=list">See all</a></div>
