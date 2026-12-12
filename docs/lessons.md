@@ -36,3 +36,5 @@ Ideas for checks a hook could run. Eli adds them to `.cursor/hooks.json` (protec
 
 - Cursor `sessionStart` (`.cursor/hooks/session_start.py`, protected): mention both Figma files, `docs/system-map.md` and the top of this file, like the Claude Code session hook does.
 - Cursor `stop` (`stop_review.py`, protected): require the Spread to block when files changed, like the Claude Code stop gate.
+
+- 2026-12-12 · Merged v3 to live with Everything/Discover still on, though app.py said "the first live Grunions push turns both off." · Before any merge to main, grep for live-only switches and "live push" notes and set them first.

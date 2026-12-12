@@ -14,6 +14,16 @@ os.environ["GRUNIONS_SHEET_SYNC"] = "0"
 
 import sqlite3
 import app as A
+
+
+import pytest as _pytest
+@_pytest.fixture
+def everything_on():
+    """Everything and Discover are off on live (D-101); these tests cover those pages, so switch them on."""
+    old = (A.SHOW_EVERYTHING, A.SHOW_DISCOVER); A.SHOW_EVERYTHING = A.SHOW_DISCOVER = True
+    yield
+    A.SHOW_EVERYTHING, A.SHOW_DISCOVER = old
+
 import platform_groups
 
 
@@ -494,6 +504,7 @@ def test_public_network_any_board_invites_approves_and_clubs_only_leave():
     assert A.app.test_client().get("/n/%d" % tid).status_code == 404
 
 
+@_pytest.mark.usefixtures("everything_on")
 def test_start_a_team_waits_for_regulars_approval():
     """D-097: someone starts a team from Discover; it waits in Regulars admin; approving creates the club and makes
     them its owner; only Regulars admins can open the admin area."""
