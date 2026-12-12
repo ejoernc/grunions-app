@@ -1290,3 +1290,24 @@ def test_when_and_where_applies_to_following_dates():
                                               "start": "17:00", "end": "18:30", "location": "Apply Pool", "apply_to": "this"})
     assert sql("SELECT start, series_detached FROM practices WHERE id=?", (pids[2],))[0][:] == ("17:00", 1)
     assert sql("SELECT start FROM practice_series WHERE id=?", (sid,))[0][0] == "18:00"
+
+
+def test_assign_coaches_sheet_sets_the_head_coach():
+    """A1 · Coach · assign coaches (80:12412): picked coaches show Head / Make head; Save keeps who's picked and makes
+    the Head pick the head coach."""
+    pid = _practice("Assign Heads", days=4)
+    with A.app.app_context():
+        d = A.db()
+        ids = []
+        for first in ("Hank", "Ivy"):
+            d.execute("INSERT INTO members(first, last, email, role, joined) VALUES(?, 'Coach', ?, 'coach', 1)", (first, "%s.headcoach@example.com" % first.lower()))
+            mid = d.execute("SELECT id FROM members WHERE email=?", ("%s.headcoach@example.com" % first.lower(),)).fetchone()[0]
+            d.execute("INSERT OR IGNORE INTO coaching_list(member_id) VALUES(?)", (mid,)); ids.append(mid)
+        d.commit()
+    page = boss.get("/practices/%d" % pid).get_data(as_text=True)
+    assert "Assign coaches" in page and "Make head" in page and "Save · 0 coaches" in page and "Delete practice" in page
+    tok = csrf(boss, "/practices/%d" % pid)
+    boss.post("/practices/%d" % pid, data={"csrf": tok, "action": "assign", "pid": pid, "back": "page", "lead_sent": "1",
+                                          "coach": [str(i) for i in ids], "lead": str(ids[1])})
+    rows = sql("SELECT member_id, is_lead FROM practice_coaches WHERE practice_id=? ORDER BY member_id", (pid,))
+    assert rows == [(ids[0], 0), (ids[1], 1)]

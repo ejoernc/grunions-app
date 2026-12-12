@@ -9978,7 +9978,12 @@ def handle_practice_post(d):
                 d.rollback()
                 return redirect("/practices/%s?edit=1" % pid if request.form.get("back") == "page" else "/practices#p%s" % pid)
     elif a == "assign" and pid:
-        save_practice_coaches(d, pid, request.form.getlist("coach"))
+        if request.form.get("lead_sent"):  # A1 assign coaches: the Head pill picks the head coach; focus groups stay
+            keep = {r["member_id"]: (r["focus"] or "") for r in d.execute("SELECT member_id, focus FROM practice_coaches WHERE practice_id=?", (pid,))}
+            ids = request.form.getlist("coach")
+            save_practice_coaches(d, pid, ids, lead=request.form.get("lead"), focuses={int(i): keep.get(int(i), "") for i in ids if str(i).isdigit()})
+        else:
+            save_practice_coaches(d, pid, request.form.getlist("coach"))
     elif a in ("cancel", "restore") and pid:
         was = d.execute("SELECT * FROM practices WHERE id=?", (pid,)).fetchone()
         if a == "cancel" and practice_ended(was):

@@ -8077,11 +8077,20 @@ T["practice"] = """{% set p = x.p %}
 </div></div></dialog>
 {% endif %}
 {% if me().is_admin %}
-<dialog class=modal id=assign{{ p.id }}><div class=sheet><h2 style="margin:0 0 12px">Assign coaches</h2>
-<form method=post action="/practices/{{ p.id }}">{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page>
-<div class=checks role=group aria-label="Coaches">{% for c in coach_choices %}<label><input type=checkbox name=coach value="{{ c.id }}" {% if c.id in x.coach_ids %}checked{% endif %}>{{ display_first(c) }} {{ c.last }} {{ coach_tag(c) }}</label>
-{% else %}<p class="ty-muted ty-sm sm">No coaches yet. Add someone on People.</p>{% endfor %}</div>
-<div class=row><button class="rg-btn primary" name=action value=assign>Save</button><button type=button class="rg-btn secondary" onclick="this.closest('dialog').close()">Cancel</button></div></form></div></dialog>
+{# A1 · Coach · assign coaches (80:12412): search, COACHING · n, rows with Head / Make head, Save · n coaches #}
+{% set ac_body %}{{ rg_text_field('q', '', '', 'Search people', 'search', '', 'autocomplete=off data-coachsearch', lead_icon='search') }}
+<p class=rg-coachcount data-coachcount>Coaching · {{ x.coach_ids|length }}</p>
+<div class=rg-coachlist>{% for c in coach_choices if c.id in x.coach_ids %}{{ rg_coach_row(c.id, initials(c), display_first(c) ~ ' ' ~ (c.last or ''), 'Head coach' if c.id == x.lead_id else 'Coach', true, c.id == x.lead_id) }}{% endfor %}
+{% for c in coach_choices if c.id not in x.coach_ids %}{{ rg_coach_row(c.id, initials(c), display_first(c) ~ ' ' ~ (c.last or ''), 'Coach' if (c.role or '') == 'coach' else 'Member', false, false) }}{% else %}{% if not x.coach_ids %}<p class=rg-note>No coaches yet. Add someone on People.</p>{% endif %}{% endfor %}</div>{% endset %}
+{% set ac_hidden %}{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page><input type=hidden name=lead_sent value=1>{% endset %}
+{{ rg_sheet('assign' ~ p.id, 'Assign coaches', ac_body, rg_sheet_footer('Save · ' ~ (x.coach_ids|length) ~ (' coach' if x.coach_ids|length == 1 else ' coaches'), 'assign'), eyebrow=practice_title(p)|upper, form_action='/practices/' ~ p.id, hidden=ac_hidden) }}
+<script>(function(){var d=document.getElementById('assign{{ p.id }}');if(!d)return;
+function paint(){var n=d.querySelectorAll('input[name=coach]:checked').length,c=d.querySelector('[data-coachcount]'),b=d.querySelector('.rg-shacts button[value=assign]');
+if(c)c.textContent='Coaching · '+n;if(b)b.textContent='Save · '+n+(n===1?' coach':' coaches');
+d.querySelectorAll('[data-coachrow]').forEach(function(r){var on=r.querySelector('input[name=coach]').checked,h=r.querySelector('input[name=lead]');if(!on&&h&&h.checked)h.checked=false;
+var sub=r.querySelector('.rg-txt small');if(sub&&on)sub.textContent=(h&&h.checked)?'Head coach':(sub.textContent==='Head coach'?'Coach':sub.textContent)})}
+d.addEventListener('change',paint);var q=d.querySelector('[data-coachsearch]');
+if(q)q.addEventListener('input',function(){var v=q.value.trim().toLowerCase();d.querySelectorAll('[data-coachrow]').forEach(function(r){r.hidden=!!v&&r.getAttribute('data-name').indexOf(v)<0})})})();</script>
 {% if not practice_ended(p) %}
 <dialog class="botsheet modal pqsheet pqcancel" id=cancel{{ p.id }}><form method=post action="/practices/{{ p.id }}" class=sheet tabindex=-1 autofocus>{{ csrf_field() }}<div class=grab aria-hidden=true></div><input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page>
 <h2>Cancel {{ weekday_name(p.date) }}'s practice?</h2>
@@ -8089,15 +8098,10 @@ T["practice"] = """{% set p = x.p %}
 {% if p.series_id %}{{ rg_choice('series_scope', 'once', 'Just this one', '', true) }}{{ rg_choice('series_scope', 'following', 'This and the ones after', '') }}{{ rg_choice('series_scope', 'all', 'Every practice in the series', '') }}{% endif %}
 <textarea class=pqreason name=reason rows=2 maxlength=300 aria-label="Reason (optional)" placeholder="e.g. Pool closed for maintenance"></textarea>
 <div class=pqpair><button type=button class="rg-btn ghost" data-sheetdone>Keep it</button><button class="rg-btn danger" name=action value=cancel>Cancel practice</button></div></form></dialog>
-<dialog class="botsheet modal" id=delete{{ p.id }}><div class=sheet><div class=grab aria-hidden=true></div><h2>Delete this practice?</h2>
-<p class="ty-body sm">{% if practice_is_month(p) %}{{ practice_when(p) }} at {{ p.location }}.{% else %}{{ fmt_d(p.date) }}, {{ fmt_t(p.start) }}–{{ fmt_t(p.end) }} at {{ p.location }}.{% endif %}</p>
-<form method=post action="/practices/{{ p.id }}">{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}>
-{% if p.series_id %}<div class=checks role=radiogroup aria-label="Delete">
-<label><input type=radio name=series_scope value=once checked> This event</label>
-<label><input type=radio name=series_scope value=following> This and following</label>
-<label><input type=radio name=series_scope value=all> All events</label>
-</div>{% endif %}
-<div class=row><button class="rg-btn danger" name=action value=delete>Delete practice</button><button type=button class="rg-btn secondary" onclick="this.closest('dialog').close()">Cancel</button></div></form></div></dialog>
+{# Confirm (library 109:2198): the question, what goes away, This event · Following · All on a series #}
+{% set del_body %}<p>{% if practice_is_month(p) %}{{ practice_when(p) }} at {{ p.location }}.{% else %}{{ fmt_d(p.date) }}, {{ fmt_t(p.start) }}–{{ fmt_t(p.end) }} at {{ p.location }}.{% endif %}</p>{% if p.series_id %}{{ rg_seg_choice('series_scope', [('once', 'This event'), ('following', 'Following'), ('all', 'All')], 'once') }}{% endif %}{% endset %}
+{% set del_hidden %}{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}>{% endset %}
+{{ rg_confirm('delete' ~ p.id, 'Delete this practice?', del_body, 'Delete practice', form_action='/practices/' ~ p.id, hidden=del_hidden, cancel='Keep it', value='delete') }}
 {% endif %}
 {% endif %}""" + _PRACTICE_JS
 

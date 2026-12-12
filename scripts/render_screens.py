@@ -13,7 +13,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUT = pathlib.Path("/tmp/screens-comp")
 
 
-def render(paths, admin=False, going=False, as_email="", guest=False, poll=False, xb=False, email=False, series=False, team=False, visitor=False, typing=False):
+def render(paths, admin=False, going=False, as_email="", guest=False, poll=False, xb=False, email=False, series=False, team=False, visitor=False, typing=False, sql=()):
     data = tempfile.mkdtemp()
     os.environ.update(DATA_DIR=data, ADMIN_EMAIL="boss@example.com", DEV_SHOW_LINKS="0")
     os.environ.pop("GRUNIONS_DB", None); os.environ.pop("GRUNIONS_UPLOADS", None)
@@ -212,6 +212,8 @@ def render(paths, admin=False, going=False, as_email="", guest=False, poll=False
         if guest:
             with c.session_transaction() as s_:
                 s_["acct"] = "jamie.visitor@example.com"
+    for stmt in sql:  # --sql: extra setup for one render (e.g. make someone a coach)
+        sc_ = sqlite3.connect(A.DB); sc_.execute(stmt); sc_.commit(); sc_.close()
     if typing:  # --typing: Ana K. is typing in the team chat (A5 · 6b), held for 10 minutes
         A._typing[("grunions", "team")] = {people[0]: ("Ana K.", "AK", __import__("time").time() + 600)}
     OUT.mkdir(exist_ok=True)
@@ -394,9 +396,10 @@ if __name__ == "__main__":
     ap.add_argument("--email", action="store_true", help="add a draft (1) and a sent email (2)")
     ap.add_argument("--series", action="store_true", help="add a Tuesday series (1) with a skipped date")
     ap.add_argument("--team", action="store_true", help="turn the public team page on (/t/grunions)")
+    ap.add_argument("--sql", action="append", default=[], help="SQL to run on the club database before rendering")
     ap.add_argument("--typing", action="store_true", help="someone typing in the team chat")
     ap.add_argument("--visitor", action="store_true", help="a visitor message to the board (1); with --guest, signed in as that visitor")
     ap.add_argument("--click", default="", help="CSS selector to click before the screenshot")
     ap.add_argument("--size", default="390x844", help="viewport, e.g. 1280x800 (desktop) or 1112x834 (tablet)")
     a = ap.parse_args()
-    asyncio.run(shoot(render(a.paths, a.admin, a.going, a.who, a.guest, a.poll, a.xb, a.email, a.series, a.team, a.visitor, a.typing), a.selector, a.wait, a.full, a.open, tuple(int(x) for x in a.size.split("x")), a.click))
+    asyncio.run(shoot(render(a.paths, a.admin, a.going, a.who, a.guest, a.poll, a.xb, a.email, a.series, a.team, a.visitor, a.typing, tuple(a.sql)), a.selector, a.wait, a.full, a.open, tuple(int(x) for x in a.size.split("x")), a.click))
