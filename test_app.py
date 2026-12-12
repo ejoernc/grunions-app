@@ -229,7 +229,7 @@ qr_page = eli.get("/manage/tools/qr").get_data(as_text=True)
 ok("<h1 class=rg-pt>QR codes</h1>" in qr_page and "Join the club" in qr_page and 'src="/qr.svg?for=join"' in qr_page and ">Download</a>" in qr_page and ">Share</button>" in qr_page, "QR page has the code, share, and copy link")
 # manual verify
 t = eli.get("/admin?date=2026-10-27").get_data(as_text=True)
-ok("Open Sport:80" in eli.get("/admin/member/3").get_data(as_text=True) and "usawp.sport80.com" in eli.get("/admin/member/3").get_data(as_text=True) and "does not contact Sport:80" not in eli.get("/admin/member/3").get_data(as_text=True), "Sport:80 stays a fallback link for someone who is not verified")
+ok(" on Sport:80</a>" in eli.get("/admin/member/3").get_data(as_text=True) and "usawp.sport80.com" in eli.get("/admin/member/3").get_data(as_text=True) and "does not contact Sport:80" not in eli.get("/admin/member/3").get_data(as_text=True), "Sport:80 stays a fallback link for someone who is not verified")
 ok(jane.post("/admin", data=dict(csrf=tok, member_id=3, action="verify")).status_code == 403, "member cannot mark verified")
 eli.post("/admin", data=dict(csrf=tok_e, member_id=3, date="2026-10-27", action="verify", number="7654321", valid_until="2027-08-31"))
 t = eli.get("/members").get_data(as_text=True); raw = eli.get("/members.csv").data; r = raw.decode("utf-8-sig")

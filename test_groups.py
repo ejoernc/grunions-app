@@ -524,3 +524,23 @@ def test_start_a_team_waits_for_regulars_approval():
         owner = conn.execute("SELECT is_admin FROM members WHERE email='starter@example.com'").fetchone(); conn.close()
         assert owner and owner[0] == 1
     assert "No teams to approve" in boss.get("/regulars").get_data(as_text=True)
+    # Steps 2-3 (A10 81:81772 / 81:81773): Start a team opens the new team as its owner, people come from a paste
+    # (matched by email, nothing removed), then the invite step; Open <team> finishes setup.
+    r = asker.get("/start")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/manage/setup")
+    step2 = asker.get("/manage/setup").get_data(as_text=True)
+    assert "Upload a CSV" in step2 and "Paste a list" in step2 and "Start empty" in step2 and "Next: invite" in step2
+    tok = csrf(asker, "/manage/setup")
+    r = asker.post("/manage/setup", data=dict(csrf=tok, action="people", source="paste",
+                                             paste="Name, Email\nAna Kim, ana@squid.example.org\nJordan Tate <jordan@squid.example.org>\nstarter@example.com"))
+    assert r.headers["Location"].endswith("/manage/setup?step=invite")
+    with A.app.test_request_context():
+        conn = A.open_group_db("squid-water-polo")
+        rows = [tuple(r) for r in conn.execute("SELECT first, last, joined FROM members WHERE email LIKE '%@squid.example.org' ORDER BY email")]
+        owner = conn.execute("SELECT is_admin FROM members WHERE email='starter@example.com'").fetchone(); conn.close()
+    assert rows == [("Ana", "Kim", 0), ("Jordan", "Tate", 0)] and owner[0] == 1  # the owner row is untouched
+    step3 = asker.get("/manage/setup?step=invite").get_data(as_text=True)
+    assert "2 people by email" in step3 and "/join/squid-water-polo" in step3 and "QR code" in step3 and "Open Squid" in step3
+    r = asker.post("/manage/setup", data=dict(csrf=csrf(asker, "/manage/setup?step=invite"), action="done"))
+    assert r.headers["Location"].endswith("/practices")
+    assert asker.get("/start").status_code == 200  # set up: Start a team is the form again

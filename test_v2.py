@@ -216,7 +216,7 @@ def test_preferred_first_display_and_legal_verify():
     with A.app.app_context():
         A.remind(A.db(), mid); A.db().commit()
     assert "Hi Sam," in c.get("/home").get_data(as_text=True)
-    admin = boss.get("/admin").get_data(as_text=True)
+    admin = boss.get("/members").get_data(as_text=True)  # v3: the People list moved from /admin to /members
     member = boss.get("/admin/member/%d" % mid).get_data(as_text=True)
     assert "Sam River" in admin and "writeText('Samuel River')" in member and "Verify Samuel on Sport:80" in member
     act(boss, ids()["mem@example.com"], "make_coach")
@@ -227,20 +227,7 @@ def test_preferred_first_display_and_legal_verify():
     members_page = boss.get("/members").get_data(as_text=True)
     assert "Sammy River" in members_page and "legal Samuel" not in members_page and "samuel@example.com" not in members_page
     assert "Sammy" in boss.get("/admin?q=Sammy").get_data(as_text=True)
-    captured = []
-    class R:
-        status = 204
-        def __enter__(self): return self
-        def __exit__(self, *a): return False
-    def spy(req, timeout=None, **k):
-        captured.append(json.loads(req.data.decode())); return R()
-    import urllib.request
-    orig = urllib.request.urlopen; A.VERIFY_WEBHOOK_URL = "http://hooks.example/verify"; urllib.request.urlopen = spy
-    try: boss.post("/admin", data=dict(csrf=csrf(boss, "/admin"), member_id=mid, action="ask_bot"))
-    finally:
-        urllib.request.urlopen = orig; A.VERIFY_WEBHOOK_URL = None
-    assert captured[0]["name"] == "Samuel River" and captured[0]["preferred_first"] == "Sammy" and captured[0]["requested_by"] == "Boss One" and captured[0]["member_submitted"] is False and captured[0]["admin_requested"] is True
-    assert sqlite3.connect(A.DB).execute("SELECT name FROM verify_requests WHERE member_id=?", (mid,)).fetchone()[0] == "Samuel River"
+    # Automatic Sport:80 lookup was removed (Nov 13): an admin verifies by hand from the member page (asserted above).
     import io
     csv_bytes = ("First Name,Last Name,Email Address,Preferred First Name,Membership Status\nSamuel,River,samuel@example.com,Samwell,Current\n").encode()
     boss.post("/import", data=dict(csrf=csrf(boss, "/manage/tools/transfer"), file=(io.BytesIO(csv_bytes), "x.csv")), content_type="multipart/form-data")

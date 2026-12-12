@@ -13,6 +13,9 @@ def ensure(xp):
     xp.execute("""CREATE TABLE IF NOT EXISTS club_starts(
         id INTEGER PRIMARY KEY, email TEXT NOT NULL, who TEXT NOT NULL, name TEXT NOT NULL, payload TEXT NOT NULL,
         status TEXT NOT NULL DEFAULT 'pending', created TEXT, decided TEXT, decided_by TEXT, slug TEXT)""")
+    cols = {r[1] for r in xp.execute("PRAGMA table_info(club_starts)")}
+    if "setup_done" not in cols:  # additive: steps 2-3 (bring people, invite) finished
+        xp.execute("ALTER TABLE club_starts ADD COLUMN setup_done INTEGER NOT NULL DEFAULT 0")
 
 
 def _now():
@@ -77,3 +80,16 @@ def payload(row):
 
 def sport_line(p):
     return " · ".join(s["name"] for s in p.get("sports", []))
+
+
+def to_set_up(xp, email):
+    """The newest approved team this person started and hasn't finished setting up (steps 2-3), or None."""
+    ensure(xp)
+    return xp.execute("SELECT * FROM club_starts WHERE email=? AND status='approved' AND setup_done=0 AND slug<>'' ORDER BY id DESC LIMIT 1",
+                      ((email or "").strip().lower(),)).fetchone()
+
+
+def mark_set_up(xp, slug):
+    ensure(xp)
+    xp.execute("UPDATE club_starts SET setup_done=1 WHERE slug=?", (slug,))
+    xp.commit()

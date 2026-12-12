@@ -6134,7 +6134,7 @@ T["member"] = """{% set cl = clearance(m) %}{% set cred = credential_dates(m) %}
 {% endif %}
 </div>
 {% if not on_trial and ps.reason %}<p class="sm viewonly" style="margin:8px 0 0">{{ ps.reason }}</p>{% endif %}
-{% if not cl.ok or m.usawp_status != 'verified' %}<p class="ty-muted ty-sm sm viewonly" style="margin:8px 0 0"><a target=_blank rel=noopener href="https://usawp.sport80.com/">Open Sport:80</a> if you want to look it up yourself.</p>{% endif %}
+{% if not cl.ok or m.usawp_status != 'verified' %}<p class="ty-muted ty-sm sm viewonly" style="margin:8px 0 0">{% set legal = (m.first ~ ' ' ~ m.last)|replace("'", "")|replace('"', '') %}<a target=_blank rel=noopener href="https://usawp.sport80.com/">Verify {{ m.first }} on Sport:80</a> · <a href="#" onclick="navigator.clipboard&&navigator.clipboard.writeText('{{ legal }}');grunionsSavedToast('Copied');return false">Copy legal name</a></p>{% endif %}
 <h3 class=rg-day>Personal</h3>
 <div class="list memlist">
 <div class=viewonly>{{ rg_row('Legal name', m.first ~ ' ' ~ m.last, chevron=False) }}</div>

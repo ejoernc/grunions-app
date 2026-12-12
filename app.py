@@ -2234,6 +2234,12 @@ def start_team():
         session["next"] = "/start"
         return redirect("/login?next=/start")
     xp = pf(); clubstart.ensure(xp)
+    ready = clubstart.to_set_up(xp, who["email"])
+    if ready:  # approved: open the new team as its owner and bring people (steps 2-3)
+        row_ = next((r for r in platform_groups.groups_for(xp, who["email"]) if r["slug"] == ready["slug"]), None)
+        if row_:
+            use_group(ready["slug"]); start_session(row_["member_id"])
+            return redirect("/manage/setup")
     waiting = clubstart.pending_for(xp, who["email"])
     if waiting:
         body = [_start_bar("Start a team", "/discover"),
@@ -2310,6 +2316,112 @@ def _approve_team(row):
         conn.close()
     platform_groups.link_person(xp, row["email"], slug, mid); xp.commit()
     return slug
+_EMAIL_RE = re.compile(r"[^@\s,;<>]+@[^@\s,;<>]+\.[A-Za-z]{2,}")
+def _plain_people(text):
+    """Pasted lines or a CSV with names and emails → [(first, last, email)]. One person per line; the email is found
+    anywhere on it and the rest is the name. Header lines and lines without an email are skipped."""
+    out, seen = [], set()
+    for line in (text or "").splitlines()[:2000]:
+        m_ = _EMAIL_RE.search(line)
+        if not m_: continue
+        email = m_.group(0).strip().lower()
+        if email in seen: continue
+        seen.add(email)
+        name = re.sub(r"[,;\t\"<>()]+", " ", line[:m_.start()] + " " + line[m_.end():]).split()
+        out.append((name[0] if name else email.split("@")[0], " ".join(name[1:]) or "-", email))
+    return out
+def _add_people(people):
+    """Add each person who isn't on the roster yet (matched by email). Nothing is changed or removed."""
+    d, added = db(), 0
+    for first, last, email in people:
+        if not d.execute("SELECT 1 FROM members WHERE email=?", (email,)).fetchone():
+            d.execute("INSERT INTO members(first, last, email, joined) VALUES(?,?,?,0)", (first[:60], last[:60], email)); added += 1
+    d.commit()
+    return added
+def _setup_invitees(d):
+    return d.execute("SELECT id, first, email FROM members WHERE joined=0 AND email LIKE '%@%' AND is_admin=0").fetchall()
+@app.route("/manage/setup", methods=["GET", "POST"])
+@admin_required
+def club_setup():
+    """Start a team · 2 people (A10 81:81772) and · 3 invite (81:81773), right after Regulars approves the team:
+    bring people from a file or a paste (matched by email, nothing removed) or start empty; then send invites,
+    the invite link and the QR code; Open <team> finishes setup."""
+    slug, name = current_group_slug(), org_short()
+    step = "invite" if request.args.get("step") == "invite" else "people"
+    d = db()
+    if request.method == "POST":
+        act = request.form.get("action")
+        if act == "people":
+            src = request.form.get("source")
+            if src == "file":
+                f = request.files.get("file")
+                if not f or not f.filename:
+                    flash("Choose a file."); return redirect("/manage/setup")
+                data = f.read()
+                stats = import_roster(f.filename, data) if read_rows(f.filename, data)[0] else None
+                if stats is None:
+                    added = _add_people(_plain_people(data.decode("utf-8-sig", errors="replace")))
+                    session["setup_file"] = [f.filename[:60], added, 0]
+                else:
+                    have = d.execute("SELECT COUNT(*) FROM members WHERE usawp_number IS NOT NULL AND usawp_number<>''").fetchone()[0]
+                    total = d.execute("SELECT COUNT(*) FROM members WHERE is_admin=0").fetchone()[0]
+                    session["setup_file"] = [f.filename[:60], total, have]
+                return redirect("/manage/setup")
+            if src == "paste":
+                added = _add_people(_plain_people(request.form.get("paste")))
+                flash("%d %s added" % (added, "person" if added == 1 else "people"), "toast")
+            return redirect("/manage/setup?step=invite")
+        if act == "invite":
+            people = _setup_invitees(d)
+            if not smtp_ready():
+                flash("Email isn't set up yet. Share the invite link instead.")
+            else:
+                link = (PUBLIC_URL.rstrip("/") if PUBLIC_URL else request.host_url.rstrip("/")) + "/join/%s" % slug
+                sent = 0
+                for r in people:
+                    try:
+                        send_email(r["email"], "Join %s on Regulars" % name, "Hi %s,\n\n%s is on Regulars now: the schedule, who's going and the team chat.\n\nJoin here: %s" % (r["first"], name, link)); sent += 1
+                    except Exception as e: app.logger.error("setup invite failed: %s", e.__class__.__name__)
+                flash("Invites sent · %d" % sent, "toast")
+            return redirect("/manage/setup?step=invite")
+        if act == "done":
+            clubstart.mark_set_up(pf(), slug); session.pop("setup_file", None)
+            return redirect("/practices")
+        abort(400)
+    if step == "people":
+        picked = session.get("setup_file")
+        opts = [components.choice("source", "file", "Upload a CSV", "Names and emails; matched by email, nothing removed", True, attrs="data-src"),
+                components.choice("source", "paste", "Paste a list", "One person per line: name and email", attrs="data-src"),
+                components.choice("source", "empty", "Start empty", "Invite people with a link", attrs="data-src")]
+        file_row = components.row(picked[0], "%d people%s" % (picked[1], " · %d with insurance numbers" % picked[2] if picked[2] else ""),
+                                  "#", trail="Change", extra=' data-pickfile') if picked else components.row("Choose a file", "CSV or Excel", "#", trail="Browse", extra=' data-pickfile')
+        body = ['<form method=post enctype=multipart/form-data class=cmp data-setupform>%s<input type=hidden name=action value=people>' % csrf_field(),
+                components.choice_list(opts),
+                '<div data-show=file>%s<input type=file name=file accept=".csv,.xlsx,.xlsm,.txt" hidden data-file></div>' % file_row,
+                '<div data-show=paste hidden>%s</div>' % components.text_area("paste", "People", "", "Sam Lee, sam@example.com", "Sam Lee, sam@example.com", 20000, False),
+                str(components.notice("Insurance numbers carry over", "People won't re-enter them. We'll ask only for what's missing at their first Going.", tone="neutral", icon_name="calendar", dismiss=False)) if picked and picked[2] else "",
+                str(components.button("Next: invite", "primary full")), '</form>', _SETUP_JS]
+    else:
+        n = len(_setup_invitees(d))
+        link = (PUBLIC_URL.rstrip("/") if PUBLIC_URL else request.host_url.rstrip("/")) + "/join/%s" % slug
+        rows = []
+        if n:
+            rows.append(components.row("Send invites", "%d %s by email" % (n, "person" if n == 1 else "people"), "", extra=' data-open-dialog=setupInvite'))
+        rows += [components.row("Invite link", link.split("://", 1)[-1], "#", trail="Copy", extra=' data-share-text="%s"' % escape(link)),
+                 components.row("QR code", "Print it at the pool", "/qr.svg?for=join&download=1", trail="Download", extra=' download="join-qr.svg"')]
+        body = [_cmp_list(rows), '<p class="ty-muted ty-sm" data-share-note hidden></p>',
+                components.notice("You're the owner", "Add your board, coaches and pricing from Manage when you're ready.", tone="neutral", icon_name="calendar", dismiss=False),
+                '<form method=post>%s%s</form>' % (csrf_field(), components.button("Open %s" % name, "primary full", name="action", value="done"))]
+        if n:
+            body.append(components.confirm("setupInvite", "Send %d invites?" % n, "<p>Each person gets an email with the invite link.</p>", "Send invites",
+                                           form_action="/manage/setup", hidden=str(csrf_field()), cancel="Not now", value="invite", tone="primary"))
+    return _cmp_page("".join(str(x) for x in body), tab="flow")
+_SETUP_JS = """<script>(function(){var f=document.querySelector('[data-setupform]');if(!f)return;
+var file=f.querySelector('[data-file]');
+function show(){var v=(f.querySelector('[data-src]:checked')||{}).value;f.querySelectorAll('[data-show]').forEach(function(b){b.hidden=b.getAttribute('data-show')!==v});}
+f.addEventListener('change',function(e){if(e.target.matches('[data-src]'))show();if(e.target===file&&file.files.length){var a=document.createElement('input');a.type='hidden';a.name='source';a.value='file';f.appendChild(a);f.submit();}});
+f.querySelectorAll('[data-pickfile]').forEach(function(r){r.addEventListener('click',function(e){e.preventDefault();file.click();});});
+show();})();</script>"""
 @app.route("/regulars")
 def regulars_home():
     """Regulars admin (A10 253:7565): support and admin across the app; for now, Teams to approve. Regulars admins only."""
@@ -2337,7 +2449,7 @@ def regulars_team(rid):
         if smtp_ready():
             try:
                 send_email(row["email"], ("%s is approved" if ok else "About %s") % row["name"],
-                           ("Your team is on Regulars. Sign in to bring your people and invite them." if ok else
+                           ("Your team is on Regulars. Bring your people and invite them: %s" % ((PUBLIC_URL.rstrip("/") if PUBLIC_URL else request.host_url.rstrip("/")) + "/login?next=/start") if ok else
                             "We couldn't approve this team. Reply to this email if you have questions."))
             except Exception as e: app.logger.error("start-team answer email failed: %s", e.__class__.__name__)
         flash("Approved" if ok else "Declined", "toast")
