@@ -268,7 +268,6 @@ def init_db(conn, bootstrap_admins=True):
     flows2.ensure_schema(conn)
     backfill_checkin_going(conn)
     backfill_program_coaches_once(conn)
-    drop_bot_verify_messages(conn)
     seed_chat_reads(conn)
     migrate_chat_extras(conn)
     migrate_intake(conn)
@@ -1528,10 +1527,7 @@ def on_coaching_list(member):
     try: mid = member["id"]
     except (TypeError, KeyError, IndexError): return False
     return db().execute("SELECT 1 FROM coaching_list WHERE member_id=?", (mid,)).fetchone() is not None
-def verify_webhook_configured():
-    """Automatic Sport:80 lookup is removed. Kept so older templates render; always False."""
-    return False
-app.jinja_env.globals.update(is_staff=is_staff, can_host_practice=can_host_practice, approval_count=approval_count, role_label=role_label, usawp_coach_badge=view_usawp_coach_badge, coach_eligibility=view_coach_eligibility, referee_eligibility=view_referee_eligibility, credential_dates=view_credential_dates, coach_row_expiry=view_coach_row_expiry, fmt_long=fmt_long, fmt_when=fmt_when, date_dot=date_dot, panel_status=view_panel_status, on_coaching_list=on_coaching_list, verify_webhook_configured=verify_webhook_configured)
+app.jinja_env.globals.update(is_staff=is_staff, can_host_practice=can_host_practice, approval_count=approval_count, role_label=role_label, usawp_coach_badge=view_usawp_coach_badge, coach_eligibility=view_coach_eligibility, referee_eligibility=view_referee_eligibility, credential_dates=view_credential_dates, coach_row_expiry=view_coach_row_expiry, fmt_long=fmt_long, fmt_when=fmt_when, date_dot=date_dot, panel_status=view_panel_status, on_coaching_list=on_coaching_list)
 def staff_required(f):
     @functools.wraps(f)
     def w(*a, **k):
@@ -1545,7 +1541,7 @@ def csrf_token():
     return session["csrf"]
 @app.before_request
 def _csrf():
-    if request.method in ("POST", "DELETE") and not request.path.startswith(("/api/verify-requests/", "/api/practice-reminder/")):  # keyed APIs, no cookies
+    if request.method in ("POST", "DELETE") and not request.path.startswith(("/api/practice-reminder/",)):  # keyed APIs, no cookies
         t = request.form.get("csrf") or request.headers.get("X-CSRF")
         if not t or t != session.get("csrf"): abort(400, "Bad CSRF token, reload the page.")
 def csrf_field(): return Markup('<input type=hidden name=csrf value="%s">' % csrf_token())
@@ -15983,29 +15979,9 @@ def api_practice_seen(pid):
     g._unread_mid = None
     return jsonify(ok=True, unread=compute_unread(d, me()))
 
-# ---------- verification requests (bot) ----------
-BOT_EMAIL = "bot@grunions.local"
-def bot_member_id(d):
-    r = d.execute("SELECT id FROM members WHERE email=?", (BOT_EMAIL,)).fetchone()
-    if r: return r["id"]
-    return d.execute("INSERT INTO members(first,last,email,phone,role) VALUES('Grunions','bot',?,'','system')", (BOT_EMAIL,)).lastrowid
-def drop_bot_verify_messages(d):
-    """Verification results are not chat. Remove any the bot already posted, on any channel."""
-    row = d.execute("SELECT id FROM members WHERE email=?", (BOT_EMAIL,)).fetchone()
-    if not row: return
-    ids = [r[0] for r in d.execute("SELECT id FROM messages WHERE member_id=? AND body LIKE 'Verification for %'", (row["id"],))]
-    if not ids: return
-    marks = ",".join("?" * len(ids))
-    d.execute("DELETE FROM reactions WHERE message_id IN (%s)" % marks, ids)
-    d.execute("DELETE FROM messages WHERE id IN (%s)" % marks, ids)
-    d.commit()
-def vr_dict(r):
-    return {k: r[k] for k in ("id", "member_id", "name", "email", "member_number", "requested_by", "status", "created", "answered", "note")} | {"member_submitted": bool(r["member_submitted"]), "admin_requested": bool(r["admin_requested"]) if "admin_requested" in r.keys() else False, "result": json.loads(r["result"]) if r["result"] else None}
+# ---------- verification requests (an admin checks Sport:80 by hand) ----------
 def _person_name(row):
     return ("%s %s" % ((row["first"] or "").strip(), (row["last"] or "").strip())).strip()
-def post_verify_webhook(row, preferred_first=None):
-    """Automatic Sport:80 lookup is removed (Nov 13). Requests wait for an admin to check by hand; nothing is sent."""
-    return "manual"
 def create_verify_request(d, mid, update_pending=False, by_admin=False):
     m = d.execute("SELECT * FROM members WHERE id=?", (mid,)).fetchone()
     actor = me()
@@ -16023,16 +15999,12 @@ def create_verify_request(d, mid, update_pending=False, by_admin=False):
         else:
             d.execute("UPDATE verify_requests SET member_number=? WHERE id=?", (m["usawp_number"], pending["id"]))
         d.commit()
-        r = d.execute("SELECT * FROM verify_requests WHERE id=?", (pending["id"],)).fetchone()
-        wh = post_verify_webhook(r, m["preferred_first"])
-        d.execute("UPDATE verify_requests SET webhook=? WHERE id=?", (wh, pending["id"])); d.commit()
-        return f"Updated the pending verification request for {m['first']} {m['last']}. Webhook {wh}."
+        return f"Updated the pending verification request for {m['first']} {m['last']}."
     now = dt.datetime.now().isoformat(timespec="seconds")
     rid = d.execute("""INSERT INTO verify_requests(member_id,name,email,member_number,requested_by,member_submitted,admin_requested,created)
                     VALUES(?,?,?,?,?,?,?,?)""",
                     (mid, f"{m['first']} {m['last']}", m["email"], m["usawp_number"], requested_by, submitted, admin_flag, now)).lastrowid
-    d.commit(); r = d.execute("SELECT * FROM verify_requests WHERE id=?", (rid,)).fetchone(); wh = post_verify_webhook(r, m["preferred_first"])
-    d.execute("UPDATE verify_requests SET webhook=? WHERE id=?", (wh, rid)); d.commit()
+    d.commit()
     try: notify_new_verify_request(d, m)
     except Exception as e: app.logger.warning("verify-request push failed: %s", e)
     return f"Asked an admin to check {m['first']} {m['last']} on Sport:80."
@@ -16095,55 +16067,6 @@ def api_attendance():
     d = readonly_db()
     try: return jsonify(attendance_payload(d))
     finally: d.close()
-@app.route("/api/verify-requests")
-def api_verify_list():
-    return jsonify(error="Automatic USAWP lookup was removed. Admins check Sport:80 by hand."), 410
-    bot_auth(); st = request.args.get("status")
-    rows = db().execute("SELECT * FROM verify_requests WHERE (? IS NULL OR status=?) ORDER BY id", (st, st)).fetchall()
-    return jsonify([vr_dict(r) for r in rows])
-@app.route("/api/verify-requests/<int:rid>/result", methods=["POST"])
-def api_verify_result(rid):
-    return jsonify(error="Automatic USAWP lookup was removed. Admins check Sport:80 by hand."), 410
-    bot_auth(); d = db(); j = request.get_json(silent=True)
-    if not isinstance(j, dict) or not isinstance(j.get("verified"), bool): return jsonify(error="JSON body with boolean 'verified' required"), 400
-    r = d.execute("SELECT * FROM verify_requests WHERE id=?", (rid,)).fetchone()
-    if not r: return jsonify(error="not found"), 404
-    if r["status"] != "pending": return jsonify(error="already answered"), 409
-    now = stamp_pt("minutes"); mid = r["member_id"]
-    exp = parse_date(j.get("membership_expires_on")); num = (str(j.get("member_number") or "").strip() or None)
-    if j["verified"]:
-        st = "expired" if exp and exp < today_pt() else "verified"
-        d.execute("""UPDATE members SET usawp_status=?, usawp_raw='Verified by Grunions bot', usawp_number=COALESCE(?,usawp_number),
-          usawp_valid_until=COALESCE(?,usawp_valid_until), usawp_updated=?, usawp_verified_by='Grunions bot', usawp_verified_at=? WHERE id=?""",
-          (st, num, exp and exp.isoformat(), now, now, mid))
-    else:
-        d.execute("UPDATE members SET usawp_status='expired', usawp_raw='Bot: not verified', usawp_number=COALESCE(?,usawp_number), usawp_updated=? WHERE id=?", (num, now, mid))
-    applied, unknown = [], []
-    for item, val in (j.get("compliance") or {}).items():
-        q = next((q for q in d.execute("SELECT * FROM requirements") if norm(q["name"]) == norm(item) or any(k and k in norm(item) for k in (q["keywords"] or "").split(","))), None)
-        e = parse_date(val)
-        if not q or not e: unknown.append(item); continue
-        d.execute("""INSERT INTO member_reqs VALUES(?,?,?,?,'bot','Grunions bot',?) ON CONFLICT(member_id,req_id) DO UPDATE SET
-          expires_on=excluded.expires_on, completed_on=COALESCE(completed_on,excluded.completed_on), source='bot', by='Grunions bot', at=excluded.at""",
-          (mid, q["id"], today_pt().isoformat(), e.isoformat(), now)); applied.append(q["name"])
-    mtype = j.get("membership_type")
-    if isinstance(mtype, str) and mtype.strip(): apply_membership_type(d, mid, mtype, bool(j["verified"]))
-    note = (str(j.get("note") or "")[:500]) or None
-    d.execute("UPDATE verify_requests SET status='done', answered=?, result=?, note=? WHERE id=?", (now, json.dumps(j), note, rid))
-    expire_sweep(d)
-    shown = d.execute("SELECT first, last, preferred_first FROM members WHERE id=?", (mid,)).fetchone()
-    who = f"{display_first(shown)} {shown['last']}" if shown else r["name"]
-    text = f"Verification for {who}: {'verified' if j['verified'] else 'NOT verified'}"
-    if exp: text += f", membership expires {exp.isoformat()}"
-    if applied: text += f"; updated {', '.join(applied)}"
-    if note: text += f". Note: {note}"
-    for a in d.execute("SELECT id FROM members WHERE is_admin=1").fetchall(): d.execute("INSERT INTO notices(member_id, body) VALUES(?,?)", (a["id"], text))
-    d.commit()
-    sync_practice_sheets(d)
-    try: notify_verification_result(d, mid, bool(j["verified"]), exp)
-    except Exception as e: app.logger.warning("verification push failed: %s", e)
-    return jsonify(ok=True, request_id=rid, member_id=mid, applied_compliance=applied, ignored_compliance=unknown)
-
 # ---------- admin ----------
 def signup_url():
     """This group's join link (D-068): opens Join step 2 with the group picked; a private group's carries its code."""
@@ -16241,6 +16164,8 @@ def save_sport80_recheck(d, mid, announce=True):
         d.execute("UPDATE verify_requests SET status='done', answered=?, result=?, note=? WHERE id=?",
                   (now, json.dumps({"verified": verified, "membership_type": mtype, "membership_expires_on": vu.isoformat() if vu else ""}),
                    note or "Recorded by hand from Sport:80", pending["id"]))
+        try: notify_verification_result(d, mid, verified, vu)  # they asked: tell them the admin's answer
+        except Exception as e: app.logger.warning("verification push failed: %s", e)
     if announce: flash("Saved the Sport:80 result.")
 def handle_member_detail(d, mid):
     """Check-in and the members list share these edits. 'ok' saves, 'halt' leaves the row unchanged."""

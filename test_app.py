@@ -361,78 +361,41 @@ ok(any(r.get("item")=="SafeSport training" for r in eli.get("/api/expiring").get
 D.execute("UPDATE member_reqs SET expires_on='2026-01-01' WHERE member_id=2 AND req_id=1"); D.commit()
 ok("SafeSport expired " + A.fmt_long("2026-01-01") in eli.get("/admin/member/2").get_data(as_text=True) and "Not cleared" in eli.get("/admin?date=2026-10-27").get_data(as_text=True), "expired compliance -> Not cleared with reason on the member page")
 
-# verification requests (bot API)
-A.BOT_API_KEY = "test-bot-key"; H = {"Authorization": "Bearer test-bot-key"}
-hits = []
-import threading, http.server
-class Hook(http.server.BaseHTTPRequestHandler):
-    def do_POST(self):
-        n = int(self.headers.get("Content-Length") or 0)
-        hits.append({"json": json.loads(self.rfile.read(n) or b"{}"), "authorization": self.headers.get("Authorization"),
-                     "x_verify_token": self.headers.get("X-Verify-Token"), "content_type": self.headers.get("Content-Type")})
-        self.send_response(204); self.end_headers()
-    def log_message(self, *a): pass
-import json
-srv = http.server.HTTPServer(("127.0.0.1", 0), Hook); threading.Thread(target=srv.serve_forever, daemon=True).start()
-A.PUBLIC_URL = "https://grunions.example"
-A.VERIFY_WEBHOOK_URL = "http://127.0.0.1:%d/hook" % srv.server_port
-r = eli.post("/admin", data=dict(csrf=tok_e, member_id=4, date="2026-10-27", action="ask_bot"), follow_redirects=True).get_data(as_text=True)
-body = hits[0]["json"] if hits else {}
-ok("Check requested" in r and body == {"request_id": body.get("request_id"), "member_id": 4, "name": "Ana Lopez", "preferred_first": None, "email": "ana@example.com", "member_number": None, "requested_by": "Eli Joern", "member_submitted": False, "admin_requested": True, "app_url": "https://grunions.example"} and hits[0]["authorization"] is None and hits[0]["content_type"] == "application/json", "Ask Grunions creates request + POSTs webhook")
-again = eli.post("/admin", data=dict(csrf=tok_e, member_id=4, date="2026-10-27", action="ask_bot"), follow_redirects=True).get_data(as_text=True)
-ok("looking up on Sport:80" in again and D.execute("SELECT COUNT(*) FROM verify_requests WHERE member_id=4 AND status='pending'").fetchone()[0] == 1 and len(hits) == 2 and hits[1]["json"]["request_id"] == hits[0]["json"]["request_id"] and hits[1]["json"]["requested_by"] == "Eli Joern" and hits[1]["json"]["member_submitted"] is False and hits[1]["json"]["admin_requested"] is True, "asking again reuses the pending request and posts the webhook")
-denny = A.app.test_client(); join(denny, "Denny", "Cristales", "denny.cristales@example.com")
-did = D.execute("SELECT id FROM members WHERE email='denny.cristales@example.com'").fetchone()[0]
-D.execute("INSERT INTO verify_requests(member_id,name,email,requested_by,member_submitted,admin_requested,status,created) VALUES(?,?,?,?,0,0,'pending',?)", (did, "Denny Cristales", "denny.cristales@example.com", "Denny Cristales", A.today_pt().isoformat())); D.commit()
-eli.post("/members", data=dict(csrf=csrf(eli, "/members"), member_id=did, action="ask_bot"), follow_redirects=True)
-ok(hits[-1]["json"]["name"] == "Denny Cristales" and hits[-1]["json"]["requested_by"] == "Eli Joern" and hits[-1]["json"]["member_submitted"] is False and hits[-1]["json"]["admin_requested"] is True and D.execute("SELECT requested_by, member_submitted, admin_requested FROM verify_requests WHERE member_id=? AND status='pending'", (did,)).fetchone() == ("Eli Joern", 0, 1), "an admin Verify names the signed-in admin, not the member")
-D.execute("DELETE FROM verify_requests WHERE member_id=?", (did,)); D.execute("DELETE FROM members WHERE id=?", (did,)); D.commit()
-saved_hook = A.VERIFY_WEBHOOK_URL
-A.VERIFY_WEBHOOK_URL = ""
-missing = eli.get("/admin/member/4").get_data(as_text=True)
-missing_post = eli.post("/admin", data=dict(csrf=tok_e, member_id=4, date="2026-10-27", action="ask_bot"), follow_redirects=True).get_data(as_text=True)
-ok("Set VERIFY_WEBHOOK_URL" in missing and 'role=status>Set VERIFY_WEBHOOK_URL' in missing_post and len(hits) == 3, "a missing VERIFY_WEBHOOK_URL is named instead of a fake lookup")
-A.VERIFY_WEBHOOK_URL = saved_hook
-ok(jane.post("/admin", data=dict(csrf=tj2, member_id=4, action="ask_bot")).status_code == 403, "members cannot request verification")
-ok("verification requested" not in eli.get("/admin?date=2026-10-27").get_data(as_text=True) and "Ana Lopez" in eli.get("/admin?date=2026-10-27").get_data(as_text=True), "a pending request does not add source text on the check-in row")
+# membership verification: an admin checks Sport:80 by hand. There is no automatic lookup and nothing is sent.
 c0 = A.app.test_client()
-ok(c0.get("/api/verify-requests").status_code == 401 and c0.get("/api/verify-requests", headers={"Authorization": "Bearer nope"}).status_code == 401, "API requires bearer token")
-L = c0.get("/api/verify-requests?status=pending", headers=H).get_json(); ok(len(L) == 1 and L[0]["name"] == "Ana Lopez", "GET pending requests")
-rid = L[0]["id"]
-ok(c0.post("/api/verify-requests/%d/result" % rid, json={"verified": "yes"}, headers=H).status_code == 400, "result validates body")
-_r = c0.post("/api/verify-requests/%d/result" % rid, headers=H, json={"verified": True, "member_number": "5555555", "membership_expires_on": "2027-08-31",
-      "compliance": {"SafeSport training": "2027-05-01", "Background screening": "2028-01-01", "Mystery cert": "2027-01-01"}, "note": "Checked Sport:80 club list"}); res = _r.get_json()
-ok(res["ok"] and "SafeSport training" in res["applied_compliance"] and res["ignored_compliance"] == ["Mystery cert"], "POST result applies membership + compliance")
+A.PUBLIC_URL = "https://grunions.example"
+import json
+def by_hand(rid, body):
+    """Record a Sport:80 result the way an admin does (Recheck on the member), which answers the pending request."""
+    mid = D.execute("SELECT member_id FROM verify_requests WHERE id=?", (rid,)).fetchone()[0]
+    f = dict(csrf=tok_e, member_id=mid, action="recheck", verified="yes" if body.get("verified") else "no",
+             number=body.get("member_number") or "", valid_until=body.get("membership_expires_on") or "",
+             membership_type=body.get("membership_type") or "", note=body.get("note") or "")
+    for k, v in (body.get("compliance") or {}).items():
+        n = k.lower()
+        key = "safesport_expires" if "safesport" in n else "background_expires" if "background" in n else "referee_expires" if "referee" in n else None
+        if key: f[key] = v
+    return {"ok": eli.post("/members", data=f).status_code < 400}
+ok(c0.get("/api/verify-requests").status_code == 404 and c0.post("/api/verify-requests/1/result", json={"verified": True}).status_code in (400, 404) and not hasattr(A, "post_verify_webhook") and not hasattr(A, "VERIFY_WEBHOOK_URL"), "there is no automatic lookup: no API and no webhook")
+ok(eli.post("/members", data=dict(csrf=tok_e, member_id=4, action="ask_bot")).status_code == 400, "an admin cannot ask a bot to look someone up")
+D.execute("INSERT INTO verify_requests(member_id,name,email,requested_by,member_submitted,admin_requested,status,created) VALUES(4,'Ana Lopez','ana@example.com','Ana Lopez',1,0,'pending',?)", (A.today_pt().isoformat(),)); D.commit()
+rid = D.execute("SELECT id FROM verify_requests WHERE member_id=4 AND status='pending'").fetchone()[0]
+ok("verification requested" not in eli.get("/admin?date=2026-10-27").get_data(as_text=True) and "Ana Lopez" in eli.get("/admin?date=2026-10-27").get_data(as_text=True), "a pending request does not add source text on the check-in row")
+res = by_hand(rid, {"verified": True, "member_number": "5555555", "membership_expires_on": "2027-08-31",
+                    "compliance": {"SafeSport training": "2027-05-01", "Background screening": "2028-01-01"}, "note": "Checked Sport:80 club list"})
 row = D.execute("SELECT usawp_status, usawp_number, usawp_valid_until, usawp_verified_by FROM members WHERE id=4").fetchone()
-ok(tuple(row) == ("verified", "5555555", "2027-08-31", "Grunions bot"), "member updated from bot result")
-ok(D.execute("SELECT status FROM verify_requests WHERE id=?", (rid,)).fetchone()[0] == "done" and c0.get("/api/verify-requests?status=pending", headers=H).get_json() == [], "request marked done")
-ok(c0.post("/api/verify-requests/%d/result" % rid, json={"verified": True}, headers=H).status_code == 409, "cannot answer twice")
+ok(res["ok"] and tuple(row) == ("verified", "5555555", "2027-08-31", "Eli Joern"), "an admin records the Sport:80 result by hand")
+ok(D.execute("SELECT status FROM verify_requests WHERE id=?", (rid,)).fetchone()[0] == "done", "recording the result answers the pending request")
 cm = eli.get("/api/messages?c=coaches").get_json()
 team = eli.get("/api/messages").get_json()
-ok(cm and not any("Verification for" in m["body"] or (m.get("who") or "").startswith("Grunions") for m in cm + team), "verification result is not posted to chat")
-bot_id = D.execute("INSERT INTO members(first,last,email,phone,role) VALUES('Grunions','bot','bot@grunions.local','','system')").lastrowid
-eli_id = D.execute("SELECT id FROM members WHERE email='eli@example.com'").fetchone()[0]
-D.execute("INSERT INTO messages(member_id,body,channel) VALUES(?,?,'coaches')", (bot_id, "Verification for Old Member: verified"))
-old_id = D.execute("SELECT id FROM messages WHERE body='Verification for Old Member: verified'").fetchone()[0]
-D.execute("INSERT INTO reactions(message_id,member_id,emoji) VALUES(?,?,?)", (old_id, eli_id, "👍"))
-D.execute("INSERT INTO messages(member_id,body,channel) VALUES(?,?,'team')", (bot_id, "Verification for Old Member: NOT verified"))
-D.execute("INSERT INTO messages(member_id,body,channel) VALUES(?,?,'team')", (bot_id, "See you Tuesday"))
-D.execute("INSERT INTO messages(member_id,body,channel) VALUES(?,?,'team')", (eli_id, "Verification for the weekend: bring caps"))
-D.commit()
-jane.get("/home")
-bodies = [r[0] for r in D.execute("SELECT body FROM messages").fetchall()]
-ok("Bring dark + white caps Friday." in bodies and "See you Tuesday" in bodies and "Verification for the weekend: bring caps" in bodies and not any(b.startswith("Verification for Old") for b in bodies) and D.execute("SELECT COUNT(*) FROM reactions WHERE message_id=?", (old_id,)).fetchone()[0] == 0, "old bot verification messages are deleted from chat")
-a = eli.get("/admin?date=2026-10-27").get_data(as_text=True)
-ok("Verification for Ana Lopez" in a and "bot answered" not in a and "verification requested" not in a, "admin notification stays, and the row does not say who answered")
+ok(not any("Verification for" in m["body"] for m in (cm or []) + (team or [])), "verification result is not posted to chat")
 _jay = D.execute("SELECT id FROM members WHERE email='jane@example.com'").fetchone()[0]
 _jay_before = D.execute("SELECT usawp_status, usawp_raw, usawp_number, usawp_valid_until, usawp_updated, usawp_verified_by, usawp_verified_at FROM members WHERE id=?", (_jay,)).fetchone()
-eli.post("/admin", data=dict(csrf=tok_e, member_id=_jay, action="ask_bot"), follow_redirects=True)
+D.execute("INSERT INTO verify_requests(member_id,name,email,status,created) VALUES(?,'Jane Doe','jane@example.com','pending',?)", (_jay, A.today_pt().isoformat())); D.commit()
 _jrid = D.execute("SELECT id FROM verify_requests WHERE member_id=? AND status='pending' ORDER BY id DESC LIMIT 1", (_jay,)).fetchone()[0]
-c0.post("/api/verify-requests/%d/result" % _jrid, headers=H, json={"verified": False, "note": "Not on the club list"})
-_eli_home = eli.get("/home").get_data(as_text=True)
-ok("NOT verified" not in _eli_home and "Verification for Jane Doe" not in _eli_home and "Verification for Jane Doe" in eli.get("/admin").get_data(as_text=True) and D.execute("SELECT usawp_status FROM members WHERE id=?", (_jay,)).fetchone()[0] == "expired" and "Jane Doe" in eli.get("/members").get_data(as_text=True) and "Jane Doe" in eli.get("/admin/member/%d" % _jay).get_data(as_text=True), "an unverified result stays off Home and remains on People and the member page")
+by_hand(_jrid, {"verified": False, "note": "Not on the club list"})
+ok(D.execute("SELECT usawp_status FROM members WHERE id=?", (_jay,)).fetchone()[0] == "expired", "a not-verified result marks the membership not current")
 D.execute("UPDATE members SET usawp_status=?, usawp_raw=?, usawp_number=?, usawp_valid_until=?, usawp_updated=?, usawp_verified_by=?, usawp_verified_at=? WHERE id=?", (*tuple(_jay_before), _jay))
-D.execute("DELETE FROM notices WHERE body LIKE 'Verification for Jane Doe:%'")
 D.execute("DELETE FROM verify_requests WHERE id=?", (_jrid,))
 D.commit()
 members_now = eli.get("/members").get_data(as_text=True)
@@ -563,61 +526,34 @@ ts = csrf(sam, "/home"); sid = D.execute("SELECT id FROM members WHERE email='sa
 def sam_post(num): return sam.post("/home", data=dict(csrf=ts, usawp_number=num), follow_redirects=True)
 bad = sam_post("12ab").get_data(as_text=True)
 ok("4-10 digits" in bad and all("4-10 digits" in sam_post(n).get_data(as_text=True) for n in ("123", "12345678901", "12 34")) and D.execute("SELECT COUNT(*) FROM verify_requests WHERE member_id=?", (sid,)).fetchone()[0] == 0 and D.execute("SELECT usawp_number FROM members WHERE id=?", (sid,)).fetchone()[0] in (None, ""), "rejects numbers that are not 4-10 digits")
-import urllib.request
-_open = urllib.request.urlopen
-def _spy(req, timeout=None, **k):
-    _spy.timeout = timeout
-    return _open(req, timeout=timeout)
-urllib.request.urlopen = _spy
-before = len(hits)
 page = sam_post("4321")
-urllib.request.urlopen = _open
 vr = D.execute("SELECT id, member_number, status, requested_by, name, email FROM verify_requests WHERE member_id=?", (sid,)).fetchone()
-body = hits[-1]["json"]
 sp = page.get_data(as_text=True)
 ok(page.status_code == 200 and 'class="toast noprint" role=status>Sent to Grunions for verification' in sp and "setTimeout" in sp and "3000" in sp and ">Status<" not in sam.get("/profile").get_data(as_text=True) and ">Water Polo Membership<" in sam.get("/profile").get_data(as_text=True) and 'class="dot warn"' in sp and 'class="st st-bad">Not cleared' not in sp and "USAWP #4321" in sp and "id=trialOpen" not in sp and "name=usawp_number" not in sp and 'name=usawp_number' in sam.get("/profile").get_data(as_text=True) and D.execute("SELECT usawp_number FROM members WHERE id=?", (sid,)).fetchone()[0] == "4321" and vr[1] == "4321" and vr[2] == "pending", "submit saves number, hides the input, toasts, and shows Pending")
-ok(_spy.timeout == 5 and len(hits) == before + 1 and body == {"request_id": vr[0], "member_id": sid, "name": "Sam River", "preferred_first": None, "email": "sam@example.com", "member_number": "4321", "requested_by": "Sam River", "member_submitted": True, "admin_requested": False, "app_url": "https://grunions.example"}, "member submit POSTs the webhook payload with a 5s timeout")
-ok("verification requested" not in eli.get("/admin").get_data(as_text=True) and "bot answered" not in eli.get("/admin").get_data(as_text=True) and any(x["id"] == vr[0] and x["member_number"] == "4321" and x["status"] == "pending" for x in c0.get("/api/verify-requests?status=pending", headers=H).get_json()), "a pending request stays on the bot API without source text on the check-in row")
+ok("verification requested" not in eli.get("/admin").get_data(as_text=True) and "bot answered" not in eli.get("/admin").get_data(as_text=True) and tuple(D.execute("SELECT member_number, status FROM verify_requests WHERE id=?", (vr[0],)).fetchone()) == ("4321", "pending"), "a pending request waits for an admin without source text on the check-in row")
 quiet = sam.get("/home").get_data(as_text=True)
 ok("class=\"toast" not in quiet and "Sent to Grunions for verification" not in quiet and ">Status<" not in sam.get("/profile").get_data(as_text=True) and 'class="dot warn"' in quiet and "USAWP #4321" in quiet and "name=usawp_number" not in quiet, "reload keeps the pending card without repeating the toast")
 edit = sam_post("55555")
-ok(tuple(D.execute("SELECT COUNT(*), MAX(member_number) FROM verify_requests WHERE member_id=? AND status='pending'", (sid,)).fetchone()) == (1, "55555") and len(hits) == before + 2 and hits[-1]["json"]["request_id"] == vr[0] and hits[-1]["json"]["member_number"] == "55555" and hits[-1]["json"]["member_submitted"] is True and hits[-1]["json"]["requested_by"] == "Sam River" and 'class="toast noprint" role=status>Sent to Grunions for verification' in edit.get_data(as_text=True) and "USAWP #55555" in edit.get_data(as_text=True) and D.execute("SELECT requested_by FROM verify_requests WHERE id=?", (vr[0],)).fetchone()[0] == "Sam River", "edit save updates the pending number, re-sends the webhook, and toasts again")
+ok(tuple(D.execute("SELECT COUNT(*), MAX(member_number) FROM verify_requests WHERE member_id=? AND status='pending'", (sid,)).fetchone()) == (1, "55555") and 'class="toast noprint" role=status>Sent to Grunions for verification' in edit.get_data(as_text=True) and "USAWP #55555" in edit.get_data(as_text=True) and D.execute("SELECT requested_by FROM verify_requests WHERE id=?", (vr[0],)).fetchone()[0] == "Sam River", "edit save updates the pending number and toasts again")
 sam_post("666666")
 blocked = sam_post("7777777").get_data(as_text=True)
 ok("3 times per hour" in blocked and D.execute("SELECT usawp_number FROM members WHERE id=?", (sid,)).fetchone()[0] == "666666" and D.execute("SELECT member_number FROM verify_requests WHERE id=?", (vr[0],)).fetchone()[0] == "666666", "rate limit is 3 submissions per member per hour")
 pat = A.app.test_client(); join(pat, "Pat", "Ng", "pat@example.com")
 pid = D.execute("SELECT id FROM members WHERE email='pat@example.com'").fetchone()[0]
-n0 = len(hits)
-eli.post("/admin", data=dict(csrf=csrf(eli, "/admin"), member_id=pid, action="ask_bot"), follow_redirects=True)
+D.execute("INSERT INTO verify_requests(member_id,name,email,requested_by,member_submitted,admin_requested,status,created) VALUES(?,'Pat Ng','pat@example.com','Eli Joern',0,1,'pending',?)", (pid, A.today_pt().isoformat())); D.commit()
 ph = pat.post("/home", data=dict(csrf=csrf(pat, "/home"), usawp_number="246810"), follow_redirects=True).get_data(as_text=True)
 prow = D.execute("SELECT id, member_number, requested_by FROM verify_requests WHERE member_id=? AND status='pending'", (pid,)).fetchall()
-ok("Sent to Grunions for verification" in ph and len(prow) == 1 and tuple(prow[0])[1:] == ("246810", "Eli Joern") and len(hits) == n0 + 2 and hits[-1]["json"]["request_id"] == prow[0][0] and hits[-1]["json"]["member_number"] == "246810", "member form updates the admin's pending request and re-sends the webhook")
+ok("Sent to Grunions for verification" in ph and len(prow) == 1 and tuple(prow[0])[1:] == ("246810", "Eli Joern"), "member form updates the admin's pending request")
 kim = A.app.test_client(); join(kim, "Kim", "Lee", "kim@example.com"); tk = csrf(kim, "/home")
-A.VERIFY_WEBHOOK_KEY = "hook-secret"
-kim.post("/home", data=dict(csrf=tk, usawp_number="10001"), follow_redirects=True)
-ok(hits[-1]["authorization"] == "Bearer hook-secret" and hits[-1]["json"]["member_number"] == "10001", "VERIFY_WEBHOOK_KEY is sent as a bearer token")
-A.VERIFY_WEBHOOK_HEADER = "X-Verify-Token"
 kid = D.execute("SELECT id FROM members WHERE email='kim@example.com'").fetchone()[0]
-D.execute("DELETE FROM verify_requests WHERE member_id=?", (kid,)); D.commit()
-kim.post("/home", data=dict(csrf=tk, usawp_number="10002"), follow_redirects=True)
-ok(hits[-1]["x_verify_token"] == "hook-secret" and hits[-1]["authorization"] is None, "VERIFY_WEBHOOK_HEADER sends the raw key under that name")
-import logging
-logged = []
-class _H(logging.Handler):
-    def emit(self, rec): logged.append(rec.getMessage())
-A.app.logger.addHandler(_H())
-A.VERIFY_WEBHOOK_URL = "http://127.0.0.1:9/hook"
-D.execute("DELETE FROM verify_requests WHERE member_id=?", (kid,)); D.commit()
-fail = kim.post("/home", data=dict(csrf=tk, usawp_number="10003"), follow_redirects=True)
-wh = D.execute("SELECT webhook, status, member_number FROM verify_requests WHERE member_id=?", (kid,)).fetchone()
-ok(fail.status_code == 200 and "Sent to Grunions for verification" in fail.get_data(as_text=True) and wh[0].startswith("failed:") and wh[1] == "pending" and wh[2] == "10003" and any("verify webhook failed" in m for m in logged), "webhook failure is logged and does not break the page")
-res = c0.post("/api/verify-requests/%d/result" % vr[0], headers=H, json={"verified": True, "member_number": "666666", "membership_expires_on": "2027-08-31", "compliance": {"SafeSport training": "2027-05-01", "Club waiver": "2027-01-01"}}).get_json()
+kim.post("/home", data=dict(csrf=tk, usawp_number="10003"), follow_redirects=True)
+res = by_hand(vr[0], {"verified": True, "member_number": "666666", "membership_expires_on": "2027-08-31", "compliance": {"SafeSport training": "2027-05-01", "Club waiver": "2027-01-01"}})
 shome = sam.get("/home").get_data(as_text=True)
-ok(res["ok"] and D.execute("SELECT status FROM verify_requests WHERE id=?", (vr[0],)).fetchone()[0] == "done" and tuple(D.execute("SELECT usawp_status, usawp_number FROM members WHERE id=?", (sid,)).fetchone()) == ("verified", "666666") and '<span class=rowtitle><span class="dot ok" aria-hidden=true></span>SafeSport training</span><span class=v>expires 2027-05-01</span>' in sam.get("/profile").get_data(as_text=True) and 'class="usawpok"' in shome and 'class="dot ok"' not in shome and "Verification pending" not in shome and "USAWP Membership #" not in shome and "USAWP #666666" in shome and ">Edit<" not in shome and "name=usawp_number" not in sam.get("/profile").get_data(as_text=True), "bot result answers the member request and shows Cleared with a read-only number")
+ok(res["ok"] and D.execute("SELECT status FROM verify_requests WHERE id=?", (vr[0],)).fetchone()[0] == "done" and tuple(D.execute("SELECT usawp_status, usawp_number FROM members WHERE id=?", (sid,)).fetchone()) == ("verified", "666666") and '<span class=rowtitle><span class="dot ok" aria-hidden=true></span>SafeSport training</span><span class=v>expires 2027-05-01</span>' in sam.get("/profile").get_data(as_text=True) and 'class="usawpok"' in shome and 'class="dot ok"' not in shome and "Verification pending" not in shome and "USAWP Membership #" not in shome and "USAWP #666666" in shome and ">Edit<" not in shome and "name=usawp_number" not in sam.get("/profile").get_data(as_text=True), "the admin's result answers the member request and shows Cleared with a read-only number")
 kr = D.execute("SELECT id FROM verify_requests WHERE member_id=? AND status='pending'", (kid,)).fetchone()
-c0.post("/api/verify-requests/%d/result" % kr[0], headers=H, json={"verified": False, "note": "no matching membership"})
+by_hand(kr[0], {"verified": False, "note": "no matching membership"})
 kh = kim.get("/home").get_data(as_text=True)
-ok('<span class=rowtitle><span class="dot bad" aria-hidden=true></span>SafeSport training</span><span class=v>missing</span>' in kim.get("/profile").get_data(as_text=True) and 'class="dot bad"' in kh and "Verification pending" not in kh and "USAWP #10003" in kh and "name=usawp_number" in kim.get("/profile").get_data(as_text=True) and "id=trialOpen" not in kh, "bot not-verified result restores the red Not cleared card")
+ok('<span class=rowtitle><span class="dot bad" aria-hidden=true></span>SafeSport training</span><span class=v>missing</span>' in kim.get("/profile").get_data(as_text=True) and 'class="dot bad"' in kh and "Verification pending" not in kh and "USAWP #10003" in kh and "name=usawp_number" in kim.get("/profile").get_data(as_text=True) and "id=trialOpen" not in kh, "a not-verified result restores the red Not cleared card")
 ACK = "I will complete the USA Water Polo 2-week trial membership before I get in the pool. I understand I need to get a full USAWP membership soon, otherwise I will not be able to practice."
 alex = A.app.test_client(); join(alex, "Alex", "Trial", "alex@example.com")
 ah = alex.get("/home").get_data(as_text=True)
@@ -643,7 +579,7 @@ added = alex.post("/home", data=dict(csrf=csrf(alex, "/home"), usawp_number="888
 ok('class="toast noprint" role=status>Sent to Grunions for verification' in added and ">Status<" not in alex.get("/profile").get_data(as_text=True) and 'class="dot warn"' in added and "USAWP #88821" in added and "name=usawp_number" not in added and "Trial · 14 days left" not in added and "Ends %s" % md(end) not in added and D.execute("SELECT trial_acknowledged_at FROM members WHERE email='alex@example.com'").fetchone()[0] == stamp and D.execute("SELECT member_number, status FROM verify_requests WHERE member_id=(SELECT id FROM members WHERE email='alex@example.com')").fetchone() == ("88821", "pending"), "a trial member can submit a USAWP number and the card shows Pending")
 aid = D.execute("SELECT id FROM members WHERE email='alex@example.com'").fetchone()[0]
 avr = D.execute("SELECT id FROM verify_requests WHERE member_id=? AND status='pending'", (aid,)).fetchone()[0]
-c0.post("/api/verify-requests/%d/result" % avr, headers=H, json={"verified": True, "member_number": "88821", "membership_expires_on": "2027-08-31", "compliance": {"SafeSport training": "2027-05-01"}})
+by_hand(avr, {"verified": True, "member_number": "88821", "membership_expires_on": "2027-08-31", "compliance": {"SafeSport training": "2027-05-01"}})
 vh = alex.get("/home").get_data(as_text=True)
 ok('<span class=rowtitle><span class="dot ok" aria-hidden=true></span>SafeSport training</span><span class=v>expires 2027-05-01</span>' in alex.get("/profile").get_data(as_text=True) and 'class="usawpok"' in vh and 'class="dot ok"' not in vh and vh.find('class="usawpok"') < vh.find("USAWP #88821") and "USAWP #88821" in vh and "Trial ·" not in vh and "Last day of trial" not in vh and ("Ends %s" % md(end)) not in vh and "Verification pending" not in vh and ">Edit<" not in vh, "a verified membership replaces the trial display")
 drew = A.app.test_client(); join(drew, "Drew", "Lane", "drew@example.com")
@@ -880,7 +816,7 @@ vera.post("/home", data=dict(csrf=csrf(vera, "/home"), usawp_number="515151"), f
 eli_id = D.execute("SELECT id FROM members WHERE email='eli@example.com'").fetchone()[0]
 ok(any(p[0] == eli_id and p[1]["title"] == "New verification request" and p[1]["url"] == "/admin" and "515151" in p[1]["body"] for p in pushes) and not any(p[0] == vid and p[1]["title"] == "New verification request" for p in pushes), "a new verification request pushes admins")
 vr = D.execute("SELECT id FROM verify_requests WHERE member_id=? AND status='pending'", (vid,)).fetchone()[0]
-c0.post("/api/verify-requests/%d/result" % vr, headers=H, json={"verified": True, "member_number": "515151", "membership_expires_on": "2027-08-31"})
+by_hand(vr, {"verified": True, "member_number": "515151", "membership_expires_on": "2027-08-31"})
 ok(any(p[0] == vid and p[1]["title"] == "Verification result" and p[1]["url"] == "/home" and "verified" in p[1]["body"].lower() for p in pushes), "the verification result pushes the member")
 
 # unread badges: app icon, chat tabs, schedule changes and cancellations
@@ -1345,7 +1281,7 @@ ok("9090901" not in _jpage and "2031-04-04" not in _jpage and "SafeSport" not in
 ok("9090901" not in _jhome and "2031-04-04" not in _jhome and (not _own or _own in _jhome), "home hides the other number and keeps the member's own")
 ok("9090901" not in _jprof and "2031-04-04" not in _jprof and ">Water Polo Membership<" in _jprof, "profile is the member's own membership, not someone else's")
 ok("9090901" not in _jline and "2031-04-04" not in _jline and "9090901" not in _jblob and "usawp" not in _jblob.lower() and "safesport" not in _jblob.lower(), "lineup and chat JSON omit other people's clearance")
-ok(jane.get("/admin/member/%d" % john_id).status_code == 403 and jane.get("/members").status_code == 403 and jane.get("/members.csv").status_code == 403 and jane.get("/api/expiring").status_code == 403 and jane.get("/export").status_code == 403 and jane.get("/export/practices.csv").status_code == 403 and jane.get("/api/verify-requests").status_code == 401, "member is blocked from people, profiles, and status APIs")
+ok(jane.get("/admin/member/%d" % john_id).status_code == 403 and jane.get("/members").status_code == 403 and jane.get("/members.csv").status_code == 403 and jane.get("/api/expiring").status_code == 403 and jane.get("/export").status_code == 403 and jane.get("/export/practices.csv").status_code == 403 and jane.get("/api/verify-requests").status_code == 404, "member is blocked from people, profiles, and status APIs")
 ok("9090901" in _staff_page and "SafeSport" in _staff_page and "coachmark" in _coach_page, "admin profile and a coach's practice page still show clearance")
 D.execute("UPDATE members SET usawp_number=?, usawp_status=?, usawp_valid_until=? WHERE id=?", (_priv[0], _priv[1], _priv[2], john_id))
 if _ss and _ss_prev: D.execute("UPDATE member_reqs SET completed_on=?, expires_on=? WHERE member_id=? AND req_id=?", (_ss_prev[0], _ss_prev[1], john_id, _ss[0]))
@@ -1422,7 +1358,7 @@ def answer(verified, **extra):
     vid = D.execute("SELECT id FROM verify_requests WHERE member_id=? AND status='pending' ORDER BY id DESC LIMIT 1", (riley_id,)).fetchone()[0]
     D.commit()
     body = {"verified": verified}; body.update(extra)
-    return c0.post("/api/verify-requests/%d/result" % vid, headers=H, json=body)
+    return by_hand(vid, body)
 answer(False, membership_type="Coach", note="not current")
 ok(D.execute("SELECT membership_type FROM members WHERE id=?", (riley_id,)).fetchone()[0] == "Coach" and not D.execute("SELECT 1 FROM coaching_list WHERE member_id=?", (riley_id,)).fetchone() and 'class="st st-ok coach-elig"' not in riley.get("/home").get_data(as_text=True) and 'class="st st-bad coach-elig"' not in riley.get("/home").get_data(as_text=True), "a failed verification does not change the coaching list or show coach eligibility")
 answer(True, membership_type="coaching staff")
@@ -1711,9 +1647,7 @@ ok('class=morebtn' in ada_menu and "M140,128a12,12,0,1,1-12-12A12" in ada_menu a
 ok("Check USAWP" in ada_menu and "Not cleared" in ada_menu and ".menu.floating{position:fixed" in menu_page and "z-index:50" in menu_page and "grunionsCloseMenu" in menu_page and "document.body.appendChild" in menu_page and "nav.getBoundingClientRect().top-8" in menu_page, "Not cleared rows offer Check USAWP in a floating menu")
 exp_at = menu_page.find(">Expiring soon<")
 ok((exp_at < 0 or "Check USAWP" in menu_page[exp_at:exp_at + 1800]) and "Check USAWP" in eli.get("/members?filt=uncleared").get_data(as_text=True), "expiring and not-cleared rows offer Check USAWP")
-asked_ada = eli.post("/members", data=dict(csrf=csrf(eli, "/members"), member_id=ada_id, action="ask_bot"), follow_redirects=True).get_data(as_text=True)
-ada_pending = people_row(asked_ada, "Ada Role")
-ok('class="toast noprint" role=status>Check requested' in asked_ada and "Check pending" in ada_pending and "Check USAWP" not in ada_pending and D.execute("SELECT status, member_submitted, requested_by FROM verify_requests WHERE member_id=? AND status='pending'", (ada_id,)).fetchone() == ("pending", 0, "Eli Joern") and ada.post("/members", data=dict(csrf=csrf(ada, "/home"), member_id=ada_id, action="ask_bot")).status_code == 403, "Check USAWP sends the verification request and marks the row Check pending")
+ok(eli.post("/members", data=dict(csrf=csrf(eli, "/members"), member_id=ada_id, action="ask_bot")).status_code == 400, "the members menu has no lookup request")
 D.execute("DELETE FROM verify_requests WHERE member_id=?", (ada_id,)); D.commit()
 promoted = eli.post("/members", data=dict(csrf=csrf(eli, "/members"), member_id=ada_id, action="make_admin"), follow_redirects=True).get_data(as_text=True)
 ok('class="toast noprint" role=status>Ada Role is now an admin.' in promoted and D.execute("SELECT is_admin FROM members WHERE id=?", (ada_id,)).fetchone()[0] == 1, "Make admin from the members menu confirms with a toast")
@@ -1743,7 +1677,7 @@ bgid = D.execute("SELECT id FROM requirements WHERE lower(keywords) LIKE '%backg
 D.execute("INSERT INTO verify_requests(member_id,name,email,status,created) VALUES(?,?,?,'pending',?)", (rae_id, "Rae Fern", "rae.fern@example.com", A.today_pt().isoformat()))
 D.commit()
 ref_vid = D.execute("SELECT id FROM verify_requests WHERE member_id=? AND status='pending' ORDER BY id DESC LIMIT 1", (rae_id,)).fetchone()[0]
-c0.post("/api/verify-requests/%d/result" % ref_vid, headers=H, json={"verified": True, "member_number": "9090909", "membership_type": "Referee", "membership_expires_on": ref_future, "compliance": {"SafeSport training": ref_future, "Background screening": ref_future}})
+by_hand(ref_vid, {"verified": True, "member_number": "9090909", "membership_type": "Referee", "membership_expires_on": ref_future, "compliance": {"SafeSport training": ref_future, "Background screening": ref_future}})
 ref_members = eli.get("/members").get_data(as_text=True)
 rae_row = people_row(ref_members, "Rae Fern")
 ref_filt = eli.get("/members?referee=eligible").get_data(as_text=True)
@@ -1788,25 +1722,9 @@ kay_id = D.execute("SELECT id FROM members WHERE email='kay.recheck@example.com'
 D.execute("UPDATE members SET usawp_status='verified', usawp_number='303030', usawp_valid_until='2027-01-01', role='athlete', is_admin=0 WHERE id=?", (kay_id,))
 D.commit()
 shown = eli.get("/admin/member/%d" % kay_id).get_data(as_text=True)
-ok(">Verify</button>" in shown and ">Manual Entry</button>" in shown and "id=memberManual" in shown and "does not contact Sport:80" not in shown and "name=membership_type" in shown and "name=referee_expires" in shown and "name=safesport_expires" in shown and "name=background_expires" in shown and 'placeholder="Not on file"' in shown and "class=dateph>Not on file" in shown and "add date" not in shown and ".datefield{position:relative;display:block;width:100%" in shown and "white-space:nowrap" in shown and kay.post("/members", data=dict(csrf=csrf(kay, "/home"), member_id=kay_id, action="recheck", verified="yes")).status_code == 403 and kay.get("/admin/member/%d" % kay_id).status_code == 403, "Verify asks Grunions, Manual Entry opens the clearance fields, and a member cannot save them")
+ok(">Verify</button>" in shown and ">Manual Entry</button>" in shown and "id=memberManual" in shown and "does not contact Sport:80" not in shown and "name=membership_type" in shown and "name=referee_expires" in shown and "name=safesport_expires" in shown and "name=background_expires" in shown and 'placeholder="Not on file"' in shown and "class=dateph>Not on file" in shown and "add date" not in shown and ".datefield{position:relative;display:block;width:100%" in shown and "white-space:nowrap" in shown and kay.post("/members", data=dict(csrf=csrf(kay, "/home"), member_id=kay_id, action="recheck", verified="yes")).status_code == 403 and kay.get("/admin/member/%d" % kay_id).status_code == 403, "Manual Entry opens the clearance fields, and a member cannot save them")
 kay_panel = eli.get("/admin/member/%d" % kay_id).get_data(as_text=True)
-ask_hits = []
-class _AskResp:
-    status = 204
-    def __enter__(self): return self
-    def __exit__(self, *a): return False
-def _ask_spy(req, timeout=None, **k):
-    ask_hits.append(json.loads(req.data.decode())); return _AskResp()
-_ask_orig = __import__("urllib.request", fromlist=["urlopen"]).urlopen
-_ask_url = A.VERIFY_WEBHOOK_URL
-A.VERIFY_WEBHOOK_URL = "http://hooks.example/recheck"
-__import__("urllib.request", fromlist=["urlopen"]).urlopen = _ask_spy
-try:
-    asked = eli.post("/members", data=dict(csrf=csrf(eli, "/members"), member_id=kay_id, action="ask_bot"), follow_redirects=True)
-finally:
-    __import__("urllib.request", fromlist=["urlopen"]).urlopen = _ask_orig
-    A.VERIFY_WEBHOOK_URL = _ask_url
-ok(">Ask Grunions to verify</button>" in kay_panel and ">Verify</button>" in kay_panel and "value=ask_bot disabled" not in kay_panel and "does not contact Sport:80" not in kay_panel and ">Manual Entry</button>" in kay_panel and ">Save</button>" in kay_panel and ">Cancel</button>" in kay_panel and asked.status_code == 200 and 'class="toast noprint" role=status>Check requested · looking up on Sport:80' in asked.get_data(as_text=True) and "Check requested · looking up on Sport:80" in eli.get("/admin/member/%d" % kay_id).get_data(as_text=True) and ask_hits and ask_hits[0]["requested_by"] == "Eli Joern" and ask_hits[0]["member_submitted"] is False and ask_hits[0]["member_id"] == kay_id and ask_hits[0]["name"] == "Kay Recheck" and D.execute("SELECT status, member_submitted, requested_by FROM verify_requests WHERE member_id=? ORDER BY id DESC LIMIT 1", (kay_id,)).fetchone() == ("pending", 0, "Eli Joern") and kay.post("/members", data=dict(csrf=csrf(kay, "/home"), member_id=kay_id, action="ask_bot")).status_code == 403, "Verify and Ask Grunions both ask the assistant, and the page says it is looking the member up")
+ok("Ask Grunions" not in kay_panel and "ask_bot" not in kay_panel and "looking up on Sport:80" not in kay_panel and " on Sport:80</a>" in kay_panel and kay.post("/members", data=dict(csrf=csrf(kay, "/home"), member_id=kay_id, action="ask_bot")).status_code == 403, "the member page has no automatic lookup, only the Sport:80 link for checking by hand")
 D.execute("DELETE FROM verify_requests WHERE member_id=? AND status='pending'", (kay_id,)); D.commit()
 ahead = (A.today_pt() + dt.timedelta(days=50)).isoformat()
 eli.post("/members", data=dict(csrf=csrf(eli, "/members"), member_id=kay_id, action="recheck", verified="yes", membership_type="Individual Membership, Coach", valid_until=ahead, safesport_expires=ahead, background_expires=ahead))

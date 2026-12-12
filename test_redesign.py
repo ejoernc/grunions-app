@@ -325,7 +325,7 @@ def test_people_menu_insurance_membership_board_and_no_auto_lookup():
     boss.post("/members", data=dict(csrf=t, member_id=pid_, action="verify", number="1002020", valid_until="2099-01-01"))
     assert sql("SELECT usawp_status, usawp_number FROM members WHERE id=?", (pid_,))[0] == ("verified", "1002020")
     assert boss.post("/members", data=dict(csrf=t, member_id=pid_, action="ask_bot")).status_code == 400
-    assert A.app.test_client().get("/api/verify-requests").status_code == 410
+    assert A.app.test_client().get("/api/verify-requests").status_code == 404
     # Membership: an annual plan makes the item appear and marks them paying.
     con = A.open_db(); sportspay.ensure(con) if hasattr(sportspay, "ensure") else None; con.close()
     sql("INSERT INTO payment_plans(name, kind, active) VALUES('Season pass','annual',1)")

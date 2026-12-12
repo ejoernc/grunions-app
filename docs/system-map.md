@@ -26,11 +26,11 @@ Figma files: library `UawfbpdpVhsGuLY9yUlVsg` · app `0SoNyF1LIJdCmYOVA58T2N` ·
 - **Library (Figma):** 06 · Credential; 06 · Sport dot; 07 · Recipe / First Going · 1 Insurance (all variants); 07 · Recipe / USA Water Polo · *; 04 · Status pill
 - **App file (Figma):** A2 Uncleared + Trial rows; A6 Profile (Cleared sports, Compliance); A7 Admin (Expiring, Requirements, person sheet); A9 People › Compliance, Club › Sport; Email · Membership & compliance; Refusals (gates are not refusals)
 - **Data:** members.usawp_status/usawp_number/usawp_valid_until; external_memberships; requirements; member_reqs; verify_requests
-- **Routes:** `/api/verify-requests`, `/api/verify-requests/<int:rid>/result`, `/expiring`, `/api/expiring`
+- **Routes:** `/expiring`, `/api/expiring`
 - **Templates:** `T["expiring"]`
 - **Sheets:** `#insSheet`, `#trialDialog`
-- **Components:** `usawp_card`
-- **Functions:** `app:migrate_verify_requests`, `app:safesport_req`, `app:coach_clearance`, `app:clearance`, `app:_hidden_clearance`, `app:view_clearance`, `app:view_coach_clearance`, `app:view_usawp_coach_badge`, `app:usawp_coach_badge`, `app:_is_usawp_req`, `app:_expiring_label`, `app:verify_webhook_configured`, `app:drop_usawp_coaching`, `app:expiring_people_count`, `app:drop_bot_verify_messages`, `app:post_verify_webhook`, `app:create_verify_request`, `app:api_verify_list`, `app:api_verify_result`, `app:expiring_roster`, `app:expiring`, `app:api_expiring`, `app:notify_new_verify_request`, `clubadmin:_verify_from_scope`, `components:usawp_card`, `sportspay:verify_check`
+- **Components:** `clearance_line`, `usawp_card`
+- **Functions:** `app:migrate_verify_requests`, `app:safesport_req`, `app:coach_clearance`, `app:clearance`, `app:_hidden_clearance`, `app:view_clearance`, `app:view_coach_clearance`, `app:view_usawp_coach_badge`, `app:usawp_coach_badge`, `app:_is_usawp_req`, `app:_expiring_label`, `app:_submit_usawp`, `app:drop_usawp_coaching`, `app:expiring_people_count`, `app:create_verify_request`, `app:expiring_html`, `app:expiring_roster`, `app:expiring`, `app:api_expiring`, `app:notify_new_verify_request`, `clubadmin:_verify_from_scope`, `components:usawp_card`, `components:clearance_line`, `sportspay:verify_check`
 - **Emails:** none found
 - **Watch:** Clearance is per sport; the ring shows only the sport of the event in view.
 
@@ -56,11 +56,11 @@ Figma files: library `UawfbpdpVhsGuLY9yUlVsg` · app `0SoNyF1LIJdCmYOVA58T2N` ·
 - **Library (Figma):** 07 · Body / Form · Plan · * (Type, Membership ×3, Club fee, Drop-in, Session pack, Free trial ×2, Who can get it ×2, Application question); 07 · Recipe / Plan · *; 07 · Recipe / Going · Member price / Club fee due / Plans with approval; 07 · Recipe / Going · Membership / Drop-in; 07 · Recipe / Mark payment (+ No end date)
 - **App file (Figma):** A9 Admin (Pricing list, plan editors); A2 Cleared member (payment by billing rule); A8 Coach (Pricing per event); 01 Roles & permissions (pricing rows)
 - **Data:** payment_plans; payment_prices; plan_programs; plan_people; practices price columns (planned)
-- **Routes:** `/manage/pricing`, `/manage/pricing/sports`, `/manage/pricing/plans`, `/manage/pricing/providers`, `/manage/pricing/membership`, `/manage/club/plans`, `/manage/club/plans/new`, `/manage/club/plans/<int:plan_id>`, `/api/membership/prompt`, `/membership/ack`
+- **Routes:** `/manage/pricing`, `/manage/pricing/sports`, `/manage/pricing/plans`, `/manage/pricing/providers`, `/manage/pricing/membership`, `/manage/club/plans`, `/manage/club/plans/new`, `/manage/club/plans/<int:plan_id>`, `/manage/club/plans/tracking`, `/manage/club/plans/<int:plan_id>/questions/<qid>`, `/plan-requests/<int:aid>`, `/api/membership/prompt`, `/membership/ack`
 - **Templates:** `T["pass"]`, `T["passes"]`
 - **Sheets:** `#paidNew`, `#passNew`
 - **Components:** `membership_sex`, `pass_card`
-- **Functions:** `app:membership_sexes`, `app:membership_sex_label`, `app:_membership_body_name`, `app:_rg_membership_sex`, `app:is_coach_membership`, `app:is_referee_membership`, `app:_cmp_save_price_row`, `app:apply_membership_type`, `app:clean_plan`, `app:save_coaching_plan`, `app:save_assigned_plan`, `app:hide_coaching_plan`, `app:manage_pricing`, `app:manage_pay_plans`, `app:manage_pay_membership`, `app:_bucket_plan`, `app:club_plans`, `app:club_plan_new`, `app:club_plan`, `app:attendance_membership_type`, `app:_save_membership_sex`, `app:_ensure_membership_ack`, `app:_membership_plan`, `app:membership_prompt_for`, `app:membership_drawer_context`, `app:membership_prompt`, `app:membership_ack`, `clubadmin:_map_plans`, `clubadmin:save_plan_programs`, `clubadmin:plan_program_names`
+- **Functions:** `app:membership_sexes`, `app:membership_sex_label`, `app:_membership_body_name`, `app:_rg_membership_sex`, `app:is_coach_membership`, `app:is_referee_membership`, `app:_cmp_save_price_row`, `app:club_fee_plan`, `app:holds_club_membership`, `app:member_plans`, `app:price_session`, `app:apply_membership_type`, `app:clean_plan`, `app:save_coaching_plan`, `app:save_assigned_plan`, `app:hide_coaching_plan`, `app:manage_pricing`, `app:manage_pay_plans`, `app:manage_pay_membership`, `app:_bucket_plan`, `app:pricing_list_html`, `app:plan_editor_html`, `app:save_plan_v3`, `app:club_plans`, `app:club_plan_new`, `app:club_plan`, `app:club_plans_tracking`, `app:club_plan_question`, `app:attendance_membership_type`, `app:plan_request`
 - **Emails:** none found
 - **Watch:** Free is the default. Admin lite never sees pricing (D-025).
 
@@ -90,7 +90,7 @@ Figma files: library `UawfbpdpVhsGuLY9yUlVsg` · app `0SoNyF1LIJdCmYOVA58T2N` ·
 - **Templates:** `T["approvals"]`
 - **Sheets:** none found
 - **Components:** none found
-- **Functions:** `app:approval_count`, `app:_email_audiences`, `app:approvals`, `clubemail:audiences`
+- **Functions:** `app:approval_count`, `app:waiting_approval`, `app:_email_audiences`, `app:approvals`, `clubemail:audiences`
 - **Emails:** none found
 - **Watch:** Only approvers see answers. No plain decline.
 
@@ -104,8 +104,8 @@ Figma files: library `UawfbpdpVhsGuLY9yUlVsg` · app `0SoNyF1LIJdCmYOVA58T2N` ·
 - **Routes:** `/qr.svg`, `/qr`, `/manage/tools/qr`
 - **Templates:** `T["qr_page"]`
 - **Sheets:** `#ckSheet`
-- **Components:** `checkin_hero`, `checkin_row`, `qr_card`
-- **Functions:** `app:migrate_checkins`, `app:drop_orphan_checkins`, `app:admin_day_events`, `app:default_checkin_date`, `app:checkin_month`, `app:qr_svg`, `app:qr_page`, `app:tools_qr`, `app:checkin_week`, `app:checkin_counts`, `app:checkin_card`, `app:checkin_filter`, `app:mark_checked_in_going`, `app:backfill_checkin_going`, `app:checkin_required`, `app:recent_checkins`, `app:checkin_info`, `app_v1_checkin:qr_svg`, `app_v1_checkin:qr_page`, `components:checkin_hero`, `components:checkin_row`, `components:qr_card`
+- **Components:** `checkin_row`, `qr_card`
+- **Functions:** `app:migrate_checkins`, `app:drop_orphan_checkins`, `app:admin_day_events`, `app:default_checkin_date`, `app:checkin_month`, `app:qr_svg`, `app:qr_page`, `app:tools_qr`, `app:checkin_week`, `app:checkin_counts`, `app:checkin_line`, `app:checkin_card`, `app:checkin_filter`, `app:mark_checked_in_going`, `app:backfill_checkin_going`, `app:checkin_required`, `app:checkin_html`, `app:recent_checkins`, `app:checkin_info`, `app_v1_checkin:qr_svg`, `app_v1_checkin:qr_page`, `components:checkin_row`, `components:qr_card`
 - **Emails:** none found
 - **Watch:** Check-in sets Going + Here; Practice coach has no check-in.
 
@@ -131,9 +131,9 @@ Figma files: library `UawfbpdpVhsGuLY9yUlVsg` · app `0SoNyF1LIJdCmYOVA58T2N` ·
 - **Library (Figma):** 06 · Event card; 06 · Event row; 06 · Week strip; 06 · Map *; 07 · Recipe / Assign coaches, Notes, Cancel practice, When & where, Skip dates, Event details
 - **App file (Figma):** A1 all rows; A3 all rows; A8 Coach; A9 Activities › Schedule, Weekly schedule
 - **Data:** practices; practice_coaches; series
-- **Routes:** `/competitions/<int:cid>/schedule`, `/practice-image/<int:pid>`, `/practices`, `/practices/<int:pid>/event.ics`, `/practices/<int:pid>`, `/practices/series/new`, `/practices/series/<int:sid>`, `/practices/<int:pid>/participate`, `/api/practice-reminder/tonight`, `/practice-reminders/off/<token>`, `/manage/club/programs/<slug>/schedule/new`, `/manage/club/programs/<slug>/schedule/<int:day_id>`, `/manage/usual-schedule`, `/manage/usual-schedule/<slug>`, `/manage/schedule`, `/api/practices/<int:pid>/seen`, `/export/practices.csv`, `/practices/<int:pid>/signup`, `/practices/<int:pid>/rides`, `/practices/<int:pid>/leave-by`, `/practices/<int:pid>/wrap`
+- **Routes:** `/t/<slug>/schedule`, `/competitions/<int:cid>/schedule`, `/practice-image/<int:pid>`, `/practices`, `/practices/<int:pid>/event.ics`, `/practices/<int:pid>`, `/practices/series/new`, `/practices/series/<int:sid>`, `/practices/<int:pid>/participate`, `/api/practice-reminder/tonight`, `/practice-reminders/off/<token>`, `/manage/club/programs/<slug>/schedule/new`, `/manage/club/programs/<slug>/schedule/<int:day_id>`, `/manage/usual-schedule`, `/manage/usual-schedule/<slug>`, `/manage/usual-schedule/<slug>/day`, `/manage/schedule`, `/api/practices/<int:pid>/seen`, `/members/<int:mid>/notes`, `/export/practices.csv`, `/practices/<int:pid>/signup`, `/practices/<int:pid>/rides`, `/practices/<int:pid>/leave-by`, `/practices/<int:pid>/wrap`
 - **Templates:** `T["manage_schedule"]`, `T["practice"]`, `T["practices"]`, `T["series_edit"]`
-- **Sheets:** `#pqWhen`, `#scheduleSheet`
+- **Sheets:** `#scheduleSheet`
 - **Components:** `practice_actions`, `social_card`
 - **Functions:** `app:_social_address_sql`, `app:migrate_practices`, `app:migrate_social_joins`, `app:migrate_practice_coaches`, `app:migrate_series`, `app:expiry_notes`, `app:view_expiry_notes`, `app:can_host_practice`, `app:competition_schedule`, `app:practice_chat_unread`, `app:flag_practice`, `app:mark_practice_seen`, `app:practice_chat_locked`, `app:practice_image`, `app:apply_practice_image`, `app:_past_practice_summary`, `app:join_practice_chat`, `app:_practice_sessions`, `app:practice_picker_html`, `app:note_schedule_gap`, `app:clear_schedule_gap`, `app:series_weekday_set`, `app:_series_val`, `app:series_interval`, `app:series_end_count`, `app:series_horizon`, `app:date_on_series`, `app:series_selected_rows`, `app:apply_series_selected`, `app:series_dates`
 - **Emails:** `send_practice_signup`
@@ -146,11 +146,11 @@ Figma files: library `UawfbpdpVhsGuLY9yUlVsg` · app `0SoNyF1LIJdCmYOVA58T2N` ·
 - **Library (Figma):** 06 · Chat message, Chat row, Chat composer, Poll card, Poll bar, Reaction chip; 07 · Recipe / Chat actions, Message actions *, New chat/channel/request, Assign request, Seen by, Mute
 - **App file (Figma):** A5 Cleared member, Admin, Board (networks)
 - **Data:** messages; channels; chat requests; polls
-- **Routes:** `/api/messages/<int:mid>/react`, `/api/messages/<int:mid>/reactors`, `/api/messages/<int:mid>`, `/chat`, `/chat/follow`, `/chat/mute`, `/chat/pin`, `/chat/read`, `/chat/leave`, `/chat/rejoin`, `/chat/hide`, `/chat/block`, `/chat/person/<int:mid>`, `/chat/info`, `/chat/channel-delete`, `/admin/email-test`, `/chat/requests`, `/chat/requests/<int:rid>/resolve`, `/chat/requests/<int:rid>/reopen`, `/chat/requests/<int:rid>/assign`, `/chat/dm`, `/chat/channels`, `/api/messages`, `/admin/approvals`, `/manage/requests`, `/manage/requests/<int:eid>`, `/api/verify-requests`, `/api/verify-requests/<int:rid>/result`, `/admin/member/<int:mid>`, `/admin`, `/admins`, `/chat-emails/off/<token>`, `/polls/new`, `/polls/<int:pid>`, `/polls/<int:pid>/edit`, `/polls/<int:pid>/end`, `/chat/polls`, `/api/polls/<int:pid>/draft`, `/api/polls/sticky`
+- **Routes:** `/t/<slug>/message`, `/messages`, `/messages/<int:rid>`, `/messages/<int:rid>/resolve`, `/api/messages/<int:mid>/react`, `/api/messages/<int:mid>/reactors`, `/api/messages/<int:mid>`, `/chat`, `/chat/follow`, `/chat/mute`, `/chat/pin`, `/chat/read`, `/chat/leave`, `/chat/rejoin`, `/chat/hide`, `/chat/block`, `/chat/person/<int:mid>`, `/chat/info`, `/chat/channel-delete`, `/admin/email-test`, `/chat/requests`, `/chat/requests/<int:rid>/resolve`, `/chat/requests/<int:rid>/reopen`, `/chat/requests/<int:rid>/assign`, `/chat/dm`, `/chat/channels`, `/api/messages`, `/admin/approvals`, `/manage/join-requests`, `/manage/join-requests/<int:mid>`, `/manage/requests`, `/manage/requests/<int:eid>`, `/admin/member/<int:mid>`, `/plan-requests/<int:aid>`, `/admin`, `/admins`, `/chat-emails/off/<token>`, `/polls/new`, `/polls/<int:pid>`, `/polls/<int:pid>/edit`
 - **Templates:** `T["admin"]`, `T["chat"]`, `T["chat_polls"]`, `T["manage_request"]`, `T["manage_requests"]`, `T["poll_edit"]`, `T["poll_new"]`, `T["poll_page"]`
 - **Sheets:** `#actSheet`, `#attachSheet`, `#msgSheet`
-- **Components:** `poll_bar`, `poll_card`, `poll_kicker`
-- **Functions:** `app:migrate_verify_requests`, `app:migrate_messages`, `app:admin_required`, `app:is_club_admin`, `app:_can_read_coach_chat`, `app:chat_enabled`, `app:coach_channel`, `app:can_make_channel`, `app:admin_notices`, `app:seed_chat_reads`, `app:mark_chat_read`, `app:chat_unread_n`, `app:practice_chat_unread`, `app:load_message`, `app:parse_channel`, `app:migrate_chat_extras`, `app:practice_chat_locked`, `app:dm_channel`, `app:messages_json`, `app:chat_thumb_size`, `app:api_message_one`, `app:chat_page_messages`, `app:chat_clock`, `app:channel_preview`, `app:_active_polls`, `app:chat_muted`, `app:chat_tab_unread`, `app:_dm_unread`, `app:_other_dm_name`, `app:_chat_side`
+- **Components:** `chat_bar`, `poll_bar`, `poll_card`, `poll_kicker`
+- **Functions:** `app:migrate_verify_requests`, `app:migrate_messages`, `app:admin_required`, `app:is_club_admin`, `app:_can_read_coach_chat`, `app:chat_enabled`, `app:coach_channel`, `app:_in_coach_chat`, `app:can_make_channel`, `app:admin_notices`, `app:_xb_request_push`, `app:team_message`, `app:visitor_messages`, `app:regulars_admin`, `app:notify_join_request`, `app:seed_chat_reads`, `app:mark_chat_read`, `app:chat_unread_n`, `app:practice_chat_unread`, `app:load_message`, `app:parse_channel`, `app:migrate_chat_extras`, `app:practice_chat_locked`, `app:dm_channel`, `app:messages_json`, `app:chat_thumb_size`, `app:api_message_one`, `app:chat_page_messages`, `app:chat_clock`, `app:channel_preview`
 - **Emails:** `email_request_resolved`, `send_chat_email`, `send_poll_emails`
 - **Watch:** Board chat is private; networks never include board chats.
 
@@ -161,11 +161,11 @@ Figma files: library `UawfbpdpVhsGuLY9yUlVsg` · app `0SoNyF1LIJdCmYOVA58T2N` ·
 - **Library (Figma):** 07 · Recipe / Change role; 07 · Recipe / Person · *
 - **App file (Figma):** 01 Roles & permissions (matrix); A9 Club › Staff, Permissions; every page’s role rows
 - **Data:** members.role/is_admin/board_member; leadership_roles; leadership_members
-- **Routes:** `/profile/<int:mid>/role`, `/manage/club/programs/<slug>/roles/<role>`, `/manage/club/coaches/<slug>`, `/manage/club/leaders/board`, `/manage/club/permissions`, `/manage/club/permissions/new`, `/manage/club/permissions/<int:member_id>`, `/manage/club/leadership`, `/manage/club/leadership/new`, `/manage/club/leadership/<int:role_id>`, `/manage/club/programs/<slug>/leadership/new`, `/manage/club/programs/<slug>/leadership/<int:role_id>`, `/members/<int:mid>/roles`
+- **Routes:** `/profile/<int:mid>/role`, `/manage/club/programs/<slug>/roles/<role>`, `/manage/club/coaches/<slug>`, `/manage/club/leaders/board`, `/manage/club/permissions`, `/manage/club/roles`, `/manage/club/roles/new`, `/manage/club/roles/<int:role_id>`, `/manage/club/permissions/new`, `/manage/club/permissions/<int:member_id>`, `/manage/club/leadership`, `/manage/club/leadership/new`, `/manage/club/leadership/<int:role_id>`, `/manage/club/programs/<slug>/leadership/new`, `/manage/club/programs/<slug>/leadership/<int:role_id>`, `/members/<int:mid>/roles`
 - **Templates:** none found
 - **Sheets:** `#boardSheet`, `#roleAdd`, `#roleSheet`, `#seatSheet`
-- **Components:** none found
-- **Functions:** `app:migrate_practice_coaches`, `app:is_role_coach`, `app:coach_clearance`, `app:view_coach_clearance`, `app:view_coach_eligibility`, `app:view_coach_row_expiry`, `app:view_usawp_coach_badge`, `app:is_active_coach`, `app:is_board_member`, `app:is_board`, `app:coach_sports`, `app:_can_read_coach_chat`, `app:legacy_coach_slug`, `app:coach_channel`, `app:coach_room_members`, `app:role_label`, `app:is_coach_membership`, `app:coach_eligibility`, `app:usawp_coach_badge`, `app:coach_row_expiry`, `app:on_coaching_list`, `app:person_role`, `app:_coach_chat_title`, `app:_inbox_role_sections`, `app:_own_board`, `app:replace_series_coaches`, `app:copy_series_coaches`, `app:save_coach_note`, `app:add_coaching`, `app:drop_usawp_coaching`
+- **Components:** `coach_row`
+- **Functions:** `app:migrate_practice_coaches`, `app:_role_in`, `app:is_role_coach`, `app:coach_clearance`, `app:view_coach_clearance`, `app:view_coach_eligibility`, `app:view_coach_row_expiry`, `app:view_usawp_coach_badge`, `app:is_active_coach`, `app:is_board_member`, `app:is_board`, `app:board_label`, `app:asked_as_board`, `app:coach_sports`, `app:_can_read_coach_chat`, `app:legacy_coach_slug`, `app:coach_channel`, `app:coach_room_members`, `app:_in_coach_chat`, `app:role_name`, `app:club_roles_for_sheet`, `app:role_label`, `app:is_coach_membership`, `app:coach_eligibility`, `app:usawp_coach_badge`, `app:coach_row_expiry`, `app:on_coaching_list`, `app:club_role_word`, `app:person_role`, `app:_coach_chat_title`
 - **Emails:** none found
 - **Watch:** Roles are per team. Update the matrix on 01 whenever access changes.
 
@@ -191,11 +191,11 @@ Figma files: library `UawfbpdpVhsGuLY9yUlVsg` · app `0SoNyF1LIJdCmYOVA58T2N` ·
 - **Library (Figma):** 07 · Recipe / Ask for a ride, Offer a ride; 06 · Drive chip, Drive card
 - **App file (Figma):** A1 Cleared member (Rides tab, sheets); A2 Cleared member (rides, leave-by); A6 Settings · Rides, Leave-by
 - **Data:** rides tables; members.last_lat/last_lng
-- **Routes:** `/api/drive`, `/practices/<int:pid>/rides`, `/practices/<int:pid>/leave-by`, `/api/leave-by`, `/leave-by/settings`, `/rides/settings`
+- **Routes:** `/api/drive`, `/practices/<int:pid>/rides`, `/practices/<int:pid>/leave-by`, `/api/leave-by`, `/settings/leave-by`, `/leave-by/settings`, `/rides/settings`
 - **Templates:** none found
 - **Sheets:** `#rideAsk`, `#rideOffer`
 - **Components:** `drive_card`, `ride_pick`, `ride_row`
-- **Functions:** `app:migrate_drive_cache`, `app:api_drive`, `app:_drive_service`, `app:drive_offer`, `app:drive_place_key`, `app:_drive_row`, `app:drive_remembered`, `app:drive_cached`, `app:drive_target`, `app:drive_line_public`, `app:drive_head`, `app:leave_by_label`, `app:drive_phrase`, `app:practice_rides`, `app:_last_ride_area`, `app:leave_by_page`, `app:api_leave_by`, `app:leave_by_settings`, `app:ride_settings`, `app:_cancel_rides_when_not_going`, `components:ride_row`, `components:ride_pick`, `components:drive_card`, `flows2:ride_visible`, `flows2:ride_window`, `flows2:rides_for`, `flows2:ride_board`, `flows2:ride_defaults`
+- **Functions:** `app:migrate_drive_cache`, `app:me_rides_html`, `app:me_leave_by_html`, `app:api_drive`, `app:_drive_service`, `app:drive_offer`, `app:drive_place_key`, `app:_drive_row`, `app:drive_remembered`, `app:drive_cached`, `app:drive_target`, `app:drive_line_public`, `app:drive_head`, `app:leave_by_label`, `app:drive_phrase`, `app:practice_rides`, `app:_last_ride_area`, `app:leave_by_page`, `app:api_leave_by`, `app:leave_by_alerts`, `app:leave_by_settings`, `app:ride_settings`, `app:_cancel_rides_when_not_going`, `components:ride_row`, `components:ride_pick`, `components:drive_card`, `flows2:ride_visible`, `flows2:ride_window`, `flows2:rides_for`, `flows2:ride_board`
 - **Emails:** none found
 - **Watch:** Exact location only with a driver who agreed.
 
@@ -206,11 +206,11 @@ Figma files: library `UawfbpdpVhsGuLY9yUlVsg` · app `0SoNyF1LIJdCmYOVA58T2N` ·
 - **Library (Figma):** 08 · Navigation (crest, nav bars); 08 · Recipe / Crest menu
 - **App file (Figma):** A10 all rows; A2 Pending (join steps 1–6); Refusals
 - **Data:** members; login_tokens
-- **Routes:** `/discover`, `/find`, `/competitions/<int:cid>/setup/<step>`, `/competitions/<int:cid>/setup/swimming`, `/competitions/<int:cid>/join`, `/join`, `/login`, `/auth/<tok>`, `/auth/google`, `/auth/google/callback`, `/chat/rejoin`, `/api/public/feed`, `/widget`, `/register`, `/manage/widget`, `/e/<ref>`, `/public-image/<kind>/<int:rid>`, `/setup/week`, `/setup/dismiss`
+- **Routes:** `/discover`, `/manage/setup`, `/find`, `/competitions/<int:cid>/setup/<step>`, `/competitions/<int:cid>/setup/swimming`, `/competitions/<int:cid>/join`, `/join`, `/join/questions`, `/groups/<slug>`, `/join/<slug>`, `/a/<tok>`, `/login`, `/auth/<tok>`, `/auth/google`, `/auth/google/callback`, `/chat/rejoin`, `/api/public/feed`, `/widget`, `/register`, `/manage/widget`, `/e/<ref>`, `/public-image/<kind>/<int:rid>`, `/manage/join-requests`, `/manage/join-requests/<int:mid>`, `/setup/week`, `/setup/dismiss`
 - **Templates:** `T["auth_notices"]`, `T["join"]`, `T["login"]`
 - **Sheets:** none found
 - **Components:** `auth_head`
-- **Functions:** `app:migrate_social_joins`, `app:migrate_login_tokens`, `app:login_required`, `app:auth_destination`, `app:discover`, `app:find_team`, `app:competition_setup`, `app:_cmp_join`, `app:competition_join`, `app:_join_card`, `app:join`, `app:_join_page`, `app:login`, `app:auth`, `app:google_authorize_redirect`, `app:auth_google`, `app:auth_google_callback`, `app:_joined_people`, `app:join_practice_chat`, `app:_rejoin_form`, `app:_joined_count`, `app:chat_rejoin`, `app:drive_line_public`, `app:lineup_public`, `app:_widget_payload`, `app:public_feed_api`, `app:widget_frame`, `app:_widget_can_be_framed`, `app:_register_practice`, `app:_register_facts`
+- **Functions:** `app:_public_group_arg`, `app:migrate_social_joins`, `app:migrate_login_tokens`, `app:login_required`, `app:auth_destination`, `app:discover`, `app:_vreq_author`, `app:_setup_invitees`, `app:club_setup`, `app:find_team`, `app:competition_setup`, `app:_cmp_join`, `app:competition_join`, `app:_join_card`, `app:_join_slugs`, `app:join`, `app:notify_join_request`, `app:join_questions`, `app:group_join_signed_in`, `app:join_group_link`, `app:join_pick_page`, `app:join_pick_post`, `app:_join_page`, `app:account_auth`, `app:login`, `app:auth`, `app:google_authorize_redirect`, `app:auth_google`, `app:auth_google_callback`, `app:_joined_people`
 - **Emails:** none found
 - **Watch:** Adults only (18+); gender never shown.
 
@@ -236,11 +236,11 @@ Figma files: library `UawfbpdpVhsGuLY9yUlVsg` · app `0SoNyF1LIJdCmYOVA58T2N` ·
 - **Library (Figma):** (no email kit yet)
 - **App file (Figma):** Email page (all sections); A9 Activities › Email, report
 - **Data:** email logs
-- **Routes:** `/email-image/<name>`, `/admin/email-test`, `/manage/email`, `/manage/email/<int:eid>`, `/manage/email/<int:eid>/preview`, `/manage/email/<int:eid>/report`, `/e/o/<token>.gif`, `/e/c/<token>`, `/e/u/<token>`, `/lineup/<int:eid>/email`, `/manage/club/reminders`, `/api/practice-reminder/tonight`, `/manage/club/reminders/send/<int:pid>`, `/practice-reminders/off/<token>`, `/weather/<int:rid>/email`, `/chat-emails/off/<token>`
+- **Routes:** `/email-image/<name>`, `/admin/email-test`, `/manage/email`, `/manage/email/<int:eid>`, `/manage/email/<int:eid>/repeat`, `/manage/email/<int:eid>/preview`, `/manage/email/<int:eid>/report`, `/e/o/<token>.gif`, `/e/c/<token>`, `/e/u/<token>`, `/lineup/<int:eid>/email`, `/manage/club/reminders`, `/api/practice-reminder/tonight`, `/manage/club/reminders/send/<int:pid>`, `/practice-reminders/off/<token>`, `/weather/<int:rid>/email`, `/chat-emails/off/<token>`
 - **Templates:** `T["email_builder"]`, `T["email_home"]`, `T["email_preview"]`, `T["email_report"]`, `T["email_unsub"]`, `T["reminders"]`
-- **Sheets:** `#bouncedSheet`, `#templateSheet`, `#unopenedSheet`
+- **Sheets:** none found
 - **Components:** none found
-- **Functions:** `app:send_email`, `app:_email_throttled`, `app:send_link`, `app:save_email_image`, `app:email_image`, `app:email_request_resolved`, `app:_send_quiet`, `app:admin_email_test`, `app:ensure_lineup_emails`, `app:lineup_email_log`, `app:email_lineup_cancelled`, `app:email_lineup_cancelled_later`, `app:_email_practices`, `app:_email_practice_lookup`, `app:_email_audiences`, `app:_email_people`, `app:_email_render`, `app:_email_sig`, `app:_email_send_one`, `app:_email_deliver`, `app:_email_start`, `app:run_scheduled_emails`, `app:_email_date`, `app:email_home`, `app:email_builder`, `app:email_preview`, `app:email_report`, `app:email_open`, `app:email_click`, `app:email_unsub`
-- **Emails:** `email_builder`, `email_click`, `email_home`, `email_image`, `email_lineup_cancelled`, `email_lineup_cancelled_later`, `email_open`, `email_preview`, `email_report`, `email_request_resolved`, `email_unsub`, `send_chat_email`, `send_email`, `send_link`, `send_poll_emails`, `send_practice_signup`, `send_push`
+- **Functions:** `app:group_for_email`, `app:rename_person_email`, `app:send_email`, `app:_email_throttled`, `app:send_link`, `app:_send_account_link`, `app:_club_reminder_hours`, `app:save_email_image`, `app:email_image`, `app:email_request_resolved`, `app:_send_quiet`, `app:admin_email_test`, `app:ensure_lineup_emails`, `app:lineup_email_log`, `app:email_lineup_cancelled`, `app:email_lineup_cancelled_later`, `app:_email_practices`, `app:_email_practice_lookup`, `app:_email_audiences`, `app:_email_people`, `app:_email_render`, `app:_email_live`, `app:_email_sig`, `app:_email_send_one`, `app:_email_deliver`, `app:_email_start`, `app:_email_send_now`, `app:run_scheduled_emails`, `app:run_repeat_emails`, `app:_email_repeat_line`
+- **Emails:** `email_builder`, `email_click`, `email_home`, `email_image`, `email_lineup_cancelled`, `email_lineup_cancelled_later`, `email_open`, `email_preview`, `email_repeat`, `email_report`, `email_request_resolved`, `email_unsub`, `send_chat_email`, `send_email`, `send_link`, `send_poll_emails`, `send_practice_signup`, `send_push`
 - **Watch:** Any wording change to an answer, plan or trial must be mirrored in the emails.
 

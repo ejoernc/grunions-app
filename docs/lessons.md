@@ -28,6 +28,7 @@ Every correction from Eli, newest first: `date · what went wrong · the rule ·
 - 2026-12-06 · Admin lite was going to see pricing · Admin lite never touches pricing or charges · D-025
 - 2026-12-08 · Channel rows showed who's in and the channel's rules as the second line, read literally from frame 31 · A chat row's second line is always the chat: last message or poll, else "You're a member"; rules and following live elsewhere · D-053
 - 2026-12-10 · Part-time coaches were a fixed "Coach lite" role · Roles belong to the group (name, access, coaches' pass) in Manage › Club › Roles; outside Manage a coach-access role still shows as Coach · D-078
+- 2026-12-11 · The automatic Sport:80 lookup was only switched off (stubs, a 410 API, an always-False flag), so its code and tests stayed in the app · When Eli removes a feature for legal reasons, delete it: routes, helpers, settings, docs and tests. Keep only the hand process and stored data; never stub it
 
 ## Hook ideas
 
