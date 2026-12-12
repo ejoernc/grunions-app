@@ -1656,7 +1656,43 @@ def _build_id():
     h.update(ui.FOUNDATION.encode())
     return h.hexdigest()[:12]
 BUILD_ID = _build_id()
-app.jinja_env.globals.update(build_id=BUILD_ID)
+app.jinja_env.globals.update(build_id=BUILD_ID, critical_css=ui.CRITICAL_CSS)
+_APP_CSS_BYTES = ui.APP_CSS.encode("utf-8")
+_APP_CSS_GZ = None
+@app.route("/app.css")
+def app_css():
+    """D-100: the whole stylesheet as one file. Its address carries the build id, so it is cached for a year and a
+    deploy gets a new address (no stale styles)."""
+    resp = Response(_APP_CSS_BYTES, mimetype="text/css")
+    resp.headers["Cache-Control"] = "public, max-age=31536000, immutable" if request.args.get("v") == BUILD_ID else "no-cache"
+    return resp
+_GZIP_TYPES = ("text/html", "text/css", "application/json", "application/javascript", "text/javascript", "image/svg+xml", "text/csv")
+@app.after_request
+def _gzip(resp):
+    """D-100: compress text responses (pages, styles, data) for browsers that accept it. Pages shrink about 5x."""
+    try:
+        if (resp.status_code != 200 or resp.direct_passthrough or resp.headers.get("Content-Encoding")
+                or "gzip" not in (request.headers.get("Accept-Encoding") or "").lower()
+                or not (resp.mimetype or "").startswith(_GZIP_TYPES)):
+            return resp
+        data = resp.get_data()
+        if len(data) < 1024:
+            return resp
+        import gzip
+        global _APP_CSS_GZ
+        if request.path == "/app.css" and _APP_CSS_GZ is not None:
+            packed = _APP_CSS_GZ
+        else:
+            packed = gzip.compress(data, compresslevel=6)
+            if request.path == "/app.css": _APP_CSS_GZ = packed
+        resp.set_data(packed)
+        resp.headers["Content-Encoding"] = "gzip"
+        resp.headers["Content-Length"] = str(len(packed))
+        vary = resp.headers.get("Vary")
+        resp.headers["Vary"] = (vary + ", Accept-Encoding") if vary and "accept-encoding" not in vary.lower() else (vary or "Accept-Encoding")
+    except Exception as e:  # never break a page over compression
+        app.logger.warning("gzip skipped: %s", e.__class__.__name__)
+    return resp
 _NAV_DOC = ("<!doctype html><html lang=en><head><meta charset=utf-8><meta name=grunions-build content=\"{{ build_id }}\"><title>Regulars</title></head>"
             + ui.BASE[_BODY_AT:_BODY_END] + ui.BASE[_MACRO_AT:])
 _TABS_NAV = ui.TABS[:ui.TABS.find("<script>")]

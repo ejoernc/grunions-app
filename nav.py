@@ -256,7 +256,7 @@ route("switch_group", "Switch group", "discover", "manage", "redirect")
 route("login", "Log in", "discover", "public")
 # Files, feeds and endpoints that aren't screens
 for ep in ("avatar", "media", "email_image", "practice_image", "public_event_image", "public_event_page", "club_doc_pdf", "lineup_image", "practice_ics", "lineup_shift_ics", "practices_csv",
-           "members_csv", "payments_csv", "export_all_zip", "qr_svg", "service_worker", "webmanifest", "widget_frame", "auth", "auth_google",
+           "members_csv", "payments_csv", "export_all_zip", "qr_svg", "service_worker", "webmanifest", "app_css", "widget_frame", "auth", "auth_google",
            "auth_google_callback", "logout", "practice_reminder_off", "chat_emails_off", "admin_email_test", "static"):
     route(ep, "", None, "public", "asset")
 

@@ -35,4 +35,4 @@ Never approximate. A screen is done only when it measures the same as its Figma 
 3. Build with components and palette tokens. If the Figma component changed (e.g. 2.0 / Toggle is 60×34), change the component in `components.py` / `foundation.css` so every screen updates.
 4. Measure the rendered page with Playwright at 390×844: computed styles and bounding boxes for each element, compared with the Figma numbers. Restart the local server after CSS changes.
 5. Before calling it done, list every remaining difference and its reason (font metrics ±1px, preview data, a deliberate product decision the user asked for). Nothing is left unexplained.
-6. CSS is inlined into every page: never put user-visible words (e.g. "Practice plan") in CSS comments; tests search page text.
+6. Styles ship as one cached file, `/app.css?v=<build>` (D-100); only the first-frame colors and theme stay inline. A test that checks a style rule reads `A.ui.APP_CSS`, not the page. Still never put user-visible words (e.g. "Practice plan") in CSS comments.

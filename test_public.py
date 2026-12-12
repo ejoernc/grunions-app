@@ -283,7 +283,7 @@ def test_manage_home_groups_destinations_and_keeps_the_chart():
     assert "QR codes" in tools and "Data transfer" in tools and ">Usage<" in tools
     # The People list itself (A9 People) is covered by its own tests; here only that it opens for admins.
     assert admin.get("/members").status_code == 200 and admin.get("/members?view=coaches").status_code == 200
-    assert "div.growthcard{position:relative;background:transparent;border:0;border-radius:0;padding:0;margin:0 0 16px}" in page
+    assert "div.growthcard{position:relative;background:transparent;border:0;border-radius:0;padding:0;margin:0 0 16px}" in A.ui.APP_CSS  # D-100
     assert "id=manageIndex" not in page
 
 

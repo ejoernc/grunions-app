@@ -321,6 +321,10 @@ Eli said yes to Q-023's stand-ins: the overview + opens Fit the schedule, a team
 - From Explore, a club's team page is the way into that club as a visitor: its Schedule and Lineup tabs, and Message the coaches / board (visitor requests, D-093), all in the Visiting place.
 - **Eli:** "The public website should be surfaced in the explore page area." · "That's how you can access the schedule and request chats is that takes you to the grunions areas for that" · **Decided:** 2026-12-11
 
+### D-100 · Pages are compressed, and styles are one cached file
+- **Decision:** Text responses (pages, styles, data) are gzipped for browsers that accept it. The stylesheet (foundation + app styles, about 430 KB) is no longer inlined into every page: it ships once as `/app.css?v=<build id>`, cached for a year, with a new address each deploy so nobody keeps old styles. What paints the first frame stays inline in each page (font faces, color tokens, the light and system themes, the page background), so there's no white flash. On the live data a tap went from 570–720 KB to 40–70 KB; app.css is 80 KB once. The shared script (about 105 KB) is still inline: a follow-up.
+- **Eli:** "Do you recommend the two fixes to speed it up" · "Unless you [do] both with the dark background styling that you mentioned" · **Decided:** 2026-12-11
+
 ### D-099 · App icon: lime with the black mark
 - **Decision:** The app icon (home screen, browser tab, the icon shown on notifications) is the Regulars mark in --ink on a --lime background. The Android status-bar badge stays the white mark silhouette (Android colors it). Icon files are regenerated from static/icons/app-icon.svg; cache versions bumped so installed apps pick it up.
 - **Eli:** "I'd like the app icon to the the lime green background and black icon" · **Decided:** 2026-12-11

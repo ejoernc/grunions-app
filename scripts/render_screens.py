@@ -352,6 +352,7 @@ async def shoot(names, selector, wait, full=False, open_id="", size=(390, 844), 
         pg = await b.new_page(viewport={"width": size[0], "height": size[1]}, device_scale_factor=1 if size[0] > 600 else 2)
         if CLIENT is not None:
             await pg.route("**/api/**", _api)
+            await pg.route("**/app.css*", _api)  # D-100: the shared stylesheet comes from the app
             await pg.route("**/manage/area/**", _api)  # desktop list pane loads its list with fetch (D-090)
             await pg.route("**/practices/*?panel=1", _api)  # desktop event panel (D-090)
             await pg.route("**/lineup/*?panel=1", _api)

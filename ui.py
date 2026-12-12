@@ -2750,6 +2750,31 @@ def nav_icon(key):
 
 _HOME_ON = "tab=='home' or tab=='practices' or tab=='practice' or tab=='series_edit'"
 _LINEUP_ON = "tab=='lineup' or tab=='lineup_edit' or tab=='lineup_event'"
+
+# D-100: the stylesheet is one cached file (/app.css?v=<build>), not inlined into every page. What paints the first
+# frame stays inline (the font faces, color tokens and the light / system theme), so pages never flash white.
+def _block_end(css, start):
+    depth = 0
+    for k in range(start, len(css)):
+        if css[k] == "{": depth += 1
+        elif css[k] == "}":
+            depth -= 1
+            if depth == 0: return k + 1
+    return len(css)
+_CSS_OPEN = "<style>{{ foundation_css|safe }}\n"
+_css_at = BASE.index(_CSS_OPEN)
+_css_end = BASE.index("</style>", _css_at)
+APP_CSS = FOUNDATION + "\n" + BASE[_css_at + len(_CSS_OPEN):_css_end]
+_root_at = FOUNDATION.index(":root {")
+_light_at = FOUNDATION.index('[data-theme="light"] {')
+_system_at = FOUNDATION.index("@media (prefers-color-scheme: light){", _light_at)
+CRITICAL_CSS = (FOUNDATION[:_block_end(FOUNDATION, _root_at)] + "\n" + FOUNDATION[_light_at:_block_end(FOUNDATION, _light_at)] + "\n"
+                + FOUNDATION[_system_at:_block_end(FOUNDATION, _system_at)] + "\n"
+                + "html,body{background:var(--color-bg);color:var(--color-text)}html{color-scheme:dark}html[data-theme=light]{color-scheme:light}"
+                  "@media (prefers-color-scheme: light){html[data-theme=system]{color-scheme:light}}")
+BASE = (BASE[:_css_at] + '<style>{{ critical_css|safe }}</style><link rel=stylesheet href="/app.css?v={{ build_id }}">'
+        + BASE[_css_end + len("</style>"):])
+
 TABS = ("""</main>{% set nav = nav_context() %}{% if nav.show and not (nav_kind == 'sheet' and tab == 'flow') and tab != 'auth' and tab != 'event_new' and tab != 'create' and tab != 'lineup_edit' and tab != 'series_edit' and not (tab=='practice' and editing) %}<nav class="nav3 noprint" data-place="{{ nav.place }}" aria-label="Places">
 <button type="button" class="nav3-crest" aria-expanded="false" aria-controls="crestMenu" aria-label="Open places"><span class="nav3-crest-face"{% if nav.crest_tone %} style="--crest-tone:var(--team-{{ nav.crest_tone }})"{% endif %}><img class="nav3-logo lg lime" src="/static/nav/mark-lime.svg" width="32" height="13" alt=""><img class="nav3-logo lg ink" src="/static/nav/mark-ink.svg" width="32" height="13" alt=""><img class="nav3-logo sm ink" src="/static/nav/mark-ink.svg" width="26" height="10" alt="">{% if nav.place == 'me' and me().photo %}<img class="nav3-photo" src="/avatar/{{ me().id }}?v={{ me().photo }}" alt="">{% endif %}<span class="nav3-initials">{{ nav.crest }}</span></span><span class="nav3-more" aria-hidden="true">⋯</span><span class="nav3-switch-copy"><b>{{ nav.switch_title }}</b><small>{{ nav.switch_sub }}</small></span><span class="nav3-chevron" aria-hidden="true"></span></button>
 <p class="nav3-menu-label">Menu</p>

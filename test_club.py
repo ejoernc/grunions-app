@@ -79,17 +79,18 @@ def test_nav_3_lands_on_schedule_and_lists_only_grunions():
     tabs = schedule.split('class="nav3', 1)[1].split("</nav>", 1)[0]
     assert ">Schedule<" in tabs and ">Lineup<" in tabs and ">Chat<" in tabs and ">Manage<" not in tabs
     assert 'data-tab="calendar" class=on' in tabs
-    assert '.nav3-slide.manage{background:var(--r2-tangerine)}' in schedule
-    assert "--r2-nav-translucent: rgba(23, 24, 26, 0.82)" in schedule and "backdrop-filter:blur(24px)" in schedule and "rgba(255, 255, 255, 0.82)" in schedule
-    assert 'nav.nav3::before{content:"";position:absolute;inset:0' in schedule and ".nav3-label{white-space:nowrap" in schedule
-    assert "padding-bottom:calc(var(--nav-clear) + 32px" in schedule
+    assert '.nav3-slide.manage{background:var(--r2-tangerine)}' in A.ui.APP_CSS  # D-100: styles live in /app.css
+    _css = A.ui.APP_CSS  # D-100
+    assert "--r2-nav-translucent: rgba(23, 24, 26, 0.82)" in _css and "backdrop-filter:blur(24px)" in _css and "rgba(255, 255, 255, 0.82)" in _css
+    assert 'nav.nav3::before{content:"";position:absolute;inset:0' in A.ui.APP_CSS and ".nav3-label{white-space:nowrap" in A.ui.APP_CSS
+    assert "padding-bottom:calc(var(--nav-clear) + 32px" in A.ui.APP_CSS
     assert "M12 6.5V7.5M12 9.5V10.5M12 12.5V13.5" in schedule and 'data-tab="ticket"' in schedule
-    assert "padding:8px;" in schedule.split("nav.nav3{position:fixed", 1)[1].split("}", 1)[0]
-    assert "width:68px" in schedule and "flex:0 0 68px" in schedule and "width:58px;min-width:58px" in schedule and "flex:1 1 auto" in schedule.split("nav.nav3:has(.nav3-tabs>a:nth-child(5)) .nav3-tabs a.on{", 1)[1].split("}", 1)[0]
-    assert "font:700 9px/normal" in schedule and "font:700 13px/16px" in schedule and "Math.abs(slide.offsetWidth-nextW)>48" in schedule
-    assert "min-width:600px" in schedule and "background:var(--r2-carbon);-webkit-backdrop-filter:none" in schedule
-    assert 'touch-action:pan-y' in schedule and 'nav3Follow' in schedule
-    assert "border-radius:var(--r2-radius-pill)" in schedule
+    assert "padding:8px;" in A.ui.APP_CSS.split("nav.nav3{position:fixed", 1)[1].split("}", 1)[0]
+    assert "width:68px" in A.ui.APP_CSS and "flex:0 0 68px" in A.ui.APP_CSS and "width:58px;min-width:58px" in A.ui.APP_CSS and "flex:1 1 auto" in A.ui.APP_CSS.split("nav.nav3:has(.nav3-tabs>a:nth-child(5)) .nav3-tabs a.on{", 1)[1].split("}", 1)[0]
+    assert "font:700 9px/normal" in A.ui.APP_CSS and "font:700 13px/16px" in A.ui.APP_CSS and "Math.abs(slide.offsetWidth-nextW)>48" in schedule
+    assert "min-width:600px" in A.ui.APP_CSS and "background:var(--r2-carbon);-webkit-backdrop-filter:none" in A.ui.APP_CSS
+    assert 'touch-action:pan-y' in A.ui.APP_CSS and 'nav3Follow' in schedule
+    assert "border-radius:var(--r2-radius-pill)" in A.ui.APP_CSS
     assert tabs.find(">Schedule<") < tabs.find(">Lineup<")
     assert "--r2-ink" in schedule and "#C8FF3C" in schedule and "#4A6A00" in schedule
     menu = schedule.split('id="crestMenu"', 1)[1].split("</dialog>", 1)[0]
@@ -116,7 +117,7 @@ def test_nav_3_lands_on_schedule_and_lists_only_grunions():
         assert bar.find(">Calendar<") < bar.find(">Chat<") < bar.find(">Profile<")
         assert ">Schedule<" not in bar and ">Lineup<" not in bar and ">Settings<" not in bar
         assert 'data-tab="%s" class=on' % selected in bar
-    assert "@media (min-width:600px)" in me and "window.innerWidth>=600" in me
+    assert "@media (min-width:600px)" in A.ui.APP_CSS and "window.innerWidth>=600" in me
     with A.app.app_context():
         d = A.db()
         d.execute("UPDATE members SET is_admin=1 WHERE email='ada.nav@example.com'")
@@ -144,8 +145,8 @@ def test_selected_chat_badge_sits_beside_the_label():
     tabs = page.split('class="nav3', 1)[1].split("</nav>", 1)[0]
     assert 'data-tab="chat" class=on' in tabs
     assert '<span class="nav3-meta"><span class="nav3-label">Chat</span><span class=nav3-badge>%d</span></span>' % expect in tabs
-    assert ".nav3-badge{position:absolute;top:2px;right:2px;" in page
-    assert ".nav3-tabs a.on .nav3-badge{position:static;top:auto;right:auto;flex:none;min-width:20px;height:20px;padding:0 5px;background:var(--r2-fixed-ink);color:var(--r2-lime);font-size:12.5px}" in page
+    assert ".nav3-badge{position:absolute;top:2px;right:2px;" in A.ui.APP_CSS  # D-100
+    assert ".nav3-tabs a.on .nav3-badge{position:static;top:auto;right:auto;flex:none;min-width:20px;height:20px;padding:0 5px;background:var(--r2-fixed-ink);color:var(--r2-lime);font-size:12.5px}" in A.ui.APP_CSS
     away = member.get("/practices").get_data(as_text=True)
     away_tabs = away.split('class="nav3', 1)[1].split("</nav>", 1)[0]
     assert 'data-tab="chat" class=on' not in away_tabs
@@ -200,7 +201,7 @@ def test_team_chat_list_keeps_everyone_and_personal_messages():
     finally:
         os.environ.pop("IS_PULL_REQUEST", None)
         clear_preview_rows()
-    assert "Personal messages" in html and "everyone" in html and "No practice chat right now" in html and "Requests" in html and "Ask the club" in html
+    assert "Personal messages" in html and "everyone" in html and "No practice chat right now" in html and "Your DMs and requests" in html and "Ask the club" in html
     # Nov 13: the + on Chat is for coaches and admins only; members get + only on Lineup.
     assert 'data-lock=board' in html and 'chatplus' in coach and 'data-scope="team"' in coach and "<h1>Team</h1>" not in html
     # New chat (A5 · 20) and New message / New group (A5 · 21): Option rows with Avatar S, Search, caps label, Back · Next.
@@ -232,7 +233,7 @@ def test_team_chat_list_keeps_everyone_and_personal_messages():
     assert "Board room" not in team and "c=requests" not in team and "c=board" not in team
     channel = coach.split('id="channelSheet"', 1)[1]
     assert 'name="auto_add"' in channel and "Who can post" in channel and 'name="who_posts" value="everyone" checked' in channel  # A5 · 22
-    assert "text-transform:none" in html and "border-radius:999px" in html.split(".practcard .unread{", 1)[1].split("}", 1)[0]
+    assert "text-transform:none" in A.ui.APP_CSS and "border-radius:999px" in A.ui.APP_CSS.split(".practcard .unread{", 1)[1].split("}", 1)[0]
 
 
 def test_coaches_thread_mutes_from_the_name_not_a_week_chip():
@@ -293,8 +294,8 @@ def test_schedule_is_not_the_old_home_and_profile_sheets_open():
     assert ">Schedule</h1>" in head and "Hi, Nia" not in head and "Enter your USAWP membership number" not in home and "Allow notifications" not in home and "This week" in home and 'href="/practices?view=list">See all</a>' in home and "id=schedSheet" in home
     # Nov 13: while setup is open the drawer starts pinned and the small title keeps the greeting; otherwise it reads Upcoming.
     assert ">Hi, Nia</h1>" in home and "class=hititle" in home and "class=schedtitle" in home and 'data-start="full"' in home and "id=schedFull" not in home and 'class="schedfeed weeklist"' not in home and home.index("mapcontrols") < home.index("id=schedSheet")
-    assert "body.schedopen header.homehead:has(.displayhead){background:var(--color-bg)" in home and "body.schedhome .weekhi::before{" in home and "--mapfade" in home  # 04.01: Hi → Upcoming in place, map fades to ink
-    assert "data-r2=\"lineup-card\"" not in home and ".lcard .lctitle{margin:0;font:700 34px/.95" in home and "main:has(.lineupfilt){padding-bottom:calc(var(--nav-clear) + 80px" in home
+    assert "body.schedopen header.homehead:has(.displayhead){background:var(--color-bg)" in A.ui.APP_CSS and "body.schedhome .weekhi::before{" in A.ui.APP_CSS and "--mapfade" in A.ui.APP_CSS  # 04.01: Hi → Upcoming in place, map fades to ink
+    assert "data-r2=\"lineup-card\"" not in home and ".lcard .lctitle{margin:0;font:700 34px/.95" in A.ui.APP_CSS and "main:has(.lineupfilt){padding-bottom:calc(var(--nav-clear) + 80px" in A.ui.APP_CSS
     schedule = member.get("/practices?view=list").get_data(as_text=True)
     sched_head = schedule.split("<main>", 1)[0]
     assert ">Schedule</h1>" in sched_head and ">Calendar</h1>" not in sched_head  # Figma Nav 3.0: Team = Schedule and 'class="nav3-label">Schedule</span>' in schedule
@@ -326,8 +327,8 @@ def test_schedule_is_not_the_old_home_and_profile_sheets_open():
     finally:
         os.environ.pop("IS_PULL_REQUEST", None)
         clear_preview_rows()
-    assert "font:700 104px/.8" in schedule and "font:700 56px/.85" in schedule and ".evrow2 .evcount{position:absolute" in schedule
-    assert "body.homefull .schedfeed{position:relative;z-index:2;pointer-events:auto}" in schedule
+    assert "font:700 104px/.8" in A.ui.APP_CSS and "font:700 56px/.85" in A.ui.APP_CSS and ".evrow2 .evcount{position:absolute" in A.ui.APP_CSS
+    assert "body.homefull .schedfeed{position:relative;z-index:2;pointer-events:auto}" in A.ui.APP_CSS
     for href in re.findall(r'class="[^"]*(?:evcard2|evrow2|evcancel)[^"]*" href="([^"]+)"', schedule):
         assert href.startswith("/practices/")
     own = member.get("/profile").get_data(as_text=True)

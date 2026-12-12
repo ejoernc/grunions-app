@@ -2700,10 +2700,10 @@ html body dialog.pickpeople .rg-shfoot[hidden],html body dialog.pickpeople .rg-s
 html body #pickFoot .rg-btn{height:48px;min-height:48px;font:var(--style-body-strong)}
 html body #pickFoot .rg-btn.primary{flex:1 1 0}
 html body #pickFoot .rg-btn.secondary{flex:none;padding:0 24px}
-/* Requests (A5 · 24): the chat list layout; New request fills the width under the groups */
+/* A5 · 24: the chat list layout; the new-request button fills the width under the groups */
 html body .rg-requests>.rg-btn{margin:0}
 html body main:has(.rg-requests){padding-left:16px;padding-right:16px}
-/* Ask the club (A5 · 25): Body fields gap 16; the To segmented control has a Small/Strong label like an Input */
+/* A5 · 25: Body fields gap 16; the To segmented control has a Small/Strong label like an Input */
 html body #requestSheet .rg-shbody{gap:16px}
 html body #requestSheet .rg-fieldset{display:flex;flex-direction:column;gap:8px;margin:0}
 html body #requestSheet .rg-fieldset[hidden],html body #requestSheet #sportField[hidden]{display:none}
