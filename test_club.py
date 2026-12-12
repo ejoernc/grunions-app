@@ -10,6 +10,16 @@ os.environ["GRUNIONS_SHEET_SYNC"] = "0"
 os.environ["DEV_SHOW_LINKS"] = "1"
 
 import app as A
+
+
+import pytest as _pytest
+@_pytest.fixture
+def everything_on():
+    """Everything and Discover are off on live (D-101); these tests cover those pages, so switch them on."""
+    old = (A.SHOW_EVERYTHING, A.SHOW_DISCOVER); A.SHOW_EVERYTHING = A.SHOW_DISCOVER = True
+    yield
+    A.SHOW_EVERYTHING, A.SHOW_DISCOVER = old
+
 import clubadmin
 
 
@@ -94,14 +104,16 @@ def test_nav_3_lands_on_schedule_and_lists_only_grunions():
     assert tabs.find(">Schedule<") < tabs.find(">Lineup<")
     assert "--r2-ink" in schedule and "#C8FF3C" in schedule and "#4A6A00" in schedule
     menu = schedule.split('id="crestMenu"', 1)[1].split("</dialog>", 1)[0]
-    # Live (Dec 11, D-097): Explore (Everything) is in the crest menu with Discover; Find or join a group stays hidden.
+    # Live (Dec 11, D-101): Everything and Discover are off for now; Find or join a group stays hidden.
     assert ">Grunions<" in menu and ">Log out<" in menu
-    assert ">Everything<" in menu and 'class="crestgo"' not in menu
-    assert A.SHOW_DISCOVER and A.SHOW_EVERYTHING and not A.SHOW_FIND_TEAM
+    assert ">Everything<" not in menu and 'class="crestgo"' not in menu
+    assert not A.SHOW_DISCOVER and not A.SHOW_EVERYTHING and not A.SHOW_FIND_TEAM
     assert ">Member<" in menu and "Surf City" not in menu and "Harbor Seals" not in menu
-    discover = member.get("/discover").get_data(as_text=True)
-    assert "Discover</h1>" in discover and "Teams near you" in discover  # D-096: every listed club (only Grunions on live)
-    assert 'data-place="everything"' in discover and ">Map<" in discover and ">Chat<" in discover and ">Inbox<" not in discover.split('class="nav3', 1)[1].split("</nav>", 1)[0]
+    for path, dest in (("/discover", "/practices"), ("/find", "/home"), ("/inbox", "/chat?view=list")):
+        r = member.get(path); assert r.status_code == 302 and r.headers["Location"].endswith(dest), (path, r.headers.get("Location"))
+    home = member.get("/home").get_data(as_text=True); bar = home.split('class="nav3', 1)[1].split("</nav>", 1)[0]
+    assert 'data-place="team"' in home.split('class="nav3', 1)[1].split(">", 1)[0] and 'data-tab="calendar" class=on' in bar
+    assert ">Schedule<" in bar and ">Map<" not in bar and member.get("/inbox?place=me").status_code == 200
     me = member.get("/calendar").get_data(as_text=True)
     me_tabs = me.split('class="nav3', 1)[1].split("</nav>", 1)[0]
     me_menu = me.split('id="crestMenu"', 1)[1].split("</dialog>", 1)[0]
@@ -184,6 +196,7 @@ def test_preview_seed_stays_off_the_live_database_and_is_idempotent():
             clear_preview_rows()
 
 
+@_pytest.mark.usefixtures("everything_on")
 def test_team_chat_list_keeps_everyone_and_personal_messages():
     member = client()
     join(member, "Nia", "Chat", "nia.chat@example.com")
@@ -340,6 +353,7 @@ def test_schedule_is_not_the_old_home_and_profile_sheets_open():
     assert "Merge duplicate</h2>" in staff and "Remove Sam from Grunions?" in staff and "Edit Sam's details" in staff and "Keep which details?" in staff and "Send request" in staff
 
 
+@_pytest.mark.usefixtures("everything_on")
 def test_profile_views_hide_contact_and_privacy_hides_the_roster():
     member = client()
     join(member, "Nia", "Member", "nia.view@example.com")

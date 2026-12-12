@@ -20,6 +20,11 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ---
 
+### D-101 · Everything and Discover off on live (Dec 12)
+Eli, after the v3 merge: "Turn off everything for now.. it's not correct." `SHOW_EVERYTHING` and `SHOW_DISCOVER` are False.
+The crest menu has no Everything row; /discover goes to Schedule; /inbox (personal) goes to team Chat; /home stays
+(membership form, notices) with the team tabs and Schedule on. Tests of those pages switch them on with the `everything_on` fixture.
+
 ## Open
 
 ### Q-058 · The after-practice social's note

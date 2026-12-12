@@ -10,6 +10,16 @@ os.environ["GRUNIONS_SHEET_SYNC"] = "0"
 os.environ["DEV_SHOW_LINKS"] = "1"
 
 import app as A
+
+
+import pytest as _pytest
+@_pytest.fixture
+def everything_on():
+    """Everything and Discover are off on live (D-101); these tests cover those pages, so switch them on."""
+    old = (A.SHOW_EVERYTHING, A.SHOW_DISCOVER); A.SHOW_EVERYTHING = A.SHOW_DISCOVER = True
+    yield
+    A.SHOW_EVERYTHING, A.SHOW_DISCOVER = old
+
 import publicfeed
 
 
@@ -554,6 +564,7 @@ def test_payment_gate_stays_off_and_does_not_rewrite_rsvps():
             A.db().commit()
 
 
+@_pytest.mark.usefixtures("everything_on")
 def test_home_hides_sport_chips_and_keeps_card_status():
     member = client()
     join(member, "Sky", "Athlete", "sky.sport@example.com")
