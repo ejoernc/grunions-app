@@ -20,7 +20,7 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ---
 
-### D-110 · Tap a name on the practice to check them in
+### D-112 · Tap a name on the practice to check them in
 - **Decision:** On a practice's Info tab, coaches and admins (hosts) tap anyone in Who's going to open that person's sheet with its check-in context (Manage: Check in / Undo, membership, paying), the same sheet Check-in opens. Members' rows stay plain.
 - **Eli:** "I should be able to tap their name and their slide up info for check-in should appear" · **Decided:** 2026-12-12
 
