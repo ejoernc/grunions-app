@@ -369,6 +369,19 @@ def migrate_members(d):
     if "phone" in cols and "joined" in cols:
         d.execute("""UPDATE members SET joined=1 WHERE COALESCE(joined,0)=0 AND COALESCE(role,'')!='system'
                      AND trim(COALESCE(phone,''))!=''""")
+LINEUP_MEMBERSHIP_TYPES = ("Tournament", "Competition")
+
+
+def lineup_needs_membership(row):
+    """D-111: does this Lineup event need a governing-body membership (USA Water Polo…)? The organizer's toggle wins;
+    unset = tournaments and competitions do, everything else (socials, trips, clinics…) doesn't."""
+    keys = row.keys() if hasattr(row, "keys") else ()
+    if "needs_membership" in keys and row["needs_membership"] is not None:
+        return bool(row["needs_membership"])
+    kind = (row["event_type"] if "event_type" in keys else "") or ""
+    return kind in LINEUP_MEMBERSHIP_TYPES or ((row["kind"] if "kind" in keys else "") or "").lower().endswith("tournament")
+
+
 def migrate_lineup(d):
     """Away and hosted lineup events. Existing databases gain the tables and columns without touching practices."""
     d.execute("""CREATE TABLE IF NOT EXISTS lineup_events(id INTEGER PRIMARY KEY, kind TEXT NOT NULL, title TEXT NOT NULL,
@@ -394,6 +407,8 @@ def migrate_lineup(d):
         d.execute("ALTER TABLE lineup_events ADD COLUMN hosting TEXT")
     if "cancel_reason" not in cols:
         d.execute("ALTER TABLE lineup_events ADD COLUMN cancel_reason TEXT")
+    if "needs_membership" not in cols:  # D-111: needs a governing-body membership (USAWP…); NULL = by type
+        d.execute("ALTER TABLE lineup_events ADD COLUMN needs_membership INTEGER")
     # Legacy single-field kinds, only before hosting is filled in. New rows already store Tournament, Clinic, or Social.
     d.execute("UPDATE lineup_events SET kind='Away tournament' WHERE kind='Tournament' AND (hosting IS NULL OR trim(hosting)='')")
     d.execute("UPDATE lineup_events SET kind='Team trip' WHERE kind IN ('Social', 'Team trip/Social') AND (hosting IS NULL OR trim(hosting)='')")
@@ -1755,9 +1770,9 @@ def webmanifest():
         "name": "Regulars", "short_name": "Regulars", "start_url": "/", "scope": "/", "display": "standalone",
         "background_color": "#0B0B0C", "theme_color": "#0B0B0C",
         "icons": [
-            {"src": "/static/icons/icon-192.png?v=121", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-            {"src": "/static/icons/icon-512.png?v=121", "sizes": "512x512", "type": "image/png", "purpose": "any"},
-            {"src": "/static/icons/maskable-512.png?v=121", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+            {"src": "/static/icons/icon-192.png?v=122", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+            {"src": "/static/icons/icon-512.png?v=122", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+            {"src": "/static/icons/maskable-512.png?v=122", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
         ],
     }), mimetype="application/manifest+json")
     resp.headers["Cache-Control"] = "no-cache"
@@ -2683,7 +2698,7 @@ def org_short():
 app.jinja_env.globals.update(org_short=org_short)
 @app.before_request
 def _everything_off():
-    """While Everything / Discover are off on live (D-101): Discover goes to Schedule, the personal inbox to team Chat.
+    """While Everything / Discover are off on live (D-106): Discover goes to Schedule, the personal inbox to team Chat.
     /home stays (membership form, notices) and shows the team tabs."""
     if request.method != "GET" or not me():
         return None
@@ -6674,11 +6689,11 @@ def practice_picker_html(d, m, query="", sheet=False):
         body += str(components.group("Earlier", "".join(html for _date, html in early_bits)))
     if not body:
         body = str(components.empty("No practice chats yet", "Tap Going on a practice and its chat shows up here.", icon_name="chat"))
-    search = ('<form method=get action=/chat class=rg-pcsearch><input type=hidden name=view value=practices>%s</form>'
+    search = ('<form method=get action=/chat class=rg-pcsearch data-live><input type=hidden name=view value=practices>%s</form>'
               % components.text_field("q", "Search", query or "", "Search all practice chats", type="search", lead_icon="search",
                                       attrs="enterkeyhint=search autocomplete=off"))
     bar = "" if sheet else str(components.top_bar("compact", "Chat", back_href="/chat?view=list", back_label="Chat"))
-    return bar + '<div class="chatlistpage rg-pcpage">%s%s</div>' % (search, body)
+    return bar + '<div class="chatlistpage rg-pcpage">%s%s%s%s</div>' % (search, components.live_results_open(), body, components.live_results_close())
 @app.route("/chat")
 @login_required
 def chat():
@@ -7743,9 +7758,10 @@ def requests_list_html(d, m):
         body += '<button type=button class="rg-btn primary rg-wide" data-open-request>%s<span>New request</span></button>' % components.icon("plus")
     staff = bool(m["is_admin"] or (m["role"] or "") == "coach" or is_board(m, d))
     # Coaches and the board can have many: search sits under the lists once there's something to search.
-    search = ('<form method=get action=/chat class=searchpill><input type=hidden name=c value=requests>%s'
-              '<input name=q value="%s" placeholder="Search all requests" aria-label="Search all requests"></form>' % (hidden, escape(q))) if staff and (open_rows or done or q) else ""
-    return head + '<div class="chatlistpage rg-requests">%s%s</div>' % (body, search)
+    search = ('<form method=get action=/chat class=reqsearch data-live><input type=hidden name=c value=requests>%s%s</form>' % (
+        hidden, components.text_field("q", "", q, "Search all requests", type="search", lead_icon="search",
+                                      attrs='aria-label="Search all requests" autocomplete=off enterkeyhint=search'))) if staff and (open_rows or done or q) else ""
+    return head + '<div class="chatlistpage rg-requests">%s%s%s%s</div>' % (components.live_results_open(), body, components.live_results_close(), search)
 def _request_list_href(row):
     if not row:
         return "/chat?c=requests"
@@ -11697,6 +11713,8 @@ def _save_lineup(d, existing=None):
     comp = sports.pack_format(request.form.get("comp_format")) if slug == "travel" else ""
     d.execute("UPDATE lineup_events SET skill_levels=?, divisions=?, division_custom=?, comp_format=?, sport=? WHERE id=?",
               (levels, divs, custom, comp, sport_value, info["id"]))
+    if form.get("needs_membership_shown"):  # D-111 toggle on the event form
+        d.execute("UPDATE lineup_events SET needs_membership=? WHERE id=?", (1 if form.get("needs_membership") else 0, info["id"]))
     d.commit()
     return info
 @app.route("/api/places")
@@ -12719,7 +12737,8 @@ def lineup_detail(eid):
             who.append({"state": r["state"], "name": ((r["preferred_first"] or r["first"] or "") + " " + (r["last"] or "")).strip(),
                         "initials": initials(r), "photo": r["photo"], "ago": days_ago(r["at"]) if r["at"] else "", "id": r["id"]})
     # Clearance coins in Who's going (Q-007 → D-043): coaches and admins only, so they can see who is cleared and paying.
-    if who and (is_staff() or is_club_admin()):
+    # Only when the event needs a governing-body membership (D-111): a party or trip doesn't, so no WP coins there.
+    if who and (is_staff() or is_club_admin()) and lineup_needs_membership(row):
         code = sport_short(packed["sports"][0] if packed.get("sports") else "Water Polo")
         for w in who:
             m = d.execute("SELECT * FROM members WHERE id=?", (w["id"],)).fetchone()
@@ -12941,6 +12960,7 @@ def lineup_edit(eid):
     ctx["sports_row"] = row
     ctx["event_color"] = components.row_color(row)
     ctx["line_sport"] = (row["sport"] if "sport" in row.keys() else "") or ""
+    ctx["needs_membership"] = lineup_needs_membership(row)
     ended = lineup_ended(row)
     ctx["show_cancel"] = can_host_practice() and (row["status"] or "") == "published" and not ended
     ctx["show_delete"] = (not ended) and (can_host_practice() or (row["created_by"] == me()["id"] and (row["status"] or "") in ("draft", "declined", "changes_requested")))
@@ -13778,15 +13798,28 @@ def _manage_people_preview(d):
         })
     people.sort(key=lambda row: (row["rank"], row["name"]))
     return people[:8], needs, len(rows)
-def manage_hub_html(d):
+def manage_hub_html(d, q=""):
     """A9 · Manage (Figma 81:33202; coach 57:7414, Admin lite 57:7860): Top bar Large, Search, Reviews needed (people
     not cleared), Check-in (Wide: going to the next session; first, D-104), then one Stat tile per area this person
     can open (count of what's inside), then Attendance."""
     catalog = _manage_catalog(d)
     admin = is_club_admin()
+    q = " ".join((q or "").split())[:80]
     out = [components.top_bar("large", "Manage", eyebrow="Manage"),
-           '<form method=get action=/manage/search class=cksearch>%s</form>' % components.text_field(
-               "q", "Search", "", "Search settings, people, tools…", type="search", attrs="autocomplete=off enterkeyhint=search")]
+           '<form method=get action=/manage class=cksearch data-live>%s</form>' % components.text_field(
+               "q", "Search", q, "Search settings, people, tools…", type="search", attrs="autocomplete=off enterkeyhint=search"),
+           components.live_results_open()]
+    if q:  # D-108: typing in Search swaps the dashboard for People and Settings matches, live
+        found = _manage_search(d, q, admin)
+        if found["people"]:
+            out.append(components.group("People", "".join(str(components.row(p["name"], " · ".join(x for x in (p["role"], p["status"]) if x), p["href"]))
+                                                          for p in found["people"])))
+        if found["settings"]:
+            out.append(components.group("Settings", "".join(str(components.row(r["title"], r["desc"], r["href"])) for r in found["settings"])))
+        if not (found["people"] or found["settings"]):
+            out.append(components.empty("No matches for \u201c%s\u201d" % q, "Try a name, or a setting like plans, QR or usage.", icon_name="search"))
+        out.append(components.live_results_close())
+        return components.screen("rg-ck", "".join(str(x) for x in out))
     if admin:
         _, needs, people_n = _manage_people_preview(d)
         waiting = len(join_requests(d))
@@ -13819,6 +13852,7 @@ def manage_hub_html(d):
         avg = charts[0]["value"] if charts else "0"
         tiles.append(components.stat_tile("/manage/attendance", "Attendance", str(avg), "Checked in per practice · this year", unit="avg", wide=True))
     out.append(components.stat_tiles(tiles))
+    out.append(components.live_results_close())
     return components.screen("rg-ck", "".join(str(x) for x in out))
 @app.route("/manage/attendance")
 @admin_required
@@ -13860,7 +13894,7 @@ def manage_home():
     if not can_open_manage(): abort(403)
     d = db()
     if request.args.get("classic") != "1":
-        return page(manage_hub_html(d), tab="manage_hub")
+        return page(manage_hub_html(d, request.args.get("q") or ""), tab="manage_hub")
     catalog = _manage_catalog(d)
     admin = is_club_admin()
     club_rows = [_manage_row(row["title"], row["desc"], row["href"], row["icon"], row["count"], row["tone"]) for row in catalog if row["area"] == "club"]
@@ -16835,27 +16869,31 @@ def checkin_html(d, date, days, events, selected, filt, q, going, here, passed, 
             attrs = "type=button data-ckflag='%s'" % escape(json.dumps({"id": c["id"], "first": c["first"], "flags": c["flags"], "visit": c["ask_visit"], "pick": c["visit"]}))
         href = "/chat/person/%d?%s" % (c["id"], urllib.parse.urlencode([("ck", date)] + ([("ev", evkey)] if evkey else [])))
         return str(components.checkin_row(c["name"], c["sub"], href, c["meta"], "" if c["meta"] == "Fix" else hidden(c["id"]), attrs, c["checked"]))
-    search = ('<form method=get action=/admin class=cksearch><input type=hidden name=date value="%s">%s%s</form>' % (
+    search = ('<form method=get action=/admin class=cksearch data-live><input type=hidden name=date value="%s">%s%s</form>' % (
         escape(date), ('<input type=hidden name=ev value="%s">' % escape(evkey)) if evkey else "",
-        components.text_field("q", "Search", q, "Search people", type="search", helper="" if q else "Anyone in the club, for walk-ins",
+        components.text_field("q", "Search", q, "Search people", type="search", helper="Anyone in the club, for walk-ins",
                               attrs="autocomplete=off enterkeyhint=search")))
+    # D-108: everything above Search stays put while you type; only the block under it swaps (live search).
     if not selected:
         out.append(components.empty("Nothing on %s" % _ck_date_label(date), "Pick another day to check people in.", icon_name="calendar"))
         out.append(search)
-    elif q:
-        out.append(search)
-        out.append(components.row_stack([row(c) for c in found]) if found else components.empty("No one matches “%s”" % q, "Check the spelling, or add them from People.", icon_name="search"))
-        out.append(components.notice("Checking in marks them Going", "Walk-ins get the same check as everyone: insurance, waiver, payment.",
-                                     tone="neutral", icon_name="calendar", dismiss=False))
+        out.append(components.live_results_open())
     else:
         out.append(components.metric_row(components.metric(len(going), "Going", tone="surface"), components.metric(len(here), "Here", tone="surface"),
                                          components.metric(len(passed), "Pass", tone="surface")))
         base = lambda f: admin_href(date, evkey, f)
         out.append(components.seg([("going", "Going", base("going")), ("here", "Here", base("here")), ("pass", "Pass", base("pass"))], filt))
         out.append(search)
-        rows = {"going": going, "here": here, "pass": passed}[filt]
-        empty = {"going": "No one has said Going yet.", "here": "No one is checked in yet.", "pass": "No one has passed."}[filt]
-        out.append(components.row_stack([row(c) for c in rows], empty))
+        out.append(components.live_results_open())
+        if q:
+            out.append(components.row_stack([row(c) for c in found]) if found else components.empty("No one matches “%s”" % q, "Check the spelling, or add them from People.", icon_name="search"))
+            out.append(components.notice("Checking in marks them Going", "Walk-ins get the same check as everyone: insurance, waiver, payment.",
+                                         tone="neutral", icon_name="calendar", dismiss=False))
+        else:
+            rows = {"going": going, "here": here, "pass": passed}[filt]
+            empty = {"going": "No one has said Going yet.", "here": "No one is checked in yet.", "pass": "No one has passed."}[filt]
+            out.append(components.row_stack([row(c) for c in rows], empty))
+    out.append(components.live_results_close())
     ck = components.sheet("ckSheet", "Check in?", '%s<div id=ckVisit hidden>%s%s</div><div id=ckFlags></div>%s' % (components.note("", "ckLead"),
         components.choice("visit", "drop_in", "Drop-in", "Here for today", type="radio", attrs="form=ckForm"),
         components.choice("visit", "guest", "Guest", "Trying it out", type="radio", attrs="form=ckForm"),
@@ -17467,7 +17505,13 @@ def people_html(d, rows, q, args):
     plans = [p for p in clubadmin.visible_plans(d)]
     pick = {k: (args.get(k) or "") for k in ("role", "sport", "clear", "plan")}
     people = []
+    terms = q.lower().split()
     for r in rows:
+        # Search matches every word against the shown name (first as they go by + last). Email and legal first
+        # name stay off the page, so they aren't matched either.
+        if terms:
+            hay = ("%s %s" % (display_first(r), r["last"] or "")).lower()
+            if not all(t in hay for t in terms): continue
         st = view_list_status(r, "members")
         word = {"Expiring soon": "Expiring", "Check pending": "Pending"}.get(st.get("word") or "", st.get("word") or "")
         clear = {"Cleared": "cleared", "Expiring": "expiring", "Not cleared": "notcleared"}.get(word, "")
@@ -17496,17 +17540,18 @@ def people_html(d, rows, q, args):
     labels = {"role": dict(PEOPLE_FILTERS[0][2]), "clear": dict(PEOPLE_FILTERS[1][2]),
               "sport": {p["slug"]: p["name"] for p in progs}, "plan": dict([("any", "Has a plan"), ("none", "No plan")] + [(str(p["id"]), p["name"]) for p in plans])}
     chips = [(k, "%s ×" % labels[k].get(v, v), without(k)) for k, v in pick.items() if v]
-    search = '<form method=get action=/members class=cksearch>%s%s</form>' % (
+    search = '<form method=get action=/members class=cksearch data-live>%s%s</form>' % (
         "".join('<input type=hidden name="%s" value="%s">' % (k, escape(v)) for k, v in pick.items() if v),
         components.text_field("q", "Search", q, "Search people", type="search", attrs="autocomplete=off enterkeyhint=search"))
     rows_html = [components.row(("%s %s" % (display_first(r), r["last"] or "")).strip(), line, "/chat/person/%d" % r["id"], extra=" data-push") for r, line in people]
     n = len(people)
-    body = [search, components.section_count("%d %s" % (n, "person" if n == 1 else "people"), action_label="Filter · %d" % n_on if n_on else "Filter",
+    body = [search, components.live_results_open(), components.section_count("%d %s" % (n, "person" if n == 1 else "people"), action_label="Filter · %d" % n_on if n_on else "Filter",
                                               action_attrs="data-open-dialog=peopleFilter")]
     if chips: body.append(components.filters(chips, "", label="Filters"))
     body.append(components.row_stack(rows_html, "No one matches." if (q or n_on) else "No one has joined yet."))
     ids = ",".join(str(r["id"]) for r, _ in people)
     if n: body.append(components.button("Export these %d" % n if (q or n_on) else "Export CSV", "secondary", href="/members.csv" + (("?ids=" + ids) if (q or n_on) and ids else "")))
+    body.append(components.live_results_close())
     sheet_body = [components.day("Role"), components.choice_chips("role", PEOPLE_FILTERS[0][2], pick["role"]),
                   components.day("Sport"), components.choice_chips("sport", [("", "All")] + [(p["slug"], p["name"]) for p in progs], pick["sport"]),
                   components.day("Clearance"), components.choice_chips("clear", PEOPLE_FILTERS[1][2], pick["clear"]),
@@ -19369,7 +19414,7 @@ self.addEventListener('push', function(event) {
       } catch (e) {}
     }
     return self.registration.showNotification(data.title || 'Regulars', {
-      body: data.body || '', icon: '/static/icons/icon-192.png?v=121', badge: '/static/icons/badge-96.png?v=1',
+      body: data.body || '', icon: '/static/icons/icon-192.png?v=122', badge: '/static/icons/badge-96.png?v=2',
       image: data.image || undefined, tag: target, renotify: true, data: {url: target}
     });
   })];
