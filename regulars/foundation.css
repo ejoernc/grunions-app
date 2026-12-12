@@ -3103,3 +3103,6 @@ html body .rg-headpill input:checked~.off{display:none}
 html body .rg-headpill input:focus-visible~span{outline:2px solid var(--border-focus);outline-offset:2px}
 html body .rg-coachlist{display:flex;flex-direction:column;gap:8px}
 html body .rg-coachcount{margin:0;color:var(--text-secondary);font:var(--style-caps);letter-spacing:var(--style-caps-tracking);text-transform:var(--style-caps-case)}
+
+/* D-113: editing a profile cancels with a × left of the name (like × New email), so a long name never runs under it */
+header.profilebar .profileact.profilex{width:44px;min-width:44px;padding:0;justify-content:center}
