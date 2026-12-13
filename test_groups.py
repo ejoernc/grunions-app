@@ -555,6 +555,10 @@ def test_start_a_team_waits_for_regulars_approval():
         owner = conn.execute("SELECT is_admin FROM members WHERE email='starter@example.com'").fetchone(); conn.close()
         assert owner and owner[0] == 1
     assert "No teams to approve" in boss.get("/regulars").get_data(as_text=True)
+    page = boss.get("/regulars").get_data(as_text=True)  # A10 253:7565: one × bar at the top, no tab bar
+    assert page.count("rg-sheethead") == 1 and "rg-tbtask" not in page and "<nav class=\"nav3" not in page and "from Discover" not in page
+    start = boss.get("/start").get_data(as_text=True)
+    assert start.count("rg-sheethead") == 1 and "rg-tbtask" not in start
     # Steps 2-3 (A10 81:81772 / 81:81773): Start a team opens the new team as its owner, people come from a paste
     # (matched by email, nothing removed), then the invite step; Open <team> finishes setup.
     r = asker.get("/start")

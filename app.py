@@ -2277,8 +2277,6 @@ _START_JS = """<script>(function(){var f=document.querySelector('form[data-start
 function sync(){f.querySelectorAll('[data-sportbody]').forEach(function(b){var c=f.querySelector('input[name=sport][value="'+b.getAttribute('data-sportbody')+'"]');b.hidden=!(c&&c.checked)});
 var u=f.querySelector('input[name=use_regulars_site]'),w=f.querySelector('[data-website]');if(w)w.hidden=!!(u&&u.checked)}
 f.addEventListener('change',sync);sync()})();</script>"""
-def _start_bar(title, back):
-    return components.top_bar("task", title, back_href=back)
 @app.route("/start", methods=["GET", "POST"])
 def start_team():
     """Start a team · 1 team (A10 81:81771 / · send for review 253:7157): the team, its sports with a governing body
@@ -2296,11 +2294,11 @@ def start_team():
             return redirect("/manage/setup")
     waiting = clubstart.pending_for(xp, who["email"])
     if waiting:
-        body = [_start_bar("Start a team", "/discover"),
+        body = [
                 components.notice("%s is in review" % waiting["name"], "We'll email you when it's approved. Then you can bring your people and invite them.",
                                   tone="neutral", icon_name="calendar", dismiss=False),
                 components.button("Back to Discover", "primary full", href="/discover")]
-        return _cmp_page("".join(str(x) for x in body), tab="flow")
+        return _cmp_page("".join(str(x) for x in body), tab="flow", sheet_bar=True)
     err = ""
     if request.method == "POST":
         try:
@@ -2333,7 +2331,7 @@ def start_team():
     if err:
         body.insert(0, components.notice("Check the form", escape(err), tone="neutral", icon_name="info", dismiss=False))
     form = '<form method=post class=cmp data-startform>%s%s</form>' % (csrf_field(), "".join(str(x) for x in body))
-    return _cmp_page(str(_start_bar("Start a team", "/discover")) + form + _START_JS, tab="flow")  # a task: no nav bar
+    return _cmp_page(form + _START_JS, tab="flow", sheet_bar=True)  # a task: no nav bar
 def _approve_team(row):
     """Create the club from an approved request and make the person who asked its owner (admin)."""
     p = clubstart.payload(row)
@@ -2469,7 +2467,7 @@ def club_setup():
         if n:
             body.append(components.confirm("setupInvite", "Send %d invites?" % n, "<p>Each person gets an email with the invite link.</p>", "Send invites",
                                            form_action="/manage/setup", hidden=str(csrf_field()), cancel="Not now", value="invite", tone="primary"))
-    return _cmp_page("".join(str(x) for x in body), tab="flow")
+    return _cmp_page("".join(str(x) for x in body), tab="flow", sheet_bar=True)
 _SETUP_JS = """<script>(function(){var f=document.querySelector('[data-setupform]');if(!f)return;
 var file=f.querySelector('[data-file]');
 function show(){var v=(f.querySelector('[data-src]:checked')||{}).value;f.querySelectorAll('[data-show]').forEach(function(b){b.hidden=b.getAttribute('data-show')!==v});}
@@ -2481,15 +2479,15 @@ def regulars_home():
     """Regulars admin (A10 253:7565): support and admin across the app; for now, Teams to approve. Regulars admins only."""
     if not regulars_admin(): abort(404)
     rows = clubstart.pending(pf())
-    body = [_start_bar("Regulars admin", "/home")]  # opened from the crest menu, so × goes home (Discover is off on live, D-106)
+    body = []
     if rows:
         body.append(_cmp_list([components.row(r["name"], "%s · %s · from %s" % (clubstart.sport_line(clubstart.payload(r)), clubstart.payload(r).get("city", ""), r["who"]),
                                               "/regulars/teams/%d" % r["id"]) for r in rows]))
     else:
-        body.append(components.empty("No teams to approve", "New teams show up here when someone starts one from Discover.", icon_name="check"))
+        body.append(components.empty("No teams to approve", "New teams show up here when someone starts one.", icon_name="check"))
     body.append(components.notice("Only you see this area", "New teams wait here until you approve them. Support tools can live here later.",
                                   tone="neutral", icon_name="calendar", dismiss=False))
-    return _cmp_page("".join(str(x) for x in body), tab="visiting")
+    return _cmp_page("".join(str(x) for x in body), tab="flow", sheet_bar=True, sheet_back="/home")  # × goes home; no nav (A10 253:7565)
 @app.route("/regulars/teams/<int:rid>", methods=["GET", "POST"])
 def regulars_team(rid):
     """Regulars admin · a team to approve (A10 253:7622): what they entered, who asked, Approve · Decline."""
@@ -2512,14 +2510,14 @@ def regulars_team(rid):
     rows = [components.row("Sports", " · ".join("%s (%s)" % (s_["name"], s_["body"]) for s_ in p.get("sports", [])), chevron=False),
             components.row("City · email", "%s · %s" % (p.get("city", ""), p.get("org_email", "")), chevron=False),
             components.row("Website", "Regulars hosts the page" if p.get("use_regulars_site") else (p.get("website") or "None"), chevron=False)]
-    body = [_start_bar(row["name"], "/regulars"), _cmp_list(rows),
+    body = [_cmp_list(rows),
             components.notice("From %s" % row["who"], "%s. Approving makes them the team's owner and emails them." % row["email"], tone="neutral", icon_name="calendar", dismiss=False)]
     if row["status"] == "pending":
         body.append('<form method=post class=cmp-list>%s%s%s</form>' % (csrf_field(), components.button("Approve", "primary full", attrs="name=action value=approve"),
                                                                        components.button("Decline", "ghost full", attrs="name=action value=decline")))
     else:
         body.append(components.notice("Already %s" % row["status"], "", tone="neutral", icon_name="check", dismiss=False))
-    return _cmp_page("".join(str(x) for x in body), tab="visiting")
+    return _cmp_page("".join(str(x) for x in body), tab="flow", sheet_bar=True, sheet_title=row["name"])
 @app.route("/inbox")
 @login_required
 def inbox():
