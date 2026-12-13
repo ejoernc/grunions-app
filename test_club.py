@@ -659,7 +659,17 @@ def test_programs_start_with_water_polo_on_and_swimming_off():
         assert shown.count("Monthly Membership") == 1 and "Water Polo 2-Week Free Trial" in shown and "Drop-in" in shown
         assert "Swimming drop-in" not in shown
     page = admin.get("/manage/area/club").get_data(as_text=True)
-    assert 'href="/manage/club/programs"' in page and "<b>Sports</b>" in page
+    # D-118: Club settings is five groups; Sports & venues opens the sports page directly, the rest open their group
+    assert 'href="/manage/club/programs"' in page and "<b>Sports &amp; venues</b>" in page
+    for key, title in (("general", "General"), ("membership", "Membership &amp; payments"), ("roles", "Roles &amp; staff"), ("communication", "Communication")):
+        assert 'href="/manage/club/g/%s"' % key in page and "<b>%s</b>" % title in page
+    comm = admin.get("/manage/club/g/communication").get_data(as_text=True)
+    assert 'href="/manage/email"' in comm and "<b>Announcements</b>" in comm
+    acts = admin.get("/manage/area/activities").get_data(as_text=True)
+    assert 'href="/manage/email"' not in acts
+    roles = admin.get("/manage/club/g/roles").get_data(as_text=True)
+    assert all('href="/manage/club/leaders?view=%s"' % v in roles for v in ("board", "leads", "coaches"))
+    assert admin.get("/manage/club/g/sports").status_code == 404
     v3 = admin.get("/manage/club/programs").get_data(as_text=True)
     assert "Water Polo" in v3 and "Open Water Swimming" in v3 and "Pool Swimming" not in v3
     sports = admin.get("/manage/club/programs?classic=1").get_data(as_text=True)
@@ -682,12 +692,12 @@ def test_programs_start_with_water_polo_on_and_swimming_off():
     assert "Add requirement" in athletes and "/manage/club/programs/water-polo/rules/new?role=athlete" in athletes
     assert "SafeSport" in athletes and "On" in athletes
     assert "Background screening" in coaches and "Off" in coaches
-    club = admin.get("/manage/area/club").get_data(as_text=True)
-    assert "Staff" in club
-    assert "The board, sport leads, coaches and referees" in club and 'href="/manage/club/leaders"' in club  # A9 copy
+    club = admin.get("/manage/club/g/roles").get_data(as_text=True)  # D-118: Staff lives in Roles & staff, in three views
+    assert "Board &amp; leadership" in club and "Sport leads" in club and 'href="/manage/club/leaders?view=board"' in club
     club_area = admin.get("/manage/area/club").get_data(as_text=True)
-    # Nov 13: Compliance folded into Sports (covered per sport).
-    assert "<b>Compliance</b>" not in club_area and "Club sports, insurance and requirements" in club_area and "Venues" in club_area
+    # Nov 13: Compliance folded into Sports (covered per sport). D-118: Sports & venues holds sports and venues.
+    assert "<b>Compliance</b>" not in club_area and "Sports, venues, insurance and requirements" in club_area
+    assert "Board &amp; leadership" in admin.get("/manage/club/leaders?view=board").get_data(as_text=True)
     assert "Specific events" not in polo
     assert ">Requirements</span>" not in admin.get("/manage/area/club").get_data(as_text=True)
     form = admin.get("/manage/club/compliance/new").get_data(as_text=True)

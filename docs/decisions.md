@@ -20,6 +20,10 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ---
 
+### D-118 · Club settings approved (Figma 276:28183)
+- **Decision:** Build the Club settings proposal as designed: Manage › Club becomes Club settings with General · Sports & venues · Membership & payments · Roles & staff · Communication; every sport listed with On/Off; the grouped sport page; Insurance holds Sex on a membership and the free trial; venues picked per sport; Email moves from Activities to Communication › Announcements; Automated communications lists each automatic message with a switch. Spec: docs/features/club-settings.md.
+- **Eli:** "I approve them" · **Decided:** 2026-12-13
+
 ### D-117 · Documents live in Membership & payments; the Group card gets a banner (was Q-062)
 - **Decision:** (1) Club settings › Membership & payments holds Documents (waiver and agreements). (2) Group profile takes an optional banner image (Body / Upload). The library Group card gets a banner variant so the banner shows wherever the card does (Group profile preview, Join, Discover, the crest menu); without a banner the card keeps its color. The card's detail line lists the sports that are on, then the city.
 - **Eli:** "Documents should live in membership and payment. And sounds good about the banner" · **Decided:** 2026-12-13

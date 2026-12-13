@@ -47,6 +47,12 @@
 
 - Q-061 · Contact permissions: recommended = the "Members can ask …" / Allow requests switches now on Threads and Staff (D-092), gathered on one page.
 
+## Next: People per sport (Eli, Dec 13, not designed yet)
+
+> We will need to think about the people section and maybe the filters need include Sports insurances or something cuz this is just specifically for water polo and we don't want to display just a single sport here
+
+People rows say "Cleared" for Water Polo only. Design (Figma first): the row shows clearance per sport the person plays, and Filter adds Sport and each sport's insurance. Not part of D-118.
+
 ## Workflow (Admin)
 
 Manage → Club settings → group → row → page. Every row shows its state (On/Off, count, "Not set"). Sport admins land on their sport's page only. Empty: Sports & venues with no sports shows "Add a sport". No permission: rows hidden, not disabled.

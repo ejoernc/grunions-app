@@ -13709,8 +13709,8 @@ def _manage_catalog(d):
     host, staff, admin = can_host_practice(), is_staff(), is_club_admin()
     board = is_board(None, d)
     rows = []
-    def add(area, title, desc, href, icon, keywords, count=0, tone="info", meta=""):
-        rows.append({"area": area, "title": title, "desc": desc, "href": href, "icon": icon,
+    def add(area, title, desc, href, icon, keywords, count=0, tone="info", meta="", group=""):
+        rows.append({"area": area, "title": title, "desc": desc, "href": href, "icon": icon, "group": group,
                      "keywords": keywords, "count": count or 0, "tone": tone, "meta": meta or (str(count) if count else "")})
     if board:
         add("activities", "Board chat", "Private to the board", "/chat?c=board", "tray", "board chat room")
@@ -13723,24 +13723,26 @@ def _manage_catalog(d):
         # Bulletin hidden for now (Nov 13).
         add("activities", "Requests", "Member-submitted events", "/manage/requests", "tray", "approval pending request", pending_requests_count(d))
     if admin:
-        add("activities", "Email", "Send news to members. See what went out.", "/manage/email", "tray", "email newsletter news announcement send")
         add("people", "People", "Participants, members, coaches, admins, and referees", "/manage/area/people", "people", "participant member coach admin referee roster compliance membership certification expiring", expiring_people_count(d), "warn")
         # Nov 13: Compliance is covered per sport, so it's folded into Sports (its route stays for old links).
         add("club", "Sports", "Club sports, insurance and requirements", "/manage/club/programs", "cal",
             "sport program water polo swimming requirement safesport usawp usms eligibility division compliance insurance credentials background screening certification",
-            d.execute("SELECT COUNT(*) FROM programs WHERE COALESCE(active,0)=1").fetchone()[0])
+            d.execute("SELECT COUNT(*) FROM programs WHERE COALESCE(active,0)=1").fetchone()[0], group="sports")
         # Club list (Figma 61 · M3): Sports, Plans & payments, Venues, Documents, Roles & permissions, Website & sharing, Reminders.
-        add("club", "Plans & payments", "Memberships, drop-ins, pricing and how members pay", "/manage/club/plans", "seal", "pricing payment trial free trial drop-in drop in plan pass integration club assistant provider payment link")
-        add("club", "Venues", "Locations, assigned to sports", "/manage/club/venues", "pin", "venue pool location address marina westminster")
-        add("club", "Documents", "Waiver and agreements, signed at first Going", "/manage/club/documents", "shield", "waiver liability agreement sign version document code of conduct")
-        add("club", "Group profile", "Name, city, color and the line people see before they join", "/manage/club/profile", "people", "group profile name city color description about")
-        add("club", "Roles", "Member, coach and admin roles, and what each can do", "/manage/club/roles", "key", "role roles part-time coach access member admin pass")
-        add("club", "Threads", "Which roles are in each chat, and who members can ask", "/manage/club/threads", "tray", "thread threads chat board chat coaches chat ask the board ask the coaches requests")
-        add("club", "Staff", "The board, sport leads, coaches and referees", "/manage/club/leaders", "key", "staff coaches coach leaders leadership board president treasurer secretary sport leads head coach captain permission admin admin lite sport admin who can manage role")
-        add("club", "Website & sharing", "Public schedule and the website widget", "/manage/widget", "widget", "embed website widget preview")
-        add("club", "Intake questions", "What you ask everyone who joins", "/manage/club/intake", "tray", "intake join questions sign up new member",
-            d.execute("SELECT COUNT(*) FROM intake_questions").fetchone()[0])
-        add("club", "Reminders", "Before a practice. Off until you turn them on.", "/manage/club/reminders", "tray", "practice reminder email hours before", meta=_reminders_meta(d))
+        add("club", "Plans & payments", "Memberships, drop-ins, pricing and how members pay", "/manage/club/plans", "seal", "pricing payment trial free trial drop-in drop in plan pass integration club assistant provider payment link", group="membership")
+        add("club", "Venues", "Locations, assigned to sports", "/manage/club/venues", "pin", "venue pool location address marina westminster", group="sports")
+        add("club", "Documents", "Waiver and agreements, signed at first Going", "/manage/club/documents", "shield", "waiver liability agreement sign version document code of conduct", group="membership")
+        add("club", "Group profile", "Name, city, color, banner and the line people see before they join", "/manage/club/profile", "people", "group profile name city color description about", group="general")
+        add("club", "Roles & permissions", "Member, coach and admin roles, and what each can do", "/manage/club/roles", "key", "role roles part-time coach access member admin pass", group="roles")
+        add("club", "Chat threads", "Which roles are in each chat, and who members can ask", "/manage/club/threads", "tray", "thread threads chat board chat coaches chat ask the board ask the coaches requests", group="communication")
+        add("club", "Board & leadership", "President, treasurer, secretary and board titles", "/manage/club/leaders?view=board", "key", "staff coaches coach leaders leadership board president treasurer secretary sport leads head coach captain permission admin admin lite sport admin who can manage role", group="roles")
+        add("club", "Sport leads", "Who leads each sport", "/manage/club/leaders?view=leads", "key", "staff coaches coach leaders leadership board president treasurer secretary sport leads head coach captain permission admin admin lite sport admin who can manage role", group="roles")
+        add("club", "Coaches & referees", "By sport. Adding someone makes them active", "/manage/club/leaders?view=coaches", "key", "staff coaches coach leaders leadership board president treasurer secretary sport leads head coach captain permission admin admin lite sport admin who can manage role", group="roles")
+        add("club", "Website & sharing", "Public schedule and the website widget", "/manage/widget", "widget", "embed website widget preview", group="general")
+        add("club", "Joining", "Intake questions and approving new members", "/manage/club/intake", "tray", "intake join questions sign up new member",
+            d.execute("SELECT COUNT(*) FROM intake_questions").fetchone()[0], group="membership")
+        add("club", "Practice & event reminders", "Before a practice. Off until you turn them on.", "/manage/club/reminders", "tray", "practice reminder email hours before", meta=_reminders_meta(d), group="communication")
+        add("club", "Announcements", "Emails to members, templates and what went out", "/manage/email", "tray", "email newsletter news announcement send", group="communication")
         add("tools", "QR codes", "Join the club", "/manage/tools/qr", "qr", "qr code join check-in")
         add("tools", "Data transfer", "Import and export", "/manage/tools/transfer", "swap", "csv import export export csv")
         add("tools", "Usage", "Mapbox calls today", "/manage/tools/usage", "rules", "mapbox usage", mapbox_calls_today())
@@ -13750,7 +13752,7 @@ def _manage_catalog(d):
 _AREA_COPY = {
     "activities": ("Activities", "Schedule, Lineup, requests and email"),
     "people": ("People", "Participants, members, coaches, admins, and referees"),
-    "club": ("Club", "Sports, plans, and sharing"),
+    "club": ("Club settings", "General, sports, membership, staff and communication"),
     "tools": ("Tools", "QR codes, data transfer, usage, and weather tracking"),
 }
 def _manage_week(d, admin):
@@ -13850,7 +13852,7 @@ def manage_hub_html(d, q=""):
     else:
         people_n = 0
     caps = {"activities": "Schedule, Lineup, requests & email", "people": "Members, coaches, admins & refs",
-            "club": "Sports, plans & sharing", "tools": "QR, data, usage & weather"}
+            "club": "Sports, membership, staff & messages", "tools": "QR, data, usage & weather"}
     tones = {"activities": "sun", "people": "sky", "club": "tangerine", "tools": "lavender"}
     tiles = []
     if can_host_practice():  # D-104: Check-in leads, above the area tiles
@@ -14644,9 +14646,12 @@ def club_leaders():
         sub = " · ".join(["%d lead%s" % (n_lead, "" if n_lead == 1 else "s"), "%d coach%s" % (n_coach, "" if n_coach == 1 else "es"), "%d referee%s" % (n_ref, "" if n_ref == 1 else "s")])
         sport_cards.append({"slug": p["slug"], "name": p["public_name"] or p["name"], "sub": sub, "chat": bool(n_coach) and leaders.chat_on(d, "coach:" + p["slug"]), "requests": leaders.leads_requests_on(d, p["slug"]) and bool(n_coach)})
     if request.args.get("classic") != "1":
-        return page(staff_html(d, progs), tab="admin", bar_self=True)
+        view = request.args.get("view", "")
+        view = view if view in ("board", "leads", "coaches") else ""
+        title = {"board": "Board & leadership", "leads": "Sport leads", "coaches": "Coaches & referees"}.get(view, "Staff")
+        return page(staff_html(d, progs, view), tab="admin", bar_self=True, bar_title=title)
     return page(T["leaders"], tab="admin", ov=leaders.overview(d, progs), access=leaders.access_counts(d), sport_cards=sport_cards)
-def staff_html(d, progs):
+def staff_html(d, progs, view=""):
     """A9 · Club · Staff (Figma 81:33216): Board (Add) with one row per title and who holds it; each sport (Add)
     with its titled roles, Coaches and Referees; then the note that a title alone doesn't give access."""
     import leaders
@@ -14659,18 +14664,21 @@ def staff_html(d, progs):
                 out.append(seen[k])
             if not r["open"]: seen[k]["names"].append(r["name"])
         return out
-    body = [components.section_count("Board", action_label="Add", action_href="/manage/club/leadership/new"),
-            components.row_stack([components.row(g["role"] or "On the board", ", ".join(g["names"]) or "Not filled",
-                                                 ("/manage/club/leadership/%d" % g["href"]) if g["href"] else "/manage/club/leaders/board")
-                                  for g in group(leaders.roles(d))], "No board titles yet.")]
-    for p in progs:
+    body = []
+    if view in ("", "board"):
+        body += [components.section_count("Board", action_label="Add", action_href="/manage/club/leadership/new"),
+                 components.row_stack([components.row(g["role"] or "On the board", ", ".join(g["names"]) or "Not filled",
+                                                      ("/manage/club/leadership/%d" % g["href"]) if g["href"] else "/manage/club/leaders/board")
+                                       for g in group(leaders.roles(d))], "No board titles yet.")]
+    for p in (progs if view != "board" else []):
         rows = [components.row(g["role"], ", ".join(g["names"]) or "Not filled", "/manage/club/programs/%s/leadership/%d" % (p["slug"], g["href"]))
-                for g in group(leaders.roles(d, p["id"])) if g["href"]]
+                for g in group(leaders.roles(d, p["id"])) if g["href"]] if view != "coaches" else []
         coaches = sport_coach_list(d, p)
         refs = sport_ref_list(d, p)
-        rows.append(components.row("Coaches", ", ".join(c["name"] for c in coaches[:3]) or "None yet", "/manage/club/coaches/%s" % p["slug"],
-                                   trail=str(len(coaches)) if coaches else ""))
-        if refs:
+        if view != "leads":
+            rows.append(components.row("Coaches", ", ".join(c["name"] for c in coaches[:3]) or "None yet", "/manage/club/coaches/%s" % p["slug"],
+                                       trail=str(len(coaches)) if coaches else ""))
+        if refs and view != "leads":
             rows.append(components.row("Referees", ", ".join(r["name"] for r in refs[:3]), "/manage/club/coaches/%s?tab=refs" % p["slug"], trail=str(len(refs))))
         body += [components.section_count(p["public_name"] or p["name"], action_label="Add", action_href="/manage/club/programs/%s/leadership/new" % p["slug"]),
                  components.row_stack(rows)]
@@ -15853,6 +15861,45 @@ def club_requirement(req_id):
 def club_integrations():
     """Retired: folded into Plans & payments › How members pay."""
     return redirect("/manage/club/plans", 301)
+CLUB_GROUPS = (  # D-118 · Club settings (Figma 276:28283): key, title, line, icon
+    ("general", "General", "Group profile, banner, website and sharing", "settings"),
+    ("sports", "Sports & venues", "Sports, venues, insurance and requirements", "pin"),
+    ("membership", "Membership & payments", "Plans, joining, documents and who's inactive", "ticket"),
+    ("roles", "Roles & staff", "Roles & permissions, board, sport leads, coaches and referees", "people"),
+    ("communication", "Communication", "Chats, reminders, announcements, automated messages", "chat"),
+)
+
+
+def _club_settings_rows(d, rows):
+    """The hub's rows: a group shows only when it has a row this person may open. Sports & venues opens its page
+    directly (sports and venues on one page); the others open their group list."""
+    out = []
+    for key, title, line, ic in CLUB_GROUPS:
+        mine = [r for r in rows if r.get("group") == key]
+        if not mine: continue
+        if key == "sports":
+            on = d.execute("SELECT COUNT(*) FROM programs WHERE COALESCE(active,0)=1").fetchone()[0]
+            out.append(components.row(title, line, "/manage/club/programs", lead=components.icon(ic), lead_tone="icon", trail=("%d on" % on) if on else ""))
+        else:
+            out.append(components.row(title, line, "/manage/club/g/" + key, lead=components.icon(ic), lead_tone="icon"))
+    return out
+
+
+def _club_group_title(key=None, **_):
+    return {k: t for k, t, _l, _i in CLUB_GROUPS}.get(key or (request.view_args or {}).get("key"), "Club settings")
+
+
+@app.route("/manage/club/g/<key>")
+@login_required
+def club_group(key):
+    """One Club settings group (Figma 276:28531 · 28740 · 28969 · 29198): its rows, each with its meta and a chevron."""
+    if key not in {k for k, *_ in CLUB_GROUPS} or key == "sports": abort(404)
+    if not can_host_practice(): abort(403)
+    rows = [r for r in _manage_catalog(db()) if r["area"] == "club" and r.get("group") == key]
+    if not rows: abort(403)
+    return page(components.screen("rg-ck", components.row_stack([components.row(r["title"], r["desc"], r["href"], trail=r["meta"]) for r in rows])), tab="admin", bar_self=True)
+
+
 @app.route("/manage/area/<area>")
 @login_required
 def manage_area(area):
@@ -15882,6 +15929,8 @@ def manage_area(area):
             subtitle="Participants, members, coaches, admins, and referees", rows=[], tiles=tiles)
     rows = [row for row in _manage_catalog(db()) if row["area"] == area]
     if not rows: abort(403)
+    if area == "club":  # Club settings (D-118, Figma 276:28283): five groups, each a Slot/Icon row
+        return page(components.screen("rg-ck", components.row_stack(_club_settings_rows(db(), rows))), tab="admin", bar_self=True)
     # A9 · Activities / Club / Tools (Figma 81:33203 · 81:33206 · 81:33207): List rows, a meta (count, On or Off) and a chevron
     return page(components.screen("rg-ck", components.row_stack([components.row(r["title"], r["desc"], r["href"], trail=r["meta"]) for r in rows])), tab="admin", bar_self=True)
 @app.route("/manage/usual-schedule")
