@@ -659,7 +659,17 @@ def test_programs_start_with_water_polo_on_and_swimming_off():
         assert shown.count("Monthly Membership") == 1 and "Water Polo 2-Week Free Trial" in shown and "Drop-in" in shown
         assert "Swimming drop-in" not in shown
     page = admin.get("/manage/area/club").get_data(as_text=True)
-    assert 'href="/manage/club/programs"' in page and "<b>Sports</b>" in page
+    # D-118: Club settings is five groups; Sports & venues opens the sports page directly, the rest open their group
+    assert 'href="/manage/club/programs"' in page and "<b>Sports &amp; venues</b>" in page
+    for key, title in (("general", "General"), ("membership", "Membership &amp; payments"), ("roles", "Roles &amp; staff"), ("communication", "Communication")):
+        assert 'href="/manage/club/g/%s"' % key in page and "<b>%s</b>" % title in page
+    comm = admin.get("/manage/club/g/communication").get_data(as_text=True)
+    assert 'href="/manage/email"' in comm and "<b>Announcements</b>" in comm
+    acts = admin.get("/manage/area/activities").get_data(as_text=True)
+    assert 'href="/manage/email"' not in acts
+    roles = admin.get("/manage/club/g/roles").get_data(as_text=True)
+    assert all('href="/manage/club/leaders?view=%s"' % v in roles for v in ("board", "leads", "coaches"))
+    assert admin.get("/manage/club/g/sports").status_code == 404
     v3 = admin.get("/manage/club/programs").get_data(as_text=True)
     assert "Water Polo" in v3 and "Open Water Swimming" in v3 and "Pool Swimming" not in v3
     sports = admin.get("/manage/club/programs?classic=1").get_data(as_text=True)
@@ -682,12 +692,12 @@ def test_programs_start_with_water_polo_on_and_swimming_off():
     assert "Add requirement" in athletes and "/manage/club/programs/water-polo/rules/new?role=athlete" in athletes
     assert "SafeSport" in athletes and "On" in athletes
     assert "Background screening" in coaches and "Off" in coaches
-    club = admin.get("/manage/area/club").get_data(as_text=True)
-    assert "Staff" in club
-    assert "The board, sport leads, coaches and referees" in club and 'href="/manage/club/leaders"' in club  # A9 copy
+    club = admin.get("/manage/club/g/roles").get_data(as_text=True)  # D-118: Staff lives in Roles & staff, in three views
+    assert "Board &amp; leadership" in club and "Sport leads" in club and 'href="/manage/club/leaders?view=board"' in club
     club_area = admin.get("/manage/area/club").get_data(as_text=True)
-    # Nov 13: Compliance folded into Sports (covered per sport).
-    assert "<b>Compliance</b>" not in club_area and "Club sports, insurance and requirements" in club_area and "Venues" in club_area
+    # Nov 13: Compliance folded into Sports (covered per sport). D-118: Sports & venues holds sports and venues.
+    assert "<b>Compliance</b>" not in club_area and "Sports, venues, insurance and requirements" in club_area
+    assert "Board &amp; leadership" in admin.get("/manage/club/leaders?view=board").get_data(as_text=True)
     assert "Specific events" not in polo
     assert ">Requirements</span>" not in admin.get("/manage/area/club").get_data(as_text=True)
     form = admin.get("/manage/club/compliance/new").get_data(as_text=True)
@@ -1438,3 +1448,121 @@ def test_evening_before_reminders_go_out_from_7_pm_and_say_tomorrow():
         assert " practice tomorrow at " in A.reminder_subject(p, today) and " practice today at " in A.reminder_subject(p, today + _dt.timedelta(days=1))
         d.execute("DELETE FROM practices WHERE id=?", (pid,))
         clubadmin.save_reminder_choice(d, "when", "3h"); d.commit()
+
+
+def test_people_over_time_inactive_and_removed():
+    """D-116: inactive people (no Going or check-in for the club's days) leave the People count and Needs attention and
+    get their own Status · Inactive view; removal is off until set; a removed person must rejoin, and rejoining
+    brings them back."""
+    import people_time, datetime as _dt
+    admin = client(); join(admin, "Ora", "Admin", "ora.pot@example.com")
+    sleepy = client(); join(sleepy, "Sid", "Sleepy", "sid.pot@example.com")
+    with A.app.app_context():
+        d = A.db()
+        d.execute("UPDATE members SET is_admin=1 WHERE email='ora.pot@example.com'")
+        sid = d.execute("SELECT id FROM members WHERE email='sid.pot@example.com'").fetchone()[0]
+        d.execute("UPDATE members SET created='2020-01-01 10:00:00' WHERE id=?", (sid,))
+        d.execute("DELETE FROM rsvps WHERE member_id=?", (sid,)); d.execute("DELETE FROM checkins WHERE member_id=?", (sid,))
+        d.commit()
+        assert sid in people_time.inactive_ids(d, A.today_pt())
+        assert people_time.settings(d)["remove_days"] == 0 and people_time.run_removals(d, A.today_pt()) == 0  # off by default
+    people = admin.get("/members").get_data(as_text=True)
+    assert "Sid Sleepy" not in people and "Inactive ·" in people
+    asleep = admin.get("/members?status=inactive").get_data(as_text=True)
+    assert "Sid Sleepy" in asleep and "Inactive ×" in asleep
+    page = admin.get("/manage/club/people-over-time").get_data(as_text=True)
+    assert "120 days" in page and "Never" in page and "data-open-dialog=removeSheet" in page
+    admin.post("/manage/club/people-over-time", data=dict(csrf=csrf(admin, "/manage/club/people-over-time"), remove_days="90"))
+    with A.app.app_context():
+        d = A.db()
+        assert people_time.settings(d) == {"inactive_days": 120, "remove_days": 90}
+        assert people_time.run_removals(d, A.today_pt()) >= 1; d.commit()
+        assert d.execute("SELECT removed_at FROM members WHERE id=?", (sid,)).fetchone()[0]
+    r = sleepy.get("/practices")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/rejoin")
+    assert "Sid Sleepy" not in admin.get("/members?status=inactive").get_data(as_text=True)  # off the roster
+    sleepy.post("/rejoin", data=dict(csrf=csrf(sleepy, "/rejoin")))
+    assert sleepy.get("/practices").status_code == 200
+    admin.post("/manage/club/people-over-time", data=dict(csrf=csrf(admin, "/manage/club/people-over-time"), remove_days="0"))
+
+
+def test_automated_communications_switches_gate_their_jobs():
+    """D-118: Communication › Automated communications. Each switch (on by default) stops its job; messages with their
+    own page show On/Off and open it; there's no dues reminder row (nothing sends one)."""
+    admin = client(); join(admin, "Ada", "Auto", "ada.auto@example.com")
+    with A.app.app_context():
+        d = A.db(); d.execute("UPDATE members SET is_admin=1 WHERE email='ada.auto@example.com'"); d.commit()
+        assert all(A.auto_on(d, k) for k in A.AUTO_SWITCHES)
+    page = admin.get("/manage/club/automated").get_data(as_text=True)
+    for word in ("Practice reminders", "Weekly roundup", "Expiring memberships", "Sign-up confirmation", "Unread chat email", "Weather alerts", "Request nudges"):
+        assert word in page, word
+    assert ">Dues reminders<" not in page and 'href="/manage/club/reminders"' in page and 'href="/manage/tools/weather"' in page
+    assert 'href="/manage/club/automated"' in admin.get("/manage/club/g/communication").get_data(as_text=True)
+    for key in A.AUTO_SWITCHES:
+        admin.post("/manage/club/automated", data={"csrf": csrf(admin, "/manage/club/automated"), "key": key, "on": "0"})
+    with A.app.app_context():
+        d = A.db()
+        assert not any(A.auto_on(d, k) for k in A.AUTO_SWITCHES)
+        assert A.run_chat_emails(d) == 0 and A.run_expiry_notices(d) == 0 and A.flush_signup_confirmations(d) == 0
+    for key in A.AUTO_SWITCHES:
+        admin.post("/manage/club/automated", data={"csrf": csrf(admin, "/manage/club/automated"), "key": key, "on": ["0", "1"]})
+    with A.app.app_context():
+        assert all(A.auto_on(A.db(), k) for k in A.AUTO_SWITCHES)
+
+
+def test_contact_permissions_gathers_the_ask_switches():
+    """D-119 (was Q-061): Communication › Contact permissions has every "members can ask" switch (the board, each sport's
+    leads) and writes the same flags Chat threads and Staff use."""
+    import leaders
+    admin = client(); join(admin, "Cy", "Contact", "cy.contact@example.com")
+    with A.app.app_context():
+        d = A.db(); d.execute("UPDATE members SET is_admin=1 WHERE email='cy.contact@example.com'"); d.commit()
+    comm = admin.get("/manage/club/g/communication").get_data(as_text=True)
+    titles = ["Chat threads", "Contact permissions", "Practice &amp; event reminders", "Announcements", "Automated communications"]
+    assert [comm.index("<b>%s</b>" % t) for t in titles] == sorted(comm.index("<b>%s</b>" % t) for t in titles)
+    page = admin.get("/manage/club/contact").get_data(as_text=True)
+    assert "Members can ask the board" in page and "Members can ask Water Polo leads" in page
+    admin.post("/manage/club/contact", data={"csrf": csrf(admin, "/manage/club/contact"), "key": "leads_requests:water-polo", "on": "0"})
+    with A.app.app_context():
+        assert not leaders.leads_requests_on(A.db(), "water-polo")
+    admin.post("/manage/club/contact", data={"csrf": csrf(admin, "/manage/club/contact"), "key": "leads_requests:water-polo", "on": ["0", "1"]})
+    admin.post("/manage/club/contact", data={"csrf": csrf(admin, "/manage/club/contact"), "key": "is_admin", "on": "1"})  # only ask switches
+    with A.app.app_context():
+        assert leaders.leads_requests_on(A.db(), "water-polo")
+
+
+def test_manage_insights_by_sport():
+    """D-120: Insights sit under the Manage grid. One sport: Avg checked in · Clearance · Members (members only), no
+    Filter. Two sports: Filter (People pattern) and Participants by main sport; picking a sport shows its Clearance.
+    Reviews needed has a line per sport; the Attendance page redirects to Insights."""
+    import datetime as dt
+    admin = client(); join(admin, "Ina", "Sights", "ina.sights@example.com")
+    with A.app.app_context():
+        d = A.db(); d.execute("UPDATE members SET is_admin=1 WHERE email='ina.sights@example.com'")
+        saved = [(r["id"], r["active"]) for r in d.execute("SELECT id, active FROM programs")]
+        d.execute("UPDATE programs SET active=CASE WHEN slug='water-polo' THEN 1 ELSE 0 END"); d.commit()
+    try:
+        hub = admin.get("/manage").get_data(as_text=True)
+        assert "id=insights" in hub and hub.index("Club settings") < hub.index("id=insights")
+        assert "Clearance · " in hub and "Members · " in hub and "Participants · " not in hub and "insightsFilter" not in hub
+        assert "Not members" not in hub and "/manage/attendance" not in hub
+        assert admin.get("/manage/attendance").headers["Location"].endswith("/manage#insights")
+        with A.app.app_context():
+            d = A.db()
+            swim = d.execute("SELECT slug, public_name FROM programs WHERE slug!='water-polo' ORDER BY name LIMIT 1").fetchone()
+            d.execute("UPDATE programs SET active=1 WHERE slug=?", (swim["slug"],))
+            day = (A.today_pt() + dt.timedelta(days=2)).isoformat()
+            d.execute("INSERT INTO practices(date,start,end,location,sport) VALUES(?,?,?,?,?)", (day, "06:00", "07:00", "Insight Lagoon", swim["public_name"]))
+            d.execute("INSERT INTO practices(date,start,end,location,sport) VALUES(?,?,?,?,?)", (day, "19:00", "20:30", "Insight Pool", "Water Polo")); d.commit()
+        hub = admin.get("/manage").get_data(as_text=True)
+        assert "insightsFilter" in hub and "Participants · " in hub and "by main sport" in hub and "Clearance · " not in hub
+        assert hub.count("rg-stattile neutral\"") == 2 and "Check-in · Water Polo" in hub and "Check-in · %s" % swim["public_name"] in hub
+        picked = admin.get("/manage?sport=water-polo").get_data(as_text=True)
+        assert "Filter · 1" in picked and "Water Polo ×" in picked and "Clearance · Water Polo · " in picked and "Participants · " not in picked
+        css = A.ui.APP_CSS
+        assert "html body .rg-chartstack{display:flex;flex-direction:column-reverse;gap:2px" in css and "border-radius:4px 4px 0 0" in css
+    finally:
+        with A.app.app_context():
+            d = A.db()
+            for pid, act in saved: d.execute("UPDATE programs SET active=? WHERE id=?", (act, pid))
+            d.execute("DELETE FROM practices WHERE location IN ('Insight Lagoon','Insight Pool')"); d.commit()

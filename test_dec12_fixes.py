@@ -80,7 +80,7 @@ def test_stat_tiles_fill_the_width_and_check_in_leads():
     assert "html body .rg-stattiles>.rg-stattile.wide{grid-column:1/-1}" in css and "flex:0 0 168px" not in css
     import inspect
     src = inspect.getsource(A.manage_hub_html)
-    assert src.index('"Check-in"') < src.index('for area in ("activities"')
+    assert src.index("manage_checkin_tiles(d)") < src.index('for area in ("activities"')  # D-120: Check-in tiles come from their own helper
 
 
 def test_chat_seed_is_read_from_the_template_content():

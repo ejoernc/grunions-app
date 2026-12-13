@@ -1014,7 +1014,7 @@ exp = eli.get("/manage/tools/transfer").get_data(as_text=True)
 ok(gone.status_code in (301, 302) and "/manage/tools/transfer" in gone.headers["Location"] and old_import.status_code in (301, 302) and "/manage/tools/transfer" in old_import.headers["Location"] and text(exp).find("Import") < text(exp).find("Export") and all(k in text(exp) for k in ("Members & clearance CSV", "Practices CSV", "Attendance CSV", "Everything ZIP")), "Data transfer puts import above export, and the old links redirect there")
 ok(all(k in text(exp) for k in ("Members from CSV", "Matches email first, then legal name. Nothing is removed.", "Upload")) and re.search(r'name="?file', exp), "Data transfer has one import action that never removes anyone")
 rules = eli.get("/requirements", follow_redirects=True).get_data(as_text=True)
-ok(all(k in text(rules) for k in ("Sports", "Water Polo", "USA Water Polo", "Add sport")) and "Concussion" not in rules, "Rules now live on each sport (Manage › Sports), and there's no concussion rule")
+ok(all(k in text(rules) for k in ("Sports", "Water Polo", "USA Water Polo", "Add a sport")) and "Concussion" not in rules, "Rules now live on each sport (Club settings › Sports & venues, D-118), and there's no concussion rule")
 ok(jane.get("/export").status_code == 403 and jane.get("/members.csv").status_code == 403 and jane.get("/export/practices.csv").status_code == 403 and john.get("/export").status_code == 403 and A.app.test_client().get("/export").status_code == 302, "member, coach, and signed-out visitors cannot export")
 exa = A.app.test_client(); join(exa, "Exa", "Export", "exa.export@example.com")
 eid = D.execute("SELECT id FROM members WHERE email='exa.export@example.com'").fetchone()[0]

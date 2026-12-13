@@ -440,6 +440,14 @@ def row(title, sub="", href="", lead="", lead_tone="", trail="", chip_label="", 
     return _tag(href, "rg-row rg-%s%s" % (kind, " muted" if muted else ""), inner, extra)
 
 
+def pick_row(title, sub="", name="", value="", selected=False):
+    """List row · Trailing Slot/Check (library 13:600): one choice in a pick list (Insurance › Governing body, a sport's
+    Venues). The whole row submits name=value in its form; the chosen one shows the lime check; no chevron."""
+    side = '<span class=rg-side><span class=rg-pick aria-hidden=true>%s</span></span>' % icon("check") if selected else ""
+    return Markup('<button type=submit class="rg-row rg-settings" name="%s" value="%s" aria-pressed="%s"><span class=rg-txt><b>%s</b>%s</span>%s</button>' % (
+        _e(name), _e(value), "true" if selected else "false", _e(title), ('<small>%s</small>' % _e(sub)) if sub else "", side))
+
+
 CHEVRON = '<svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 5L13 10L8 15" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 
 
@@ -806,6 +814,48 @@ def chart_switch(views, card_id="mgrChart"):
     return Markup('<section class=rg-chartcard id="%s" data-chartcard>%s%s</section>' % (_e(card_id), dotbar, "".join(panes)))
 
 
+CHART_TONES = ("lime", "smoke", "cobalt", "mango", "aqua", "bubblegum")
+
+
+def chart_card(view):
+    """Chart card (Manage › Insights, Figma 288:28576, D-120): caps label, Display/S value, one Small caption, then
+    the bars (96 high, 8 apart, one baseline, caps x labels) and a legend with counts when there are 2+ series.
+    view = {key, label, value, caption, bars:[{label, segs:[n, ...], tip}], series:[(name, count, tone)], empty}.
+    Segments stack bottom-up in series order with a 2px surface gap; the stack's top corners are rounded.
+    Legend items with a count of 0 are left out; colors still follow the series. Tones: lime (done) · smoke (not yet) · cobalt · mango · aqua · bubblegum (sports, club order). Tap a bar for
+    its numbers; a table carries the same numbers for screen readers."""
+    bars = view.get("bars") or []
+    series = view.get("series") or []
+    tones = [t if t in CHART_TONES else "lime" for _n, _c, t in series] or ["lime"]
+    totals = [sum(b["segs"]) for b in bars]
+    top = max(totals or [0]) or 1
+    cols = []
+    for b, tot in zip(bars, totals):
+        segs = "".join('<i class="c-%s" style="flex-grow:%d"></i>' % (tones[min(k, len(tones) - 1)], n) for k, n in enumerate(b["segs"]) if n)
+        stack = ('<span class=rg-chartstack style="height:%.2f%%">%s</span>' % (100.0 * tot / top, segs)) if tot else '<span class="rg-chartstack zero"></span>'
+        cols.append('<button type=button class=rg-chartcol data-tip="%s" aria-label="%s"><span class=rg-chartbar>%s</span><span class=rg-chartx>%s</span></button>' % (
+            _e(b["tip"]), _e(b["tip"]), stack, _e(b["label"])))
+    plot = ('<div class=rg-chartplot>%s</div>' % "".join(cols)) if bars else '<p class=rg-chartempty>%s</p>' % _e(view.get("empty") or "Nothing yet.")
+    legend = ('<ul class=rg-chartlegend>%s</ul>' % "".join('<li><i class="c-%s"></i>%s · %s</li>' % (t, _e(name), _e(n)) for (name, n, _t), t in zip(series, tones) if n != 0)) if len(series) > 1 and bars else ""
+    head = "".join("<th scope=col>%s</th>" % _e(name) for name, _n, _t in series) or "<th scope=col>%s</th>" % _e(view["label"])
+    rows = "".join("<tr><th scope=row>%s</th>%s</tr>" % (_e(b["label"]), "".join("<td>%d</td>" % n for n in b["segs"])) for b in bars)
+    table = ('<table class=rg-srtable><caption>%s</caption><thead><tr><th></th>%s</tr></thead><tbody>%s</tbody></table>' % (_e(view["label"]), head, rows)) if bars else ""
+    return Markup('<section class=rg-chart data-chart="%s"><div class=rg-charthead><p>%s</p><b>%s</b><small>%s</small></div>%s%s'
+                  '<p class=rg-charttip aria-live=polite></p>%s</section>' % (
+                      _e(view.get("key") or ""), _e(view["label"]), _e(view["value"]), _e(view.get("caption") or ""), plot, legend, table))
+
+
+def insights(header, chips, views):
+    """Manage › Insights (D-120): Section header (with Filter when the club has 2+ sports), the active filter chips,
+    then the chart cards, 12 apart. id=insights so the filter and old Attendance links land here."""
+    return Markup('<section class=rg-insights id=insights>%s%s%s</section>' % (header, chips or "", chart_cards(views)))
+
+
+def chart_cards(views):
+    """Chart cards stacked 12 apart (Manage › Insights)."""
+    return Markup('<div class=rg-charts>%s</div>' % "".join(str(chart_card(v)) for v in views))
+
+
 def hub_tile(href, count, title, desc, tone="sun"):
     """Manage hub tile (08.13): colored 200px tile, big count + arrow, title, one line."""
     return Markup('<a class="rg-hub tone-%s" href="%s"><span class=rg-hubtop><b>%02d</b><i aria-hidden=true>→</i></span>'
@@ -999,9 +1049,10 @@ REVEAL_JS = """<script>
 
 def stat_tile(href, label, value, caption="", tone="sun", unit="", wide=False):
     """Stat tile (library 56:4419): one number per tile. Square 168 in a tone (sun · sky · tangerine · lavender) with
-    fixed-ink text, or Wide on surface/default. Caps label + round ↗ (32, opens the next layer), Display/S numeral
+    fixed-ink text or Neutral on surface/default (Check-in per sport, D-120), or Wide on surface/default. The caps
+    label wraps to 2 lines, then ends in "…". Caps label + round ↗ (32, opens the next layer), Display/S numeral
     (Display/M on Wide) + unit on the baseline, one Small caption line. The whole tile is the link."""
-    tone = "neutral" if wide else (tone if tone in ("sun", "sky", "tangerine", "lavender") else "sun")
+    tone = "neutral" if wide else (tone if tone in ("sun", "sky", "tangerine", "lavender", "neutral") else "sun")
     return Markup('<a class="rg-stattile %s%s" href="%s"><span class=rg-sttop><b>%s</b><i aria-hidden=true>%s</i></span>'
                   '<span class=rg-stbot><span class=rg-streading><b>%s</b>%s</span>%s</span></a>' % (
                       tone, " wide" if wide else "", _e(href), _e(label), icon("arrow_up_right", "sm"), _e(value),
@@ -1221,12 +1272,14 @@ def icon_button(icon_name, label, type="primary", name="", value="", disabled=Fa
         _e(type), _e(label), nv, " disabled" if disabled else "", (" " + attrs) if attrs else "", icon(icon_name)))
 
 
-def group_card(name, detail, initials_, tone="sun", private=False):
-    """Group card (library 393:1531): one group on its tone, like Event card Banner=Tone. Crest (ink coin) · Private
-    pill / name (Title) / detail (Small: sport · city, or the city only when the sports are listed below)."""
+def group_card(name, detail, initials_, tone="sun", private=False, banner_src=""):
+    """Group card (library set 420:1509). Banner=Tone (393:1531): the group's tone, ink type. Banner=Image (420:1498,
+    D-117): the group's banner covers the card; crest, Private pill and the name/detail panel sit on glass in
+    text/primary, like Event card Banner=Image. Detail (Small): the sports that are on · city."""
     pill = '<span class=rg-gcpriv>Private</span>' if private else ""
-    return Markup('<div class="rg-gcard tone-%s"><div class=rg-gctop><span class=rg-gccrest aria-hidden=true>%s</span>%s</div>'
-                  '<span class=rg-gcinfo><b class=rg-gcname>%s</b><small>%s</small></span></div>' % (_tone(tone, "sun"), _e(initials_), pill, _e(name), _e(detail)))
+    img = (' img" style="background-image:url(%s)' % _e(banner_src)) if banner_src else ""
+    return Markup('<div class="rg-gcard tone-%s%s"><div class=rg-gctop><span class=rg-gccrest aria-hidden=true>%s</span>%s</div>'
+                  '<span class=rg-gcinfo><b class=rg-gcname>%s</b><small>%s</small></span></div>' % (_tone(tone, "sun"), img, _e(initials_), pill, _e(name), _e(detail)))
 
 
 def question(label, choices_html, error=""):
@@ -1461,7 +1514,7 @@ def drive_card(minutes, note="", leave="", kicker="ESTIMATED DRIVE TO PRACTICE",
 def jinja_globals():
     return dict(rg_icon=icon, rg_chip=chip, rg_head=head, rg_section=section, rg_seg=seg, rg_seg_choice=seg_choice, rg_map_unavailable=map_unavailable, rg_month=month_divider, rg_callout_card=callout_card, rg_usawp_card=usawp_card, rg_ride_row=ride_row, rg_ride_pick=ride_pick, rg_week_grid=week_grid, rg_filters=filters, rg_filter_chip=filter_chip, rg_day=day, rg_label=label,
                 rg_event=event_line, rg_event_line=event_line, rg_event_row=event_row, rg_date_tile=date_tile, rg_event_tile=event_tile, rg_attendance=attendance, rg_sport_dot=sport_dot, rg_announcement=announcement, rg_sheet=sheet, rg_sheet_footer=sheet_footer, rg_menu=menu, rg_sheet_view=sheet_view, rg_menu_item=menu_item, rg_person_sheet=person_sheet, rg_text_field=text_field, rg_confirm=confirm, rg_text_area=text_area, rg_avatar=avatar, rg_rsvp_bar=rsvp_bar, rg_rsvp_bar_lineup=rsvp_bar_lineup, rg_event_card=event_card, rg_row=row, rg_callout=callout, rg_metric=metric, rg_metric_row=metric_row, rg_field_group=field_group,
-                rg_info=info, rg_empty=empty, rg_manage_tile=manage_tile, rg_social_card=social_card, rg_practice_actions=practice_actions, rg_search=search_field, rg_stat=stat_card, rg_chart_switch=chart_switch, rg_top_bar=top_bar, rg_chip_picks=chip_picks, rg_select_field=select_field, rg_qr_card=qr_card, rg_sheet_head=sheet_head, rg_page_title=page_title, rg_button=button, rg_settings_row=settings_row, rg_hub=hub_tile, rg_stack_tile=stack_tile, rg_counts=count_chips, rg_checklist=checklist, rg_checkin_row=checkin_row, rg_status_pill=status_pill, rg_row_stack=row_stack, rg_note=note, rg_reveal=reveal, rg_stat_tile=stat_tile, rg_sheet_actions=sheet_actions, rg_plus=plus_button, rg_event_hero=event_hero, rg_back=back_button, rg_toggle=toggle, rg_choice=choice, rg_section_count=section_count, rg_status_toggle=status_toggle, rg_choice_chips=choice_chips, rg_code=code_block, rg_steps=steps, rg_block_row=block_row, rg_auth_head=auth_head, rg_crest=crest, rg_brand=brand_mark, rg_notice=notice, rg_divider=divider, rg_dob=dob_field, rg_membership_sex=membership_sex, rg_info_block=info_block, rg_person=person_row, rg_leaders_card=leaders_card, rg_group_card=group_card, rg_detail_group=detail_group, rg_doc_card=doc_card, rg_notif=notif_preview, rg_person_status=person_status, rg_status_list=status_list, rg_pass=pass_card, rg_kv=kv_rows, rg_progress=progress_card, rg_drive=drive_card, rg_color_dots=color_dots, rg_team_color=team_color, rg_coach_row=coach_row, rg_poll=poll_card, rg_poll_kicker=poll_kicker, rg_poll_bar=poll_bar, rg_week_strip=week_strip, rg_credential=credential, rg_clearance_line=clearance_line, rg_calendar_range=calendar_range, CALENDAR_JS=CALENDAR_JS, event_tone=event_tone, row_color=row_color, EVENT_COLORS=EVENT_COLORS)
+                rg_info=info, rg_empty=empty, rg_manage_tile=manage_tile, rg_social_card=social_card, rg_practice_actions=practice_actions, rg_search=search_field, rg_stat=stat_card, rg_chart_switch=chart_switch, rg_chart_card=chart_card, rg_chart_cards=chart_cards, rg_top_bar=top_bar, rg_chip_picks=chip_picks, rg_select_field=select_field, rg_qr_card=qr_card, rg_sheet_head=sheet_head, rg_page_title=page_title, rg_button=button, rg_settings_row=settings_row, rg_hub=hub_tile, rg_stack_tile=stack_tile, rg_counts=count_chips, rg_checklist=checklist, rg_checkin_row=checkin_row, rg_status_pill=status_pill, rg_row_stack=row_stack, rg_note=note, rg_reveal=reveal, rg_stat_tile=stat_tile, rg_sheet_actions=sheet_actions, rg_plus=plus_button, rg_event_hero=event_hero, rg_back=back_button, rg_toggle=toggle, rg_choice=choice, rg_section_count=section_count, rg_status_toggle=status_toggle, rg_choice_chips=choice_chips, rg_code=code_block, rg_steps=steps, rg_block_row=block_row, rg_auth_head=auth_head, rg_crest=crest, rg_brand=brand_mark, rg_notice=notice, rg_divider=divider, rg_dob=dob_field, rg_membership_sex=membership_sex, rg_info_block=info_block, rg_person=person_row, rg_leaders_card=leaders_card, rg_group_card=group_card, rg_detail_group=detail_group, rg_doc_card=doc_card, rg_notif=notif_preview, rg_person_status=person_status, rg_status_list=status_list, rg_pass=pass_card, rg_kv=kv_rows, rg_progress=progress_card, rg_drive=drive_card, rg_color_dots=color_dots, rg_team_color=team_color, rg_coach_row=coach_row, rg_poll=poll_card, rg_poll_kicker=poll_kicker, rg_poll_bar=poll_bar, rg_week_strip=week_strip, rg_credential=credential, rg_clearance_line=clearance_line, rg_calendar_range=calendar_range, CALENDAR_JS=CALENDAR_JS, event_tone=event_tone, row_color=row_color, EVENT_COLORS=EVENT_COLORS)
 
 
 def poll_kicker(s):

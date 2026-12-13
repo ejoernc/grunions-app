@@ -2267,10 +2267,10 @@ dialog.rg-shell .rg-shacts .rg-btn{width:auto;min-width:88px;max-width:360px;mar
 .lnpage>*{margin:0}.lnpage .rg-sec{margin:0}.lnpage .rg-ecard{margin:0}
 
 .lnlist{display:flex;flex-direction:column;gap:8px}.lnlist>*{margin:0}
-/* Lineup page: Top bar Large (Figma A4 50:3): padding 12/16/8, no full stop; content inset 16 */
+/* Lineup and Manage: Top bar Large (Figma A4 50:3): padding 12/16/8, no full stop; content inset 16 */
 body.lineuppage main,body:has(.rg-mecal) main,body:has(.rg-mweek) main,body:has(.rg-meprof) main,body:has(.rg-meedit) main,body:has(.rg-mesettings) main,body:has(.rg-meset) main,body:has(.rg-ck) main,body:has(.createform) main{padding-left:16px;padding-right:16px;padding-top:0}
-body.lineuppage header.homehead:has(.displayhead),body:has(.rg-mecal) header.homehead:has(.displayhead),body:has(.rg-meprof) header.homehead:has(.displayhead){height:auto;min-height:0;padding:calc(12px + env(safe-area-inset-top)) 16px 8px}
-body.lineuppage header.homehead .displayhead h1::after,body:has(.rg-mecal) header.homehead .displayhead h1::after,body:has(.rg-meprof) header.homehead .displayhead h1::after{content:none}
+header.homehead:has(.mhead),body.lineuppage header.homehead:has(.displayhead),body:has(.rg-mecal) header.homehead:has(.displayhead),body:has(.rg-meprof) header.homehead:has(.displayhead){height:auto;min-height:0;padding:calc(12px + env(safe-area-inset-top)) 16px 8px}
+header.homehead .mhead h1::after,body.lineuppage header.homehead .displayhead h1::after,body:has(.rg-mecal) header.homehead .displayhead h1::after,body:has(.rg-meprof) header.homehead .displayhead h1::after{content:none}
 .rg-metric.tone-surface b{color:var(--text-primary)}
 /* Filter chip (library Chip 14:265 at the end of a chip row): opens a sheet; picked = brand fill, check, Remove */
 .rg-chipf{display:inline-flex;align-items:center;gap:var(--gap-hairline);box-sizing:border-box;max-width:240px;min-height:32px;padding:4px var(--inset-compact);border-radius:var(--radius-full);background:var(--surface-raised);color:var(--text-primary);font:var(--style-small-strong);white-space:nowrap}
@@ -2987,6 +2987,38 @@ html body .rg-streading em{font:var(--style-body-strong);font-style:normal}
 html body .rg-stattile.wide .rg-streading em{color:var(--text-secondary)}
 html body .rg-stbot small{overflow:hidden;font:var(--style-small);white-space:nowrap;text-overflow:ellipsis}
 html body .rg-stattile.wide .rg-stbot small{color:var(--text-secondary)}
+html body .rg-stattile.neutral{background:var(--surface-default);color:var(--text-primary)}
+html body .rg-stattile.neutral .rg-sttop b,html body .rg-stattile.neutral .rg-streading em,html body .rg-stattile.neutral .rg-stbot small{color:var(--text-secondary)}
+html body .rg-stattile.neutral .rg-sttop i{background:var(--text-primary);color:var(--surface-bg)}
+html body .rg-sttop b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal}
+html body .rg-stattiles+.rg-stattiles{margin-top:0}
+/* Chart card (Manage Insights, D-120) */
+html body .rg-insights{display:grid;gap:12px;min-width:0}
+html body .rg-insights>.rg-sec,html body .rg-insights>.rg-filters{margin:0}
+html body .rg-charts{display:grid;gap:12px;min-width:0}
+html body .rg-chart{display:grid;gap:12px;min-width:0;padding:16px;border-radius:var(--radius-lg);background:var(--surface-default);color:var(--text-primary)}
+html body .rg-charthead{display:grid;gap:4px;min-width:0}
+html body .rg-charthead p{margin:0;font:var(--style-caps);letter-spacing:var(--style-caps-tracking);text-transform:uppercase;color:var(--text-secondary)}
+html body .rg-charthead b{font:var(--style-display-s);letter-spacing:var(--style-display-s-tracking)}
+html body .rg-charthead small{font:var(--style-small);color:var(--text-secondary)}
+html body .rg-chartplot{display:flex;gap:8px;min-width:0}
+html body button.rg-chartcol{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;height:auto;width:auto;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;color:inherit;font:inherit;text-align:center;cursor:pointer}
+html body .rg-chartbar{display:flex;align-items:flex-end;height:96px;border-bottom:1px solid var(--border-subtle)}
+html body .rg-chartstack{display:flex;flex-direction:column-reverse;gap:2px;width:100%;min-height:2px;border-radius:4px 4px 0 0;overflow:hidden}
+html body .rg-chartstack i{display:block;min-height:2px;flex-basis:0}
+html body .rg-chartstack.zero{height:0;min-height:0}
+html body .rg-chartx{padding-top:6px;overflow:visible;font:var(--style-caps);letter-spacing:var(--style-caps-tracking);text-transform:uppercase;color:var(--text-secondary);text-align:center;white-space:nowrap}
+html body button.rg-chartcol:hover .rg-chartstack,html body button.rg-chartcol[aria-pressed="true"] .rg-chartstack{outline:2px solid var(--text-primary);outline-offset:2px}
+html body button.rg-chartcol:focus-visible{outline:2px solid var(--border-focus);outline-offset:2px;border-radius:4px}
+html body .rg-chartlegend{display:flex;flex-wrap:wrap;gap:8px 12px;margin:0;padding:0;list-style:none}
+html body .rg-chartlegend li{display:flex;align-items:center;gap:6px;font:var(--style-small);color:var(--text-primary)}
+html body .rg-chartlegend i{width:8px;height:8px;border-radius:50%}
+html body .rg-charttip{margin:0;font:var(--style-small);color:var(--text-secondary)}
+html body .rg-charttip:empty{display:none}
+html body .rg-chartempty{margin:0;font:var(--style-small);color:var(--text-secondary)}
+html body .rg-chart .c-lime{background:var(--status-cleared-fill)}html body .rg-chart .c-smoke{background:var(--status-unknown-fill)}
+html body .rg-chart .c-cobalt{background:var(--tone-cobalt-fill)}html body .rg-chart .c-mango{background:var(--tone-mango-fill)}
+html body .rg-chart .c-aqua{background:var(--tone-aqua-fill)}html body .rg-chart .c-bubblegum{background:var(--tone-bubblegum-fill)}
 /* Manage hub: Top bar Large sits in the screen (12/16/8), content 4 below it */
 html body:has(.rg-ck>.rg-topbar.large) main{padding-top:0}
 html body .rg-ck>.rg-topbar.large{margin:-4px -16px -20px;padding:12px 16px 8px}
@@ -3002,6 +3034,11 @@ html body .rg-shacts>.rg-btn{flex:1 1 0}
 .rg-gcinfo{display:flex;flex-direction:column;gap:4px;min-width:0}
 .rg-gcname{overflow:hidden;font:var(--style-title);letter-spacing:var(--style-title-tracking);white-space:nowrap;text-overflow:ellipsis}
 .rg-gcinfo small{overflow:hidden;font:var(--style-small);letter-spacing:var(--style-small-tracking);white-space:nowrap;text-overflow:ellipsis}
+/* Group card Banner=Image (library 420:1498, D-117): the banner covers the card; crest, pill and the name panel on glass,
+   inset 8, panel 8/12 with radius 12; the same height as Banner=Tone. */
+.rg-gcard.img{gap:0;padding:var(--gap-related);background-color:var(--carbon);background-position:center;background-size:cover;background-repeat:no-repeat;color:var(--text-primary)}
+.rg-gcard.img .rg-gccrest,.rg-gcard.img .rg-gcpriv,.rg-gcard.img .rg-gcinfo{background:var(--nav-glass-bg);box-shadow:inset 0 0 0 1px var(--nav-glass-line);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:var(--text-primary)}
+.rg-gcard.img .rg-gcinfo{padding:var(--gap-related) var(--inset-compact);border-radius:var(--radius-md)}
 /* Icon button (library 8:7): round 44, 20 icon; primary = action/primary with an on-color icon. */
 .rg-ibtn{display:grid;flex:none;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:var(--radius-full);cursor:pointer}
 .rg-ibtn.primary{background:var(--action-primary);color:var(--text-on-color)}
@@ -3108,3 +3145,7 @@ html body .rg-coachcount{margin:0;color:var(--text-secondary);font:var(--style-c
 
 /* D-113: editing a profile cancels with a × left of the name (like × New email), so a long name never runs under it */
 header.profilebar .profileact.profilex{width:44px;min-width:44px;padding:0;justify-content:center}
+
+/* List row with Slot/Check (pick lists): the chosen row shows a check */
+.rg-row .rg-pick{display:flex;color:var(--lime)}
+.rg-row .rg-pick svg{width:20px;height:20px}

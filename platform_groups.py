@@ -29,6 +29,9 @@ def connect(path):
     if "public_page" not in [r[1] for r in d.execute("PRAGMA table_info(groups)")]:
         d.execute("ALTER TABLE groups ADD COLUMN public_page INTEGER NOT NULL DEFAULT 0")  # D-091: off until the group turns it on
         d.commit()
+    if "banner" not in [r[1] for r in d.execute("PRAGMA table_info(groups)")]:
+        d.execute("ALTER TABLE groups ADD COLUMN banner TEXT")  # D-117: the Group profile banner (a file on the uploads disk)
+        d.commit()
     return d
 
 

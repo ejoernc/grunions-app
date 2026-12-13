@@ -21,7 +21,7 @@ def test_every_get_route_is_in_the_tree():
     assert not missing, missing
 
 
-def test_every_page_reaches_a_root_in_4_hops_without_cycles():
+def test_every_page_reaches_a_root_in_5_hops_without_cycles():
     deep = []
     for ep, e in nav.ROUTES.items():
         if e["kind"] in ("asset",):
@@ -33,7 +33,7 @@ def test_every_page_reaches_a_root_in_4_hops_without_cycles():
             continue
         assert nav.parent(ep, args), "%s has no parent" % ep
         n = nav.depth(ep, args)
-        if n > 4:
+        if n > 5:  # D-118: Club settings adds one level (Manage › Club settings › group › page)
             deep.append((ep, n))
     assert not deep, deep
     # Threads: a channel or practice chat goes up to the Chat inbox.

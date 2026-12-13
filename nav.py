@@ -14,7 +14,7 @@ State the parent should restore (segment / filter) is carried as query args on t
 
 ROOTS = ("practices", "home", "lineup", "chat", "manage_home", "calendar", "profile", "discover")
 
-MANAGE_AREAS = {"activities": "Activities", "people": "People", "club": "Club", "tools": "Tools"}
+MANAGE_AREAS = {"activities": "Activities", "people": "People", "club": "Club settings", "tools": "Tools"}
 PEOPLE_VIEWS = {"members": "Participants", "paying": "Members", "coaches": "Coaches", "admins": "Admins",
                 "referees": "Referees", "compliance": "Needs attention"}
 
@@ -60,6 +60,14 @@ def _members_title(args):
 
 def _area_title(args):
     return MANAGE_AREAS.get(_a(args, "area"), "Manage")
+
+
+CLUB_GROUP_TITLES = {"general": "General", "sports": "Sports & venues", "membership": "Membership & payments",
+                     "roles": "Roles & staff", "communication": "Communication"}  # D-118, app.CLUB_GROUPS
+
+
+def _club_group_title(args):
+    return CLUB_GROUP_TITLES.get(_a(args, "key"), "Club settings")
 
 
 def _sport_title(args):
@@ -148,11 +156,13 @@ route("admins", "Admins", "members", "manage", "redirect")
 route("expiring", "Expiring", ("members", {}), "manage")
 route("member_page", "Member", _member_parent, "manage")
 route("requirements_page", "Sports", "club_programs", "manage", "redirect")
-route("club_programs", "Sports", ("manage_area", {"area": "club"}), "manage")
+route("club_programs", "Sports & venues", ("manage_area", {"area": "club"}), "manage")
 route("club_program_new", "New sport", "club_programs", "manage", "sheet")
 route("club_program", _sport_title, "club_programs", "manage")
 route("sport_role_rules", _role_title, "club_program", "manage")
 route("sport_requirements", "Requirements", "club_program", "manage")
+route("sport_insurance", "Insurance", "club_program", "manage")
+route("sport_venues", "Venues", "club_program", "manage")
 route("sport_rule_new", "Add requirement", "club_program", "manage")
 route("sport_rule_edit", "Edit requirement", "club_program", "manage")
 route("club_program_requirement_new", "Add requirement", "club_program", "manage", "sheet")
@@ -169,7 +179,7 @@ route("club_compliance_edit", "Edit requirement", "club_programs", "manage", "sh
 route("club_requirements", "Sports", "club_programs", "manage", "redirect")
 route("club_requirement", "Requirement", "club_programs", "manage", "sheet")
 route("club_requirement_new", "New requirement", "club_programs", "manage", "sheet")
-route("club_plans", "Plans & payments", ("manage_area", {"area": "club"}), "manage")
+route("club_plans", "Plans & payments", ("club_group", {"key": "membership"}), "manage")
 route("club_plan", "Edit plan", "club_plans", "manage", "sheet")
 route("club_plan_new", "New plan", "club_plans", "manage", "sheet")
 route("club_plan_question", "Question", "club_plan", "manage", "sheet")
@@ -179,14 +189,14 @@ route("manage_pay_membership", "Membership", "manage_pricing", "manage")
 route("manage_pay_plans", "Plans", "manage_pricing", "manage")
 route("manage_pay_providers", "Providers", "manage_pricing", "manage")
 route("manage_pay_sports", "Sports", "manage_pricing", "manage")
-route("club_venues", "Venues", ("manage_area", {"area": "club"}), "manage")
-route("club_venue_new", "New venue", "club_venues", "manage", "sheet")
-route("club_venue_edit", "Edit venue", "club_venues", "manage", "sheet")
-route("club_documents", "Documents", ("manage_area", {"area": "club"}), "manage")
+route("club_venues", "Venues", "club_programs", "manage")
+route("club_venue_new", "New venue", "club_programs", "manage", "sheet")
+route("club_venue_edit", "Edit venue", "club_programs", "manage", "sheet")
+route("club_documents", "Documents", ("club_group", {"key": "membership"}), "manage")
 route("club_document", "Document", "club_documents", "manage")
 route("club_document_people", "Signatures", "club_document", "manage")
 route("manage_waiver", "Documents", "club_documents", "manage", "redirect")
-route("club_leaders", "Staff", ("manage_area", {"area": "club"}), "manage")
+route("club_leaders", "Staff", ("club_group", {"key": "roles"}), "manage")
 route("club_coaches_sport", "Sport", "club_leaders", "manage", "redirect")
 route("club_leaders_board", "Board", "club_leaders", "manage")
 route("club_leaders_sport", "Sport", "club_leaders", "manage")
@@ -196,24 +206,29 @@ route("club_permission_edit", "Edit access", "club_permissions", "manage", "shee
 route("club_leadership", "Roles & permissions", "club_permissions", "manage", "redirect")
 route("club_leadership_new", "New title", "club_leaders", "manage")
 route("club_leadership_edit", "Staff role", "club_leaders", "manage")
-route("club_profile", "Group profile", ("manage_area", {"area": "club"}), "manage")
-route("manage_attendance", "Attendance", "manage_home", "manage")
-route("club_roles", "Roles", ("manage_area", {"area": "club"}), "manage")
+route("club_profile", "Group profile", ("club_group", {"key": "general"}), "manage")
+route("club_group", _club_group_title, ("manage_area", {"area": "club"}), "manage")
+route("manage_attendance", "Attendance", "manage_home", "manage", kind="redirect")
+route("club_roles", "Roles", ("club_group", {"key": "roles"}), "manage")
 route("club_role_new", "New role", "club_roles", "manage")
 route("club_role_edit", "Role", "club_roles", "manage")
-route("club_threads", "Threads", ("manage_area", {"area": "club"}), "manage")
+route("club_threads", "Threads", ("club_group", {"key": "communication"}), "manage")
 route("club_thread", "Thread", "club_threads", "manage")
 route("club_thread_invite", "Invite a club", "club_threads", "manage")
-route("club_reminders", "Reminders", ("manage_area", {"area": "club"}), "manage")
-route("club_intake", "Intake questions", ("manage_area", {"area": "club"}), "manage")
+route("club_reminders", "Practice & event reminders", ("club_group", {"key": "communication"}), "manage")
+route("contact_permissions", "Contact permissions", ("club_group", {"key": "communication"}), "manage")
+route("automated_comms", "Automated communications", ("club_group", {"key": "communication"}), "manage")
+route("club_intake", "Joining", ("club_group", {"key": "membership"}), "manage")
+route("people_over_time", "People over time", ("club_group", {"key": "membership"}), "manage")
+route("rejoin", "Rejoin", None, "public", "root")
 route("manage_join_requests", "Join requests", "manage_home", "manage")
 route("manage_join_request", "Join request", "manage_join_requests", "manage", "sheet")
 route("club_intake_question", "Question", "club_intake", "manage")
-route("manage_widget", "Website & sharing", ("manage_area", {"area": "club"}), "manage")
+route("manage_widget", "Website & sharing", ("club_group", {"key": "general"}), "manage")
 route("club_group_search", "Group search", "manage_widget", "manage")
 # Tools pages keep their current URLs until the Figma 61 · M4 rebuild moves them under /manage/tools/.
 route("qr_page", "QR codes", "tools_qr", "manage", "redirect")
-route("email_home", "Email", ("manage_area", {"area": "activities"}), "manage")
+route("email_home", "Announcements", ("club_group", {"key": "communication"}), "manage")  # D-118: moved from Activities
 route("email_builder", "New email", "email_home", "manage", "sheet")
 route("email_preview", "Preview", "email_builder", "manage")
 route("email_repeat", "Repeat", "email_home", "manage")
@@ -262,7 +277,7 @@ route("group_join_signed_in", "Join", "discover", "manage")
 route("switch_group", "Switch group", "discover", "manage", "redirect")
 route("login", "Log in", "discover", "public")
 # Files, feeds and endpoints that aren't screens
-for ep in ("avatar", "media", "email_image", "practice_image", "public_event_image", "public_event_page", "club_doc_pdf", "lineup_image", "practice_ics", "lineup_shift_ics", "practices_csv",
+for ep in ("avatar", "group_banner", "media", "email_image", "practice_image", "public_event_image", "public_event_page", "club_doc_pdf", "lineup_image", "practice_ics", "lineup_shift_ics", "practices_csv",
            "members_csv", "payments_csv", "export_all_zip", "qr_svg", "service_worker", "webmanifest", "app_css", "widget_frame", "auth", "auth_google",
            "auth_google_callback", "logout", "practice_reminder_off", "chat_emails_off", "admin_email_test", "static"):
     route(ep, "", None, "public", "asset")

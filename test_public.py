@@ -285,7 +285,8 @@ def test_manage_home_groups_destinations_and_keeps_the_chart():
     assert 'href="/members"' in page  # A9 · Manage: the People tile opens People (the list) directly
     club = admin.get("/manage/area/club").get_data(as_text=True)
     assert ">Sports</b>" in club or "Sports" in club
-    assert 'href="/manage/club/programs"' in club and "Plans &amp; payments" in club and ">Requirements</span>" not in club
+    assert 'href="/manage/club/programs"' in club and ">Requirements</span>" not in club
+    assert "Plans &amp; payments" in admin.get("/manage/club/g/membership").get_data(as_text=True)  # D-118
     assert "Schedule &amp; pricing" not in club
     r = admin.get("/manage/area/people")
     assert r.status_code == 302 and r.headers["Location"].endswith("/members")  # the People area is the People list now

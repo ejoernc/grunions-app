@@ -20,6 +20,27 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ---
 
+### D-120 · Manage by sport: Needs you, the club grid, then Insights (Figma 288:28576)
+- **Decision:** (1) Manage reads top down: Reviews needed (join requests, then one "<sport> N not cleared" line per sport, D-028), Check-in (Wide with one sport; one Square Neutral tile per sport with a practice coming up; Wide named for the sport when only one has one), the four club tiles (club level, never filtered), then **Insights**. (2) Insights uses the People filter pattern: Section header with Filter (· N), the active sport as a removable chip, and the Filter sheet with Sport only (library Body / Filters, Show clearance off). Sport is one choice. The Filter shows only with 2+ sports. (3) Charts (Chart card): All sports = Avg checked in · Participants by main sport (the sport each person checks in to most this year; else Going; else the first sport that applies; cobalt · mango · aqua · bubblegum in club order) · Members. One sport = Avg checked in · **Clearance** (Cleared lime, incl. expiring; Not cleared grey; expiring named in the caption) · Members. Members show members only. Inactive and removed people don't count (D-116). (4) The Attendance tile and page are gone; /manage/attendance redirects to Insights.
+- **Eli:** "Can you redesign these visualization and put them to the bottom of the main Manage page below the grid.. and it should become sport specific" · "Noo I want it like the pattern for filtering people" · "We shouldn't show non members on the members one.. but I do think if we narrow per sport we should show if someone is good like insured" · "Approved" · **Decided:** 2026-12-13
+- **Note:** Reviews needed now counts per-sport clearance (people a sport applies to), so a one-sport club's number can be lower than before: people who never said Going aren't "not cleared" (D-028 None). People › Filter with a sport now uses that sport's clearance and matches by sport (it matched a 2-letter code before, so it never matched).
+
+### D-119 · Contact permissions gathers the "members can ask" switches (was Q-061); Manage gets the club head
+- **Decision:** (1) Club settings › Communication › Contact permissions: Members can ask the board, then Members can ask <sport> leads for each sport that's on; the same flags Chat threads (Allow requests, D-092) and Staff use. (2) Manage's top is the club's app head (team eyebrow · Manage), like Lineup and Chat.
+- **Eli:** "Let's do your suggestion" · "Can we please have the grunions Manage head here.. like the Lineup and the Chat header" · **Decided:** 2026-12-13
+
+### D-118 · Club settings approved (Figma 276:28183)
+- **Decision:** Build the Club settings proposal as designed: Manage › Club becomes Club settings with General · Sports & venues · Membership & payments · Roles & staff · Communication; every sport listed with On/Off; the grouped sport page; Insurance holds Sex on a membership and the free trial; venues picked per sport; Email moves from Activities to Communication › Announcements; Automated communications lists each automatic message with a switch. Spec: docs/features/club-settings.md.
+- **Eli:** "I approve them" · **Decided:** 2026-12-13
+
+### D-117 · Documents live in Membership & payments; the Group card gets a banner (was Q-062)
+- **Decision:** (1) Club settings › Membership & payments holds Documents (waiver and agreements). (2) Group profile takes an optional banner image (Body / Upload). The library Group card gets a banner variant so the banner shows wherever the card does (Group profile preview, Join, Discover, the crest menu); without a banner the card keeps its color. The card's detail line lists the sports that are on, then the city.
+- **Eli:** "Documents should live in membership and payment. And sounds good about the banner" · **Decided:** 2026-12-13
+
+### D-116 · People over time is club-level, in Membership & payments (was Q-059, Q-060)
+- **Decision:** One club setting: inactive after N days without a Going, removed after N more. Sports don't set it. **Inactive** people don't count in Needs attention or the People stats and get their own stat, Inactive; they stay in their chats and lists. **Removed** people drop off every chat and roster; history, messages and payments stay. Lives in Club settings › Membership & payments › People over time.
+- **Eli:** "let's not let sports define inactive.. it should be at the club level" · "Membership & payments. i like inactive just doesn't count at the needs attention or the stats and is a new stat of inactive. And then removed at a set point with dropping off chat and all.." · **Decided:** 2026-12-13
+
 ### D-115 · Me › Profile stays as it is
 - **Decision:** The Profile redesign proposals (one place per fact; one card plus Settings) are declined. Me › Profile keeps its current layout: Edit profile row, metrics, Cleared sports, Compliance. Figma section 263:11995 is marked declined.
 - **Eli:** "The first one" (circled the current screen) · picked Keep current · **Decided:** 2026-12-12
