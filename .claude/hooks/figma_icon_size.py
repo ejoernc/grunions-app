@@ -15,7 +15,7 @@ try:
 except Exception:
     data = {}
 code = ((data.get("tool_input") or {}).get("code") or "")
-if not re.search(r"icon|glyph|Slot/", code, re.I):
+if not re.search(r"icon|glyph|Slot/|Leading#", code, re.I):
     sys.exit(0)
 big = []
 # resize(w, h) / resizeWithoutConstraints(w, h) on a line that mentions an icon
