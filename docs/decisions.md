@@ -20,6 +20,14 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ---
 
+### D-117 · Documents live in Membership & payments; the Group card gets a banner (was Q-062)
+- **Decision:** (1) Club settings › Membership & payments holds Documents (waiver and agreements). (2) Group profile takes an optional banner image (Body / Upload). The library Group card gets a banner variant so the banner shows wherever the card does (Group profile preview, Join, Discover, the crest menu); without a banner the card keeps its color. The card's detail line lists the sports that are on, then the city.
+- **Eli:** "Documents should live in membership and payment. And sounds good about the banner" · **Decided:** 2026-12-13
+
+### D-116 · People over time is club-level, in Membership & payments (was Q-059, Q-060)
+- **Decision:** One club setting: inactive after N days without a Going, removed after N more. Sports don't set it. **Inactive** people don't count in Needs attention or the People stats and get their own stat, Inactive; they stay in their chats and lists. **Removed** people drop off every chat and roster; history, messages and payments stay. Lives in Club settings › Membership & payments › People over time.
+- **Eli:** "let's not let sports define inactive.. it should be at the club level" · "Membership & payments. i like inactive just doesn't count at the needs attention or the stats and is a new stat of inactive. And then removed at a set point with dropping off chat and all.." · **Decided:** 2026-12-13
+
 ### D-115 · Me › Profile stays as it is
 - **Decision:** The Profile redesign proposals (one place per fact; one card plus Settings) are declined. Me › Profile keeps its current layout: Edit profile row, metrics, Cleared sports, Compliance. Figma section 263:11995 is marked declined.
 - **Eli:** "The first one" (circled the current screen) · picked Keep current · **Decided:** 2026-12-12
@@ -62,18 +70,8 @@ size, 168 css px), crest menu and Everything nav (R at 50% of the coin, as Figma
 
 ## Open
 
-### Q-059 · Club settings: where club-level People over time lives
-- **Options:** (a) Membership & payments, as a membership rule (recommended) · (b) Roles & staff.
-- **Context:** Eli (Dec 13): inactive is club-level only; sports don't define it. Spec: docs/features/club-settings.md.
-
-### Q-060 · What being inactive does
-- **Options:** (a) Leaves sport and team chats and drops off rosters and Who's going lists; messages and history stay; active again at their next Going (recommended) · (b) Only marked inactive in People, nothing else changes.
-
 ### Q-061 · Communication › Contact permissions
 - **Options:** (a) Gather the "Members can ask …" and Allow requests switches (now on Threads and Staff, D-092) on one page (recommended) · (b) Something new.
-
-### Q-062 · Club settings: where Documents (waiver, agreements) live
-- **Options:** (a) Membership & payments (recommended) · (b) Sports & venues.
 
 ### Q-058 · The after-practice social's note
 - **Context:** Admins and coaches can type a Note on a social ("Grab a table on the patio"), but the v3 Social card (library 30:261 / 30:263) has no slot for it, so members never see it. Found while updating the old tests (Dec 11).

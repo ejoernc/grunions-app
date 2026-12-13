@@ -34,21 +34,18 @@
 | 4 | Sport page groups its rows: **Who can join** (Insurance, Requirements) · **Practices** (Weekly schedule, Venues, Divisions & levels) · **People** (Leads, Coaches & referees) · Sport is on | Eli ("easier to understand"); proposal 256:26905 rows |
 | 5 | Sex on a membership moves into the sport's **Insurance** page (the governing body records it) | Eli; D-011, D-067 |
 | 6 | Venues on the sport page: pick an existing venue or add one; a venue can serve several sports | Eli ("add your locations per sport here"); club_venue_edit sports chips |
-| 7 | Membership & payments: Plans & payments, Joining (Intake questions, approve new members, D-089), Documents, People over time | Eli's screenshot ("Plans, pricing, joining and membership rules") |
-| 8 | People over time is **club-level only**: inactive after N days, removed after N; sports don't set it | Eli (Dec 13 answer); replaces 269:93692 per-sport |
+| 7 | Membership & payments: Plans & payments, Joining (Intake questions, approve new members, D-089), Documents, People over time | Eli; D-117 |
+| 8 | People over time is **club-level only**, in Membership & payments. Inactive: not counted in Needs attention or People stats; own **Inactive** stat; stays in chats. Removed: drops off every chat and roster; history stays | D-116 (Eli, Dec 13); replaces 269:93692 per-sport |
 | 9 | Roles & staff: Roles & permissions · Board & leadership · Sport leads · Coaches & referees | Eli |
 | 10 | Communication: Chat threads · Contact permissions · Practice & event reminders · Announcements · Automated communications | Eli |
 | 11 | Announcements = today's Activities › Email (templates, sent emails; D-084); removed from Activities | Eli ("emails from activities pushed into that area") |
 | 12 | Automated communications lists what the club sends on its own, each with On/Off and when it goes: practice reminders, weekly roundup (D-084), dues reminders, expiring memberships & certifications, request nudges, weather alerts, chat email digest, sign-up confirmation | code: run_notify_jobs, run_signup_confirm_job, run_weather_job, run_chat_email_job |
-| 13 | Group profile: banner image (optional, over the card's color) and the sports that are on, as tags on the card | Eli |
+| 13 | Group profile: banner image (Body / Upload); library Group card gets a banner variant; detail line = sports that are on · city | D-117 |
 | 14 | Build only from library components; palette tokens only | AGENTS.md |
 
 ## Open questions (also in docs/decisions.md › Open)
 
-- Q-059 · Where club-level People over time lives: Membership & payments (recommended, "membership rules") or Roles & staff.
-- Q-060 · What inactive does: recommended = leaves sport and team chats and drops off rosters and Who's going lists; history and messages stay; comes back active on their next Going.
 - Q-061 · Contact permissions: recommended = the "Members can ask …" / Allow requests switches now on Threads and Staff (D-092), gathered on one page.
-- Q-062 · Documents: Membership & payments (recommended) or Sports & venues ("eligibility").
 
 ## Workflow (Admin)
 
@@ -65,4 +62,6 @@ Manage → Club settings → group → row → page. Every row shows its state (
 | Venues | club_venues, club_venue_edit | Also reachable per sport |
 | Staff, Roles, Permissions | club_leaders, club_roles, club_permissions | Regrouped under Roles & staff |
 | Threads, Reminders | club_threads, club_reminders | Under Communication |
-| Group profile | club_profile (D-088) | Banner image + sports tags |
+| Group profile | club_profile (D-088) | Banner image (Body / Upload) + Sports row; card detail = sports that are on · city |
+| Group card (library 06 · Regulars) | components.group_card | Now a set: Banner=Tone (as today) · Banner=Image (photo, name and detail on glass, crest and Private pill on glass; 358×140 both). Needs a library publish before app frames can use it |
+| People area tiles | manage_area("people") tiles | New tile **Inactive** → /members?view=inactive; inactive people leave the Participants, Members, Coaches, Admins, Referees and Compliance counts and Needs attention (D-116). No Figma frame exists for the tiles page; tone for the new tile: NEEDS DECISION (neutral recommended, like Cancelled) |
