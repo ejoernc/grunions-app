@@ -48,3 +48,4 @@ Ideas for checks a hook could run. Eli adds them to `.cursor/hooks.json` (protec
 - 2026-12-12 · Merged v3 to live with Everything/Discover still on, though app.py said "the first live Grunions push turns both off." · Before any merge to main, grep for live-only switches and "live push" notes and set them first.
 
 - 2026-12-12 · D-108 changed the Manage search form but test_public.py still checked the old action, so main carried a new failure hidden under "advisory". · After changing markup, grep every test file for the old string, and read the advisory CI log before merging, not only its pass count.
+- 2026-12-13 · Manage Insights got a segmented control, then a chip row, for picking a sport; Eli wanted the People filter pattern. · A filter on any list or dashboard reuses the People pattern (Section header Filter · N action → Filter sheet → removable active chips). Don't invent a new filter control.
