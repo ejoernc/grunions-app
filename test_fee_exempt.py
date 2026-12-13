@@ -92,3 +92,29 @@ def test_saving_keeps_the_picks():
         assert d.execute("SELECT exempt_plans FROM payment_plans WHERE id=?", (fee,)).fetchone()[0] == str(polo)  # never itself
         pricing.save_rules(d, fee, MultiDict([("rules_fee", "1"), ("required", "1")]))
         assert d.execute("SELECT exempt_plans FROM payment_plans WHERE id=?", (fee,)).fetchone()[0] == ""
+
+
+def test_first_going_through_the_sign_up_sheet_is_priced():
+    with A.app.app_context():
+        d = A.db()
+        pricing.set_tracking(d, True)
+        d.execute("UPDATE payment_plans SET exempt_plans='' WHERE kind='fee'")
+        A.flows2.save_waiver(d, True, "Club liability waiver", "I accept the risks.", "", False, "test")
+        day = (A.today_pt() + dt.timedelta(days=2)).isoformat()
+        pid = _meetup(d, day)
+        d.commit()
+    b = A.app.test_client()
+    page = b.get("/join").get_data(as_text=True)
+    t = re.search(r'name=csrf value="([^"]+)"', page).group(1)
+    b.post("/join", data=dict(birth_date="1990-03-04", csrf=t, first="Sia", last="Signup", email="sia@example.com", phone="555-0100"))
+    t = re.search(r'name=csrf value="([^"]+)"', b.get("/profile").get_data(as_text=True)).group(1)
+    r = b.post("/practices", data={"csrf": t, "action": "going", "pid": pid})
+    assert "/signup" in r.headers["Location"]
+    b.post(r.headers["Location"], data={"csrf": t, "agree": "1", "typed_name": "Sia Signup"})
+    with A.app.app_context():
+        d = A.db()
+        mid = d.execute("SELECT id FROM members WHERE email='sia@example.com'").fetchone()[0]
+        assert d.execute("SELECT going FROM rsvps WHERE practice_id=? AND member_id=?", (pid, mid)).fetchone()[0] == 1
+        assert _fees(d, mid) == [6000]
+        pricing.set_tracking(d, False)
+        d.commit()

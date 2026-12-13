@@ -19953,7 +19953,7 @@ def practice_signup(pid):
         if sportspay.require_rsvp(d) and not sportspay.decide(d, me(), p, today_pt().isoformat())["allow"]:
             session["pay_practice"] = pid
             return redirect("/practices/%d/participate" % pid)
-        _write_going(d, pid, m["id"]); d.commit(); sync_practice_sheets(d)
+        _write_going(d, pid, m["id"]); price_session(d, m["id"], pid, "going"); d.commit(); sync_practice_sheets(d)  # D-117: the sign-up sheet's Going is priced too
         flash(trial_started_toast(me()) if session.pop("trial_started", None) else "You're going. Saved to your profile, so next time Going is one tap.", "toast")
         return redirect("/practices/%d" % pid)
     if not needs:
