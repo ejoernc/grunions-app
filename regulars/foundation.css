@@ -3002,6 +3002,11 @@ html body .rg-shacts>.rg-btn{flex:1 1 0}
 .rg-gcinfo{display:flex;flex-direction:column;gap:4px;min-width:0}
 .rg-gcname{overflow:hidden;font:var(--style-title);letter-spacing:var(--style-title-tracking);white-space:nowrap;text-overflow:ellipsis}
 .rg-gcinfo small{overflow:hidden;font:var(--style-small);letter-spacing:var(--style-small-tracking);white-space:nowrap;text-overflow:ellipsis}
+/* Group card Banner=Image (library 420:1498, D-117): the banner covers the card; crest, pill and the name panel on glass,
+   inset 8, panel 8/12 with radius 12; the same height as Banner=Tone. */
+.rg-gcard.img{gap:0;padding:var(--gap-related);background-color:var(--carbon);background-position:center;background-size:cover;background-repeat:no-repeat;color:var(--text-primary)}
+.rg-gcard.img .rg-gccrest,.rg-gcard.img .rg-gcpriv,.rg-gcard.img .rg-gcinfo{background:var(--nav-glass-bg);box-shadow:inset 0 0 0 1px var(--nav-glass-line);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:var(--text-primary)}
+.rg-gcard.img .rg-gcinfo{padding:var(--gap-related) var(--inset-compact);border-radius:var(--radius-md)}
 /* Icon button (library 8:7): round 44, 20 icon; primary = action/primary with an on-color icon. */
 .rg-ibtn{display:grid;flex:none;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:var(--radius-full);cursor:pointer}
 .rg-ibtn.primary{background:var(--action-primary);color:var(--text-on-color)}

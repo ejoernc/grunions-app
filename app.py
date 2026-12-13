@@ -3569,6 +3569,35 @@ def _join_slugs():
     current group, so an old /join link still joins Grunions."""
     picks = [sl for sl in (session.get("join_groups") or []) if sl == DEFAULT_GROUP or platform_groups.get(pf(), sl)]
     return picks or [current_group_slug()]
+def group_banner_src(row):
+    """The Group profile banner (D-117) as a URL, or "" when the group has none."""
+    b = row["banner"] if "banner" in row.keys() else ""
+    return "/group-banner/%s?v=%s" % (row["slug"], (b or "")[:8]) if b and _stored_file(b) else ""
+
+
+def on_sport_line(d):
+    """The club's sports that are on, for the Group card's detail (D-117): 'Water Polo · Swimming'."""
+    return " · ".join(r[0] for r in d.execute("SELECT COALESCE(NULLIF(public_name,''), name) FROM programs WHERE COALESCE(active,0)=1 ORDER BY id"))
+
+
+def sync_sport_line(xp, slug, d):
+    """Keep the platform's sport line (Join, Discover, the crest menu) to the sports that are on."""
+    line = on_sport_line(d)
+    xp.execute("UPDATE groups SET sport_line=? WHERE slug=?", (line, slug)); xp.commit()
+    return line
+
+
+@app.route("/group-banner/<slug>")
+def group_banner(slug):
+    """Group banners show on Join and Discover too, before someone is a member, so this is public."""
+    row = platform_groups.get(pf(), slug)
+    fn = _stored_file((row["banner"] if row and "banner" in row.keys() else "") or "") if row else None
+    if not fn: abort(404)
+    resp = send_from_directory(UPLOADS, fn, max_age=86400)
+    resp.headers["Cache-Control"] = "public, max-age=86400"
+    return resp
+
+
 def _group_detail(row, with_sport=True):
     bits = ([row["sport_line"]] if with_sport and row["sport_line"] else []) + ([row["city"]] if row["city"] else [])
     return " · ".join(bits)
@@ -3786,7 +3815,7 @@ def group_join_signed_in(slug):
         "You’ll see their schedule and chats and can say Going to practices. Your profile and records come with you."),
         components.sheet_footer("Join", value="join", cancel="Cancel"), eyebrow=_group_detail(row) or "Group",
         form_action="/groups/%s" % slug, hidden=str(csrf_field()))
-    body = components.group_body(components.group_card(name, _group_detail(row), platform_groups.initials(name), row["tone"], not row["listed"]),
+    body = components.group_body(components.group_card(name, _group_detail(row), platform_groups.initials(name), row["tone"], not row["listed"], group_banner_src(row)),
                                  row["description"] or "", [])
     return page(components.screen("rg-ck", str(body)) + str(sheet) + "<script>document.getElementById('joinGroup').showModal()</script>",
                 tab="admin", bar_self=True)
@@ -3923,7 +3952,7 @@ def _group_sheet_body(row):
         conn.close()
     sports = [components.row(p["public_name"] or p["name"], "") for p in progs]
     return components.group_body(
-        components.group_card(row["name"], row["city"] or "", platform_groups.initials(row["name"]), row["tone"], not row["listed"]),
+        components.group_card(row["name"], row["city"] or "", platform_groups.initials(row["name"]), row["tone"], not row["listed"], group_banner_src(row)),
         row["description"] or "", sports)
 def join_pick_post():
     picked = [sl for sl in request.form.getlist("groups") if platform_groups.get(pf(), sl)]
@@ -13884,32 +13913,45 @@ def manage_attendance():
 @app.route("/manage/club/profile", methods=["GET", "POST"])
 @admin_required
 def club_profile():
-    """Club › Group profile (D-088, Figma 236:150216): the Group card as a live preview, then Name, City, Color and
-    About. Saved on the platform, so Join, Discover and the join code check show it."""
-    xp = pf(); slug = current_group_slug()
+    """Club settings › General › Group profile (D-088, D-117, Figma 276:30519): the Group card as a live preview, the
+    banner (Body / Upload), the sports that are on, then Name, City, Color and About. Saved on the platform, so Join,
+    Discover and the join code check show it."""
+    xp = pf(); slug = current_group_slug(); d = db()
     row = platform_groups.get(xp, slug)
     if request.method == "POST":
         name = " ".join((request.form.get("name") or "").split())[:60]
         if len(name) < 2:
             flash("Add a name.", "toast"); return redirect(request.path)
         tone = request.form.get("tone") if request.form.get("tone") in platform_groups.TONES else row["tone"]
-        xp.execute("UPDATE groups SET name=?, city=?, tone=?, description=? WHERE slug=?",
+        banner = row["banner"] if "banner" in row.keys() else None
+        f = request.files.get("banner")
+        try:
+            if f and f.filename: banner = save_banner(f)
+            elif request.form.get("banner_clear") == "1": banner = None
+        except ValueError as exc:
+            flash(str(exc), "toast"); return redirect(request.path)
+        xp.execute("UPDATE groups SET name=?, city=?, tone=?, description=?, banner=? WHERE slug=?",
                    (name, " ".join((request.form.get("city") or "").split())[:60], tone,
-                    " ".join((request.form.get("description") or "").split())[:240], slug))
+                    " ".join((request.form.get("description") or "").split())[:240], banner, slug))
         xp.commit()
         flash("Saved", "toast")
         return redirect(request.path)
-    card = components.group_card(row["name"], " · ".join(x for x in (row["sport_line"], row["city"]) if x), platform_groups.initials(row["name"]),
-                                 row["tone"] or "sun", private=not row["listed"])
-    body = [card,
-            components.text_field("name", "Name", row["name"], "", "text", "", "maxlength=60 required"),
+    line = sync_sport_line(xp, slug, d); row = platform_groups.get(xp, slug)
+    n_on = len([x for x in line.split(" · ") if x])
+    card = components.group_card(row["name"], " · ".join(x for x in (line, row["city"]) if x), platform_groups.initials(row["name"]),
+                                 row["tone"] or "sun", private=not row["listed"], banner_src=group_banner_src(row))
+    sports = components.row_stack([components.row("Sports", ((line.replace(" · ", ", ") + " · ") if line else "") + "turn sports on in Sports & venues",
+                                                  "/manage/club/programs", trail=("%d on" % n_on) if n_on else "")])
+    rest = [components.text_field("name", "Name", row["name"], "", "text", "", "maxlength=60 required"),
             components.text_field("city", "City", row["city"] or "", "Huntington Beach", "text", "Shown on your Group card in Join and Discover", "maxlength=60"),
             components.team_color("tone", row["tone"] or "sun", "Color", row["name"]),
             components.text_field("description", "About", row["description"] or "", "Adult water polo in Huntington Beach. All levels.", "text",
                                   "One or two sentences. Shown when someone checks your join code.", "maxlength=240"),
             components.button("Save", "primary full")]
-    form = '<form method=post class=mesform>%s%s</form>' % (csrf_field(), "".join(str(x) for x in body))
-    return page("{{ profile_body|safe }}", profile_body=components.screen("rg-meset", form), tab="admin", bar_self=True, bar_title="Group profile")
+    tpl = ('<form method=post enctype=multipart/form-data class=mesform>{{ csrf_field() }}{{ gp_card|safe }}'
+           '{{ upload_field("banner", hint="Banner · PNG or JPG", src=gp_banner, clear_name="banner_clear") }}{{ gp_sports|safe }}{{ gp_rest|safe }}</form>')
+    return page('<div class="rg-screen rg-meset">' + tpl + '</div>', gp_card=str(card), gp_banner=group_banner_src(row), gp_sports=str(sports),
+                gp_rest="".join(str(x) for x in rest), tab="admin", bar_self=True, bar_title="Group profile")
 @app.route("/manage")
 @login_required
 def manage_home():
@@ -14287,6 +14329,7 @@ def club_program(slug):
             action = request.form.get("action") or ""
             if action == "active":
                 clubadmin.set_active(d, slug, request.form.getlist("active")[-1:] == ["1"])
+                d.commit(); sync_sport_line(pf(), current_group_slug(), d)
             elif action == "body":
                 clubadmin.save_body(d, slug, request.form)
             elif action == "sex_options":

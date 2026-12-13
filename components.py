@@ -1229,12 +1229,14 @@ def icon_button(icon_name, label, type="primary", name="", value="", disabled=Fa
         _e(type), _e(label), nv, " disabled" if disabled else "", (" " + attrs) if attrs else "", icon(icon_name)))
 
 
-def group_card(name, detail, initials_, tone="sun", private=False):
-    """Group card (library 393:1531): one group on its tone, like Event card Banner=Tone. Crest (ink coin) · Private
-    pill / name (Title) / detail (Small: sport · city, or the city only when the sports are listed below)."""
+def group_card(name, detail, initials_, tone="sun", private=False, banner_src=""):
+    """Group card (library set 420:1509). Banner=Tone (393:1531): the group's tone, ink type. Banner=Image (420:1498,
+    D-117): the group's banner covers the card; crest, Private pill and the name/detail panel sit on glass in
+    text/primary, like Event card Banner=Image. Detail (Small): the sports that are on · city."""
     pill = '<span class=rg-gcpriv>Private</span>' if private else ""
-    return Markup('<div class="rg-gcard tone-%s"><div class=rg-gctop><span class=rg-gccrest aria-hidden=true>%s</span>%s</div>'
-                  '<span class=rg-gcinfo><b class=rg-gcname>%s</b><small>%s</small></span></div>' % (_tone(tone, "sun"), _e(initials_), pill, _e(name), _e(detail)))
+    img = (' img" style="background-image:url(%s)' % _e(banner_src)) if banner_src else ""
+    return Markup('<div class="rg-gcard tone-%s%s"><div class=rg-gctop><span class=rg-gccrest aria-hidden=true>%s</span>%s</div>'
+                  '<span class=rg-gcinfo><b class=rg-gcname>%s</b><small>%s</small></span></div>' % (_tone(tone, "sun"), img, _e(initials_), pill, _e(name), _e(detail)))
 
 
 def question(label, choices_html, error=""):

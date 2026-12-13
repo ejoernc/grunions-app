@@ -377,6 +377,25 @@ def test_group_profile_saves_to_the_group_card():
     assert (row["city"], row["tone"], row["description"]) == ("Huntington Beach", "sky", "Adult water polo. All levels.")
     assert "Huntington Beach" in c.get("/manage/club/profile").get_data(as_text=True)
     assert "ATTENDANCE" in c.get("/manage").get_data(as_text=True).upper() and c.get("/manage/attendance").status_code == 200
+    # D-117: a banner turns the card into Banner=Image everywhere it shows; the detail is the sports that are on · city
+    import io
+    from PIL import Image
+    buf = io.BytesIO(); Image.new("RGB", (900, 600), (30, 120, 200)).save(buf, "PNG"); buf.seek(0)
+    page = c.get("/manage/club/profile").get_data(as_text=True)
+    assert 'name=banner' in page and "enctype=multipart/form-data" in page and "<b>Sports</b>" in page
+    c.post("/manage/club/profile", data={"csrf": csrf(c, "/manage/club/profile"), "name": "Grunions Water Polo", "city": "Huntington Beach",
+                                         "tone": "sky", "description": "Adult water polo. All levels.", "banner": (buf, "banner.png")},
+           content_type="multipart/form-data")
+    page = c.get("/manage/club/profile").get_data(as_text=True)
+    assert 'class="rg-gcard tone-sky img"' in page and "/group-banner/grunions?v=" in page
+    assert A.app.test_client().get("/group-banner/grunions").status_code == 200  # public: Join and Discover show it too
+    with A.app.app_context():
+        line = A.on_sport_line(A.db())
+    assert line and (line + " · Huntington Beach") in page
+    c.post("/manage/club/profile", data={"csrf": csrf(c, "/manage/club/profile"), "name": "Grunions Water Polo", "city": "Huntington Beach",
+                                         "tone": "sky", "description": "Adult water polo. All levels.", "banner_clear": "1"}, content_type="multipart/form-data")
+    page = c.get("/manage/club/profile").get_data(as_text=True)
+    assert 'tone-sky img"' not in page and A.app.test_client().get("/group-banner/grunions").status_code == 404
 
 
 def test_public_team_page_turns_on_per_group():
