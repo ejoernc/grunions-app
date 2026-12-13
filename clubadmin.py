@@ -3,6 +3,7 @@
 Inactive programs do not enforce requirements. Practices and RSVPs are never written here.
 """
 import datetime as dt
+import json
 from markupsafe import Markup, escape
 
 WEEKDAYS = (("mon", "Mon"), ("tue", "Tue"), ("wed", "Wed"), ("thu", "Thu"), ("fri", "Fri"), ("sat", "Sat"), ("sun", "Sun"))
@@ -49,6 +50,8 @@ def ensure(d):
     d.execute("""CREATE TABLE IF NOT EXISTS club_meta(key TEXT PRIMARY KEY, value TEXT NOT NULL)""")
     if "sex_options" not in [r[1] for r in d.execute("PRAGMA table_info(programs)")]:
         d.execute("ALTER TABLE programs ADD COLUMN sex_options TEXT NOT NULL DEFAULT ''")
+    if "event_names" not in [r[1] for r in d.execute("PRAGMA table_info(programs)")]:
+        d.execute("ALTER TABLE programs ADD COLUMN event_names TEXT NOT NULL DEFAULT ''")  # D-116
     d.execute("""CREATE TABLE IF NOT EXISTS governing_bodies(
         id INTEGER PRIMARY KEY, name TEXT NOT NULL, short TEXT NOT NULL DEFAULT '', url TEXT NOT NULL DEFAULT '',
         gives_number INTEGER NOT NULL DEFAULT 0, gives_insurance INTEGER NOT NULL DEFAULT 0, gives_expiry INTEGER NOT NULL DEFAULT 0,
@@ -288,6 +291,52 @@ def program_for_label(d, label):
     if needle == "swimming":
         return program_by_slug(d, "pool-swimming")
     return None
+
+
+EVENT_KINDS = (("practice", "Practice"), ("scrimmage", "Scrimmage"), ("game", "Game"))
+KIND_AS = {"practice": "a practice", "scrimmage": "a scrimmage", "game": "a game"}
+
+
+def event_types(program):
+    """D-116: a sport's own event types, [(kind, name)] in kind order. Each kind (practice, scrimmage, game) has at most
+    one name, so every event of that sport and kind shows it (Open Water: practice -> Meetup). Unset: all three, default names."""
+    raw = ""
+    try:
+        raw = (program["event_names"] or "").strip() if program is not None and "event_names" in program.keys() else ""
+    except (KeyError, IndexError):
+        raw = ""
+    if not raw:
+        return list(EVENT_KINDS)
+    try:
+        names = json.loads(raw)
+    except ValueError:
+        return list(EVENT_KINDS)
+    out = [(k, " ".join(str(names[k]).split())[:30]) for k, _n in EVENT_KINDS if isinstance(names, dict) and str(names.get(k) or "").strip()]
+    return out or list(EVENT_KINDS)
+
+
+def save_event_types(d, program, kinds):
+    """kinds: {kind: name}. At least one; names 1-30 characters, unique within the sport."""
+    clean = {}
+    for k, _n in EVENT_KINDS:
+        name = " ".join(str(kinds.get(k) or "").split())[:30]
+        if name:
+            clean[k] = name
+    if not clean:
+        raise ValueError("Keep at least one event type.")
+    if len({v.casefold() for v in clean.values()}) != len(clean):
+        raise ValueError("Each type needs its own name.")
+    d.execute("UPDATE programs SET event_names=? WHERE id=?", (json.dumps(clean), program["id"]))
+
+
+def kind_name(d, sport, kind):
+    """The word for this sport's kind of event (Meetup, Practice, Game...)."""
+    kind = str(kind or "practice").strip().lower()
+    prog = program_for_label(d, sport) if sport else None
+    for k, name in (event_types(prog) if prog is not None else EVENT_KINDS):
+        if k == kind:
+            return name
+    return dict(EVENT_KINDS).get(kind, "Practice")
 
 
 def reviews(d):

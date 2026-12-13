@@ -195,7 +195,21 @@ def session_title(sport, activity, opponent="", segments="", custom=""):
     if kind == "hybrid":
         return activity_title(kind, opponent, segments, "")
     name = " ".join(str(sport or "").split()) or "Water Polo"
-    return "%s %s" % (name, ACTIVITY_NAME.get(kind, "Practice"))
+    return "%s %s" % (name, kind_word(name, kind))
+
+
+KIND_NAMER = None  # D-116: set by the app to clubadmin.kind_name, so a sport's own type names (Meetup) show everywhere
+
+
+def kind_word(sport, kind):
+    """The sport's word for this kind of event: Meetup for Open Water practices, else Practice / Scrimmage / Game."""
+    if KIND_NAMER:
+        try:
+            word = KIND_NAMER(sport, kind)
+            if word: return word
+        except Exception:
+            pass
+    return ACTIVITY_NAME.get(kind, "Practice")
 
 
 def sports_line(levels, divisions, custom="", comp="", level_rows=None):
