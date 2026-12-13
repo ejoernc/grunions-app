@@ -323,6 +323,12 @@ def decide(d, member, practice, today):
     body = sport["governing_body"] if sport else "usawp"
     gov = _gov_ok(d, member, body, today)
     import clubadmin
+    shaped = clubadmin.trial_dict(d)
+    if shaped and shaped.get("auto_start") and shaped["enabled"] and shaped["mode"] == "duration" and publicfeed.activity_ok(shaped, activity):
+        # D-114: a trial that started at the first Going covers them; the insurance number waits until it ends.
+        hit = publicfeed.eligibility(publicfeed.normalize_trial(shaped), publicfeed.member_facts(member), today, practice["date"])
+        if hit["status"] == "active" and str(practice["date"])[:10] <= hit["end"]:
+            return {"allow": True, "scenario": "D", "plans": [], "body": body, "sport": sport_name, "activity": activity, "slug": slug}
     program = clubadmin.program_for_label(d, sport_name)
     if program is not None and not program["active"]:
         gov = True
@@ -335,7 +341,6 @@ def decide(d, member, practice, today):
         # A pass that applies on its own (coaches of this sport): nothing to sign up for on Club Assistant.
         auto = clubadmin.auto_passes(d, member["id"], today, slug, activity, practice["date"])
         if auto: active = auto[0]
-    shaped = clubadmin.trial_dict(d)
     trial = publicfeed.normalize_trial(shaped if shaped is not None else (publicfeed.load(d).get("trial") or {}))
     trial_hit = None
     if trial.get("enabled") and publicfeed.activity_ok(trial, activity):

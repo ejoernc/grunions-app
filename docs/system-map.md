@@ -45,7 +45,7 @@ Figma files: library `UawfbpdpVhsGuLY9yUlVsg` · app `0SoNyF1LIJdCmYOVA58T2N` ·
 - **Templates:** none found
 - **Sheets:** `#trialDialog`
 - **Components:** none found
-- **Functions:** `app:trial_window`, `app:trial_left_phrase`, `app:trial_badge`, `app:trial_dates`, `app:trial_end_date`, `app:_trial_active`, `clubadmin:trial_dict`, `clubadmin:sync_trial_from_settings`, `clubadmin:_push_trial_settings`, `mailhtml:trial_started_html`, `publicfeed:normalize_trial`, `publicfeed:trial_claim_open`, `publicfeed:sync_trial_hold`
+- **Functions:** `app:trial_window`, `app:trial_left_phrase`, `app:trial_badge`, `app:trial_dates`, `app:trial_end_date`, `app:_trial_active`, `app:auto_start_trial`, `app:trial_started_toast`, `clubadmin:trial_dict`, `clubadmin:sync_trial_from_settings`, `clubadmin:_push_trial_settings`, `mailhtml:trial_started_html`, `publicfeed:normalize_trial`, `publicfeed:trial_claim_open`, `publicfeed:sync_trial_hold`
 - **Emails:** none found
 - **Watch:** Wording is ‘2-week free trial’, never ‘free week’.
 
