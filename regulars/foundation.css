@@ -2941,6 +2941,10 @@ html body .rg-psrow .rg-pstxt{display:flex;flex:1 1 0;flex-direction:column;min-
 html body .rg-psrow .rg-psmeta{flex:none;color:var(--text-secondary);font:var(--style-small);white-space:nowrap}
 html body .rg-psrow .rg-chev{display:flex;flex:none;color:var(--icon-primary)}
 html body .rg-psrow .rg-psform{display:flex;flex:none;margin:0}
+/* D-118 Team status: Never mark inactive, then Remove from team and Ban stacked full width */
+html body .rg-pspane>.rg-psform{margin:0}
+html body .rg-pspane>.rg-psgroup+.rg-psform{margin-top:-16px} /* Never mark inactive sits in the Team status group: 8 apart, not 24 */
+html body .rg-psteam{display:flex;flex-direction:column;gap:8px}
 html body dialog .rg-psrow .rg-psform .rg-btn,html body dialog .rg-psrow>.rg-btn.secondary{flex:none;width:auto;min-width:88px;min-height:40px;padding:8px 16px;font:var(--style-small-strong)}
 /* the check-in sheet footer: Not today hugs, Check in fills */
 html body .ckfoot{display:flex;gap:8px}

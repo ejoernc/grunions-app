@@ -13,6 +13,7 @@ import mailhtml
 import publicfeed
 import sportspay
 import pricing
+import peoplestatus
 import platform_groups
 import flows2
 import clubdocs
@@ -265,6 +266,7 @@ def init_db(conn, bootstrap_admins=True):
     publicfeed.ensure_schema(conn)
     sportspay.ensure_schema(conn)
     pricing.ensure_schema(conn)
+    peoplestatus.ensure(conn)  # D-118: additive columns only
     flows2.ensure_schema(conn)
     backfill_checkin_going(conn)
     backfill_program_coaches_once(conn)
@@ -367,8 +369,10 @@ def migrate_members(d):
     # /join always stores a phone. Existing registrations keep Google sign-in; a blank phone is not one.
     cols = [r[1] for r in d.execute("PRAGMA table_info(members)")]
     if "phone" in cols and "joined" in cols:
+        # D-118: never undo a removal. Before team_status existed this re-joined removed people on every boot.
+        kept = " AND COALESCE(team_status,'') NOT IN ('removed','banned')" if "team_status" in cols else ""
         d.execute("""UPDATE members SET joined=1 WHERE COALESCE(joined,0)=0 AND COALESCE(role,'')!='system'
-                     AND trim(COALESCE(phone,''))!=''""")
+                     AND trim(COALESCE(phone,''))!=''""" + kept)
 LINEUP_MEMBERSHIP_TYPES = ("Tournament", "Competition")
 
 
@@ -1611,7 +1615,19 @@ def safe_return_path(raw):
         return raw
     return ""
 def auth_destination(mid):
-    """Keep a registration or practice the visitor already opened. Every other sign-in opens the team Schedule."""
+    """Keep a registration or practice the visitor already opened. Every other sign-in opens the team Schedule.
+    D-118: someone removed from the team who signs in again rejoins (approval applies if the club approves new members)."""
+    try:
+        d = db()
+        row = d.execute("SELECT team_status FROM members WHERE id=?", (mid,)).fetchone()
+        if row and (row["team_status"] or "") == "removed":
+            peoplestatus.set_status(d, mid, "", today_pt())
+            d.execute("UPDATE members SET joined=1 WHERE id=?", (mid,))
+            if approves_new_members(d):
+                d.execute("UPDATE members SET approval='pending' WHERE id=?", (mid,)); notify_join_request(d, mid)
+            d.commit()
+    except sqlite3.OperationalError:
+        pass
     nxt = safe_return_path(session.get("next") or "")
     start_session(mid)
     return nxt or "/practices"
@@ -3592,6 +3608,8 @@ def join():
         if not flows2.is_adult(birth, today_pt()):  # A10 Join · under 18: nothing is stored
             return _join_page(request.form, {"birth_date": "You must be 18 or older to join"})
         email = f["email"].lower(); pref = clean_preferred(request.form.get("preferred_first"))
+        if peoplestatus.is_banned(db(), email, f["phone"]):  # D-118: banned email or phone can't join again
+            return send_link(email)
         slugs = _join_slugs()
         gid = flows2.clean_choice(request.form.get("gender_identity"), flows2.GENDER_IDENTITIES)
         gself = (request.form.get("gender_self") or "").strip()[:40]
@@ -3653,6 +3671,17 @@ def waiting_approval():
     return bool(m and "approval" in m.keys() and m["approval"] in ("pending", "declined"))
 app.jinja_env.globals.update(waiting_approval=waiting_approval)
 _WAITING_OK = ("/chat/person", "/join", "/logout", "/login", "/auth", "/profile", "/me", "/setup", "/static", "/avatar", "/media", "/groups")
+@app.before_request
+def _off_the_team():
+    """D-118: a removed or banned person's open session ends. Removed people can sign in again to rejoin."""
+    if not session.get("mid") or request.path.startswith(("/login", "/auth", "/join", "/static", "/logout")): return
+    try: m = me()
+    except Exception: return
+    st = (m["team_status"] if m is not None and "team_status" in m.keys() else "") or ""
+    if st in ("removed", "banned"):
+        session.clear()
+        if st == "removed": flash("You’re no longer on %s. Sign in to rejoin." % org_short(), "toast")
+        return redirect("/login")
 @app.before_request
 def _waiting_is_read_only():
     if not session.get("mid") or request.path.startswith(_WAITING_OK):
@@ -4065,6 +4094,9 @@ def send_link(email):
     m = db().execute("SELECT id, first, preferred_first FROM members WHERE email=? AND COALESCE(role,'')!='system'", (email,)).fetchone()
     link = None
     throttled = _ip_throttled()
+    if peoplestatus.is_banned(db(), email):  # D-118: banned people get no link; the page reads the same either way
+        session["sent_to"] = email[:200]; session["dev_link"] = ""
+        return redirect("/login?sent=1")
     if throttled or (m and _email_throttled(m["id"])):
         app.logger.warning("login link throttled")
         m = None
@@ -4862,7 +4894,7 @@ def person_role(mid):
 @login_required
 def person_remove(mid):
     if not is_club_admin() or mid == me()["id"]: abort(403)
-    db().execute("UPDATE members SET joined=0 WHERE id=?", (mid,))
+    peoplestatus.ensure(db()); peoplestatus.set_status(db(), mid, "removed", today_pt(), me()["id"])  # D-118: same Removed as the person sheet
     db().commit()
     flash("Removed from Grunions. Their account stays.", "toast")
     return redirect("/manage")
@@ -6458,7 +6490,7 @@ def personal_chat_html(d, m):
     place = "me" if (request.args.get("place") or "") == "me" else "everything"
     total, blurb = _unread_bits(d, mid)
     _preview, when = channel_preview(d, "team")
-    roster = d.execute("SELECT COUNT(*) FROM members WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1").fetchone()[0]
+    roster = d.execute("SELECT COUNT(*) FROM members WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1 AND COALESCE(team_status,'')=''").fetchone()[0]
     teams = _chat_row("/chat?view=list", "G", "Grunions <span class=count>%d</span>" % roster, blurb, when, total, "lime")
     directs = []
     board = ""
@@ -6587,7 +6619,7 @@ def team_chat_html(d, m, sheets=True):
                         + "</div>")
     everyone_n = chat_unread_n(d, mid, "team")
     preview, when = channel_preview(d, "team")
-    roster = d.execute("SELECT COUNT(*) FROM members WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1").fetchone()[0]
+    roster = d.execute("SELECT COUNT(*) FROM members WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1 AND COALESCE(team_status,'')=''").fetchone()[0]
     # Team channels: crest in the team tone + initial, #channel, "Name: last message", time, unread badge (Chat row).
     channels = [_chat_row("/chat?c=team", "G", "#everyone", preview or "The whole team", when, everyone_n, "sun", chat_muted(d, mid, "team"))]
     shown = set()
@@ -7134,7 +7166,7 @@ def _thread_title(d, m, ch):
         return ((row["subject"] or "").strip() if row else "") or "Request"
     return "Chat"
 def _joined_count(d):
-    return d.execute("SELECT COUNT(*) FROM members WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1").fetchone()[0]
+    return d.execute("SELECT COUNT(*) FROM members WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1 AND COALESCE(team_status,'')=''").fetchone()[0]
 def _thread_people(d, ch):
     if ch == "board":
         return len([m for m in d.execute("SELECT * FROM members WHERE COALESCE(role,'')!='system'") if is_board(m, d)])
@@ -7532,7 +7564,77 @@ def person_manage_groups(d, person, viewer, ck_date="", ev=""):
     if is_club_admin(viewer) and (person["emergency_name"] or person["emergency_phone"]):
         season.append(("Emergency contact", " · ".join(x for x in (person["emergency_name"] or "", person["emergency_phone"] or "") if x), "", "", "Admins"))
     groups.append(("Season", season))
+    if is_club_admin(viewer) and mid != viewer["id"]:  # D-118 (proposal 4): Team status
+        st = (person["team_status"] if "team_status" in person.keys() else "") or ""
+        since = (person["status_since"] if "status_since" in person.keys() else "") or ""
+        came = ("Last came %s" % _ck_date_label(last)) if last else "Hasn’t come yet"
+        if peoplestatus.exempt(d, person) and not (person["never_inactive"] if "never_inactive" in person.keys() else 0):
+            groups.append(("Team status", [("Active", "%s · coaches and admins are never marked inactive" % came)]))
+        elif st == "inactive":
+            groups.append(("Team status", [("Inactive", "%s · not counted in stats" % came, "", "", ("Since %s" % fmt_md(since)) if since else "")]))
+        elif st in ("removed", "banned"):
+            groups.append(("Team status", [("Banned" if st == "banned" else "Removed", "%s · off the team and its chats" % came)]))
+        else:
+            groups.append(("Team status", [("Active", "%s · counted in stats" % came)]))
     return groups
+def team_actions_html(d, person, viewer):
+    """D-118 (proposal 4): the end of the person sheet's Manage pane, for admins. Never mark inactive (Option row,
+    saves on change), then Remove from team and Ban, each confirmed in a dialog. Removed or banned: Add back / Unban."""
+    if not is_club_admin(viewer) or person["id"] == viewer["id"] or (person["role"] or "") == "system": return ""
+    mid = person["id"]; first = display_first(person)
+    st = (person["team_status"] if "team_status" in person.keys() else "") or ""
+    keep = str(csrf_field())
+    action = "/members/%d/status" % mid
+    out = []
+    if st in ("", "inactive") and not peoplestatus.exempt(d, person) or (person["never_inactive"] if "never_inactive" in person.keys() else 0):
+        out.append(str(components.row_form(action, keep + "<input type=hidden name=action value=never>", components.choice(
+            "on", "1", "Never mark inactive", "Skips the automatic inactive and removal steps",
+            checked=bool(person["never_inactive"]) if "never_inactive" in person.keys() else False, type="checkbox", attrs="onchange=this.form.requestSubmit()"))))
+    if st in ("", "inactive"):
+        out.append(str(components.team_actions(
+            components.button("Remove from team", "secondary full", submit=False, attrs="data-open-dialog=teamRemove"),
+            components.button("Ban", "danger full", submit=False, attrs="data-open-dialog=teamBan"))))
+        out.append(str(components.confirm("teamRemove", "Remove %s from the team?" % first,
+            "<p>%s leaves the team, its chats and notifications. Their history stays, and they can rejoin with the join link.</p>" % escape(first),
+            "Remove", action, keep, cancel="Keep %s" % first, value="remove")))
+        out.append(str(components.confirm("teamBan", "Ban %s?" % first,
+            "<p>%s leaves the team and can’t join again with this email or phone. You can unban them from Participants › Banned.</p>" % escape(first),
+            "Ban", action, keep, cancel="Cancel", value="ban")))
+    elif st == "removed":
+        out.append(str(components.row_form(action, keep, components.button("Add back to the team", "secondary full", name="action", value="activate"))))
+    elif st == "banned":
+        out.append(str(components.row_form(action, keep, components.button("Unban", "secondary full", name="action", value="unban"))))
+    return Markup("".join(out))
+@app.route("/members/<int:mid>/status", methods=["POST"])
+@login_required
+def member_team_status(mid):
+    """D-118: Never mark inactive · Remove from team · Ban · Unban (back to removed, so they can rejoin) · Add back."""
+    if not is_club_admin() or mid == me()["id"]: abort(403)
+    d = db(); peoplestatus.ensure(d)
+    person = d.execute("SELECT * FROM members WHERE id=? AND COALESCE(role,'')!='system'", (mid,)).fetchone()
+    if not person: abort(404)
+    first = display_first(person)
+    action = request.form.get("action") or ""
+    today = today_pt().isoformat()
+    if action == "never":
+        on = bool(request.form.get("on"))
+        d.execute("UPDATE members SET never_inactive=? WHERE id=?", (1 if on else 0, mid))
+        if on and (person["team_status"] or "") == "inactive": peoplestatus.set_status(d, mid, "", today)
+        msg = "%s won’t be marked inactive" % first if on else "Saved"
+    elif action == "remove":
+        peoplestatus.set_status(d, mid, "removed", today, me()["id"]); msg = "%s removed from the team" % first
+    elif action == "ban":
+        peoplestatus.set_status(d, mid, "banned", today, me()["id"]); msg = "%s banned" % first
+    elif action == "unban":
+        peoplestatus.set_status(d, mid, "removed", today, me()["id"]); msg = "%s unbanned. They can rejoin with the join link." % first
+    elif action == "activate":
+        peoplestatus.set_status(d, mid, "", today, me()["id"]); d.execute("UPDATE members SET joined=1 WHERE id=?", (mid,)); msg = "%s is back on the team" % first
+    else:
+        abort(400)
+    d.commit()
+    flash(msg, "toast")
+    back = request.referrer or ""
+    return redirect(back if back.startswith(request.host_url) else "/members")
 @app.route("/chat/person/<int:mid>")
 @login_required
 def chat_person(mid):
@@ -7585,7 +7687,8 @@ def chat_person(mid):
             role, name, initials(person), ("/avatar/%d?v=%s" % (mid, person["photo"])) if person["photo"] else "",
             (who_line, ("%s since %s" % (org_name(), since)) if since else ""), acts,
             ((practices, "Practices"), (month, "This month"), (events, "Events")) if show_stats else (),
-            (("Teams & groups", teams), ("", together_rows)), action=action, manage=manage))
+            (("Teams & groups", teams), ("", together_rows)), action=action, manage=manage,
+            manage_actions=team_actions_html(d, person, viewer) if staff else ""))
     ref = request.args.get("back") or ""
     if not ref.startswith("/"):
         r = request.referrer or ""
@@ -9751,6 +9854,10 @@ def member_plans(d, mid, today=None):
 def price_session(d, mid, pid, moment, by_id=None):
     """Going or check-in: add the session charge when Track charges is on (pricing.charge_session)."""
     import clubadmin
+    try:
+        peoplestatus.came_back(d, mid, today_pt())  # D-118: Going or a check-in makes an inactive person active again
+    except sqlite3.OperationalError:
+        pass
     try:
         p = d.execute("SELECT * FROM practices WHERE id=?", (pid,)).fetchone()
         if not p or not pricing.tracking(d): return None
@@ -13798,7 +13905,7 @@ def _manage_week(d, admin):
 def _manage_people_preview(d):
     """A short roster for the Manage People chip. Not cleared floats first."""
     people, needs = [], 0
-    rows = d.execute("SELECT * FROM members WHERE COALESCE(role,'')!='system' ORDER BY last, first, id").fetchall()
+    rows = d.execute("SELECT * FROM members WHERE COALESCE(role,'')!='system' AND COALESCE(team_status,'')='' ORDER BY last, first, id").fetchall()  # D-118: inactive people don't count
     for person in rows:
         try:
             cl = clearance(d, person)
@@ -14165,6 +14272,7 @@ def sport_hub_html(d, program):
             components.row("Requirements", ", ".join(reqs) or "None yet", "/manage/club/programs/%s/requirements" % slug, trail=str(len(reqs)) if reqs else ""),
             components.row("Weekly schedule", _weekly_line(weekly), "/manage/usual-schedule/%s" % slug),
             components.row("Divisions & levels", ", ".join(divs) or "Not set", "/manage/club/programs/%s/divisions" % slug),
+            components.row("People over time", peoplestatus.rule_text(program) if "inactive_days" in program.keys() else "Off", "/manage/club/programs/%s/people-over-time" % slug),
             components.row("Leads", " · ".join("%s %s%s" % (display_first(r), r["last"] or "", " · head coach" if r["is_lead"] else "") for r in leads[:2]) or "No coaches yet",
                            "/manage/club/coaches/%s" % slug),
             components.row("Venues", venue or "Not set", "/manage/club/venues"),
@@ -14397,6 +14505,44 @@ def _sport_rule_form(slug, rule_id):
         return page(_rule_form_v3(d, program, row, role), tab="admin", bar_self=True, bar_title=title)
     return page(ui.ADMIN_NAV + "{{ admin_page(title, 'This rule applies to this sport only.') }}{{ club_body|safe }}",
         tab="admin", admin_back=back, title=title, club_body=clubadmin.rule_edit_html(d, program, row, csrf_field(), preset_role=role))
+@app.route("/manage/club/programs/<slug>/people-over-time", methods=["GET", "POST"])
+@admin_required
+def sport_people_over_time(slug):
+    """D-118 (A9 · Sport · People over time, proposal 5): Mark inactive after N days without a session; Remove from
+    team after N days or on a set date each year (never sooner than inactive); the Never mark inactive list."""
+    import clubadmin
+    d = db()
+    clubadmin.ensure(d); peoplestatus.ensure(d)
+    program = clubadmin.program_by_slug(d, slug)
+    if not program: abort(404)
+    if request.method == "POST":
+        try:
+            peoplestatus.save_rules(d, program, request.form)
+        except ValueError as exc:
+            flash(str(exc), "toast")
+            return redirect(request.path)
+        d.commit()
+        flash("Saved", "toast")
+        return redirect("/manage/club/programs/" + slug)
+    days = int(program["inactive_days"] or 0)
+    rule = program["remove_rule"] or "days"
+    rdays = int(program["remove_days"] or 0)
+    rdate = ("%d-%s" % (today_pt().year, program["remove_date"])) if program["remove_date"] else ""
+    never = d.execute("SELECT COUNT(*) FROM members WHERE COALESCE(never_inactive,0)=1 AND COALESCE(joined,0)=1 AND COALESCE(role,'')!='system'").fetchone()[0]
+    body = [components.text_field("inactive_days", "Mark inactive after", str(days) if days else "", "Days without a session",
+                                  helper="Still in chats and notifications. Not counted in stats or attention items. Blank: off.",
+                                  attrs="inputmode=numeric pattern=[0-9]* autocomplete=off"),
+            components.section("Remove from team"),
+            components.choice("remove_rule", "days", "After days without a session", "Rolling, person by person", rule != "date"),
+            components.choice("remove_rule", "date", "On a set date each year", "Everyone inactive by then is removed, like Jan 1", rule == "date"),
+            components.reveal("remove_rule", ["days"], str(components.text_field("remove_days", "Days without a session", str(rdays) if rdays else "", "365",
+                              helper="Leaves the team and its chats. Can’t be sooner than inactive. Blank: never.", attrs="inputmode=numeric pattern=[0-9]* autocomplete=off"))),
+            components.reveal("remove_rule", ["date"], str(components.text_field("remove_date", "Date", rdate, type="date",
+                              helper="Every year on this day. Leaves the team and its chats."))),
+            components.row("Never mark inactive", "%d %s · coaches and admins always skip" % (never, "person" if never == 1 else "people"), "/members?status=never")]
+    foot = components.sheet_actions(components.button("Back", "secondary", href="/manage/club/programs/" + slug), components.button("Save", "primary"))
+    form = '<form method=post class=mesform>%s%s%s</form>' % (csrf_field(), "".join(str(x) for x in body), foot)
+    return page(components.screen("rg-ck", form) + str(components.REVEAL_JS), tab="admin")
 @app.route("/manage/club/programs/<slug>/divisions", methods=["GET"])
 @admin_required
 def sport_divisions(slug):
@@ -17527,6 +17673,13 @@ def people_html(d, rows, q, args):
     progs = clubadmin.programs(d)
     plans = [p for p in clubadmin.visible_plans(d)]
     pick = {k: (args.get(k) or "") for k in ("role", "sport", "clear", "plan")}
+    # D-118 (proposal 3): Active (default) · Inactive · Never inactive · Banned. Removed people leave the list.
+    status = args.get("status") if args.get("status") in ("inactive", "never", "banned") else "active"
+    def st(r): return (r["team_status"] if "team_status" in r.keys() else "") or ""
+    def nv(r): return bool(r["never_inactive"]) if "never_inactive" in r.keys() else False
+    buckets = {"active": [r for r in rows if st(r) == ""], "inactive": [r for r in rows if st(r) == "inactive"],
+               "never": [r for r in rows if nv(r) and st(r) in ("", "inactive")], "banned": [r for r in rows if st(r) == "banned"]}
+    rows = buckets[status]
     people = []
     terms = q.lower().split()
     for r in rows:
@@ -17564,12 +17717,19 @@ def people_html(d, rows, q, args):
               "sport": {p["slug"]: p["name"] for p in progs}, "plan": dict([("any", "Has a plan"), ("none", "No plan")] + [(str(p["id"]), p["name"]) for p in plans])}
     chips = [(k, "%s ×" % labels[k].get(v, v), without(k)) for k, v in pick.items() if v]
     search = '<form method=get action=/members class=cksearch data-live>%s%s</form>' % (
-        "".join('<input type=hidden name="%s" value="%s">' % (k, escape(v)) for k, v in pick.items() if v),
+        "".join('<input type=hidden name="%s" value="%s">' % (k, escape(v)) for k, v in list(pick.items()) + [("status", status if status != "active" else "")] if v),
         components.text_field("q", "Search", q, "Search people", type="search", attrs="autocomplete=off enterkeyhint=search"))
     rows_html = [components.row(("%s %s" % (display_first(r), r["last"] or "")).strip(), line, "/chat/person/%d" % r["id"], extra=" data-push") for r, line in people]
     n = len(people)
-    body = [search, components.live_results_open(), components.section_count("%d %s" % (n, "person" if n == 1 else "people"), action_label="Filter · %d" % n_on if n_on else "Filter",
+    noun = {"active": ("active person", "active people"), "inactive": ("inactive", "inactive"),
+            "never": ("never inactive", "never inactive"), "banned": ("banned", "banned")}[status]
+    body = [search, components.live_results_open(), components.section_count("%d %s" % (n, noun[0] if n == 1 else noun[1]), action_label="Filter · %d" % n_on if n_on else "Filter",
                                               action_attrs="data-open-dialog=peopleFilter")]
+    def status_href(key):
+        keep = [(k, v) for k, v in pick.items() if v] + ([("q", q)] if q else []) + ([("status", key)] if key != "active" else [])
+        return "/members" + (("?" + urllib.parse.urlencode(keep)) if keep else "")
+    body.append(components.filters([(k, "%s · %d" % (lab, len(buckets[k])), status_href(k)) for k, lab in
+                                     (("active", "Active"), ("inactive", "Inactive"), ("never", "Never inactive"), ("banned", "Banned"))], status, label="Status"))
     if chips: body.append(components.filters(chips, "", label="Filters"))
     body.append(components.row_stack(rows_html, "No one matches." if (q or n_on) else "No one has joined yet."))
     ids = ",".join(str(r["id"]) for r, _ in people)
@@ -19352,11 +19512,23 @@ def run_practice_reminders(d, now=None):
         return
     for practice in _practices_due(d, now, settings["hours"], settings.get("when", "")):
         _deliver_practice_reminder(d, practice, settings.get("who", "team"), now.date())
+def run_people_status(d, today=None):
+    """D-118: once a day, apply each sport's People over time rules (off until a sport sets them)."""
+    import clubadmin
+    clubadmin.ensure(d); peoplestatus.ensure(d)
+    today = (today or today_pt()).isoformat()
+    last = d.execute("SELECT value FROM club_meta WHERE key='people_status_last'").fetchone()
+    if last and last["value"] >= today: return None
+    counts = peoplestatus.run(d, today, last["value"] if last else "")
+    d.execute("INSERT INTO club_meta(key, value) VALUES('people_status_last', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (today,))
+    d.commit()
+    return counts
 def run_notify_jobs():
     d = open_db()
     try:
         if not claim_job(d, "notify_scan", 90): return
         run_practice_reminders(d); run_expiry_notices(d); nudge_stale_requests(d); run_auto_rsvp_asks(d); run_leave_alerts(d); run_scheduled_emails(d)
+        run_people_status(d)
     except Exception:
         app.logger.exception("notification job failed")
     finally:
