@@ -14,6 +14,7 @@ import publicfeed
 import sportspay
 import pricing
 import peoplestatus
+import mergepeople
 import platform_groups
 import flows2
 import clubdocs
@@ -370,7 +371,7 @@ def migrate_members(d):
     cols = [r[1] for r in d.execute("PRAGMA table_info(members)")]
     if "phone" in cols and "joined" in cols:
         # D-118: never undo a removal. Before team_status existed this re-joined removed people on every boot.
-        kept = " AND COALESCE(team_status,'') NOT IN ('removed','banned')" if "team_status" in cols else ""
+        kept = " AND COALESCE(team_status,'') NOT IN ('removed','banned','merged')" if "team_status" in cols else ""
         d.execute("""UPDATE members SET joined=1 WHERE COALESCE(joined,0)=0 AND COALESCE(role,'')!='system'
                      AND trim(COALESCE(phone,''))!=''""" + kept)
 LINEUP_MEMBERSHIP_TYPES = ("Tournament", "Competition")
@@ -3678,7 +3679,7 @@ def _off_the_team():
     try: m = me()
     except Exception: return
     st = (m["team_status"] if m is not None and "team_status" in m.keys() else "") or ""
-    if st in ("removed", "banned"):
+    if st in ("removed", "banned", "merged"):  # merged: the retired account of a merge (D-119)
         session.clear()
         if st == "removed": flash("You’re no longer on %s. Sign in to rejoin." % org_short(), "toast")
         return redirect("/login")
@@ -4979,40 +4980,22 @@ def person_merge(mid):
         d.commit()
         flash("Request recorded. No email is sent from the preview.", "toast")
         return redirect("/profile/%d" % mid)
-    use_other = request.form.get("keep_name") == "other"
-    snapshot = json.dumps({
-        "kept": {"first": kept["first"], "last": kept["last"], "preferred_first": kept["preferred_first"], "email": kept["email"], "phone": kept["phone"], "photo": kept["photo"]},
-        "other": {"email": other["email"], "joined": other["joined"], "first": other["first"], "last": other["last"]},
-    })
-    until = (today_pt() + dt.timedelta(days=30)).isoformat()
-    taken_email = other["email"]
-    d.execute("UPDATE members SET email=?, joined=0 WHERE id=?", ("merged-%d@preview.regulars.invalid" % other["id"], other["id"]))
-    if use_other:
-        d.execute("UPDATE members SET first=?, last=?, preferred_first=? WHERE id=?", (other["first"], other["last"], other["preferred_first"], kept["id"]))
-    if request.form.get("keep_email") == "other":
-        d.execute("UPDATE members SET email=? WHERE id=?", (taken_email, kept["id"]))
+    uid = mergepeople.merge(d, kept["id"], other["id"], "other" if request.form.get("keep_name") == "other" else "kept",
+                            "other" if request.form.get("keep_email") == "other" else "kept",
+                            "other" if request.form.get("keep_photo") == "other" else "kept", today_pt())  # D-119: moves the history too
     if request.form.get("keep_phone") == "other":
         d.execute("UPDATE members SET phone=? WHERE id=?", (other["phone"], kept["id"]))
-    if request.form.get("keep_photo") == "other" and other["photo"]:
-        d.execute("UPDATE members SET photo=? WHERE id=?", (other["photo"], kept["id"]))
-    d.execute("INSERT INTO merge_undos(kept_id, other_id, snapshot, until) VALUES(?,?,?,?)", (kept["id"], other["id"], snapshot, until))
     d.commit()
-    flash("Merged. Undo is available until %s. No email is sent from the preview." % until, "toast")
+    until = d.execute("SELECT until FROM merge_undos WHERE id=?", (uid,)).fetchone()[0]
+    flash("Merged. Undo is available until %s." % until, "toast")
     return redirect("/profile/%d" % mid)
 @app.route("/profile/merge/<int:uid>/undo", methods=["POST"])
 @login_required
 def person_merge_undo(uid):
     if not is_club_admin(): abort(403)
     d = db()
-    _ensure_merge_tables(d)
-    row = d.execute("SELECT * FROM merge_undos WHERE id=? AND undone=0", (uid,)).fetchone()
-    if not row or row["until"] < today_pt().isoformat(): abort(404)
-    snap = json.loads(row["snapshot"])
-    kept, other = snap["kept"], snap["other"]
-    d.execute("UPDATE members SET first=?, last=?, preferred_first=?, email=?, phone=?, photo=? WHERE id=?",
-              (kept["first"], kept["last"], kept["preferred_first"], kept["email"], kept["phone"], kept["photo"], row["kept_id"]))
-    d.execute("UPDATE members SET email=?, joined=? WHERE id=?", (other["email"], other["joined"], row["other_id"]))
-    d.execute("UPDATE merge_undos SET undone=1 WHERE id=?", (uid,))
+    row = d.execute("SELECT kept_id FROM merge_undos WHERE id=?", (uid,)).fetchone() if _has_table(d, "merge_undos") else None
+    if not row or not mergepeople.undo(d, uid, today_pt()): abort(404)
     d.commit()
     flash("Merge undone.", "toast")
     return redirect("/profile/%d" % row["kept_id"])
@@ -7576,6 +7559,18 @@ def person_manage_groups(d, person, viewer, ck_date="", ev=""):
             groups.append(("Team status", [("Banned" if st == "banned" else "Removed", "%s · off the team and its chats" % came)]))
         else:
             groups.append(("Team status", [("Active", "%s · counted in stats" % came)]))
+        if st in ("", "inactive"):
+            dup = mergepeople.duplicate_of(d, mid)
+            if dup:  # D-119: Possible duplicate opens the Merge sheet, keeping the older account
+                twin = dup["other"] if dup["keep"]["id"] == mid else dup["keep"]
+                groups[-1][1].append(("Possible duplicate", "%s %s · %s · review and merge" % (display_first(twin), twin["last"] or "", dup["why"]), "",
+                                      "/members/merge?keep=%d&other=%d&sheet=1" % (dup["keep"]["id"], dup["other"]["id"]), "", True))
+            mergepeople.ensure(d)
+            done = d.execute("SELECT u.id, u.until, m.first, m.preferred_first, m.last FROM merge_undos u JOIN members m ON m.id=u.other_id WHERE u.kept_id=? AND COALESCE(u.undone,0)=0 AND u.until>=? ORDER BY u.id DESC LIMIT 1",
+                             (mid, today)).fetchone()
+            if done:
+                groups[-1][1].append(("Merged", "With %s %s · undo until %s" % (display_first(done), done["last"] or "", fmt_md(done["until"])),
+                                      components.row_form("/members/merge/%d/undo" % done["id"], str(csrf_field()), components.button("Undo", "secondary"))))
     return groups
 def team_actions_html(d, person, viewer):
     """D-118 (proposal 4): the end of the person sheet's Manage pane, for admins. Never mark inactive (Option row,
@@ -7605,6 +7600,69 @@ def team_actions_html(d, person, viewer):
     elif st == "banned":
         out.append(str(components.row_form(action, keep, components.button("Unban", "secondary full", name="action", value="unban"))))
     return Markup("".join(out))
+@app.route("/members/duplicates")
+@admin_required
+def member_duplicates():
+    """D-119 (proposal 3): Possible duplicates, one row per pair (same phone, email, or name and birthday); each
+    opens the Merge sheet."""
+    d = db()
+    rows = [components.row("%s %s · %s %s" % (display_first(c["keep"]), c["keep"]["last"] or "", display_first(c["other"]), c["other"]["last"] or ""),
+                           c["why"].capitalize(), "/members/merge?keep=%d&other=%d" % (c["keep"]["id"], c["other"]["id"]), extra=" data-push")
+            for c in mergepeople.candidates(d)]
+    return page(components.screen("rg-ck", str(components.row_stack(rows, "No possible duplicates."))), tab="admin", bar_self=True, bar_title="Possible duplicates")
+@app.route("/members/merge", methods=["GET", "POST"])
+@admin_required
+def member_merge():
+    """D-119 (A9 · Person · Merge duplicate, proposal 6): keep one name, email and photo; Going answers, check-ins,
+    payments, records and chats all move to the kept person; the other sign-in is retired; Undo for 30 days.
+    Not the same leaves the pair out of Possible duplicates."""
+    d = db(); mergepeople.ensure(d)
+    keep_id = request.values.get("keep", type=int); other_id = request.values.get("other", type=int)
+    kept = d.execute("SELECT * FROM members WHERE id=? AND COALESCE(role,'')!='system'", (keep_id,)).fetchone()
+    other = d.execute("SELECT * FROM members WHERE id=? AND COALESCE(role,'')!='system'", (other_id,)).fetchone()
+    if not kept or not other or kept["id"] == other["id"]: abort(404)
+    kname = ("%s %s" % (display_first(kept), kept["last"] or "")).strip()
+    if request.method == "POST":
+        if request.form.get("action") == "dismiss":
+            mergepeople.dismiss(d, kept["id"], other["id"]); d.commit()
+            flash("Marked as different people", "toast")
+            return redirect("/members")
+        uid = mergepeople.merge(d, kept["id"], other["id"], request.form.get("keep_name") or "kept",
+                                request.form.get("keep_email") or "kept", request.form.get("keep_photo") or "kept", today_pt())
+        d.commit()
+        flash("Merged into %s. You can undo it from their profile until %s." % (kname, fmt_md(d.execute("SELECT until FROM merge_undos WHERE id=?", (uid,)).fetchone()[0])), "toast")
+        return redirect("/members")
+    def since(m): return ("joined %s" % fmt_md(str(m["created"])[:10]) if str(m["created"] or "")[:4] == str(today_pt().year) else "joined %s" % str(m["created"])[:4]) if m["created"] else ""
+    def two(name, label, mine, theirs, show=True):
+        if not show: return ""
+        return str(components.day("Keep %s" % label)) + str(components.choice(name, "kept", mine, " · ".join(x for x in ("This account", since(kept)) if x), True)) + \
+            str(components.choice(name, "other", theirs, " · ".join(x for x in ("Other account", since(other)) if x), False))
+    oname = ("%s %s" % (display_first(other), other["last"] or "")).strip()
+    n = mergepeople.moves(d, other["id"])
+    parts = [("%d Going answer%s" % (n["going"], "" if n["going"] == 1 else "s")) if n["going"] else "", ("%d check-in%s" % (n["checkins"], "" if n["checkins"] == 1 else "s")) if n["checkins"] else "",
+             ("%d payment%s" % (n["payments"], "" if n["payments"] == 1 else "s")) if n["payments"] else "", "their records" if n["records"] else "",
+             ("%d chat%s" % (n["chats"], "" if n["chats"] == 1 else "s")) if n["chats"] else ""]
+    parts = [x for x in parts if x]
+    what = (", ".join(parts[:-1]) + " and " + parts[-1]) if len(parts) > 1 else (parts[0] if parts else "")
+    moved = ("%s. " % what) if what else "No Going answers, check-ins, payments or chats to move. "
+    body = "".join([two("keep_name", "name", kname, oname, kname.lower() != oname.lower()),
+                    two("keep_email", "email", kept["email"] or "No email", other["email"] or "No email", (kept["email"] or "").lower() != (other["email"] or "").lower()),
+                    two("keep_photo", "photo", "This photo" if kept["photo"] else "No photo", "Their photo" if other["photo"] else "No photo", bool(kept["photo"] or other["photo"])),
+                    str(components.notice("Moves to %s" % kname, "%sThe other sign-in is retired. Undo for 30 days." % moved, tone="neutral", icon_name="calendar", dismiss=False))])
+    foot = components.sheet_actions(components.button("Not the same", "secondary", name="action", value="dismiss"),
+                                    components.button("Merge", "primary", name="action", value="merge"))
+    view = str(components.pushed_view("Merge into %s" % kname, body, foot, eyebrow="Possible duplicate", form_action="/members/merge",
+                                      hidden=str(csrf_field()) + '<input type=hidden name=keep value=%d><input type=hidden name=other value=%d>' % (kept["id"], other["id"])))
+    if request.args.get("sheet"): return view
+    return page(components.screen("rg-meset", view), tab="admin")
+@app.route("/members/merge/<int:uid>/undo", methods=["POST"])
+@admin_required
+def member_merge_undo(uid):
+    d = db()
+    if not mergepeople.undo(d, uid, today_pt()): abort(404)
+    d.commit(); flash("Merge undone", "toast")
+    back = request.referrer or ""
+    return redirect(back if back.startswith(request.host_url) else "/members")
 @app.route("/members/<int:mid>/status", methods=["POST"])
 @login_required
 def member_team_status(mid):
@@ -17731,6 +17789,11 @@ def people_html(d, rows, q, args):
     body.append(components.filters([(k, "%s · %d" % (lab, len(buckets[k])), status_href(k)) for k, lab in
                                      (("active", "Active"), ("inactive", "Inactive"), ("never", "Never inactive"), ("banned", "Banned"))], status, label="Status"))
     if chips: body.append(components.filters(chips, "", label="Filters"))
+    dups = mergepeople.candidates(d) if status == "active" and not (q or n_on) and is_club_admin() else []
+    if dups:  # D-119 (proposal 3): sits on top while there are any
+        whys = sorted({w for c in dups for w in c["why"].split(" · ")})
+        why = "same " + " or ".join(w[5:] for w in whys)  # same phone or email
+        rows_html.insert(0, components.row("Possible duplicates", "%d pair%s · %s" % (len(dups), "" if len(dups) == 1 else "s", why), "/members/duplicates", trail="Review"))
     body.append(components.row_stack(rows_html, "No one matches." if (q or n_on) else "No one has joined yet."))
     ids = ",".join(str(r["id"]) for r, _ in people)
     if n: body.append(components.button("Export these %d" % n if (q or n_on) else "Export CSV", "secondary", href="/members.csv" + (("?ids=" + ids) if (q or n_on) and ids else "")))
