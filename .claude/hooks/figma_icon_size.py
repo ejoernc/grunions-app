@@ -31,9 +31,12 @@ for line in code.splitlines():
     for m in re.finditer(r"(?:iconSize|icon_size|ICON|size)\s*[:=]\s*(\d+)", line):
         if int(m.group(1)) > 24:
             big.append(line.strip()[:120])
+# A bare Icon swapped into a List row's Leading slot renders at the slot's 48 (Dec 13: the + on "Add a requirement").
+if re.search(r'"Leading#[0-9:]+"\s*:\s*[A-Za-z_.]*(plus|icon|search|glyph)', code, re.I) and "ef90ea35" not in code and "Slot/Icon" not in code:
+    big.append("Leading slot set to a bare icon: put Slot/Icon (key ef90ea35...) in Leading, then swap its Icon#171:0")
 rule = ("Icons are 16, 20 or 24 only (Figma 02 G, rg_icon sm/md/lg). Use the library's size: List row leading icon 20 "
         "in its 32 Slot/Icon, Button 20, Callout 20, Chip 16; 24 only in top bars and the nav. Never scale an icon "
-        "instance up to fill space: use the component's slot. Run ICON_SIZE_AUDIT (regulars-definition-of-done) on the "
+        "instance up to fill space: use the component's slot; a List row's Leading takes Slot/Icon, never a bare Icon (it renders 48). Run ICON_SIZE_AUDIT (regulars-definition-of-done) on the "
         "frames you touched before handing off.")
 if big:
     msg = "ICON TOO LARGE (Eli, Dec 13: \"don't make the icons this large\"). Lines: " + " | ".join(big[:4]) + ". " + rule
