@@ -20,6 +20,10 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ---
 
+### D-115 · Me › Profile stays as it is
+- **Decision:** The Profile redesign proposals (one place per fact; one card plus Settings) are declined. Me › Profile keeps its current layout: Edit profile row, metrics, Cleared sports, Compliance. Figma section 263:11995 is marked declined.
+- **Eli:** "The first one" (circled the current screen) · picked Keep current · **Decided:** 2026-12-12
+
 ### D-114 · A free trial can start on its own at the first Going
 - **Decision:** A Free trial plan with a Days or Insurance length has the switch **Start at their first Going**. When it's on, a new member (no Going on a past practice, no trial before) who taps Going on a practice nothing else covers gets the trial right away: no plan list, and no insurance number until it ends (the waiver and club documents are still signed first). Toast: "Going · 2-week free trial started, through Dec 26". Me › Profile shows "Trial · expires in N days" on the sport until it ends. After it ends, Going asks for the number and shows the plans as usual. Session-count trials don't get the switch (nothing counts them at Going yet). Column `payment_plans.auto_start` (additive).
 - **Eli:** "automatically allow 2 weeks to start once someone hits going to their first practice and we don't show plans and say you have two weeks applied" · picked Waiver only, Toast + Me line · **Decided:** 2026-12-12
