@@ -8140,8 +8140,21 @@ def chat_request_assign(rid):
                   (me()["id"], "%s picked this up" % " and ".join(new_names), "req:%d" % rid))
     d.commit()
     return redirect("/chat?c=req:%d" % rid)
+AUTO_SWITCHES = ("expiring", "signup_confirm", "chat_email", "nudges")  # D-118: Automated communications
+
+
+def auto_on(d, key):
+    """An automatic message's club switch (Communication › Automated communications). On unless an admin turned it off."""
+    try:
+        row = d.execute("SELECT value FROM club_meta WHERE key=?", ("auto_" + key,)).fetchone()
+    except sqlite3.OperationalError:
+        return True
+    return not row or row[0] != "0"
+
+
 def nudge_stale_requests(d):
     """Tell staff once when an open request has had no reply for 48 hours. No email."""
+    if not auto_on(d, "nudges"): return
     try:
         rows = d.execute("SELECT * FROM club_requests WHERE status='open' AND COALESCE(staff_replied,0)=0 AND COALESCE(nudged_at,'')=''").fetchall()
     except sqlite3.OperationalError:
@@ -13778,6 +13791,9 @@ def _manage_catalog(d):
         add("club", "Joining", "Intake questions and approving new members", "/manage/club/intake", "tray", "intake join questions sign up new member",
             d.execute("SELECT COUNT(*) FROM intake_questions").fetchone()[0], group="membership")
         add("club", "Practice & event reminders", "Before a practice. Off until you turn them on.", "/manage/club/reminders", "tray", "practice reminder email hours before", meta=_reminders_meta(d), group="communication")
+        add("club", "Automated communications", "What the club sends on its own", "/manage/club/automated", "tray",
+            "automated automatic emails notices reminders digest nudges weather confirmation", group="communication",
+            meta="%d on" % (sum(1 for k in AUTO_SWITCHES if auto_on(d, k)) + (1 if weather_tracking_on(d) else 0) + (1 if _reminders_meta(d) == "On" else 0)))
         add("club", "Announcements", "Emails to members, templates and what went out", "/manage/email", "tray", "email newsletter news announcement send", group="communication")
         add("tools", "QR codes", "Join the club", "/manage/tools/qr", "qr", "qr code join check-in")
         add("tools", "Data transfer", "Import and export", "/manage/tools/transfer", "swap", "csv import export export csv")
@@ -16105,6 +16121,38 @@ def rejoin():
                                  icon_name="people"))
             + '<form method=post>%s%s</form>' % (csrf_field(), components.button("Rejoin %s" % org_short(), "primary full")))
     return page(components.screen("rg-ck", body), tab="flow")
+
+
+@app.route("/manage/club/automated", methods=["GET", "POST"])
+@admin_required
+def automated_comms():
+    """Club settings › Communication › Automated communications (D-118, Figma 276:30284): what the club sends on its own.
+    Messages with their own page (practice reminders, the weekly roundup, weather) show On/Off and open it; the rest
+    have one switch each here. There's no automatic dues reminder, so it isn't listed."""
+    import clubadmin
+    d = db(); clubadmin.ensure(d)
+    if request.method == "POST":
+        key = request.form.get("key") or ""
+        if key in AUTO_SWITCHES:
+            clubadmin._set_meta(d, "auto_" + key, "1" if request.form.getlist("on")[-1:] == ["1"] else "0")
+            d.commit(); flash("Saved", "toast")
+        return redirect(request.path)
+    import clubemail; clubemail.ensure(d)
+    roundup = d.execute("SELECT 1 FROM club_emails WHERE COALESCE(repeat_on,0)=1 LIMIT 1").fetchone()
+    def switch(key, title, sub):
+        return Markup('<form method=post>%s<input type=hidden name=key value=%s><input type=hidden name=on value=0>%s</form>') % (
+            csrf_field(), key, components.toggle("on", title, sub, auto_on(d, key), attrs="onchange=this.form.requestSubmit()"))
+    body = [components.section("To members"),
+            components.row_stack([components.row("Practice reminders", "Before a practice · Practice & event reminders", "/manage/club/reminders", trail=_reminders_meta(d)),
+                                  components.row("Weekly roundup", "Schedule and birthdays · Announcements", "/manage/email", trail="On" if roundup else "Off"),
+                                  switch("expiring", "Expiring memberships", "And certifications, before they run out"),
+                                  switch("signup_confirm", "Sign-up confirmation", "Right after someone says Going"),
+                                  switch("chat_email", "Unread chat email", "When a chat message waits unread")]),
+            components.section("To coaches and admins"),
+            components.row_stack([components.row("Weather alerts", "Severe weather near a practice · Weather tracking", "/manage/tools/weather",
+                                                 trail="On" if weather_tracking_on(d) else "Off"),
+                                  switch("nudges", "Request nudges", "Requests waiting more than 2 days")])]
+    return page(components.screen("rg-ck", "".join(str(x) for x in body)), tab="admin", bar_self=True)
 
 
 @app.route("/manage/club/g/<key>")
@@ -19139,6 +19187,7 @@ def ensure_chat_email_sent(d):
 def run_chat_emails(d, now=None):
     """Email people about team-chat messages they haven't seen for 30 minutes. One email per batch: the email
     covers every unseen message up to that point, and the next one waits for new messages to age 30 minutes."""
+    if not auto_on(d, "chat_email"): return 0
     ensure_chat_email_sent(d)
     now = now or dt.datetime.now(dt.timezone.utc)
     since = (now - dt.timedelta(hours=CHAT_EMAIL_LOOKBACK_H)).strftime("%Y-%m-%d %H:%M:%S")
@@ -19302,6 +19351,7 @@ def trial_end_date(m):
     try: return dt.date.fromisoformat(str(raw)[:10]) + dt.timedelta(days=TRIAL_DAYS)
     except ValueError: return None
 def run_expiry_notices(d, today=None):
+    if not auto_on(d, "expiring"): return 0
     today = today or today_pt()
     for m in d.execute("SELECT * FROM members WHERE COALESCE(role,'')!='system'"):
         if m["usawp_valid_until"]:
@@ -19434,13 +19484,14 @@ def send_practice_signup(d, practice, member):
                 return
         except ValueError:
             pass
-    if practice_reminder_choice(member) == "off":
+    if practice_reminder_choice(member) == "off" or not auto_on(d, "signup_confirm"):  # off: nothing queues, so nothing floods later
         return
     d.execute("""INSERT INTO practice_signup_queue(member_id, practice_id, queued_at) VALUES(?,?,?)
         ON CONFLICT(member_id, practice_id) DO UPDATE SET queued_at=excluded.queued_at""",
               (member["id"], practice["id"], dt.datetime.now().isoformat(timespec="seconds")))
 def flush_signup_confirmations(d, now=None, wait=SIGNUP_BATCH_WAIT):
     """Send the waiting confirmations of everyone whose last Going tap is at least `wait` old."""
+    if not auto_on(d, "signup_confirm"): return 0
     _signup_tables(d)
     now = now or dt.datetime.now()
     cutoff = (now - wait).isoformat(timespec="seconds")

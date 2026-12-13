@@ -1484,3 +1484,27 @@ def test_people_over_time_inactive_and_removed():
     sleepy.post("/rejoin", data=dict(csrf=csrf(sleepy, "/rejoin")))
     assert sleepy.get("/practices").status_code == 200
     admin.post("/manage/club/people-over-time", data=dict(csrf=csrf(admin, "/manage/club/people-over-time"), remove_days="0"))
+
+
+def test_automated_communications_switches_gate_their_jobs():
+    """D-118: Communication › Automated communications. Each switch (on by default) stops its job; messages with their
+    own page show On/Off and open it; there's no dues reminder row (nothing sends one)."""
+    admin = client(); join(admin, "Ada", "Auto", "ada.auto@example.com")
+    with A.app.app_context():
+        d = A.db(); d.execute("UPDATE members SET is_admin=1 WHERE email='ada.auto@example.com'"); d.commit()
+        assert all(A.auto_on(d, k) for k in A.AUTO_SWITCHES)
+    page = admin.get("/manage/club/automated").get_data(as_text=True)
+    for word in ("Practice reminders", "Weekly roundup", "Expiring memberships", "Sign-up confirmation", "Unread chat email", "Weather alerts", "Request nudges"):
+        assert word in page, word
+    assert ">Dues reminders<" not in page and 'href="/manage/club/reminders"' in page and 'href="/manage/tools/weather"' in page
+    assert 'href="/manage/club/automated"' in admin.get("/manage/club/g/communication").get_data(as_text=True)
+    for key in A.AUTO_SWITCHES:
+        admin.post("/manage/club/automated", data={"csrf": csrf(admin, "/manage/club/automated"), "key": key, "on": "0"})
+    with A.app.app_context():
+        d = A.db()
+        assert not any(A.auto_on(d, k) for k in A.AUTO_SWITCHES)
+        assert A.run_chat_emails(d) == 0 and A.run_expiry_notices(d) == 0 and A.flush_signup_confirmations(d) == 0
+    for key in A.AUTO_SWITCHES:
+        admin.post("/manage/club/automated", data={"csrf": csrf(admin, "/manage/club/automated"), "key": key, "on": ["0", "1"]})
+    with A.app.app_context():
+        assert all(A.auto_on(A.db(), k) for k in A.AUTO_SWITCHES)
