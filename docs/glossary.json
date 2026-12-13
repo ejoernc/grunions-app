@@ -33,7 +33,12 @@
     "Visiting": "The nav place on a team page you're not in: the group's crest with a dashed ring, About · Schedule · Lineup · Join. (D-091)",
     "Regulars account": "A person's sign-in and profile on Regulars, with or without a club; someone in no club makes one to message a club. (D-093)",
     "Visitor": "Someone messaging a club they're not in, from its team page; their message shows in Requests tagged Visitor. (D-093)",
-    "Info": "The practice page's first tab: check in, who's going, Pass, and Details for admins. Not 'Going' (that's the answer). (D-105)"
+    "Info": "The practice page's first tab: check in, who's going, Pass, and Details for admins. Not 'Going' (that's the answer). (D-105)",
+    "Inactive": "Team status: not counted in stats or attention items; still in chats and notifications. Going makes them active again. (D-118)",
+    "Remove from team": "Takes someone off the team and its chats; history stays; they can rejoin by signing in. (D-118)",
+    "Ban": "Remove from team, and their email and phone can't join again. Unban from Participants › Banned. (D-118)",
+    "Never mark inactive": "Person sheet switch: skips the automatic inactive and removal steps. (D-118)",
+    "People over time": "A sport's rules for marking people inactive and removing them. (D-118)"
   },
   "banned": [
     {

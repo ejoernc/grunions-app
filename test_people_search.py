@@ -30,11 +30,11 @@ def test_search_narrows_people_and_updates_live():
     boss = boss_client()
     join("Sara", "Lin", "sara@example.com"); join("Tom", "Park", "tom@example.com")
     all_ = boss.get("/members").get_data(as_text=True)
-    assert "3 people" in all_ and "sara@example.com" not in all_
+    assert "3 active people" in all_ and "sara@example.com" not in all_
     assert "class=cksearch data-live>" in all_ and all_.count("<div data-live-results") == 1
     one = boss.get("/members?q=sara").get_data(as_text=True)
-    assert "1 person" in one and "Sara Lin" in one and "Tom Park" not in one
-    assert "1 person" in boss.get("/members?q=SARA+lin").get_data(as_text=True)
+    assert "1 active person" in one and "Sara Lin" in one and "Tom Park" not in one
+    assert "1 active person" in boss.get("/members?q=SARA+lin").get_data(as_text=True)
     assert "No one matches." in boss.get("/members?q=tom%40example").get_data(as_text=True)  # email isn't shown, so isn't matched
     assert "No one matches." in boss.get("/members?q=zzz").get_data(as_text=True)
 

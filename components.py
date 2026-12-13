@@ -576,13 +576,14 @@ def _ps_groups(groups):
                    for label, rows in groups if rows)
 
 
-def person_sheet(role, name, initials_, photo="", lines=(), actions="", metrics=(), groups=(), action=None, manage=()):
+def person_sheet(role, name, initials_, photo="", lines=(), actions="", metrics=(), groups=(), action=None, manage=(), manage_actions=""):
     """Recipe / Person (library 161:7468 Teammate, 161:9875 Admin): what opens when you tap a person. Pushed into the
     sheet you tapped from (Back returns) or opened on its own. _Header: Back · caps role over Heading/M "Profile" ·
     optional text action (label, href) (admins' Edit) · Close. Body (gap 24): Identity (Avatar L 64 · Title name · Small lines) ·
     actions · then, for coaches and admins (manage given), About · Manage tabs with Manage selected (Body / Person
     161:7462). About = metrics and groups; Manage = manage groups. lines are plain text; actions and action are safe
-    HTML; metrics = (value, label); groups = (label, rows), rows as in _ps_rows."""
+    HTML; metrics = (value, label); groups = (label, rows), rows as in _ps_rows. manage_actions (safe HTML) closes the
+    Manage pane (Team status: Never mark inactive, Remove from team, Ban · D-118)."""
     face = ('<img src="%s" alt="">' % _e(photo)) if photo else _e(initials_)
     head = ('<div class=rg-shhandle aria-hidden=true></div><div class=rg-shhead>'
             '<button type=button class=rg-shback data-sheet-back aria-label="Back">%s</button>'
@@ -599,7 +600,7 @@ def person_sheet(role, name, initials_, photo="", lines=(), actions="", metrics=
         tabs = ('<div class=rg-seg role=tablist data-pstabs><button type=button role=tab data-pstab=about aria-selected=false>About</button>'
                 '<button type=button role=tab data-pstab=manage aria-selected=true class=on>Manage</button></div>')
         body = '%s<div class=rg-pspane data-pspane=about hidden>%s</div><div class=rg-pspane data-pspane=manage>%s</div>' % (
-            tabs, about, _ps_groups(manage))
+            tabs, about, _ps_groups(manage) + str(manage_actions or ""))
     else:
         body = about
     return Markup('%s<div class="rg-shbody rg-person-sheet">%s%s%s</div>' % (head, who, acts, body))
@@ -972,6 +973,11 @@ def button_row(*buttons):
 def note(text, note_id=""):
     """Small secondary helper line (rg-note). With note_id a script can fill it."""
     return Markup('<p class=rg-note%s>%s</p>' % ((' id="%s"' % _e(note_id)) if note_id else "", _e(text)))
+
+
+def team_actions(*buttons):
+    """Team actions (person sheet, D-118 · A9 proposal 4): Remove from team and Ban, stacked full width, gap 8."""
+    return Markup('<div class=rg-psteam>%s</div>' % "".join(str(b) for b in buttons))
 
 
 def row_form(action, fields, button_html):
