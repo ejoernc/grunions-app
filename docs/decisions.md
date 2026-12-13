@@ -62,6 +62,19 @@ size, 168 css px), crest menu and Everything nav (R at 50% of the coin, as Figma
 
 ## Open
 
+### Q-059 · Club settings: where club-level People over time lives
+- **Options:** (a) Membership & payments, as a membership rule (recommended) · (b) Roles & staff.
+- **Context:** Eli (Dec 13): inactive is club-level only; sports don't define it. Spec: docs/features/club-settings.md.
+
+### Q-060 · What being inactive does
+- **Options:** (a) Leaves sport and team chats and drops off rosters and Who's going lists; messages and history stay; active again at their next Going (recommended) · (b) Only marked inactive in People, nothing else changes.
+
+### Q-061 · Communication › Contact permissions
+- **Options:** (a) Gather the "Members can ask …" and Allow requests switches (now on Threads and Staff, D-092) on one page (recommended) · (b) Something new.
+
+### Q-062 · Club settings: where Documents (waiver, agreements) live
+- **Options:** (a) Membership & payments (recommended) · (b) Sports & venues.
+
 ### Q-058 · The after-practice social's note
 - **Context:** Admins and coaches can type a Note on a social ("Grab a table on the patio"), but the v3 Social card (library 30:261 / 30:263) has no slot for it, so members never see it. Found while updating the old tests (Dec 11).
 - **Options:** A) add a one-line note under the place on the open card; B) drop the Note field from the editor.
