@@ -4430,13 +4430,13 @@ def profile_sports(d, m):
         elig = clubadmin.eligibility(d, m, prog, "practice", role, today)
         short = _SPORT_BODY_SHORT.get(body, clubadmin.body_label(d, body, ""))
         line, state = "", "none"
-        if asked and elig["applied"]:
+        tw = trial_window(m) if body == "usawp" else None
+        if asked and tw and tw.get("active") and status != "verified":
+            line, state = "Trial · %s" % trial_left_phrase(tw), "attention"  # D-114: the trial covers them, cleared or not yet
+        elif asked and elig["applied"]:
             left = days_left(until) if until else None
-            tw = trial_window(m) if body == "usawp" else None
             if elig["status"] == "Cleared":
-                if tw and tw.get("active") and status != "verified":
-                    line, state = "Trial · %s" % trial_left_phrase(tw), "attention"
-                elif left is not None and 0 <= left <= EXPIRING_DAYS:
+                if left is not None and 0 <= left <= EXPIRING_DAYS:
                     line, state = "Expires in %d day%s" % (left, "" if left == 1 else "s"), "attention"
                 else:
                     line, state = ("Cleared · %s" % dt.date.fromisoformat(until).strftime("%b %Y")) if until else "Cleared", "cleared"
@@ -9962,6 +9962,8 @@ def handle_practice_post(d):
         return redirect_practice(pid, a)
     new_id = None
     if a in ("going", "notgoing", "clear"):
+        if a == "going" and pid:
+            auto_start_trial(d, me(), d.execute("SELECT * FROM practices WHERE id=?", (pid,)).fetchone())
         if a == "going" and pid and signup_needs(d, me(), pid):
             return redirect("/practices/%d/signup" % pid)
         if a == "going" and sportspay.require_rsvp(d):
@@ -9981,6 +9983,7 @@ def handle_practice_post(d):
             join_practice_chat(d, pid, me()["id"])
             flows2.auto_offer(d, pid, me())
             price_session(d, me()["id"], pid, "going")
+            if session.pop("trial_started", None): flash(trial_started_toast(me()), "toast")  # D-114
         else:
             pricing.void_session(d, me()["id"], pid)
         if a == "going" and not was_going:
@@ -15478,6 +15481,9 @@ def plan_editor_html(d, plan, kind):
                 components.reveal("trial_len", ["days"], components.text_field("length_days", "Days", str(g("length_days", 14) or 14), attrs="inputmode=numeric")),
                 components.reveal("trial_len", ["sessions"], components.text_field("length_sessions", "Sessions", str(g("length_sessions", 3) or 3), attrs="inputmode=numeric")),
                 components.reveal("trial_len", ["insurance"], components.note("Follows the sport’s governing-body trial (Sports › the sport). Change it there and this follows.")),
+                components.reveal("trial_len", ["days", "insurance"], components.toggle(
+                    "auto_start", "Start at their first Going", "No plans to pick. Their insurance number is asked when it ends",
+                    bool(g("auto_start", 0)), plain=True)),
                 components.section("Who can use it"),
                 components.toggle("audience_new", "New members only", "People who haven’t been to a session", g("audience", "new") == "new", plain=True),
                 components.toggle("one_per_person", "Once per person", "A second trial isn’t offered", bool(g("one_per_person", 1)), plain=True),
@@ -19801,6 +19807,35 @@ def notifications():
 def _trial_active(m):
     tw = trial_window(m)
     return bool(tw and tw["active"])
+def auto_start_trial(d, m, practice):
+    """D-114: a Free trial set to "Start at their first Going" starts on its own when a new member taps Going and
+    nothing covers the practice. No plan list; the insurance number waits until the trial ends. True if it started."""
+    import clubadmin, publicfeed
+    if not m or not practice or not sportspay.require_rsvp(d): return False
+    t = clubadmin.trial_dict(d)
+    if not t or not t["enabled"] or not t.get("auto_start") or t["mode"] != "duration": return False
+    if not publicfeed.activity_ok(t, (practice["activity_type"] or "practice").strip().lower()): return False
+    if (m["trial_acknowledged_at"] or "").strip(): return False
+    if t["first_time_only"] and d.execute("""SELECT 1 FROM rsvps r JOIN practices p ON p.id=r.practice_id
+            WHERE r.member_id=? AND r.going=1 AND p.date<? LIMIT 1""", (m["id"], today_pt().isoformat())).fetchone():
+        return False
+    if sportspay.decide(d, m, practice, today_pt().isoformat())["allow"]: return False
+    d.execute("""UPDATE members SET trial_acknowledged_at=? WHERE id=? AND (trial_acknowledged_at IS NULL OR trial_acknowledged_at='')""",
+              (today_pt().isoformat(), m["id"]))
+    if not d.execute("SELECT changes()").fetchone()[0]: return False
+    d.commit()
+    g.pop("me", None)  # me() is cached per request; the gate below must see the trial
+    session["trial_started"] = 1
+    return True
+def trial_started_toast(m):
+    """D-114 toast once Going is saved: Going · 2-week free trial started, through Dec 26 (the plan's length)."""
+    import clubadmin
+    t = clubadmin.trial_dict(db()) or {}
+    days = int(t.get("duration_days") or TRIAL_DAYS)
+    try: start = dt.date.fromisoformat(str(m["trial_acknowledged_at"])[:10])
+    except (TypeError, ValueError): return "You're going."
+    length = "%d-week" % (days // 7) if days % 7 == 0 else "%d-day" % days
+    return "Going · %s free trial started, through %s" % (length, fmt_md((start + dt.timedelta(days=days)).isoformat()))
 def signup_needs(d, m, practice=None):
     """What the one-sheet sign-up still needs before this person can tap Going this practice."""
     if not m: return []
@@ -19903,7 +19938,7 @@ def practice_signup(pid):
             session["pay_practice"] = pid
             return redirect("/practices/%d/participate" % pid)
         _write_going(d, pid, m["id"]); d.commit(); sync_practice_sheets(d)
-        flash("You're going. Saved to your profile, so next time Going is one tap.", "toast")
+        flash(trial_started_toast(me()) if session.pop("trial_started", None) else "You're going. Saved to your profile, so next time Going is one tap.", "toast")
         return redirect("/practices/%d" % pid)
     if not needs:
         return redirect("/practices/%d" % pid)

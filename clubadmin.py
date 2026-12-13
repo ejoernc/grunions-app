@@ -2104,6 +2104,7 @@ PASS_COLUMNS = (
     ("archived", "INTEGER NOT NULL DEFAULT 0"),
     ("terms", "TEXT NOT NULL DEFAULT ''"),
     ("offer_code", "TEXT NOT NULL DEFAULT ''"),
+    ("auto_start", "INTEGER NOT NULL DEFAULT 0"),  # D-114: a free trial starts on its own at the first Going
 )
 PASS_KINDS = (
     ("monthly", "Membership (recurring)"),
@@ -2318,6 +2319,10 @@ def _seed_passes(d):
     _set_meta(d, "passes_v1", "1")
 
 
+def _auto(row):
+    return "auto_start" in row.keys() and bool(row["auto_start"])
+
+
 def trial_dict(d):
     """The active free-trial pass, or an inactive one so the widget can stay quiet."""
     _ensure_pass_columns(d)
@@ -2331,7 +2336,9 @@ def trial_dict(d):
         "duration_days": row["length_days"] or 14,
         "session_count": row["length_sessions"] or 2,
         "activities": _csv(row["activities"]) or ["practice"],
-        "external": row["offer_code"] if row["offer_code"] in ("usawp_trial", "none") else "usawp_trial",
+        # D-114: a trial that starts at the first Going is the club's own; the governing-body number waits until it ends.
+        "external": "none" if _auto(row) else (row["offer_code"] if row["offer_code"] in ("usawp_trial", "none") else "usawp_trial"),
+        "auto_start": _auto(row),
         "first_time_only": row["audience"] == "new" or bool(row["one_per_person"]),
         "includes": row["description"] or "",
         "visits": str(row["length_sessions"] or ""),
@@ -2455,6 +2462,7 @@ def save_pass(d, plan_id, form):
             renewal, renewal_count, frequency, length_mode, length_days, length_sessions, audience, one_per_person,
             uses_per_event, lineup_categories, active_from, active_until, terms, offer_code, active, archived, sports, notes)
             VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,'','')""", fields).lastrowid
+    d.execute("UPDATE payment_plans SET auto_start=? WHERE id=?", (1 if kind == "trial" and form.get("auto_start") else 0, plan_id))
     cents = _dollars(form.get("price"))
     if cents is not None:
         today = dt.date.today().isoformat()
