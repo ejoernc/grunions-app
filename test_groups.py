@@ -376,7 +376,8 @@ def test_group_profile_saves_to_the_group_card():
         row = A.platform_groups.get(A.platform_groups.connect(A.PLATFORM_DB), "grunions")
     assert (row["city"], row["tone"], row["description"]) == ("Huntington Beach", "sky", "Adult water polo. All levels.")
     assert "Huntington Beach" in c.get("/manage/club/profile").get_data(as_text=True)
-    assert "ATTENDANCE" in c.get("/manage").get_data(as_text=True).upper() and c.get("/manage/attendance").status_code == 200
+    hub = c.get("/manage").get_data(as_text=True)  # D-120: the charts live in Manage › Insights; the old page redirects
+    assert "id=insights" in hub and "Avg checked in" in hub and c.get("/manage/attendance").status_code == 302
     # D-117: a banner turns the card into Banner=Image everywhere it shows; the detail is the sports that are on · city
     import io
     from PIL import Image

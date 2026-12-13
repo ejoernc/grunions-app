@@ -13876,10 +13876,10 @@ def _manage_people_preview(d):
         })
     people.sort(key=lambda row: (row["rank"], row["name"]))
     return people[:8], needs, len(rows)
-def manage_hub_html(d, q=""):
-    """A9 · Manage (Figma 81:33202; coach 57:7414, Admin lite 57:7860): Top bar Large, Search, Reviews needed (people
-    not cleared), Check-in (Wide: going to the next session; first, D-104), then one Stat tile per area this person
-    can open (count of what's inside), then Attendance."""
+def manage_hub_html(d, q="", sport=""):
+    """A9 · Manage (Figma 81:33202; coach 57:7414, Admin lite 57:7860; D-120 288:28576): Search, Reviews needed (join
+    requests, then not cleared per sport), Check-in (Wide with one sport; one Square per sport with a practice coming
+    up, D-104), one Stat tile per area this person can open, then Insights (admins; filter by sport like People)."""
     catalog = _manage_catalog(d)
     admin = is_club_admin()
     q = " ".join((q or "").split())[:80]
@@ -13899,44 +13899,100 @@ def manage_hub_html(d, q=""):
         out.append(components.live_results_close())
         return components.screen("rg-ck", "".join(str(x) for x in out))
     if admin:
-        _, needs, people_n = _manage_people_preview(d)
+        _, _needs, people_n = _manage_people_preview(d)
         waiting = len(join_requests(d))
-        if needs or waiting:  # join requests first: they're waiting on you (D-074)
-            parts = (["%d join request%s" % (waiting, "" if waiting == 1 else "s")] if waiting else []) + (["%d not cleared" % needs] if needs else [])
-            out.append(components.notice("Reviews needed", " · ".join(parts), tone="neutral", icon_name="calendar",
-                                         href="/manage/join-requests" if waiting else "/members?clear=notcleared"))
+        clear_now = sport_clearance_now(d)
+        bad = [(slug, row) for slug, row in clear_now.items() if row["not"]]
+        # D-120: one line per sport (D-028: clearance is per sport); join requests first, they're waiting on you (D-074)
+        parts = ([_plural(waiting, "join request")] if waiting else [])
+        if len(clear_now) > 1:
+            parts += ["%s %d not cleared" % (row["name"], len(row["not"])) for _slug, row in bad]
+        elif bad:
+            parts.append("%d not cleared" % len(bad[0][1]["not"]))
+        if parts:
+            href = "/manage/join-requests" if waiting else ("/members?" + urllib.parse.urlencode(
+                ([("sport", bad[0][0])] if len(bad) == 1 else []) + [("clear", "notcleared")]))
+            out.append(components.notice("Reviews needed", " · ".join(parts), tone="neutral", icon_name="calendar", href=href))
     else:
         people_n = 0
     caps = {"activities": "Schedule, Lineup, requests & email", "people": "Members, coaches, admins & refs",
             "club": "Sports, membership, staff & messages", "tools": "QR, data, usage & weather"}
     tones = {"activities": "sun", "people": "sky", "club": "tangerine", "tools": "lavender"}
+    if can_host_practice():  # D-104: Check-in leads, above the area tiles; D-120: one tile per sport with a practice coming up
+        checks = manage_checkin_tiles(d)
+        if checks:
+            out.append(components.stat_tiles(checks))
     tiles = []
-    if can_host_practice():  # D-104: Check-in leads, above the area tiles
-        days = schedule_days(d)
-        date = default_checkin_date(days) if days else ""
-        events = admin_day_events(d, date) if date else []
-        if events:
-            e = events[0]
-            going, _ = checkin_counts(d, date, e)
-            when = "%s · %s" % (e["title"], e["pill"]) if date == today_pt().isoformat() else "%s · %s, %s" % (e["title"], _ck_date_label(date), e["pill"])
-            tiles.append(components.stat_tile(admin_href(date, e["key"]), "Check-in", str(going), when, unit="going", wide=True))
     for area in ("activities", "people", "club", "tools"):
         n = people_n if area == "people" else sum(1 for r in catalog if r["area"] == area and area != "people")
         if area == "people" and not admin: continue
         if area != "people" and not n: continue
         tiles.append(components.stat_tile("/members" if area == "people" else "/manage/area/%s" % area, _AREA_COPY[area][0], str(n), caps[area], tones[area]))
-    if admin:  # Q-043 → D-087: the attendance chart one tap away (Figma Manage 81:33202 · Attendance)
-        charts = manage_charts(d)
-        avg = charts[0]["value"] if charts else "0"
-        tiles.append(components.stat_tile("/manage/attendance", "Attendance", str(avg), "Checked in per practice · this year", unit="avg", wide=True))
     out.append(components.stat_tiles(tiles))
+    if admin:  # D-120: Insights below the grid (the Attendance tile and page are gone)
+        out.append(manage_insights_html(d, sport))
     out.append(components.live_results_close())
     return components.screen("rg-ck", "".join(str(x) for x in out))
 @app.route("/manage/attendance")
 @admin_required
 def manage_attendance():
-    """Manage › Attendance (D-087): the attendance and member charts from the old Manage home."""
-    return page("{{ rg_chart_switch(charts) }}", tab="admin", bar_self=True, bar_title="Attendance", charts=manage_charts(db()))
+    """D-120: the charts moved to Manage › Insights; old links land there."""
+    return redirect("/manage#insights")
+def manage_checkin_tiles(d, today=None):
+    """Check-in tiles for Manage (D-104, D-120). One sport (or none that a practice names): the Wide tile for today's
+    or the next session. Two or more sports: one Square Neutral tile per sport with a practice today or coming up,
+    in club sport order; just one such sport: its Wide tile, named for the sport; none: the Wide tile for the most
+    recent session."""
+    today = today or today_pt()
+    days = schedule_days(d)
+    if not days: return []
+    base = _insight_base(d, today)
+    progs = base["progs"]
+    if len(progs) > 1:
+        found = {}
+        for day in [x for x in days if x >= today.isoformat()]:
+            for e in admin_day_events(d, day):
+                sl = base["sport_of"].get(e["id"]) if e["kind"] == "practice" else None
+                if sl and sl not in found: found[sl] = (day, e)
+            if len(found) == len(progs): break
+        tiles = []
+        for pr in progs:
+            if pr["slug"] not in found: continue
+            day, e = found[pr["slug"]]
+            going, _ = checkin_counts(d, day, e)
+            when = "%s · %s" % (dt.date.fromisoformat(day).strftime("%a"), e["pill"])
+            tiles.append(components.stat_tile(admin_href(day, e["key"]), "Check-in · %s" % (pr["public_name"] or pr["name"]), str(going), when, tone="neutral", unit="going"))
+        if len(tiles) > 1: return tiles
+        if tiles:  # only one sport has a practice coming up: its Wide tile, named for the sport
+            day, e = next(iter(found.values())); pr = next(p for p in progs if p["slug"] in found)
+            going, _ = checkin_counts(d, day, e)
+            when = "%s · %s" % (e["title"], e["pill"]) if day == today.isoformat() else "%s · %s, %s" % (e["title"], _ck_date_label(day), e["pill"])
+            return [components.stat_tile(admin_href(day, e["key"]), "Check-in · %s" % (pr["public_name"] or pr["name"]), str(going), when, unit="going", wide=True)]
+    date = default_checkin_date(days, today)
+    events = admin_day_events(d, date) if date else []
+    if not events: return []
+    e = events[0]
+    going, _ = checkin_counts(d, date, e)
+    when = "%s · %s" % (e["title"], e["pill"]) if date == today.isoformat() else "%s · %s, %s" % (e["title"], _ck_date_label(date), e["pill"])
+    return [components.stat_tile(admin_href(date, e["key"]), "Check-in", str(going), when, unit="going", wide=True)]
+def manage_insights_html(d, sport=""):
+    """Manage › Insights (D-120): Section header with Filter (· N when on) when the club has 2+ sports, the active
+    filter as a removable chip, the chart cards, and the Filter sheet (Sport only: the People filter pattern)."""
+    data = manage_insights(d, sport)
+    progs, picked = data["sports"], data["sport"]
+    multi = len(progs) > 1
+    head = components.section_count("Insights", action_label=("Filter · 1" if picked else "Filter") if multi else "",
+                                    action_attrs="data-open-dialog=insightsFilter" if multi else "")
+    chips = ""
+    if picked:
+        name = next((p["public_name"] or p["name"]) for p in progs if p["slug"] == picked)
+        chips = components.filters([("sport", "%s ×" % name, "/manage#insights")], "", label="Filters")
+    sheet = ""
+    if multi:
+        body = [components.day("Sport"), components.choice_chips("sport", [("", "All")] + [(p["slug"], p["public_name"] or p["name"]) for p in progs], picked)]
+        foot = components.sheet_actions(components.button("Clear all", "secondary", href="/manage#insights"), components.button("Show insights", "primary"))
+        sheet = components.sheet("insightsFilter", "Filter", "".join(str(x) for x in body), foot, form_action="/manage#insights", method="get")
+    return Markup("%s%s" % (components.insights(head, chips, data["charts"]), sheet))
 @app.route("/manage/club/profile", methods=["GET", "POST"])
 @admin_required
 def club_profile():
@@ -13985,7 +14041,7 @@ def manage_home():
     if not can_open_manage(): abort(403)
     d = db()
     if request.args.get("classic") != "1":
-        return page(manage_hub_html(d, request.args.get("q") or ""), tab="manage_hub")
+        return page(manage_hub_html(d, request.args.get("q") or "", request.args.get("sport") or ""), tab="manage_hub")
     catalog = _manage_catalog(d)
     admin = is_club_admin()
     club_rows = [_manage_row(row["title"], row["desc"], row["href"], row["icon"], row["count"], row["tone"]) for row in catalog if row["area"] == "club"]
@@ -14048,6 +14104,31 @@ def _bucket_plan(first, today):
     return out
 
 
+def membership_checker(d, today, people=None):
+    """is_member(member_id, iso_day): did they hold a monthly membership (or an automatic pass, like the coach pass)
+    on that day? Memberships count from the day they started (valid from; else when recorded or first paid; else
+    today, so an undated membership never fills in the past). Shared by the old Members chart and Insights (D-120)."""
+    import clubadmin
+    if people is None:
+        people = [(mid, day.isoformat()) for mid, day in first_seen_days(d).items()]
+    spans = {}
+    try:
+        paid_at = {r["entitlement_id"]: str(r["at"] or "")[:10] for r in d.execute(
+            "SELECT entitlement_id, MIN(at) AS at FROM payment_records WHERE entitlement_id IS NOT NULL GROUP BY entitlement_id")}
+        for e in d.execute("""SELECT e.id, e.member_id, e.valid_from, e.paid_through, e.created_at FROM access_entitlements e
+                JOIN payment_plans p ON p.id=e.plan_id WHERE p.kind='monthly' AND e.status='active'"""):
+            start = str(e["valid_from"] or "")[:10] or str(e["created_at"] or "")[:10] or paid_at.get(e["id"], "") or today.isoformat()
+            spans.setdefault(e["member_id"], []).append((start, str(e["paid_through"] or "")[:10]))
+    except Exception:
+        pass
+    if d.execute("SELECT 1 FROM payment_plans WHERE COALESCE(audience,'')='coaches' AND active=1 AND COALESCE(archived,0)=0").fetchone():
+        for mid, _made in people:
+            got = clubadmin.auto_passes(d, mid, today.isoformat())
+            if got:
+                spans.setdefault(mid, []).append((min(clubadmin.auto_pass_since(d, p, today.isoformat()) for p in got), ""))
+    def is_member(mid, day):
+        return any(not (start and start > day) and not (through and through < day) for start, through in spans.get(mid, []))
+    return is_member
 def manage_charts(d, today=None):
     """08.13 Manage chart card. Two views, real data only.
     Practices: average checked in per practice day this year; bars are the latest 8 practice days.
@@ -14083,31 +14164,8 @@ def manage_charts(d, today=None):
     members = {"key": "members", "kicker": "PARTICIPANTS · %d" % today.year, "value": str(total), "title": "Participants",
                "sub": "%+d since Jan 1" % this_year, "bars": mem_bars,
                "series": [("Cleared", cleared_now), ("Not cleared yet", total - cleared_now)], "empty": "No participants yet."}
-    import clubadmin
-    # Members vs participants: everyone on the roster by then, split by who held a membership on that date
-    # (a monthly membership, or a pass that applies on its own, like the coach pass).
     people = [(mid, day.isoformat()) for mid, day in first_seen_days(d).items()]
-    # Members count from the day their membership started (valid from; else when it was recorded or first
-    # paid; else today, so an undated membership never fills in the past). Same rule as
-    # clubadmin.has_monthly_membership otherwise, read once instead of per person per bar.
-    spans = {}
-    try:
-        paid_at = {r["entitlement_id"]: str(r["at"] or "")[:10] for r in d.execute(
-            "SELECT entitlement_id, MIN(at) AS at FROM payment_records WHERE entitlement_id IS NOT NULL GROUP BY entitlement_id")}
-        for e in d.execute("""SELECT e.id, e.member_id, e.valid_from, e.paid_through, e.created_at FROM access_entitlements e
-                JOIN payment_plans p ON p.id=e.plan_id WHERE p.kind='monthly' AND e.status='active'"""):
-            start = str(e["valid_from"] or "")[:10] or str(e["created_at"] or "")[:10] or paid_at.get(e["id"], "") or today.isoformat()
-            spans.setdefault(e["member_id"], []).append((start, str(e["paid_through"] or "")[:10]))
-    except Exception:
-        pass
-    # Coaches on an automatic pass count from the day that pass started applying.
-    if d.execute("SELECT 1 FROM payment_plans WHERE COALESCE(audience,'')='coaches' AND active=1 AND COALESCE(archived,0)=0").fetchone():
-        for mid, _made in people:
-            got = clubadmin.auto_passes(d, mid, today.isoformat())
-            if got:
-                spans.setdefault(mid, []).append((min(clubadmin.auto_pass_since(d, p, today.isoformat()) for p in got), ""))
-    def is_member(mid, day):
-        return any(not (start and start > day) and not (through and through < day) for start, through in spans.get(mid, []))
+    is_member = membership_checker(d, today, people)
     paid_bars = []
     if joined:
         for label, end, tip in _bucket_plan(joined[0], today):
@@ -14121,6 +14179,205 @@ def manage_charts(d, today=None):
             "sub": "of %d participant%s" % (total, "" if total == 1 else "s"), "bars": paid_bars,
             "series": [("Members", members_now), ("Not members", total - members_now)], "empty": "No participants yet."}
     return [practices, members, paid]
+INSIGHT_SPORT_TONES = ("cobalt", "mango", "aqua", "bubblegum")  # D-120: sport colors in club order; never lime or smoke
+def _sport_label_names(prog):
+    return {x for x in ((prog["name"] or "").strip().lower(), (prog["public_name"] or "").strip().lower(), prog["slug"],
+                        (prog["legacy_slug"] or "").strip().lower()) if x}
+def _insight_base(d, today):
+    """Shared, once per request: active sports in club order, practice → sport, each check-in's practice, the roster
+    that counts (D-116: no removed or inactive people) and each person's per-sport clearance (profile_sports)."""
+    key = "_insight_base_%s" % today.isoformat()
+    if has_request_context() and getattr(g, key, None) is not None:
+        return getattr(g, key)
+    import clubadmin, people_time
+    clubadmin.ensure(d)
+    progs = [p for p in clubadmin.programs(d, active_only=True)]
+    progs.sort(key=lambda p: (p["name"] or "").lower())
+    practices = d.execute("SELECT id, date, location, sport FROM practices WHERE COALESCE(cancelled,0)=0").fetchall()
+    sport_of = {}
+    if len(progs) == 1:
+        sport_of = {p["id"]: progs[0]["slug"] for p in practices}
+    elif progs:
+        names = [(pr["slug"], _sport_label_names(pr)) for pr in progs]
+        for p in practices:
+            label = (p["sport"] or "").strip().lower()
+            for slug, ns in names:
+                if label and label in ns:
+                    sport_of[p["id"]] = slug; break
+    by_day = {}
+    for p in practices:
+        by_day.setdefault(p["date"], []).append(p)
+    checkins = []  # (member_id, day, practice_id or None): the practice at that place that day, else the only one
+    for c in d.execute("SELECT member_id, practice_date, location FROM checkins"):
+        same = by_day.get(c["practice_date"], [])
+        hit = next((p for p in same if (p["location"] or "") == (c["location"] or "")), None) or (same[0] if len(same) == 1 else None)
+        checkins.append((c["member_id"], c["practice_date"], hit["id"] if hit else None))
+    asleep = people_time.inactive_ids(d, today)
+    roster = [m for m in d.execute("SELECT * FROM members WHERE COALESCE(role,'')!='system' AND removed_at IS NULL").fetchall() if m["id"] not in asleep]
+    seen = first_seen_days(d)
+    status = {}  # {member_id: {slug: profile_sports entry}}
+    for m in roster:
+        try:
+            status[m["id"]] = {sp["program"]["slug"]: sp for sp in profile_sports(d, m)}
+        except Exception:
+            status[m["id"]] = {}
+    going = [(r["member_id"], r["date"], r["pid"]) for r in d.execute(
+        "SELECT v.member_id, p.date, p.id AS pid FROM rsvps v JOIN practices p ON p.id=v.practice_id WHERE v.going=1 AND COALESCE(p.cancelled,0)=0")]
+    base = {"progs": progs, "sport_of": sport_of, "practices": practices, "checkins": checkins, "going": going,
+            "roster": roster, "seen": seen, "status": status}
+    if has_request_context():
+        setattr(g, key, base)
+    return base
+def sport_clearance_now(d, today=None):
+    """{slug: {"name", "in", "cleared", "expiring", "not"}} (sets of member ids) for each active sport, from the
+    per-sport clearance (D-028): "in" = everyone the sport applies to (said Going to it, coaches it, or holds its
+    record); cleared includes Attention (expiring, trial, waiting for a check: still allowed to play)."""
+    today = today or today_pt()
+    base = _insight_base(d, today)
+    out = {}
+    for pr in base["progs"]:
+        row = {"name": pr["public_name"] or pr["name"], "in": set(), "cleared": set(), "expiring": set(), "not": set()}
+        for m in base["roster"]:
+            sp = base["status"].get(m["id"], {}).get(pr["slug"])
+            if not sp or not sp["asked"]:
+                continue
+            row["in"].add(m["id"])
+            if sp["status"] == "not cleared":
+                row["not"].add(m["id"])
+            else:
+                row["cleared"].add(m["id"])
+                if (sp["line"] or "").startswith("Expires"):
+                    row["expiring"].add(m["id"])
+        out[pr["slug"]] = row
+    return out
+def _plural(n, word, many=None):
+    return "%d %s" % (n, word if n == 1 else (many or word + "s"))
+def manage_insights(d, sport="", today=None):
+    """Manage › Insights (D-120, Figma 288:28576). All sports: Avg checked in · Participants by main sport · Members.
+    One sport (a picked sport, or a club with one sport): Avg checked in · Clearance · Members. Inactive and removed
+    people don't count (D-116). Returns {"sports": [...], "sport": slug or "", "charts": [chart views]}."""
+    today = today or today_pt()
+    base = _insight_base(d, today)
+    progs = base["progs"]
+    slugs = [p["slug"] for p in progs]
+    if sport not in slugs: sport = ""
+    one = sport or (slugs[0] if len(slugs) == 1 else "")
+    prog = next((p for p in progs if p["slug"] == one), None)
+    sname = (prog["public_name"] or prog["name"]) if (prog and sport) else ""
+    year0 = dt.date(today.year, 1, 1).isoformat()
+    tag = ("%s · %d" % (sname, today.year)) if sname else str(today.year)
+    roster_ids = {m["id"] for m in base["roster"]}
+    # 1 · Avg checked in per practice this year (the latest 8 practices as bars)
+    if one and len(progs) > 1:
+        ps = sorted((p for p in base["practices"] if base["sport_of"].get(p["id"]) == one and year0 <= p["date"] <= today.isoformat()),
+                    key=lambda p: (p["date"], p["id"]))
+        per = {}
+        for _mid, _day, pid in base["checkins"]:
+            if pid: per[pid] = per.get(pid, 0) + 1
+        days = [(p["date"], per.get(p["id"], 0)) for p in ps]
+    else:
+        days = [(r["date"], r["n"]) for r in d.execute("""SELECT p.date, (SELECT COUNT(*) FROM checkins c WHERE c.practice_date=p.date) AS n
+            FROM practices p WHERE COALESCE(p.cancelled,0)=0 AND p.date>=? AND p.date<=? GROUP BY p.date ORDER BY p.date""", (year0, today.isoformat()))]
+    counted = [x for x in days if x[0] < today.isoformat() or x[1] > 0]
+    avg = (sum(n for _d, n in counted) / len(counted)) if counted else 0
+    bars = []
+    for day_iso, n in days[-8:]:
+        day = dt.date.fromisoformat(day_iso)
+        bars.append({"label": "%d/%d" % (day.month, day.day), "segs": [int(n)], "tip": "%s %s %d · %d checked in" % (day.strftime("%a"), day.strftime("%b"), day.day, n)})
+    all_multi = not one and len(progs) > 1
+    cap = ("per practice · all sports · %s" % _plural(len(counted), "practice")) if all_multi else ("per practice · %s this year" % _plural(len(counted), "practice"))
+    checked = {"key": "checked", "label": "Avg checked in · %s" % tag, "value": ("%.1f" % avg).rstrip("0").rstrip(".") if counted else "–",
+               "caption": cap if counted else "No practices yet this year", "bars": bars, "series": [("Checked in", "", "lime")], "empty": "No practices yet this year."}
+    # Who counts, and from when: the club's roster from first seen; one sport's people from their first Going or check-in to it
+    if one:
+        now = sport_clearance_now(d, today)[one]
+        people = sorted(now["in"])
+        start = {}
+        for mid, day, pid in base["checkins"] + base["going"]:
+            if mid in now["in"] and pid and base["sport_of"].get(pid) == one:
+                if mid not in start or day < start[mid]: start[mid] = day
+        for mid in people:  # never later than first seen or today: saying Going to a later practice makes them part of it now
+            seen = base["seen"].get(mid)
+            cands = [x for x in (start.get(mid), seen.isoformat() if seen else "", today.isoformat()) if x]
+            start[mid] = min(cands)
+    else:
+        people = sorted(mid for mid in roster_ids if base["seen"].get(mid))
+        start = {mid: base["seen"][mid].isoformat() for mid in people}
+    people = [mid for mid in people if start.get(mid, "") <= today.isoformat()]
+    plan = _bucket_plan(dt.date.fromisoformat(min(start[m] for m in people)), today) if people else []
+    # 2 · Clearance (one sport) or Participants by main sport (all sports)
+    if one:
+        members = {m["id"]: m for m in base["roster"]}
+        body = prog["governing_body"] or "none"
+        spans = {}
+        for mid in people:
+            m = members[mid]
+            if body == "usawp":
+                spans[mid] = ((_stamp_day(m["usawp_verified_at"], utc=False) or None), str(m["usawp_valid_until"] or "")[:10])
+            elif body in ("none", "self", ""):
+                spans[mid] = (dt.date.fromisoformat(start[mid]), "")
+            else:
+                row = d.execute("SELECT valid_from, valid_until FROM external_memberships WHERE member_id=? AND body=?", (mid, body)).fetchone()
+                vf = str(row["valid_from"] or "")[:10] if row else ""
+                spans[mid] = ((dt.date.fromisoformat(vf) if vf else None), str(row["valid_until"] or "")[:10] if row else "")
+        cbars = []
+        for i, (label, end, tip) in enumerate(plan):
+            day = end.isoformat()
+            here = [mid for mid in people if start[mid] <= day]
+            if i == len(plan) - 1:  # the last bar is now: the live clearance, same as Reviews needed
+                c = len([mid for mid in here if mid in now["cleared"]])
+            else:
+                c = len([mid for mid in here if spans[mid][0] and spans[mid][0] <= end and not (spans[mid][1] and spans[mid][1] < day)])
+            cbars.append({"label": label, "segs": [c, len(here) - c], "tip": "%s · %s, %d cleared" % (tip, _plural(len(here), "participant"), c)})
+        cl, nc, ex = len(now["cleared"]), len(now["not"]), len(now["expiring"])
+        second = {"key": "clearance", "label": "Clearance · %s" % tag, "value": str(len(people)),
+                  "caption": "participants · %d cleared%s" % (cl, (", %d of them expiring within %d days" % (ex, EXPIRING_DAYS)) if ex else ""),
+                  "bars": cbars, "series": [("Cleared", cl, "lime"), ("Not cleared", nc, "smoke")], "empty": "No one has said Going to %s yet." % (sname or "a practice")}
+    else:
+        tally = {}
+        for mid, day, pid in base["checkins"]:
+            sl = base["sport_of"].get(pid) if pid else None
+            if sl and day >= year0: tally.setdefault(mid, {}).setdefault(sl, [0, 0])[0] += 1
+        for mid, day, pid in base["going"]:
+            sl = base["sport_of"].get(pid)
+            if sl and day >= year0: tally.setdefault(mid, {}).setdefault(sl, [0, 0])[1] += 1
+        order = {sl: i for i, sl in enumerate(slugs)}
+        main = {}
+        for mid in people:
+            t = tally.get(mid)
+            if t:
+                main[mid] = max(t, key=lambda sl: (t[sl][0], t[sl][1], -order[sl]))
+            else:  # no check-in or Going this year: the first sport that applies to them, else none yet
+                main[mid] = next((sl for sl in slugs if (base["status"].get(mid, {}).get(sl) or {}).get("asked")), "")
+        shown = slugs[:len(INSIGHT_SPORT_TONES)]
+        keyof = lambda mid: main[mid] if main[mid] in shown else ""
+        pbars = []
+        for label, end, tip in plan:
+            here = [mid for mid in people if start[mid] <= end.isoformat()]
+            segs = [len([m for m in here if keyof(m) == sl]) for sl in shown] + [len([m for m in here if keyof(m) == ""])]
+            pbars.append({"label": label, "segs": segs, "tip": "%s · %s" % (tip, ", ".join("%d %s" % (n, nm) for n, nm in zip(segs, [p["public_name"] or p["name"] for p in progs[:len(shown)]] + ["no sport yet"]) if n))})
+        series = [((p["public_name"] or p["name"]), len([m for m in people if keyof(m) == p["slug"]]), INSIGHT_SPORT_TONES[i]) for i, p in enumerate(progs[:len(shown)])]
+        rest = len([m for m in people if keyof(m) == ""])
+        if rest or len(progs) > len(shown):
+            series.append(("Other" if len(progs) > len(shown) else "No sport yet", rest, "smoke"))
+        else:
+            for b in pbars: b["segs"] = b["segs"][:-1]
+        second = {"key": "participants", "label": "Participants · %s" % tag, "value": str(len(people)),
+                  "caption": "by main sport, the one they check in to most", "bars": pbars, "series": series, "empty": "No participants yet."}
+    # 3 · Members (members only)
+    is_member = membership_checker(d, today)
+    mbars = []
+    for label, end, tip in plan:
+        day = end.isoformat()
+        n = len([mid for mid in people if start[mid] <= day and is_member(mid, day)])
+        mbars.append({"label": label, "segs": [n], "tip": "%s · %s" % (tip, _plural(n, "member"))})
+    m_now = len([mid for mid in people if is_member(mid, today.isoformat())])
+    jan = (dt.date(today.year, 1, 1) - dt.timedelta(days=1)).isoformat()
+    m_then = len([mid for mid in people if start[mid] <= jan and is_member(mid, jan)])
+    third = {"key": "members", "label": "Members · %s" % tag, "value": str(m_now),
+             "caption": "%+d since Jan 1%s" % (m_now - m_then, " · all sports" if all_multi else ""), "bars": mbars,
+             "series": [("Members", m_now, "lime")], "empty": "No members yet."}
+    return {"sports": progs, "sport": sport, "charts": [checked, second, third]}
 def _search_words(q):
     needle = " ".join((q or "").split()).casefold()
     return needle, needle.split()
@@ -17910,11 +18167,16 @@ def people_html(d, rows, q, args):
         if pick["role"] == "coaches" and r["id"] not in sets["coaches"]: continue
         if pick["role"] == "admins" and r["id"] not in sets["admins"]: continue
         if pick["role"] == "referees" and r["id"] not in sets["refs"]: continue
+        sp_row = None
+        if pick["sport"]:  # D-120: with a sport picked, clearance is that sport's (D-028), same as Reviews needed
+            sp_row = next((sp for sp in profile_sports(d, r) if sp["program"]["slug"] == pick["sport"]), None)
+            if sp_row and sp_row["asked"]:
+                clear = "notcleared" if sp_row["status"] == "not cleared" else ("expiring" if (sp_row["line"] or "").startswith("Expires") else "cleared")
         if pick["clear"] and pick["clear"] != clear: continue
         if pick["plan"] == "none" and pay.get("paying"): continue
         if pick["plan"] == "any" and not pay.get("paying"): continue
         if pick["plan"].isdigit() and not d.execute("SELECT 1 FROM access_entitlements WHERE member_id=? AND plan_id=? AND status='active'", (r["id"], int(pick["plan"]))).fetchone(): continue
-        if pick["sport"] and pick["sport"] not in {sp["code"] for sp in profile_sports(d, r) if sp["status"] != "none"} | (
+        if pick["sport"] and not (sp_row and sp_row["asked"]) and pick["sport"] not in (
                 {pr["slug"] for pr in progs if r["id"] in {x[0] for x in d.execute("SELECT member_id FROM program_coaches WHERE program_id=?", (pr["id"],))}}): continue
         people.append((r, " · ".join(x for x in (word, plan_word, role) if x)))
     n_on = sum(1 for v in pick.values() if v)

@@ -3293,6 +3293,9 @@ if(!window.grunionsCharts){window.grunionsCharts=1;
 document.addEventListener('click',function(e){
  var dot=e.target.closest&&e.target.closest('.rg-ccdot');
  if(dot){var card=dot.closest('[data-chartcard]'), key=dot.getAttribute('data-cc'); grunionsChartShow(card,key); try{localStorage.setItem('grunionsChart:'+card.id,key)}catch(err){} return;}
+ var ccol=e.target.closest&&e.target.closest('.rg-chartcol');
+ if(ccol){var chart=ccol.closest('.rg-chart'); var was=ccol.getAttribute('aria-pressed')==='true'; chart.querySelectorAll('.rg-chartcol[aria-pressed]').forEach(function(c){c.removeAttribute('aria-pressed')});
+  var ctip=chart.querySelector('.rg-charttip'); if(was){if(ctip) ctip.textContent='';} else {ccol.setAttribute('aria-pressed','true'); if(ctip) ctip.textContent=ccol.getAttribute('data-tip');} return;}
  var col=e.target.closest&&e.target.closest('.rg-cccol');
  if(col){var view=col.closest('.rg-ccview'); view.querySelectorAll('.rg-cccol[aria-pressed]').forEach(function(c){c.removeAttribute('aria-pressed')});
   col.setAttribute('aria-pressed','true'); var tip=view.querySelector('.rg-cctip'); if(tip) tip.textContent=col.getAttribute('data-tip');}
