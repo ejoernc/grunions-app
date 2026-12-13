@@ -216,7 +216,9 @@ route("club_threads", "Threads", ("club_group", {"key": "communication"}), "mana
 route("club_thread", "Thread", "club_threads", "manage")
 route("club_thread_invite", "Invite a club", "club_threads", "manage")
 route("club_reminders", "Reminders", ("club_group", {"key": "communication"}), "manage")
-route("club_intake", "Intake questions", ("club_group", {"key": "membership"}), "manage")
+route("club_intake", "Joining", ("club_group", {"key": "membership"}), "manage")
+route("people_over_time", "People over time", ("club_group", {"key": "membership"}), "manage")
+route("rejoin", "Rejoin", None, "public", "root")
 route("manage_join_requests", "Join requests", "manage_home", "manage")
 route("manage_join_request", "Join request", "manage_join_requests", "manage", "sheet")
 route("club_intake_question", "Question", "club_intake", "manage")
@@ -273,7 +275,7 @@ route("group_join_signed_in", "Join", "discover", "manage")
 route("switch_group", "Switch group", "discover", "manage", "redirect")
 route("login", "Log in", "discover", "public")
 # Files, feeds and endpoints that aren't screens
-for ep in ("avatar", "media", "email_image", "practice_image", "public_event_image", "public_event_page", "club_doc_pdf", "lineup_image", "practice_ics", "lineup_shift_ics", "practices_csv",
+for ep in ("avatar", "group_banner", "media", "email_image", "practice_image", "public_event_image", "public_event_page", "club_doc_pdf", "lineup_image", "practice_ics", "lineup_shift_ics", "practices_csv",
            "members_csv", "payments_csv", "export_all_zip", "qr_svg", "service_worker", "webmanifest", "app_css", "widget_frame", "auth", "auth_google",
            "auth_google_callback", "logout", "practice_reminder_off", "chat_emails_off", "admin_email_test", "static"):
     route(ep, "", None, "public", "asset")

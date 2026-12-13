@@ -1448,3 +1448,39 @@ def test_evening_before_reminders_go_out_from_7_pm_and_say_tomorrow():
         assert " practice tomorrow at " in A.reminder_subject(p, today) and " practice today at " in A.reminder_subject(p, today + _dt.timedelta(days=1))
         d.execute("DELETE FROM practices WHERE id=?", (pid,))
         clubadmin.save_reminder_choice(d, "when", "3h"); d.commit()
+
+
+def test_people_over_time_inactive_and_removed():
+    """D-116: inactive people (no Going or check-in for the club's days) leave the People count and Needs attention and
+    get their own Status · Inactive view; removal is off until set; a removed person must rejoin, and rejoining
+    brings them back."""
+    import people_time, datetime as _dt
+    admin = client(); join(admin, "Ora", "Admin", "ora.pot@example.com")
+    sleepy = client(); join(sleepy, "Sid", "Sleepy", "sid.pot@example.com")
+    with A.app.app_context():
+        d = A.db()
+        d.execute("UPDATE members SET is_admin=1 WHERE email='ora.pot@example.com'")
+        sid = d.execute("SELECT id FROM members WHERE email='sid.pot@example.com'").fetchone()[0]
+        d.execute("UPDATE members SET created='2020-01-01 10:00:00' WHERE id=?", (sid,))
+        d.execute("DELETE FROM rsvps WHERE member_id=?", (sid,)); d.execute("DELETE FROM checkins WHERE member_id=?", (sid,))
+        d.commit()
+        assert sid in people_time.inactive_ids(d, A.today_pt())
+        assert people_time.settings(d)["remove_days"] == 0 and people_time.run_removals(d, A.today_pt()) == 0  # off by default
+    people = admin.get("/members").get_data(as_text=True)
+    assert "Sid Sleepy" not in people and "Inactive ·" in people
+    asleep = admin.get("/members?status=inactive").get_data(as_text=True)
+    assert "Sid Sleepy" in asleep and "Inactive ×" in asleep
+    page = admin.get("/manage/club/people-over-time").get_data(as_text=True)
+    assert "120 days" in page and "Never" in page and "data-open-dialog=removeSheet" in page
+    admin.post("/manage/club/people-over-time", data=dict(csrf=csrf(admin, "/manage/club/people-over-time"), remove_days="90"))
+    with A.app.app_context():
+        d = A.db()
+        assert people_time.settings(d) == {"inactive_days": 120, "remove_days": 90}
+        assert people_time.run_removals(d, A.today_pt()) >= 1; d.commit()
+        assert d.execute("SELECT removed_at FROM members WHERE id=?", (sid,)).fetchone()[0]
+    r = sleepy.get("/practices")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/rejoin")
+    assert "Sid Sleepy" not in admin.get("/members?status=inactive").get_data(as_text=True)  # off the roster
+    sleepy.post("/rejoin", data=dict(csrf=csrf(sleepy, "/rejoin")))
+    assert sleepy.get("/practices").status_code == 200
+    admin.post("/manage/club/people-over-time", data=dict(csrf=csrf(admin, "/manage/club/people-over-time"), remove_days="0"))

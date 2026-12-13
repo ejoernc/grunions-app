@@ -243,6 +243,7 @@ def init_db(conn, bootstrap_admins=True):
     Grunions' bootstrap admin only, so other groups pass bootstrap_admins=False."""
     conn.row_factory = sqlite3.Row; conn.executescript(SCHEMA)
     migrate_members(conn)
+    import people_time; people_time.ensure(conn); conn.commit()  # D-116: members.removed_at (additive)
     migrate_practice_coaches(conn)
     migrate_practices(conn)
     migrate_social_joins(conn)
@@ -1018,11 +1019,15 @@ def location_for(d):
 def me():
     if "me" not in g:
         mid = session.get("mid")
-        g.me = db().execute("SELECT * FROM members WHERE id=?", (mid,)).fetchone() if mid else None
+        row = db().execute("SELECT * FROM members WHERE id=?", (mid,)).fetchone() if mid else None
+        g.removed = row if row and "removed_at" in row.keys() and row["removed_at"] else None  # D-116: off the roster until they rejoin
+        g.me = None if g.removed else row
     return g.me
 def login_required(f):
     @functools.wraps(f)
     def w(*a, **k):
+        if not me() and g.get("removed") and request.endpoint != "rejoin":
+            return redirect(url_for("rejoin"))
         if not me():
             rsvp = request.args.get("rsvp") if request.method == "GET" else ""
             return redirect(url_for("login", next=request.path + ("?rsvp=" + rsvp if rsvp in ("going", "interested") else "")))
@@ -1190,7 +1195,7 @@ def coach_room_members(d, slug, include_readers=False):
     import clubadmin
     legacy = slug == legacy_coach_slug(d)
     out = []
-    for m in d.execute("SELECT * FROM members WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1 ORDER BY id"):
+    for m in d.execute("SELECT * FROM members WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1 AND removed_at IS NULL ORDER BY id"):
         if (m["role"] or "") != "coach":
             if _in_coach_chat(d, m):
                 out.append(m)  # D-080: a non-coach role ticked for the coaches chat is in every sport's room
@@ -6189,7 +6194,7 @@ def _session_eyebrow(iso, start):
     return day.strftime("%a")
 def _joined_people(d, mid):
     return d.execute("""SELECT id, first, last, preferred_first, role, photo, COALESCE(show_in_picker,1) AS show_in_picker FROM members
-        WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1 AND id!=?
+        WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1 AND removed_at IS NULL AND id!=?
           AND COALESCE(show_in_picker,1)=1
         ORDER BY first, last""", (mid,)).fetchall()
 def _chat_title(mode, eye="", plus=True):
@@ -6308,7 +6313,7 @@ def _channel_sheet(d, current=None):
     leads = {r[0] for r in d.execute("SELECT DISTINCT member_id FROM series_coaches WHERE is_lead=1")}
     staff, members = [], []
     for r in d.execute("""SELECT id, first, last, preferred_first, photo, role, is_admin FROM members
-            WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1 ORDER BY first, last"""):
+            WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1 AND removed_at IS NULL ORDER BY first, last"""):
         if r["role"] == "coach" or r["is_admin"]:
             staff.append((r, "Head coach" if r["id"] in leads else ("Coach" if r["role"] == "coach" else "Admin")))
         else:
@@ -6487,7 +6492,7 @@ def personal_chat_html(d, m):
     place = "me" if (request.args.get("place") or "") == "me" else "everything"
     total, blurb = _unread_bits(d, mid)
     _preview, when = channel_preview(d, "team")
-    roster = d.execute("SELECT COUNT(*) FROM members WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1").fetchone()[0]
+    roster = d.execute("SELECT COUNT(*) FROM members WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1 AND removed_at IS NULL").fetchone()[0]
     teams = _chat_row("/chat?view=list", "G", "Grunions <span class=count>%d</span>" % roster, blurb, when, total, "lime")
     directs = []
     board = ""
@@ -6616,7 +6621,7 @@ def team_chat_html(d, m, sheets=True):
                         + "</div>")
     everyone_n = chat_unread_n(d, mid, "team")
     preview, when = channel_preview(d, "team")
-    roster = d.execute("SELECT COUNT(*) FROM members WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1").fetchone()[0]
+    roster = d.execute("SELECT COUNT(*) FROM members WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1 AND removed_at IS NULL").fetchone()[0]
     # Team channels: crest in the team tone + initial, #channel, "Name: last message", time, unread badge (Chat row).
     channels = [_chat_row("/chat?c=team", "G", "#everyone", preview or "The whole team", when, everyone_n, "sun", chat_muted(d, mid, "team"))]
     shown = set()
@@ -7163,7 +7168,7 @@ def _thread_title(d, m, ch):
         return ((row["subject"] or "").strip() if row else "") or "Request"
     return "Chat"
 def _joined_count(d):
-    return d.execute("SELECT COUNT(*) FROM members WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1").fetchone()[0]
+    return d.execute("SELECT COUNT(*) FROM members WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1 AND removed_at IS NULL").fetchone()[0]
 def _thread_people(d, ch):
     if ch == "board":
         return len([m for m in d.execute("SELECT * FROM members WHERE COALESCE(role,'')!='system'") if is_board(m, d)])
@@ -12308,7 +12313,7 @@ def _email_live(d):
             return [(practice_title(r), " · ".join(x for x in (day_word(r["date"]), clock(r["start"]) if r["start"] else "", r["location"] or "") if x)) for r in rows]
         if k == "birthdays":
             out = []
-            for m in d.execute("""SELECT * FROM members WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1 AND COALESCE(birth_date,'')!=''
+            for m in d.execute("""SELECT * FROM members WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1 AND removed_at IS NULL AND COALESCE(birth_date,'')!=''
                     AND COALESCE(show_birthday,1)=1""").fetchall():  # D-085: Settings › Privacy › Show my birthday
                 try:
                     bd = dt.date.fromisoformat(str(m["birth_date"])[:10])
@@ -13182,7 +13187,7 @@ def expiring_people_count(d):
 def roster_sets(d, rows=None):
     """Who belongs on Members, Coaches, Admins, and Referees."""
     if rows is None:
-        rows = d.execute("SELECT * FROM members WHERE COALESCE(role,'')!='system'").fetchall()
+        rows = d.execute("SELECT * FROM members WHERE COALESCE(role,'')!='system' AND removed_at IS NULL").fetchall()
     listed = {r[0] for r in d.execute("SELECT member_id FROM coaching_list")}
     referees = {r[0] for r in d.execute("SELECT member_id FROM referee_list")}
     coach_ids = {r["id"] for r in rows if coach_eligibility(d, r)["eligible"]}
@@ -13760,6 +13765,8 @@ def _manage_catalog(d):
         # Club list (Figma 61 · M3): Sports, Plans & payments, Venues, Documents, Roles & permissions, Website & sharing, Reminders.
         add("club", "Plans & payments", "Memberships, drop-ins, pricing and how members pay", "/manage/club/plans", "seal", "pricing payment trial free trial drop-in drop in plan pass integration club assistant provider payment link", group="membership")
         add("club", "Venues", "Locations, assigned to sports", "/manage/club/venues", "pin", "venue pool location address marina westminster", group="sports")
+        add("club", "People over time", "Who's inactive, and when people come off the roster", "/manage/club/people-over-time", "people",
+            "inactive active removed remove roster lapsed people over time", group="membership")
         add("club", "Documents", "Waiver and agreements, signed at first Going", "/manage/club/documents", "shield", "waiver liability agreement sign version document code of conduct", group="membership")
         add("club", "Group profile", "Name, city, color, banner and the line people see before they join", "/manage/club/profile", "people", "group profile name city color description about", group="general")
         add("club", "Roles & permissions", "Member, coach and admin roles, and what each can do", "/manage/club/roles", "key", "role roles part-time coach access member admin pass", group="roles")
@@ -13828,8 +13835,10 @@ def _manage_week(d, admin):
     return items
 def _manage_people_preview(d):
     """A short roster for the Manage People chip. Not cleared floats first."""
+    import people_time
     people, needs = [], 0
-    rows = d.execute("SELECT * FROM members WHERE COALESCE(role,'')!='system' ORDER BY last, first, id").fetchall()
+    asleep = people_time.inactive_ids(d, today_pt())  # D-116: inactive people aren't in Needs attention or the stats
+    rows = [r for r in d.execute("SELECT * FROM members WHERE COALESCE(role,'')!='system' AND removed_at IS NULL ORDER BY last, first, id").fetchall() if r["id"] not in asleep]
     for person in rows:
         try:
             cl = clearance(d, person)
@@ -15816,7 +15825,7 @@ def club_plan(plan_id):
             tab="admin", admin_back="/manage/club/plans", title=plan["name"], club_body=clubadmin.plan_edit_html(d, plan, csrf_field()))
     if request.args.get("detail") != "1":
         return page(plan_editor_html(d, plan, plan["kind"]), tab="admin")
-    people = d.execute("""SELECT id, first, preferred_first, last FROM members WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1
+    people = d.execute("""SELECT id, first, preferred_first, last FROM members WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1 AND removed_at IS NULL
         ORDER BY lower(COALESCE(NULLIF(preferred_first,''), first)), lower(last)""").fetchall()
     return page(T["pass"], tab="admin", admin_back="/manage/club/plans", plan=plan, c=passes.card(d, plan), sections=passes.detail(d, plan), f=passes.form_from_plan(d, plan),
                 progs=clubadmin.programs(d), acts=clubadmin.ACTIVITIES, cats=clubadmin.LINEUP_CATS, kinds=clubadmin.PASS_KINDS,
@@ -16045,6 +16054,57 @@ def _club_settings_rows(d, rows):
 
 def _club_group_title(key=None, **_):
     return {k: t for k, t, _l, _i in CLUB_GROUPS}.get(key or (request.view_args or {}).get("key"), "Club settings")
+
+
+@app.route("/manage/club/people-over-time", methods=["GET", "POST"])
+@admin_required
+def people_over_time():
+    """Club settings › Membership & payments › People over time (D-116, Figma 276:30118): one club setting.
+    Inactive after N days without a Going (not counted in Needs attention or stats, its own Inactive view); removed
+    after N more (off every chat and roster until they rejoin). Removal starts off (Never)."""
+    import people_time
+    d = db()
+    if request.method == "POST":
+        try:
+            people_time.save(d, request.form.get("inactive_days", type=int), request.form.get("remove_days", type=int))
+            d.commit(); flash("Saved", "toast")
+        except (ValueError, TypeError) as exc:
+            flash(str(exc) or "Choose how long.")
+        return redirect(request.path)
+    st = people_time.settings(d)
+    n_in = len(people_time.inactive_ids(d, today_pt()))
+    days = lambda n: "Never" if not n else ("1 year" if n == 365 else "%d days" % n)
+    def picker(sid, title, name, choices, cur):
+        rows = components.row_stack([components.pick_row(days(n), "", name, str(n), n == cur) for n in choices])
+        return components.sheet(sid, title, str(rows), "", form_action=request.path, hidden=str(csrf_field()))
+    body = [components.section("For everyone in the club"),
+            components.row_stack([components.row("Inactive after", "No Going or check-in for this long", trail=days(st["inactive_days"]), extra=" data-open-dialog=inactiveSheet"),
+                                  components.row("Removed after", "Inactive for this long more. They can rejoin", trail=days(st["remove_days"]), extra=" data-open-dialog=removeSheet")]),
+            components.section("Inactive and removed"),
+            components.row_stack([components.row("Not in Needs attention or the stats", "Counted on their own, as Inactive · %d now" % n_in, "/members?status=inactive"),
+                                  components.row("Stays in chats and lists", "Until they're removed", chevron=False),
+                                  components.row("Removed: off every chat and roster", "Messages, history and payments stay", chevron=False)])]
+    sheets = picker("inactiveSheet", "Inactive after", "inactive_days", people_time.INACTIVE_CHOICES, st["inactive_days"]) + \
+             picker("removeSheet", "Removed after", "remove_days", people_time.REMOVE_CHOICES, st["remove_days"])
+    return page(components.screen("rg-ck", "".join(str(x) for x in body)) + str(sheets), tab="admin", bar_self=True)
+
+
+@app.route("/rejoin", methods=["GET", "POST"])
+def rejoin():
+    """A removed person (D-116) signs in: they're off the roster until they rejoin; rejoining brings everything back."""
+    import people_time
+    me()
+    gone = g.get("removed")
+    if not gone: return redirect("/")
+    if request.method == "POST":
+        people_time.rejoin(db(), gone["id"]); db().commit()
+        g.pop("me", None)
+        flash("Welcome back", "toast")
+        return redirect("/practices")
+    body = (str(components.empty("You were away a while", "You were taken off %s's roster after a long break. Your history is still here." % org_short(),
+                                 icon_name="people"))
+            + '<form method=post>%s%s</form>' % (csrf_field(), components.button("Rejoin %s" % org_short(), "primary full")))
+    return page(components.screen("rg-ck", body), tab="flow")
 
 
 @app.route("/manage/club/g/<key>")
@@ -17629,7 +17689,7 @@ def members():
       (SELECT status FROM verify_requests WHERE member_id=m.id ORDER BY id DESC LIMIT 1) AS vr_status,
       (SELECT note FROM verify_requests WHERE member_id=m.id ORDER BY id DESC LIMIT 1) AS vr_note,
       (SELECT going FROM rsvps WHERE member_id=m.id AND practice_id=?) AS going
-      FROM members m WHERE COALESCE(role,'')!='system' ORDER BY last, first""", (pr["id"] if pr else -1,)).fetchall()
+      FROM members m WHERE COALESCE(role,'')!='system' AND m.removed_at IS NULL ORDER BY last, first""", (pr["id"] if pr else -1,)).fetchall()
     q = (request.args.get("q") or "").strip()
     if request.args.get("view") == "all":
         kept = {key: request.args.get(key) for key in request.args if key != "view" and request.args.get(key)}
@@ -17733,7 +17793,10 @@ def people_html(d, rows, q, args):
     sets = roster_sets(d, rows)
     progs = clubadmin.programs(d)
     plans = [p for p in clubadmin.visible_plans(d)]
-    pick = {k: (args.get(k) or "") for k in ("role", "sport", "clear", "plan")}
+    pick = {k: (args.get(k) or "") for k in ("role", "sport", "clear", "plan", "status")}
+    if pick["status"] not in ("", "inactive"): pick["status"] = ""
+    import people_time
+    asleep = people_time.inactive_ids(d, today_pt())  # D-116: inactive people have their own view and don't count here
     people = []
     terms = q.lower().split()
     for r in rows:
@@ -17752,6 +17815,7 @@ def people_html(d, rows, q, args):
         if clear == "expiring" and st.get("date"):
             left = days_left(st["date"]) or 0
             word = "Expires in %d day%s" % (left, "" if left == 1 else "s") if left > 0 else "Expires today"
+        if (r["id"] in asleep) != (pick["status"] == "inactive"): continue
         if pick["role"] == "members" and not pay.get("paying"): continue
         if pick["role"] == "coaches" and r["id"] not in sets["coaches"]: continue
         if pick["role"] == "admins" and r["id"] not in sets["admins"]: continue
@@ -17768,7 +17832,7 @@ def people_html(d, rows, q, args):
         keep = [(k, v) for k, v in pick.items() if v and k != key] + ([("q", q)] if q else [])
         return "/members?" + urllib.parse.urlencode(keep)
     labels = {"role": dict(PEOPLE_FILTERS[0][2]), "clear": dict(PEOPLE_FILTERS[1][2]),
-              "sport": {p["slug"]: p["name"] for p in progs}, "plan": dict([("any", "Has a plan"), ("none", "No plan")] + [(str(p["id"]), p["name"]) for p in plans])}
+              "sport": {p["slug"]: p["name"] for p in progs}, "status": {"inactive": "Inactive"}, "plan": dict([("any", "Has a plan"), ("none", "No plan")] + [(str(p["id"]), p["name"]) for p in plans])}
     chips = [(k, "%s ×" % labels[k].get(v, v), without(k)) for k, v in pick.items() if v]
     search = '<form method=get action=/members class=cksearch data-live>%s%s</form>' % (
         "".join('<input type=hidden name="%s" value="%s">' % (k, escape(v)) for k, v in pick.items() if v),
@@ -17785,7 +17849,8 @@ def people_html(d, rows, q, args):
     sheet_body = [components.day("Role"), components.choice_chips("role", PEOPLE_FILTERS[0][2], pick["role"]),
                   components.day("Sport"), components.choice_chips("sport", [("", "All")] + [(p["slug"], p["name"]) for p in progs], pick["sport"]),
                   components.day("Clearance"), components.choice_chips("clear", PEOPLE_FILTERS[1][2], pick["clear"]),
-                  components.day("Membership"), components.choice_chips("plan", [("", "Any"), ("any", "Has a plan"), ("none", "No plan")] + [(str(p["id"]), p["name"]) for p in plans], pick["plan"])]
+                  components.day("Membership"), components.choice_chips("plan", [("", "Any"), ("any", "Has a plan"), ("none", "No plan")] + [(str(p["id"]), p["name"]) for p in plans], pick["plan"]),
+                  components.day("Status"), components.choice_chips("status", [("", "Active"), ("inactive", "Inactive · %d" % len(asleep))], pick["status"])]
     foot = components.sheet_actions(components.button("Clear all", "secondary", href="/members" + (("?q=" + urllib.parse.quote(q)) if q else "")),
                                                  components.button("Show people", "primary"))
     sheet = components.sheet("peopleFilter", "Filter", "".join(str(x) for x in sheet_body), foot, form_action="/members", method="get",
@@ -19564,6 +19629,8 @@ def run_notify_jobs():
     try:
         if not claim_job(d, "notify_scan", 90): return
         run_practice_reminders(d); run_expiry_notices(d); nudge_stale_requests(d); run_auto_rsvp_asks(d); run_leave_alerts(d); run_scheduled_emails(d)
+        import people_time
+        if people_time.run_removals(d, today_pt()): d.commit()  # D-116: off until Membership & payments › People over time sets it
     except Exception:
         app.logger.exception("notification job failed")
     finally:
