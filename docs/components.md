@@ -27,4 +27,7 @@ Not migrated yet (still screen-specific markup): Lineup cards (`lineup_card`), H
 
 ## Dec 13 · Club settings (D-116 to D-118)
 - `components.pick_row(title, sub, name, value, selected)` — List row with Slot/Check (library 13:600): one choice in a pick list; the row submits `name=value`, the chosen one shows the lime check. Used by a sport's Insurance and Venues and by the People over time sheets.
+- `components.chart_card(view)` / `chart_cards(views)` — Chart card (Figma 288:28576, D-120): caps label, Display/S value, Small caption, bars 96 high and 8 apart on one baseline with caps x labels, segments stacked with a 2px gap and rounded tops, legend with counts for 2+ series (0s left out). Tones: lime · smoke · cobalt · mango · aqua · bubblegum. Tap a bar for its numbers; a hidden table carries them for screen readers. Not in the library yet.
+- `components.insights(header, chips, views)` — Manage › Insights (D-120): Section header with Filter, active filter chips, chart cards.
+- `components.stat_tile(..., tone="neutral")` — Stat tile Size=Square, Tone=Neutral (Check-in per sport). Every Stat tile label wraps to 2 lines, then ends in "…" (library Label: max 2 lines).
 - `components.group_card(..., banner_src="")` — Group card set (library 420:1509): Banner=Tone as before; with `banner_src`, Banner=Image (420:1498): the banner covers the card, crest / Private pill / name panel on glass.

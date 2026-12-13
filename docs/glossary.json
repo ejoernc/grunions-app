@@ -33,7 +33,10 @@
     "Visiting": "The nav place on a team page you're not in: the group's crest with a dashed ring, About · Schedule · Lineup · Join. (D-091)",
     "Regulars account": "A person's sign-in and profile on Regulars, with or without a club; someone in no club makes one to message a club. (D-093)",
     "Visitor": "Someone messaging a club they're not in, from its team page; their message shows in Requests tagged Visitor. (D-093)",
-    "Info": "The practice page's first tab: check in, who's going, Pass, and Details for admins. Not 'Going' (that's the answer). (D-105)"
+    "Info": "The practice page's first tab: check in, who's going, Pass, and Details for admins. Not 'Going' (that's the answer). (D-105)",
+    "Insights": "Manage section under the club tiles: the charts, filtered by sport like People (D-120)",
+    "Clearance": "Whether someone may play a sport: Cleared (incl. expiring soon) or Not cleared, per sport (D-028, D-120)",
+    "Main sport": "The sport someone checks in to most this year; Participants by main sport on Insights (D-120)"
   },
   "banned": [
     {

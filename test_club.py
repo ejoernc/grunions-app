@@ -1529,3 +1529,40 @@ def test_contact_permissions_gathers_the_ask_switches():
     admin.post("/manage/club/contact", data={"csrf": csrf(admin, "/manage/club/contact"), "key": "is_admin", "on": "1"})  # only ask switches
     with A.app.app_context():
         assert leaders.leads_requests_on(A.db(), "water-polo")
+
+
+def test_manage_insights_by_sport():
+    """D-120: Insights sit under the Manage grid. One sport: Avg checked in · Clearance · Members (members only), no
+    Filter. Two sports: Filter (People pattern) and Participants by main sport; picking a sport shows its Clearance.
+    Reviews needed has a line per sport; the Attendance page redirects to Insights."""
+    import datetime as dt
+    admin = client(); join(admin, "Ina", "Sights", "ina.sights@example.com")
+    with A.app.app_context():
+        d = A.db(); d.execute("UPDATE members SET is_admin=1 WHERE email='ina.sights@example.com'")
+        saved = [(r["id"], r["active"]) for r in d.execute("SELECT id, active FROM programs")]
+        d.execute("UPDATE programs SET active=CASE WHEN slug='water-polo' THEN 1 ELSE 0 END"); d.commit()
+    try:
+        hub = admin.get("/manage").get_data(as_text=True)
+        assert "id=insights" in hub and hub.index("Club settings") < hub.index("id=insights")
+        assert "Clearance · " in hub and "Members · " in hub and "Participants · " not in hub and "insightsFilter" not in hub
+        assert "Not members" not in hub and "/manage/attendance" not in hub
+        assert admin.get("/manage/attendance").headers["Location"].endswith("/manage#insights")
+        with A.app.app_context():
+            d = A.db()
+            swim = d.execute("SELECT slug, public_name FROM programs WHERE slug!='water-polo' ORDER BY name LIMIT 1").fetchone()
+            d.execute("UPDATE programs SET active=1 WHERE slug=?", (swim["slug"],))
+            day = (A.today_pt() + dt.timedelta(days=2)).isoformat()
+            d.execute("INSERT INTO practices(date,start,end,location,sport) VALUES(?,?,?,?,?)", (day, "06:00", "07:00", "Insight Lagoon", swim["public_name"]))
+            d.execute("INSERT INTO practices(date,start,end,location,sport) VALUES(?,?,?,?,?)", (day, "19:00", "20:30", "Insight Pool", "Water Polo")); d.commit()
+        hub = admin.get("/manage").get_data(as_text=True)
+        assert "insightsFilter" in hub and "Participants · " in hub and "by main sport" in hub and "Clearance · " not in hub
+        assert hub.count("rg-stattile neutral\"") == 2 and "Check-in · Water Polo" in hub and "Check-in · %s" % swim["public_name"] in hub
+        picked = admin.get("/manage?sport=water-polo").get_data(as_text=True)
+        assert "Filter · 1" in picked and "Water Polo ×" in picked and "Clearance · Water Polo · " in picked and "Participants · " not in picked
+        css = A.ui.APP_CSS
+        assert "html body .rg-chartstack{display:flex;flex-direction:column-reverse;gap:2px" in css and "border-radius:4px 4px 0 0" in css
+    finally:
+        with A.app.app_context():
+            d = A.db()
+            for pid, act in saved: d.execute("UPDATE programs SET active=? WHERE id=?", (act, pid))
+            d.execute("DELETE FROM practices WHERE location IN ('Insight Lagoon','Insight Pool')"); d.commit()
