@@ -38,7 +38,10 @@
     "Remove from team": "Takes someone off the team and its chats; history stays; they can rejoin by signing in. (D-118)",
     "Ban": "Remove from team, and their email and phone can't join again. Unban from Participants › Banned. (D-118)",
     "Never mark inactive": "Person sheet switch: skips the automatic inactive and removal steps. (D-118)",
-    "People over time": "A sport's rules for marking people inactive and removing them. (D-118)"
+    "People over time": "A sport's rules for marking people inactive and removing them. (D-118)",
+    "Possible duplicates": "Participants row listing pairs with the same phone, email, or name and birthday. (D-119)",
+    "Merge": "Keep one name, email and photo; everything else moves to the kept person; Undo for 30 days. (D-119)",
+    "Not the same": "Merge sheet answer: these are different people; the pair leaves Possible duplicates. (D-119)"
   },
   "banned": [
     {

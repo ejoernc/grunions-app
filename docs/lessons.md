@@ -49,3 +49,4 @@ Ideas for checks a hook could run. Eli adds them to `.cursor/hooks.json` (protec
 
 - 2026-12-12 · D-108 changed the Manage search form but test_public.py still checked the old action, so main carried a new failure hidden under "advisory". · After changing markup, grep every test file for the old string, and read the advisory CI log before merging, not only its pass count.
 - 2026-12-13 · The boot step that backfills `joined=1` for anyone with a phone ran on every connection and silently undid every Remove. · A boot backfill must be idempotent and must not overwrite a state a person or admin set; gate it on a marker or exclude the states it must not touch.
+- 2026-12-13 · A script replaced a function by slicing up to the next `@app.route`, which deleted 600 lines of unrelated helpers between them; it only showed up when a test crashed. · Replace a function by its own exact text, and check `git diff | grep "^-def"` before running anything.
