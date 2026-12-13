@@ -1,6 +1,6 @@
 # Feature: Club settings
 
-**Status:** In Figma — Proposal · Club settings (A9 · Manage, 276:28183), 390 dark, waiting on Eli
+**Status:** Building done (D-116, D-117, D-118) — PR open; People per sport next (Figma first)
 **Branch / PR:** club-settings-spec
 
 ## Eli's request (his words)

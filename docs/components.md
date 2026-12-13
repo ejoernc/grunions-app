@@ -24,3 +24,7 @@ Source: Figma `X1hA7Tpq3qoRN9fKMPEw3R`, page 02 · Components. Code: `components
 Event colors: `event_tone(kind)` — practice sun, scrimmage sky, game tangerine, Lineup lavender, trip/clinic aqua, volunteer bubblegum, social mango, cancelled graphite, coaching sky.
 
 Not migrated yet (still screen-specific markup): Lineup cards (`lineup_card`), Home "next practice" hero and week drawer chrome, practice hero (`p5hero`), check-in rows, chat thread bubbles and composer, Manage People rows, member detail panel, event create/edit forms, sheets. Move each onto a component (add one if needed) rather than restyling in place.
+
+## Dec 13 · Club settings (D-116 to D-118)
+- `components.pick_row(title, sub, name, value, selected)` — List row with Slot/Check (library 13:600): one choice in a pick list; the row submits `name=value`, the chosen one shows the lime check. Used by a sport's Insurance and Venues and by the People over time sheets.
+- `components.group_card(..., banner_src="")` — Group card set (library 420:1509): Banner=Tone as before; with `banner_src`, Banner=Image (420:1498): the banner covers the card, crest / Private pill / name panel on glass.
