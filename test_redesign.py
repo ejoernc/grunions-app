@@ -617,7 +617,7 @@ def test_reminders_choices_save_and_going_only_filter():
     con = sqlite3.connect(A.DB); con.row_factory = sqlite3.Row
     s = clubadmin.reminder_settings(con); con.close()
     assert s["when"] == "morning" and s["who"] == "going" and not s["enabled"]
-    assert "<h1 class=rg-tbtitle>Reminders</h1>" in boss.get("/manage/club/reminders").get_data(as_text=True)
+    assert "<h1 class=rg-tbtitle>Practice &amp; event reminders</h1>" in boss.get("/manage/club/reminders").get_data(as_text=True)
     page = boss.get("/manage/club/reminders?classic=1").get_data(as_text=True)
     assert "<h1 class=rg-pt>Reminders</h1>" in page and "Morning of" in page and "data-off" in page
 
@@ -1216,7 +1216,7 @@ def test_a9_club_sports_venues_documents_staff_and_reminders():
     tok = csrf(boss, "/profile/edit")
     boss.post("/manage/club/reminders", data=dict(csrf=tok, field="when", when="day"))
     page = boss.get("/manage/club/reminders").get_data(as_text=True)
-    assert "Sent once per practice" in page and "<h1 class=rg-tbtitle>Reminders</h1>" in page
+    assert "Sent once per practice" in page and "<h1 class=rg-tbtitle>Practice &amp; event reminders</h1>" in page
     import clubadmin
     con = sqlite3.connect(A.DB); con.row_factory = sqlite3.Row
     assert clubadmin.reminder_settings(con)["when"] == "day"; con.close()
