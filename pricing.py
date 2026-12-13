@@ -24,6 +24,7 @@ PLAN_COLUMNS = (
     ("is_default", "INTEGER NOT NULL DEFAULT 0"),        # the plan Going offers first
     ("approval_lasts", "TEXT NOT NULL DEFAULT ''"),      # removed · 6m · 1y (audience approved)
     ("approvers", "TEXT NOT NULL DEFAULT ''"),           # admins · admins_coaches
+    ("exempt_plans", "TEXT NOT NULL DEFAULT ''"),        # club fee: plan ids whose holders don't pay it (D-117)
 )
 EVENT_COLUMNS = (
     ("price_mode", "TEXT NOT NULL DEFAULT 'plans'"),     # plans · free · custom (D-027)
@@ -200,6 +201,72 @@ def charge_session(d, member_id, event, sport_slug, activity, holdings, moment, 
     return add_charge(d, member_id, cost, "session", label, ref, plan["id"] if plan is not None else None, due, by_id)
 
 
+PERIOD_MONTHS = {"week": 0, "month": 1, "quarter": 3, "year": 12}
+
+
+def _months_back(day, months):
+    y, m = divmod(day.year * 12 + day.month - 1 - months, 12)
+    m += 1
+    last = (dt.date(y + (m // 12), m % 12 + 1, 1) - dt.timedelta(days=1)).day
+    return dt.date(y, m, min(day.day, last))
+
+
+def fee_period_start(plan, on_date):
+    """The first day of the club fee period that holds on_date. A set due date (YYYY-MM-DD) anchors every period
+    (everyone renews together); "before their first Going" counts back one period from on_date."""
+    day = dt.date.fromisoformat(str(on_date)[:10])
+    freq = (plan["frequency"] if "frequency" in plan.keys() else "") or "year"
+    rule = (plan["due_rule"] or "").strip()
+    if len(rule) == 10 and rule[4] == "-":
+        anchor = dt.date.fromisoformat(rule)
+        if freq == "week":
+            return day - dt.timedelta(days=(day - anchor).days % 7)
+        step = PERIOD_MONTHS.get(freq, 12)
+        start = anchor
+        while start > day: start = _months_back(start, step)
+        while True:
+            nxt = _months_back(start, -step)
+            if nxt > day: return start
+            start = nxt
+    if freq == "week":
+        return day - dt.timedelta(days=6)
+    return _months_back(day, PERIOD_MONTHS.get(freq, 12)) + dt.timedelta(days=1)
+
+
+def exempt_ids(plan):
+    raw = (plan["exempt_plans"] if "exempt_plans" in plan.keys() else "") or ""
+    return {int(x) for x in raw.split(",") if x.strip().isdigit()}
+
+
+def charge_club_fee(d, member_id, event, sport_slug, activity, holdings, session_plan=None, by_id=None):
+    """D-117: at Going, a required club fee that covers this sport is added to what they owe, once per period.
+    Skipped while they hold a plan the fee lists under Who doesn't pay it (checked at every Going, so a lapsed
+    membership means the fee is due at the next Going), and for drop-ins unless Drop-ins pay it too.
+    Returns the charge ids added."""
+    if not tracking(d):
+        return []
+    held = {p["id"] for p in holdings}
+    added = []
+    for fee in d.execute("SELECT * FROM payment_plans WHERE kind='fee' AND active=1 AND COALESCE(archived,0)=0 ORDER BY id").fetchall():
+        if not fee["required"] or not _covers(fee, sport_slug, activity, d):
+            continue
+        if held & exempt_ids(fee):
+            continue
+        dropin = (session_plan is not None and session_plan["kind"] == "drop_in") or (
+            session_plan is None and dropin_price(d, sport_slug, activity, event["date"])[1] is not None)
+        if dropin and not fee["dropins_pay"]:
+            continue  # a free sport with no drop-in plan has no drop-ins: everyone there pays the fee
+        start = fee_period_start(fee, event["date"]).isoformat()
+        if d.execute("""SELECT 1 FROM charges WHERE member_id=? AND plan_id=? AND reason='club_fee' AND status!='void'
+                AND COALESCE(due_date, substr(at,1,10))>=?""", (member_id, fee["id"], start)).fetchone():
+            continue
+        cents = plan_price(d, fee["id"], event["date"])
+        if not cents:
+            continue
+        added.append(add_charge(d, member_id, cents, "club_fee", fee["name"], "fee:%d:%s" % (fee["id"], start), fee["id"], event["date"], by_id))
+    return added
+
+
 def void_session(d, member_id, event_id):
     """Taking a Going back or undoing a check-in voids an unpaid session charge."""
     d.execute("UPDATE charges SET status='void' WHERE member_id=? AND event_ref=? AND reason='session' AND status='owed'",
@@ -314,7 +381,9 @@ def save_rules(d, plan_id, form):
         on = form.get("charge_on") if form.get("charge_on") in ("going", "checkin", "period") else "going"
         sets.update(charge_on=on, charge_period=("week" if form.get("charge_period") == "week" else "month") if on == "period" else "")
     if form.get("rules_fee"):
-        sets.update(required=1 if form.get("required") else 0, dropins_pay=1 if form.get("dropins_pay") else 0)
+        exempt = sorted({int(x) for x in (form.getlist("exempt_plan") if hasattr(form, "getlist") else []) if str(x).isdigit() and int(x) != plan_id})
+        sets.update(required=1 if form.get("required") else 0, dropins_pay=1 if form.get("dropins_pay") else 0,
+                    exempt_plans=",".join(str(x) for x in exempt))
         due = form.get("due") or "first_going"
         if due == "date":
             day = (form.get("due_date") or "").strip()[:10]

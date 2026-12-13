@@ -20,6 +20,10 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ---
 
+### D-117 · A club fee skips people whose membership covers it
+- **Decision:** The club fee editor has **Who doesn’t pay it**: the memberships and packs that cover the fee (e.g. Open Water's annual fee is covered by Water Polo or Swimming Monthly). With Track charges on, a required fee is added to what someone owes at their Going to a sport it covers, once per period ("Before their first Going": a period counts from that day; "On a set date": everyone's period starts on that date each year). It is checked at every Going: while a listed plan is active they skip it; if it lapses, the fee is due at their next Going and covers a full period. Drop-ins skip it unless "Drop-ins pay it too"; a free sport with no drop-in plan has no drop-ins, so everyone there pays it. Paying the fee and later starting a covering membership refunds nothing. Column `payment_plans.exempt_plans` (additive). Before this, the fee's rules were saved but only charged when an admin approved a join request.
+- **Eli:** "if you're a paying member … water polo then you don't pay that annual fee" · "if someone stops paying the membership fee … and then they start attending Open Water they need to pay the annual" · approved the Figma proposal · **Decided:** 2026-12-13
+
 ### D-115 · Me › Profile stays as it is
 - **Decision:** The Profile redesign proposals (one place per fact; one card plus Settings) are declined. Me › Profile keeps its current layout: Edit profile row, metrics, Cleared sports, Compliance. Figma section 263:11995 is marked declined.
 - **Eli:** "The first one" (circled the current screen) · picked Keep current · **Decided:** 2026-12-12

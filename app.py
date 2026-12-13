@@ -3675,6 +3675,18 @@ def notify_join_request(d, mid):
             push_member(d, a, "join_request", "Join request", "%s wants to join" % display_first(m), "/manage/join-requests")
         except Exception:
             pass
+def _fee_exempt_picker(d, plan):
+    """D-117 (A9 · Pricing · Club fee, proposal 7): Who doesn't pay it, the memberships and packs that cover the fee.
+    Checked at every Going, so a lapsed one means the fee is due at their next Going."""
+    exempt = pricing.exempt_ids(plan) if plan is not None else set()
+    mine = plan["id"] if plan is not None else 0
+    rows = d.execute("""SELECT * FROM payment_plans WHERE kind IN ('monthly','pass') AND COALESCE(archived,0)=0 AND id!=?
+        ORDER BY active DESC, name""", (mine,)).fetchall()
+    if not rows: return Markup("")
+    sub = {"monthly": "While it’s active", "pass": "While it has sessions left"}
+    opts = "".join(str(components.choice("exempt_plan", str(r["id"]), r["name"], sub.get(r["kind"], ""), checked=r["id"] in exempt, type="checkbox")) for r in rows)
+    return Markup("%s%s%s" % (components.section("Who doesn’t pay it"), opts, components.note(
+        "Checked at each Going. If their membership lapses, the fee is due at their next Going and then covers a full period.")))
 def club_fee_plan(d):
     return d.execute("SELECT * FROM payment_plans WHERE kind='fee' AND active=1 AND COALESCE(archived,0)=0 ORDER BY id LIMIT 1").fetchone()
 def _intake_questions(slug):
@@ -9755,8 +9767,11 @@ def price_session(d, mid, pid, moment, by_id=None):
         p = d.execute("SELECT * FROM practices WHERE id=?", (pid,)).fetchone()
         if not p or not pricing.tracking(d): return None
         prog = clubadmin.program_for_label(d, p["sport"] or "")
-        return pricing.charge_session(d, mid, p, prog["slug"] if prog else "", p["activity_type"] or "practice",
-                                      member_plans(d, mid, p["date"]), moment, by_id)
+        slug, kind, held = (prog["slug"] if prog else ""), (p["activity_type"] or "practice"), member_plans(d, mid, p["date"])
+        made = pricing.charge_session(d, mid, p, slug, kind, held, moment, by_id)
+        if moment == "going":  # D-117: the club fee, unless a plan they hold covers it
+            pricing.charge_club_fee(d, mid, p, slug, kind, held, pricing.session_price(d, mid, p, slug, kind, held)[1], by_id)
+        return made
     except sqlite3.OperationalError:
         return None
 def backfill_program_coaches_once(d):
@@ -15432,6 +15447,7 @@ def plan_editor_html(d, plan, kind):
                 '<input type=hidden name=rules_fee value=1>',
                 components.toggle("required", "Required to take part", "On top of any membership, pack or trial", bool(g("required", 1)), plain=True),
                 components.toggle("dropins_pay", "Drop-ins pay it too", "Off: drop-ins only pay the session", bool(g("dropins_pay", 0)), plain=True),
+                _fee_exempt_picker(d, plan),
                 components.section("When it’s due"),
                 components.choice("due", "first_going", "Before their first Going", "Then again each billing period from that day", g("due_rule", "first_going") in ("", "first_going")),
                 components.choice("due", "date", "On a set date", "Everyone renews together, like Jan 1", g("due_rule", "first_going") not in ("", "first_going")),
@@ -19937,7 +19953,7 @@ def practice_signup(pid):
         if sportspay.require_rsvp(d) and not sportspay.decide(d, me(), p, today_pt().isoformat())["allow"]:
             session["pay_practice"] = pid
             return redirect("/practices/%d/participate" % pid)
-        _write_going(d, pid, m["id"]); d.commit(); sync_practice_sheets(d)
+        _write_going(d, pid, m["id"]); price_session(d, m["id"], pid, "going"); d.commit(); sync_practice_sheets(d)  # D-117: the sign-up sheet's Going is priced too
         flash(trial_started_toast(me()) if session.pop("trial_started", None) else "You're going. Saved to your profile, so next time Going is one tap.", "toast")
         return redirect("/practices/%d" % pid)
     if not needs:

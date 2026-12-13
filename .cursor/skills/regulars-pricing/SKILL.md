@@ -36,3 +36,4 @@ Full spec: `docs/features/pricing-and-payments.md`. Decisions: D-021, D-024 to D
 ## Data (additive only)
 
 Keep `payment_plans`, `payment_prices`, `access_entitlements`, `plan_programs`, `plan_people`, `payment_providers`. New plan columns (coverage, charge timing, club-fee rules, default, insurance-trial length), `charges` (from `payment_records` = paid, `payment_checks` = owed), `plan_questions`, `plan_applications`, per-event pricing columns on `practices`, and a **Track charges** club setting that is off by default. Never rewrite RSVPs or live rows.
+- Club fee: charged at Going once per period for the sports it covers; **Who doesn’t pay it** lists plans whose holders skip it, checked at every Going (D-117).
