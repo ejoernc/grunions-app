@@ -1508,3 +1508,24 @@ def test_automated_communications_switches_gate_their_jobs():
         admin.post("/manage/club/automated", data={"csrf": csrf(admin, "/manage/club/automated"), "key": key, "on": ["0", "1"]})
     with A.app.app_context():
         assert all(A.auto_on(A.db(), k) for k in A.AUTO_SWITCHES)
+
+
+def test_contact_permissions_gathers_the_ask_switches():
+    """D-119 (was Q-061): Communication › Contact permissions has every "members can ask" switch (the board, each sport's
+    leads) and writes the same flags Chat threads and Staff use."""
+    import leaders
+    admin = client(); join(admin, "Cy", "Contact", "cy.contact@example.com")
+    with A.app.app_context():
+        d = A.db(); d.execute("UPDATE members SET is_admin=1 WHERE email='cy.contact@example.com'"); d.commit()
+    comm = admin.get("/manage/club/g/communication").get_data(as_text=True)
+    titles = ["Chat threads", "Contact permissions", "Practice &amp; event reminders", "Announcements", "Automated communications"]
+    assert [comm.index("<b>%s</b>" % t) for t in titles] == sorted(comm.index("<b>%s</b>" % t) for t in titles)
+    page = admin.get("/manage/club/contact").get_data(as_text=True)
+    assert "Members can ask the board" in page and "Members can ask Water Polo leads" in page
+    admin.post("/manage/club/contact", data={"csrf": csrf(admin, "/manage/club/contact"), "key": "leads_requests:water-polo", "on": "0"})
+    with A.app.app_context():
+        assert not leaders.leads_requests_on(A.db(), "water-polo")
+    admin.post("/manage/club/contact", data={"csrf": csrf(admin, "/manage/club/contact"), "key": "leads_requests:water-polo", "on": ["0", "1"]})
+    admin.post("/manage/club/contact", data={"csrf": csrf(admin, "/manage/club/contact"), "key": "is_admin", "on": "1"})  # only ask switches
+    with A.app.app_context():
+        assert leaders.leads_requests_on(A.db(), "water-polo")

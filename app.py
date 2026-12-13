@@ -13791,6 +13791,8 @@ def _manage_catalog(d):
         add("club", "Joining", "Intake questions and approving new members", "/manage/club/intake", "tray", "intake join questions sign up new member",
             d.execute("SELECT COUNT(*) FROM intake_questions").fetchone()[0], group="membership")
         add("club", "Practice & event reminders", "Before a practice. Off until you turn them on.", "/manage/club/reminders", "tray", "practice reminder email hours before", meta=_reminders_meta(d), group="communication")
+        add("club", "Contact permissions", "Who members can ask: the board and each sport's leads", "/manage/club/contact", "tray",
+            "contact permissions ask the board ask leads requests questions allow requests", group="communication")
         add("club", "Automated communications", "What the club sends on its own", "/manage/club/automated", "tray",
             "automated automatic emails notices reminders digest nudges weather confirmation", group="communication",
             meta="%d on" % (sum(1 for k in AUTO_SWITCHES if auto_on(d, k)) + (1 if weather_tracking_on(d) else 0) + (1 if _reminders_meta(d) == "On" else 0)))
@@ -13881,7 +13883,7 @@ def manage_hub_html(d, q=""):
     catalog = _manage_catalog(d)
     admin = is_club_admin()
     q = " ".join((q or "").split())[:80]
-    out = [components.top_bar("large", "Manage", eyebrow="Manage"),
+    out = [  # the club's app head (team · Manage) comes from the shell, like Lineup and Chat
            '<form method=get action=/manage class=cksearch data-live>%s</form>' % components.text_field(
                "q", "Search", q, "Search settings, people, tools…", type="search", attrs="autocomplete=off enterkeyhint=search"),
            components.live_results_open()]
@@ -16053,6 +16055,14 @@ CLUB_GROUPS = (  # D-118 · Club settings (Figma 276:28283): key, title, line, i
 )
 
 
+CLUB_GROUP_ORDER = {
+    "general": ("Group profile", "Website & sharing"),
+    "membership": ("Plans & payments", "Joining", "Documents", "People over time"),
+    "roles": ("Roles & permissions", "Board & leadership", "Sport leads", "Coaches & referees"),
+    "communication": ("Chat threads", "Contact permissions", "Practice & event reminders", "Announcements", "Automated communications"),
+}
+
+
 def _club_settings_rows(d, rows):
     """The hub's rows: a group shows only when it has a row this person may open. Sports & venues opens its page
     directly (sports and venues on one page); the others open their group list."""
@@ -16123,6 +16133,36 @@ def rejoin():
     return page(components.screen("rg-ck", body), tab="flow")
 
 
+@app.route("/manage/club/contact", methods=["GET", "POST"])
+@admin_required
+def contact_permissions():
+    """Club settings › Communication › Contact permissions (Q-061 → D-119): every "members can ask …" switch on one
+    page: the board, then each sport's leads. The same flags Chat threads (Allow requests, D-092) and Staff use."""
+    import leaders, clubadmin
+    d = db(); leaders.ensure(d)
+    progs = [p for p in clubadmin.programs(d) if p["active"]]
+    keys = {"board_requests"} | {"leads_requests:" + p["slug"] for p in progs}
+    if request.method == "POST":
+        key = request.form.get("key") or ""
+        if key in keys:
+            leaders.set_flag(d, key, request.form.getlist("on")[-1:] == ["1"])
+            d.commit(); flash("Saved", "toast")
+        return redirect(request.path)
+    def switch(key, title, sub):
+        return Markup('<form method=post>%s<input type=hidden name=key value="%s"><input type=hidden name=on value=0>%s</form>') % (
+            csrf_field(), key, components.toggle("on", title, sub, leaders.flag(d, key), attrs="onchange=this.form.requestSubmit()"))
+    board_sub = "Questions for the board" if leaders.board_people(d) else "Questions for the board · shows once the club has a board"
+    rows = [switch("board_requests", "Members can ask the board", board_sub)]
+    for p in progs:
+        name = p["public_name"] or p["name"]
+        sub = "Questions about practices, gear, teams" if leaders.sport_coaches(d, p["id"]) else "Shows once %s has a coach" % name
+        rows.append(switch("leads_requests:" + p["slug"], "Members can ask %s leads" % name, sub))
+    body = [components.section("Who members can ask"), components.row_stack(rows),
+            components.notice("Questions open as requests", "The people asked reply in chat. Chat threads set who's in each chat.",
+                              tone="neutral", icon_name="chat", dismiss=False, href="/manage/club/threads")]
+    return page(components.screen("rg-ck", "".join(str(x) for x in body)), tab="admin", bar_self=True)
+
+
 @app.route("/manage/club/automated", methods=["GET", "POST"])
 @admin_required
 def automated_comms():
@@ -16163,6 +16203,8 @@ def club_group(key):
     if not can_host_practice(): abort(403)
     rows = [r for r in _manage_catalog(db()) if r["area"] == "club" and r.get("group") == key]
     if not rows: abort(403)
+    order = CLUB_GROUP_ORDER.get(key, ())  # the order in the approved frames (276:28531 · 28740 · 28969 · 29198)
+    rows.sort(key=lambda r: order.index(r["title"]) if r["title"] in order else len(order))
     return page(components.screen("rg-ck", components.row_stack([components.row(r["title"], r["desc"], r["href"], trail=r["meta"]) for r in rows])), tab="admin", bar_self=True)
 
 

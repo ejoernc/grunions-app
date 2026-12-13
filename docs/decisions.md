@@ -20,6 +20,10 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ---
 
+### D-119 · Contact permissions gathers the "members can ask" switches (was Q-061); Manage gets the club head
+- **Decision:** (1) Club settings › Communication › Contact permissions: Members can ask the board, then Members can ask <sport> leads for each sport that's on; the same flags Chat threads (Allow requests, D-092) and Staff use. (2) Manage's top is the club's app head (team eyebrow · Manage), like Lineup and Chat.
+- **Eli:** "Let's do your suggestion" · "Can we please have the grunions Manage head here.. like the Lineup and the Chat header" · **Decided:** 2026-12-13
+
 ### D-118 · Club settings approved (Figma 276:28183)
 - **Decision:** Build the Club settings proposal as designed: Manage › Club becomes Club settings with General · Sports & venues · Membership & payments · Roles & staff · Communication; every sport listed with On/Off; the grouped sport page; Insurance holds Sex on a membership and the free trial; venues picked per sport; Email moves from Activities to Communication › Announcements; Automated communications lists each automatic message with a switch. Spec: docs/features/club-settings.md.
 - **Eli:** "I approve them" · **Decided:** 2026-12-13
@@ -73,9 +77,6 @@ size, 168 css px), crest menu and Everything nav (R at 50% of the coin, as Figma
 (Ink app icon). Boot loader is #248's R fold.
 
 ## Open
-
-### Q-061 · Communication › Contact permissions
-- **Options:** (a) Gather the "Members can ask …" and Allow requests switches (now on Threads and Staff, D-092) on one page (recommended) · (b) Something new.
 
 ### Q-058 · The after-practice social's note
 - **Context:** Admins and coaches can type a Note on a social ("Grab a table on the patio"), but the v3 Social card (library 30:261 / 30:263) has no slot for it, so members never see it. Found while updating the old tests (Dec 11).

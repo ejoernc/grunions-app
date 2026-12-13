@@ -216,6 +216,7 @@ route("club_threads", "Threads", ("club_group", {"key": "communication"}), "mana
 route("club_thread", "Thread", "club_threads", "manage")
 route("club_thread_invite", "Invite a club", "club_threads", "manage")
 route("club_reminders", "Practice & event reminders", ("club_group", {"key": "communication"}), "manage")
+route("contact_permissions", "Contact permissions", ("club_group", {"key": "communication"}), "manage")
 route("automated_comms", "Automated communications", ("club_group", {"key": "communication"}), "manage")
 route("club_intake", "Joining", ("club_group", {"key": "membership"}), "manage")
 route("people_over_time", "People over time", ("club_group", {"key": "membership"}), "manage")
