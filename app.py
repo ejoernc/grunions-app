@@ -13950,7 +13950,7 @@ def club_profile():
             components.button("Save", "primary full")]
     tpl = ('<form method=post enctype=multipart/form-data class=mesform>{{ csrf_field() }}{{ gp_card|safe }}'
            '{{ upload_field("banner", hint="Banner · PNG or JPG", src=gp_banner, clear_name="banner_clear") }}{{ gp_sports|safe }}{{ gp_rest|safe }}</form>')
-    return page('<div class="rg-screen rg-meset">' + tpl + '</div>', gp_card=str(card), gp_banner=group_banner_src(row), gp_sports=str(sports),
+    return page(components.screen("rg-meset", tpl), gp_card=str(card), gp_banner=group_banner_src(row), gp_sports=str(sports),
                 gp_rest="".join(str(x) for x in rest), tab="admin", bar_self=True, bar_title="Group profile")
 @app.route("/manage")
 @login_required
