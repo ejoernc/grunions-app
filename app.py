@@ -14125,62 +14125,134 @@ def club_program_new():
             flash(str(exc))
     return page(ui.ADMIN_NAV + "{{ admin_page('Add sport', 'Starts off. Saving does not add sessions.') }}{{ club_body|safe }}",
         tab="admin", admin_back="/manage/club/programs", club_body=clubadmin.add_program_html(d, csrf_field()))
+def _venue_city(address):
+    """'15871 Springdale St, Huntington Beach, CA 92649' -> 'Huntington Beach' (the second part); else the address."""
+    parts = [x.strip() for x in (address or "").split(",") if x.strip()]
+    return parts[1] if len(parts) >= 3 else (parts[0] if parts else "")
+
+
 def sports_list_html(d):
-    """A9 · Club · Sports (Figma 81:33212): the sports that are on (governing body · activities, the first one marked
-    Default), then an Off section; Add sport is in the ⋯ menu (sports_menu)."""
+    """Club settings › Sports & venues (D-118, Figma 276:29383): every sport, on or off (meta On / Off), Add a sport;
+    then the club's venues (city · the sports that use it), Add a venue."""
     import clubadmin
     progs = d.execute("SELECT * FROM programs ORDER BY COALESCE(active,0) DESC, id").fetchall()
-    first_on = next((p["id"] for p in progs if p["active"]), None)
-    on, off = [], []
+    rows = []
     for p in progs:
         acts = [sports.ACTIVITY_NAME.get(a, a).lower() + "s" for a in (p["activities"] or "practice").split(",") if a]
         body = clubadmin.body_label(d, p["governing_body"] or "none", "")
-        used = d.execute("SELECT 1 FROM practices WHERE sport=? LIMIT 1", (p["name"],)).fetchone()
-        sub = " · ".join(x for x in (body, ", ".join(acts)) if x) if (p["active"] or used) else "Not on yet"
-        (on if p["active"] else off).append(components.row(p["name"], sub, "/manage/club/programs/%s" % p["slug"],
-                                                           trail="Default" if p["id"] == first_on else ""))
-    out = [components.row_stack(on, "No sports on yet.")]
-    if off:
-        out += [components.section("Off"), components.row_stack(off)]
-    menu = components.menu("sportsMore", [components.menu_item("Add sport", "plus", href="/manage/club/programs/new")])
-    return components.screen("rg-ck", "".join(str(x) for x in out)) + str(menu)
+        sub = " · ".join(x for x in (body, ", ".join(acts)) if x) if p["active"] else "Not on Schedule, the website or sign-up"
+        rows.append(components.row(p["public_name"] or p["name"], sub, "/manage/club/programs/%s" % p["slug"], trail="On" if p["active"] else "Off"))
+    venues = []
+    for v in d.execute("SELECT * FROM venues ORDER BY name").fetchall():
+        names = [x[0] for x in d.execute("SELECT COALESCE(NULLIF(p.public_name,''), p.name) FROM venue_programs vp JOIN programs p ON p.id=vp.program_id WHERE vp.venue_id=? ORDER BY p.name", (v["id"],))]
+        venues.append(components.row(v["name"], " · ".join(x for x in (_venue_city(v["address"]), ", ".join(names)) if x) or "No address", "/manage/club/venues/%d" % v["id"]))
+    out = [components.section("Sports"), components.row_stack(rows, "No sports yet."),
+           components.button("Add a sport", "secondary full", href="/manage/club/programs/new"),
+           components.section("Venues"), components.row_stack(venues, "No venues yet."),
+           components.button("Add a venue", "secondary full", href="/manage/club/venues/new")]
+    return components.screen("rg-ck", "".join(str(x) for x in out))
+
+
+def _sport_trial(d):
+    return d.execute("SELECT * FROM payment_plans WHERE kind='trial' AND COALESCE(archived,0)=0 AND active=1 ORDER BY id LIMIT 1").fetchone()
+
+
+def _trial_line(trial):
+    if not trial: return "Off"
+    n = ("%d sessions" % trial["length_sessions"]) if trial["length_mode"] == "sessions" else ("%d days" % trial["length_days"]) if trial["length_days"] else ""
+    return " · ".join(x for x in (trial["name"], n) if x)
+
+
 def sport_hub_html(d, program):
-    """A9 · Club · Sport (Figma 81:33213): rows for governing body, insurance free trial, requirements, weekly
-    schedule, divisions & levels, leads and venues (each opens its page), Sex on a membership (a sheet, D-067),
-    then Sport is on."""
-    import clubadmin
+    """Club settings › a sport (D-118, Figma 276:29558): Who can join (Insurance, Requirements) · Practices (Weekly
+    schedule, Venues, Divisions & levels) · People (Leads, Coaches & referees), then Sport is on."""
+    import clubadmin, leaders
     slug = program["slug"]
-    body = clubadmin.body_label(d, program["governing_body"] or "none", "None")
-    trial = d.execute("SELECT * FROM payment_plans WHERE kind='trial' AND COALESCE(archived,0)=0 AND active=1 ORDER BY id LIMIT 1").fetchone()
-    trial_line = ("%s · %s" % (trial["name"], ("%d sessions" % trial["length_sessions"]) if trial["length_mode"] == "sessions" else
-                               ("%d days" % trial["length_days"]) if trial["length_days"] else "the insurance trial’s length")) if trial else "Off"
-    reqs = [r["name"] for r in d.execute("""SELECT r.name FROM requirement_programs rp JOIN requirements r ON r.id=rp.requirement_id
-        WHERE rp.program_id=? ORDER BY r.name""", (program["id"],))]
+    body = clubadmin.body_label(d, program["governing_body"] or "none", "No insurance")
+    trial = _sport_trial(d)
+    ins = [body]
+    if trial and trial["length_days"] and trial["length_mode"] != "sessions": ins.append("%d-day free trial" % trial["length_days"])
+    elif trial: ins.append("free trial")
+    if (program["governing_body"] or "none") not in ("none", "self"): ins.append("sex on a membership")
+    req_bits = []
+    for role, label in clubadmin.REQ_GROUPS:
+        n = len(clubadmin.rules_for(d, program["id"], role))
+        if n: req_bits.append("%s %d" % (label, n))
+    n_req = sum(int(b.rsplit(" ", 1)[1]) for b in req_bits)
     weekly = publicfeed.regular_for(publicfeed.load(d), slug)
     divs = [r[0] for r in d.execute("SELECT name FROM program_divisions WHERE program_id=? AND COALESCE(archived,0)=0 ORDER BY sort, id", (program["id"],))] if _has_table(d, "program_divisions") else []
-    leads = d.execute("""SELECT m.first, m.preferred_first, m.last, c.is_lead FROM program_coaches c JOIN members m ON m.id=c.member_id
-        WHERE c.program_id=? ORDER BY c.is_lead DESC, lower(m.first)""", (program["id"],)).fetchall() if _has_col(d, "program_coaches", "is_lead") else \
-        d.execute("SELECT m.first, m.preferred_first, m.last, 0 AS is_lead FROM program_coaches c JOIN members m ON m.id=c.member_id WHERE c.program_id=?", (program["id"],)).fetchall()
-    venue = program["venue"] or ""
-    rows = [components.row("Governing body", "", "/manage/club/programs/%s?classic=1#body" % slug, trail=body),
-            components.row("Insurance free trial", trial_line, "/manage/club/plans/%d" % trial["id"] if trial else "/manage/club/plans/new?kind=trial"),
-            components.row("Requirements", ", ".join(reqs) or "None yet", "/manage/club/programs/%s/requirements" % slug, trail=str(len(reqs)) if reqs else ""),
-            components.row("Weekly schedule", _weekly_line(weekly), "/manage/usual-schedule/%s" % slug),
-            components.row("Divisions & levels", ", ".join(divs) or "Not set", "/manage/club/programs/%s/divisions" % slug),
-            components.row("Leads", " · ".join("%s %s%s" % (display_first(r), r["last"] or "", " · head coach" if r["is_lead"] else "") for r in leads[:2]) or "No coaches yet",
-                           "/manage/club/coaches/%s" % slug),
-            components.row("Venues", venue or "Not set", "/manage/club/venues"),
-            components.row("Sex on a membership", ", ".join(lab for _k, lab in clubadmin.sex_options(program)), extra=" data-open-dialog=sexSheet")]
+    vnames = [r[0] for r in d.execute("SELECT v.name FROM venue_programs vp JOIN venues v ON v.id=vp.venue_id WHERE vp.program_id=? ORDER BY v.name", (program["id"],))]
+    leads = sorted({r["name"] for r in leaders.roles(d, program["id"]) if not r["open"] and r["name"]})
+    coaches, refs = sport_coach_list(d, program), sport_ref_list(d, program)
+    people = "%d coach%s · %s" % (len(coaches), "" if len(coaches) == 1 else "es",
+                                  ("%d referee%s" % (len(refs), "" if len(refs) == 1 else "s")) if refs else "no referees yet")
+    out = [components.section("Who can join"),
+           components.row_stack([components.row("Insurance", " · ".join(ins), "/manage/club/programs/%s/insurance" % slug),
+                                 components.row("Requirements", " · ".join(req_bits) or "None yet", "/manage/club/programs/%s/requirements" % slug,
+                                                trail=str(n_req) if n_req else "")]),
+           components.section("Practices"),
+           components.row_stack([components.row("Weekly schedule", _weekly_line(weekly), "/manage/usual-schedule/%s" % slug),
+                                 components.row("Venues", ", ".join(vnames) or "Not set", "/manage/club/programs/%s/venues" % slug, trail=str(len(vnames)) if vnames else ""),
+                                 components.row("Divisions & levels", ", ".join(divs) or "Not set", "/manage/club/programs/%s/divisions" % slug)]),
+           components.section("People"),
+           components.row_stack([components.row("Leads", " · ".join(leads[:3]) or "No leads yet", "/manage/club/leaders?view=leads"),
+                                 components.row("Coaches & referees", people, "/manage/club/coaches/%s" % slug)])]
     toggle = '<form method=post action="/manage/club/programs/%s" class=mesform>%s<input type=hidden name=action value=active><input type=hidden name=active value=0>%s</form>' % (
-        slug, csrf_field(), components.status_toggle("active", bool(program["active"]), "Sport is on", "Shows on Schedule, the website and sign-up",
-                                                     attrs="onchange=this.form.requestSubmit()"))
-    sexes = components.sheet("sexSheet", "Sex on a membership",
-                             str(components.text_area("sex_options", "Choices", "\n".join(lab for _k, lab in clubadmin.sex_options(program)),
-                                                      helper="One per line, the way the governing body records it. At least two.", maxlength=300)),
-                             components.sheet_footer("Save", cancel="Cancel"), eyebrow=program["public_name"] or program["name"],
-                             form_action="/manage/club/programs/%s" % slug,
-                             hidden=str(csrf_field()) + "<input type=hidden name=action value=sex_options>")
-    return components.screen("rg-ck", "%s%s" % (components.row_stack(rows), toggle)) + str(sexes)
+        slug, csrf_field(), components.toggle("active", "Sport is on", "Shows on Schedule, the website and sign-up", bool(program["active"]),
+                                              attrs="onchange=this.form.requestSubmit()"))  # Figma 276:29558: List row + Toggle
+    return components.screen("rg-ck", "".join(str(x) for x in out) + toggle)
+
+
+def sport_insurance_html(d, program):
+    """A sport › Insurance (D-118, Figma 276:29795): pick the governing body (or Self-insured / No insurance), then
+    what that body records: Sex on a membership (sheet, D-067) and the free trial."""
+    import clubadmin
+    slug, cur = program["slug"], program["governing_body"] or "none"
+    real = cur not in ("none", "self")
+    bodies = [(cur, clubadmin.body_label(d, cur), "Association · members need a current membership number")] if real else \
+             [(c, n, "Association · " + g.lower()) for c, n, g in clubadmin.BUILTIN_BODIES] + \
+             [("gb%d" % r["id"], r["name"], "Association") for r in d.execute("SELECT id, name FROM governing_bodies ORDER BY name")]
+    picks = [components.pick_row(n, sub, "governing_body", c, c == cur) for c, n, sub in bodies]
+    picks += [components.pick_row("Self-insured", "The club's own policy", "governing_body", "self", cur == "self"),
+              components.pick_row("No insurance", "Nothing checked", "governing_body", "none", cur == "none")]
+    form = '<form method=post action="/manage/club/programs/%s/insurance">%s<input type=hidden name=action value=body>%s</form>' % (
+        slug, csrf_field(), components.row_stack(picks))
+    out = [components.section("Governing body"), form]
+    sexes = ""
+    if real:
+        trial = _sport_trial(d)
+        out += [components.section("What %s records" % clubadmin.body_label(d, cur)),
+                components.row_stack([components.row("Sex on a membership", ", ".join(lab for _k, lab in clubadmin.sex_options(program)), extra=" data-open-dialog=sexSheet"),
+                                      components.row("Free trial", _trial_line(trial) + (" · offered at the insurance step" if trial else ""),
+                                                     "/manage/club/plans/%d" % trial["id"] if trial else "/manage/club/plans/new?kind=trial")])]
+        sexes = components.sheet("sexSheet", "Sex on a membership",
+                                 str(components.text_area("sex_options", "Choices", "\n".join(lab for _k, lab in clubadmin.sex_options(program)),
+                                                          helper="One per line, the way the governing body records it. At least two.", maxlength=300)),
+                                 components.sheet_footer("Save", cancel="Cancel"), eyebrow=program["public_name"] or program["name"],
+                                 form_action="/manage/club/programs/%s/insurance" % slug,
+                                 hidden=str(csrf_field()) + "<input type=hidden name=action value=sex_options>")
+    return components.screen("rg-ck", "".join(str(x) for x in out)) + str(sexes)
+
+
+def sport_venues_html(d, program):
+    """A sport › Venues (D-118, Figma 276:29964): the club's venues this sport plays at (checked), then the others;
+    tapping one adds or removes it. Add a new venue opens the venue form with this sport ticked."""
+    name = program["public_name"] or program["name"]
+    mine = {r[0] for r in d.execute("SELECT venue_id FROM venue_programs WHERE program_id=?", (program["id"],))}
+    on, other = [], []
+    for v in d.execute("SELECT * FROM venues ORDER BY name").fetchall():
+        if v["id"] in mine:
+            on.append(components.pick_row(v["name"], v["address"] or "No address", "venue", str(v["id"]), True))
+        else:
+            used = [x[0] for x in d.execute("SELECT COALESCE(NULLIF(p.public_name,''), p.name) FROM venue_programs vp JOIN programs p ON p.id=vp.program_id WHERE vp.venue_id=? ORDER BY p.name", (v["id"],))]
+            other.append(components.pick_row(v["name"], ("Used by " + ", ".join(used)) if used else (v["address"] or "Not used yet"), "venue", str(v["id"]), False))
+    form = lambda rows, empty: '<form method=post>%s%s</form>' % (csrf_field(), components.row_stack(rows, empty))
+    out = [components.section("%s plays at" % name), form(on, "No venues yet. Tap one below to add it.")]
+    if other: out += [components.section("Other club venues"), form(other, "")]
+    out.append(components.button("Add a new venue", "secondary full", href="/manage/club/venues/new?program=%d&next=/manage/club/programs/%s/venues" % (program["id"], program["slug"])))
+    return components.screen("rg-ck", "".join(str(x) for x in out))
+
+
 def _has_table(d, name):
     return bool(d.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (name,)).fetchone())
 def _has_col(d, table, col):
@@ -14192,7 +14264,7 @@ def club_programs():
     d = db()
     clubadmin.ensure(d)
     if request.args.get("classic") != "1":
-        return page(sports_list_html(d), tab="admin", bar_self=True, bar_action=components.more_button("sportsMore", "Sports menu"))
+        return page(sports_list_html(d), tab="admin", bar_self=True, bar_title="Sports & venues")
     body = clubadmin.programs_html(d) + '<p style="margin-top:16px"><a class="rg-btn primary full" href="/manage/club/programs/new">Add sport</a></p>'
     # The Compliance page is retired into here: shared requirement definitions, defined once, applied per sport.
     # Club requirements hidden on Sports for now (Nov 13).
@@ -14249,6 +14321,47 @@ def club_program(slug):
         return page(sport_hub_html(d, program), tab="admin", bar_self=True)
     return page(ui.ADMIN_NAV + "{{ admin_page(title, 'Who needs what, and skill divisions.') }}{{ club_body|safe }}",
         tab="admin", admin_back="/manage/club/programs", title=program["name"], club_body=clubadmin.program_detail_html(d, program, csrf_field()))
+@app.route("/manage/club/programs/<slug>/insurance", methods=["GET", "POST"])
+@admin_required
+def sport_insurance(slug):
+    """A sport › Insurance (D-118): governing body, then Sex on a membership and the free trial."""
+    import clubadmin
+    d = db(); clubadmin.ensure(d)
+    program = clubadmin.program_by_slug(d, slug)
+    if not program: abort(404)
+    if request.method == "POST":
+        try:
+            if request.form.get("action") == "sex_options":
+                clubadmin.save_sex_options(d, slug, request.form)
+            else:
+                clubadmin.save_body(d, slug, request.form)
+            d.commit(); flash("Saved", "toast")
+        except ValueError as exc:
+            flash(str(exc))
+        return redirect("/manage/club/programs/%s/insurance" % slug)
+    return page(sport_insurance_html(d, program), tab="admin", bar_self=True)
+
+
+@app.route("/manage/club/programs/<slug>/venues", methods=["GET", "POST"])
+@admin_required
+def sport_venues(slug):
+    """A sport › Venues (D-118): tap a club venue to add it to this sport or take it off (venue_programs)."""
+    import clubadmin
+    d = db(); clubadmin.ensure(d)
+    program = clubadmin.program_by_slug(d, slug)
+    if not program: abort(404)
+    if request.method == "POST":
+        vid = request.form.get("venue", type=int)
+        if vid and d.execute("SELECT 1 FROM venues WHERE id=?", (vid,)).fetchone():
+            if d.execute("SELECT 1 FROM venue_programs WHERE venue_id=? AND program_id=?", (vid, program["id"])).fetchone():
+                d.execute("DELETE FROM venue_programs WHERE venue_id=? AND program_id=?", (vid, program["id"]))
+            else:
+                d.execute("INSERT INTO venue_programs(venue_id, program_id) VALUES(?,?)", (vid, program["id"]))
+            d.commit(); flash("Saved", "toast")
+        return redirect("/manage/club/programs/%s/venues" % slug)
+    return page(sport_venues_html(d, program), tab="admin", bar_self=True)
+
+
 @app.route("/manage/club/programs/<slug>/requirements/new", methods=["GET", "POST"])
 @admin_required
 def club_program_requirement_new(slug):
@@ -14492,11 +14605,13 @@ def _venue_form(venue_id):
             if d.execute("SELECT COUNT(*) FROM practices").fetchone()[0] != before or d.execute("SELECT COUNT(*) FROM rsvps").fetchone()[0] != rsvps:
                 raise RuntimeError("a venue must not change sessions or RSVPs")
             flash("Saved", "toast")
-            return redirect("/manage/club/venues/%d" % saved)
+            nxt = request.args.get("next") or ""
+            return redirect(nxt if nxt.startswith("/manage/club/programs/") else "/manage/club/venues/%d" % saved)
         except ValueError as exc:
             flash(str(exc))
     # A9 · Club · Venue (Figma 81:33240): Name, Address, Notes for visitors, the sports that use it, Save, Remove venue
-    linked = {r[0] for r in d.execute("SELECT program_id FROM venue_programs WHERE venue_id=?", (row["id"],))} if row else set()
+    linked = {r[0] for r in d.execute("SELECT program_id FROM venue_programs WHERE venue_id=?", (row["id"],))} if row else \
+        ({request.args.get("program", type=int)} if request.args.get("program", type=int) else set())
     body = [components.text_field("name", "Name", row["name"] if row else "", "Foss Pool", attrs="required maxlength=80"),
             components.text_field("address", "Address", row["address"] if row else "", "Street, city", attrs="maxlength=200 autocomplete=off"),
             components.text_area("instructions", "Notes for visitors", (row["instructions"] if row and "instructions" in row.keys() else "") or "",

@@ -440,6 +440,14 @@ def row(title, sub="", href="", lead="", lead_tone="", trail="", chip_label="", 
     return _tag(href, "rg-row rg-%s%s" % (kind, " muted" if muted else ""), inner, extra)
 
 
+def pick_row(title, sub="", name="", value="", selected=False):
+    """List row · Trailing Slot/Check (library 13:600): one choice in a pick list (Insurance › Governing body, a sport's
+    Venues). The whole row submits name=value in its form; the chosen one shows the lime check; no chevron."""
+    side = '<span class=rg-side><span class=rg-pick aria-hidden=true>%s</span></span>' % icon("check") if selected else ""
+    return Markup('<button type=submit class="rg-row rg-settings" name="%s" value="%s" aria-pressed="%s"><span class=rg-txt><b>%s</b>%s</span>%s</button>' % (
+        _e(name), _e(value), "true" if selected else "false", _e(title), ('<small>%s</small>' % _e(sub)) if sub else "", side))
+
+
 CHEVRON = '<svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 5L13 10L8 15" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 
 

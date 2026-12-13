@@ -1194,11 +1194,25 @@ def test_a9_club_sports_venues_documents_staff_and_reminders():
         assert "rg-ck" in boss.get(url).get_data(as_text=True), url
     staff = boss.get("/manage/club/leaders").get_data(as_text=True)
     assert "Board" in staff and "Coaches" in staff and "A title alone doesn’t give access" in staff and 'href="/manage/club/permissions"' in staff
+    # D-118: Sex on a membership lives in the sport's Insurance, under what the governing body records
     hub = boss.get("/manage/club/programs/water-polo").get_data(as_text=True)
-    assert "Sex on a membership" in hub and "data-open-dialog=sexSheet" in hub and "id=sexSheet" in hub.replace('"', '')
-    boss.post("/manage/club/programs/water-polo", data=dict(csrf=csrf(boss, "/profile/edit"), action="sex_options", sex_options="Male\nFemale\nX"))
-    assert "Man, Woman, X" in boss.get("/manage/club/programs/water-polo").get_data(as_text=True)
-    boss.post("/manage/club/programs/water-polo", data=dict(csrf=csrf(boss, "/profile/edit"), action="sex_options", sex_options="Man\nWoman\nPrefer not to say"))
+    assert 'href="/manage/club/programs/water-polo/insurance"' in hub and "Who can join" in hub and "Practices" in hub and "<b>Sport is on</b>" in hub
+    ins = boss.get("/manage/club/programs/water-polo/insurance").get_data(as_text=True)
+    assert "Sex on a membership" in ins and "data-open-dialog=sexSheet" in ins and "id=sexSheet" in ins.replace('"', '') and "What USA Water Polo records" in ins
+    boss.post("/manage/club/programs/water-polo/insurance", data=dict(csrf=csrf(boss, "/profile/edit"), action="sex_options", sex_options="Male\nFemale\nX"))
+    assert "Man, Woman, X" in boss.get("/manage/club/programs/water-polo/insurance").get_data(as_text=True)
+    boss.post("/manage/club/programs/water-polo/insurance", data=dict(csrf=csrf(boss, "/profile/edit"), action="sex_options", sex_options="Man\nWoman\nPrefer not to say"))
+    # a sport's venues: tap to add, tap again to take it off (venue_programs)
+    with A.app.app_context():
+        d = A.db(); vid = d.execute("INSERT INTO venues(name, address) VALUES('Lagoon Test Pool', '1 Lagoon Rd, Tacoma, WA')").lastrowid; d.commit()
+    boss.post("/manage/club/programs/water-polo/venues", data=dict(csrf=csrf(boss, "/profile/edit"), venue=vid))
+    vp = boss.get("/manage/club/programs/water-polo/venues").get_data(as_text=True)
+    assert vp.index("Lagoon Test Pool") < vp.index("Add a new venue") and 'aria-pressed="true"' in vp.split("Lagoon Test Pool", 1)[0].rsplit("<button", 1)[1]
+    assert "Lagoon Test Pool" in boss.get("/manage/club/programs/water-polo").get_data(as_text=True)
+    boss.post("/manage/club/programs/water-polo/venues", data=dict(csrf=csrf(boss, "/profile/edit"), venue=vid))
+    assert "Lagoon Test Pool" not in boss.get("/manage/club/programs/water-polo").get_data(as_text=True)
+    lst = boss.get("/manage/club/programs").get_data(as_text=True)
+    assert "<b>Water Polo</b>" in lst and "Add a sport" in lst and "Add a venue" in lst and ">Off<" in lst
     tok = csrf(boss, "/profile/edit")
     boss.post("/manage/club/reminders", data=dict(csrf=tok, field="when", when="day"))
     page = boss.get("/manage/club/reminders").get_data(as_text=True)

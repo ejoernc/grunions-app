@@ -3108,3 +3108,7 @@ html body .rg-coachcount{margin:0;color:var(--text-secondary);font:var(--style-c
 
 /* D-113: editing a profile cancels with a × left of the name (like × New email), so a long name never runs under it */
 header.profilebar .profileact.profilex{width:44px;min-width:44px;padding:0;justify-content:center}
+
+/* List row with Slot/Check (pick lists): the chosen row shows a check */
+.rg-row .rg-pick{display:flex;color:var(--lime)}
+.rg-row .rg-pick svg{width:20px;height:20px}
