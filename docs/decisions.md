@@ -20,6 +20,10 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ---
 
+### D-116 · Each sport names its own event types
+- **Decision:** Sports › a sport › **Event types** lists that sport's types, one per kind (practice, scrimmage, game). Open Water's practice kind is called **Meetup**; it still counts as a practice for pricing and trials. Default: Practice, Scrimmage, Game. New event picks the sport first, then shows only that sport's types (one type shows as a single chip, Figma A9 proposal 8). The sport's word replaces "Practice" on titles, the event card, Schedule groups, check-in lines, reminders, cancellation messages and calendar files. Column `programs.event_names` (JSON, additive); events keep `activity_type`, so nothing is rewritten. A type can't be removed when it's the last one; names are unique within a sport.
+- **Eli:** "they need to not call them practices they need to call them meetups … a generic thing that could be a scrimmage a game a Meetup" · approved the Figma proposal ("It's right") · **Decided:** 2026-12-13
+
 ### D-115 · Me › Profile stays as it is
 - **Decision:** The Profile redesign proposals (one place per fact; one card plus Settings) are declined. Me › Profile keeps its current layout: Edit profile row, metrics, Cleared sports, Compliance. Figma section 263:11995 is marked declined.
 - **Eli:** "The first one" (circled the current screen) · picked Keep current · **Decided:** 2026-12-12

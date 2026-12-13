@@ -742,6 +742,7 @@ def _rg_membership_sex(current="", body=None, name="membership_sex"):
 app.jinja_env.globals.update(rg_membership_sex=_rg_membership_sex, membership_sexes=membership_sexes, membership_sex_label=membership_sex_label)
 import polls as _polls_mod
 app.jinja_env.globals.update(polls_enabled=_polls_mod.enabled)
+app.jinja_env.globals.update(row_word=lambda p: row_word(p))  # D-116
 app.jinja_env.globals.update(role_name=lambda m: role_name(m), club_roles_for_sheet=lambda m: club_roles_for_sheet(m))
 app.jinja_env.globals.update(display_first=display_first, initials=initials, fmt_phone=fmt_phone, nav_context=nav_context, nav_icon=ui.nav_icon)
 app.jinja_env.globals.update(GENDER_IDENTITIES=flows2.GENDER_IDENTITIES, LEGAL_GENDERS=flows2.LEGAL_GENDERS)
@@ -9020,6 +9021,34 @@ def _sports_form():
     except Exception:
         extra = []
     return sports.sports_from_form(request.form, extra)
+def _kind_names():
+    """D-116: {sport (casefolded name, public name or slug): {kind: name}} for this request, one query."""
+    if not has_app_context(): return {}
+    cached = g.get("_kind_names")
+    if cached is not None: return cached
+    import clubadmin
+    out = {}
+    try:
+        for prog in clubadmin.programs(db()):
+            names = dict(clubadmin.event_types(prog))
+            for key in (prog["name"], prog["public_name"], prog["slug"], prog["legacy_slug"] or ""):
+                if key: out[" ".join(str(key).split()).casefold()] = names
+        if "pool-swimming" in out: out.setdefault("swimming", out["pool-swimming"])
+    except Exception:
+        out = {}
+    g._kind_names = out
+    return out
+def kind_word(sport, kind="practice"):
+    """The sport's word for this kind of event (Open Water: Meetup). D-116."""
+    return sports.kind_word(sport, (kind or "practice").strip().lower())
+sports.KIND_NAMER = lambda sport, kind: _kind_names().get(" ".join(str(sport or "").split()).casefold(), {}).get(kind, "")
+def row_word(p):
+    """kind_word for a practices row, safe on partial rows."""
+    try: kind = (p["activity_type"] if "activity_type" in p.keys() else "") or "practice"
+    except (TypeError, AttributeError, KeyError, IndexError): kind = "practice"
+    try: sport = (p["sport"] if "sport" in p.keys() else "") or "Water Polo"
+    except (TypeError, AttributeError, KeyError, IndexError): sport = "Water Polo"
+    return kind_word(sport, kind)
 def practice_title(p):
     """Live title is Sport + type. A custom title wins. Unset rows are Water Polo Practice."""
     if not p: return "Water Polo Practice"
@@ -9088,7 +9117,13 @@ def sports_editor(row=None, show_activity=True, show_format=False):
     parts = []
     if show_activity:
         parts.append('<div class=actseg role=group aria-label="Activity type">')
+        import clubadmin
+        prog = clubadmin.program_for_label(db(), data["sport"]) if data.get("sport") else None
+        named = dict(clubadmin.event_types(prog)) if prog is not None else {}
         for pid, name in sports.ACTIVITIES:
+            custom = prog is not None and bool((prog["event_names"] or "").strip())
+            if custom and pid != data["activity_type"] and pid not in named: continue  # D-116: only the sport's own types
+            name = named.get(pid, name)
             checked = " checked" if data["activity_type"] == pid else ""
             parts.append('<label><input type=radio name=activity_type value="%s"%s><span>%s</span></label>' % (pid, checked, name))
         parts.append("</div>")
@@ -9636,7 +9671,7 @@ def admin_day_events(d, date):
         end = p["end"] or "20:30"
         events.append({"key": "p-%d" % p["id"], "kind": "practice", "id": p["id"], "title": practice_title(p),
             "start": start, "when": fmt_span(start, end), "pill": fmt_clock(start),
-            "type_label": sports.ACTIVITY_NAME.get(kind, "Practice"), "place": p["location"] or "",
+            "type_label": kind_word(p["sport"], kind), "place": p["location"] or "",
             "map_href": lineup_map_href("", p["location"] or ""),
             "who": "", "tone": components.event_tone(kind, False, components.row_color(p)),
             "detail": "/practices/%d" % p["id"]})
@@ -13109,7 +13144,8 @@ def manage_activity_lists(d):
     """Upcoming sessions for Schedule, and lineup events for Lineup. No type tabs."""
     schedule, lineup = [], []
     for g in events_hub_groups(d):
-        (schedule if g["label"] in _SCHEDULE_KINDS else lineup).extend(g["items"])
+        for item in g["items"]:  # by where it lives, not its word: a sport can call practices "Meetup" (D-116)
+            (schedule if g["label"] in _SCHEDULE_KINDS or str(item.get("href", "")).startswith("/practices/") else lineup).append(item)
     schedule.sort(key=lambda item: item["sort"])
     lineup.sort(key=lambda item: item["sort"])
     return schedule, lineup
@@ -13205,7 +13241,7 @@ def events_hub_groups(d):
         ) ORDER BY date, start, id""", (today, today)):
         kind = (p["activity_type"] or "practice") if "activity_type" in p.keys() else "practice"
         if kind not in sports.ACTIVITY_IDS: kind = "practice"
-        add(sports.ACTIVITY_NAME.get(kind, "Practice"), {
+        add(kind_word(p["sport"], kind), {
             "title": practice_title(p),
             "when": practice_when(p) if practice_is_month(p) else "%s · %s" % (fmt_d(p["date"]), fmt_span(p["start"] or "19:00", p["end"] or "20:30")),
             "place": p["location"] or "",
@@ -13276,7 +13312,7 @@ CREATE_JS = """<script>
   show(b.getAttribute('data-go'))});
  var lane=f.querySelectorAll('input[name=lane]');lane.forEach(function(r){r.addEventListener('change',function(){if(r.value==='lineup'&&r.checked)location.href='/events/new?lane=lineup'})});
  var title=f.querySelector('input[name=title]'),mode=f.querySelector('input[name=title_mode]');
- function auto(){if(mode.value!=='auto')return;var sp=f.querySelector('input[name=sport]:checked'),ac=f.querySelector('input[name=activity_type]:checked');
+ function auto(){if(mode.value!=='auto')return;var sp=f.querySelector('input[name=sport]:checked'),box=sp&&f.querySelector('.rg-reveal[data-when=sport][data-in="'+CSS.escape(sp.value)+'"]'),ac=(box||f).querySelector('input[name=activity_type]:checked');
   title.value=(sp?sp.parentNode.textContent.trim():'')+' '+(ac?ac.parentNode.textContent.trim():'')}
  f.addEventListener('change',function(e){if(e.target.name==='sport'||e.target.name==='activity_type')auto()});
  title.addEventListener('input',function(){mode.value=title.value.trim()?'custom':'auto';if(!title.value.trim())auto()});
@@ -13292,6 +13328,19 @@ CREATE_JS = """<script>
  if(dlg){dlg.addEventListener('change',sync);dlg.addEventListener('close',sync);sync()}
 })();
 </script>"""
+def _event_type_pickers(progs, chosen, activity):
+    """D-116 (A8 · New event 8): sport first, then that sport's own types. One Type control per sport, shown while that
+    sport is picked; the hidden ones are disabled so only the picked sport's activity_type posts."""
+    import clubadmin
+    out = []
+    for prog in progs or []:
+        types = clubadmin.event_types(prog)
+        value = activity if activity in dict(types) else types[0][0]
+        pick = components.seg_choice("activity_type", types, value) if len(types) > 1 else components.choice_chips("activity_type", types, value)
+        out.append(str(components.reveal("sport", [prog["name"]], str(components.section("Type")) + str(pick))))
+    if not out:
+        out.append(str(components.section("Type")) + str(components.seg_choice("activity_type", list(clubadmin.EVENT_KINDS), activity)))
+    return Markup("".join(out))
 def create_html(d, activity="practice", dup=None):
     """A8 · New event (Figma 81:23584 what · 81:23585 when & where · 81:23586/87 coaches & details): Team schedule in
     three steps on one form; Lineup event goes to the Lineup create (A4). Posts the fields event_new already handles,
@@ -13304,11 +13353,11 @@ def create_html(d, activity="practice", dup=None):
     s1 = [components.section("What are you planning?"),
           components.choice("lane", "schedule", "Team schedule", "Practices, scrimmages and games", True),
           components.choice("lane", "lineup", "Lineup event", "Tournaments, camps, trips and socials", False),
-          components.seg_choice("activity_type", [("practice", "Practice"), ("scrimmage", "Scrimmage"), ("game", "Game")], activity),
           components.section("Sport"),
           components.choice_chips("sport", [(p["name"], p["name"]) for p in progs] or [("Water Polo", "Water Polo")], sp),
+          _event_type_pickers(progs, sp, activity),
           components.color_dots("event_color_schedule", (dup["color"] if dup and "color" in dup.keys() else "") or ""),
-          components.text_field("title", "Display name", (dup["title"] if dup and dup["title"] else "%s %s" % (sp, sports.ACTIVITY_NAME.get(activity, "Practice"))),
+          components.text_field("title", "Display name", (dup["title"] if dup and dup["title"] else "%s %s" % (sp, kind_word(sp, activity))),
                                 helper="Automatic · type to customize"),
           components.text_area("note", "Short description", dup["note"] if dup else "", autofocus=False),
           components.button("Next: when & where", "primary", submit=False, attrs="data-go=2")]
@@ -13762,7 +13811,7 @@ def _manage_week(d, admin):
         ORDER BY date, start, id""", (start, end)):
         n = d.execute("SELECT COUNT(*) FROM rsvps WHERE practice_id=? AND going=1", (p["id"],)).fetchone()[0]
         kind = ((p["activity_type"] if "activity_type" in p.keys() else "") or "practice").lower()
-        label = {"scrimmage": "Scrimmage", "game": "Game"}.get(kind, "Practice")
+        label = kind_word(p["sport"], kind)
         tone = components.event_tone(kind, bool(p["cancelled"]) if "cancelled" in p.keys() else False, components.row_color(p))
         wd = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][dt.date.fromisoformat(p["date"]).weekday()]
         place = ((p["location"] or "").split(",")[0] or "Pool")
@@ -14162,6 +14211,7 @@ def sport_hub_html(d, program):
     venue = program["venue"] or ""
     rows = [components.row("Governing body", "", "/manage/club/programs/%s?classic=1#body" % slug, trail=body),
             components.row("Insurance free trial", trial_line, "/manage/club/plans/%d" % trial["id"] if trial else "/manage/club/plans/new?kind=trial"),
+            components.row("Event types", ", ".join(n for _k, n in clubadmin.event_types(program)), "/manage/club/programs/%s/event-types" % slug),
             components.row("Requirements", ", ".join(reqs) or "None yet", "/manage/club/programs/%s/requirements" % slug, trail=str(len(reqs)) if reqs else ""),
             components.row("Weekly schedule", _weekly_line(weekly), "/manage/usual-schedule/%s" % slug),
             components.row("Divisions & levels", ", ".join(divs) or "Not set", "/manage/club/programs/%s/divisions" % slug),
@@ -14397,6 +14447,58 @@ def _sport_rule_form(slug, rule_id):
         return page(_rule_form_v3(d, program, row, role), tab="admin", bar_self=True, bar_title=title)
     return page(ui.ADMIN_NAV + "{{ admin_page(title, 'This rule applies to this sport only.') }}{{ club_body|safe }}",
         tab="admin", admin_back=back, title=title, club_body=clubadmin.rule_edit_html(d, program, row, csrf_field(), preset_role=role))
+@app.route("/manage/club/programs/<slug>/event-types", methods=["GET", "POST"])
+@admin_required
+def sport_event_types(slug):
+    """D-116 (A9 · Sport · Event types): each sport names its own types, one per kind (practice, scrimmage, game).
+    Open Water: Meetup, which counts as a practice for pricing and trials. Rows open an edit sheet; Add type adds a kind."""
+    import clubadmin
+    d = db()
+    clubadmin.ensure(d)
+    program = clubadmin.program_by_slug(d, slug)
+    if not program: abort(404)
+    types = clubadmin.event_types(program)
+    if request.method == "POST":
+        names = dict(types)
+        kind = (request.form.get("kind") or "").strip().lower()
+        if kind not in dict(clubadmin.EVENT_KINDS): abort(400)
+        if request.form.get("action") == "remove":
+            names.pop(kind, None)
+        else:
+            names[kind] = request.form.get("name") or ""
+            if not " ".join(names[kind].split()):
+                flash("Add a name.", "toast")
+                return redirect(request.path)
+        try:
+            clubadmin.save_event_types(d, program, names)
+        except ValueError as exc:
+            flash(str(exc), "toast")
+            return redirect(request.path)
+        d.commit()
+        g.pop("_kind_names", None)
+        flash("Saved", "toast")
+        return redirect(request.path)
+    rows, sheets = [], []
+    for kind, name in types:
+        sid = "type-%s" % kind
+        rows.append(components.row(name, "Counts as %s" % clubadmin.KIND_AS[kind], extra=" data-open-dialog=%s" % sid))
+        foot = str(components.sheet_footer("Save", value="save"))
+        if len(types) > 1:
+            foot = str(components.button("Remove type", "ghost destructive full", name="action", value="remove", attrs="formnovalidate")) + foot
+        sheets.append(components.sheet(sid, "Edit type", str(components.text_field("name", "Name", name, attrs="required maxlength=30 autocomplete=off")),
+                                       foot, eyebrow=program["name"], form_action=request.path,
+                                       hidden=str(csrf_field()) + '<input type=hidden name=kind value="%s">' % kind))
+    free = [(k, n) for k, n in clubadmin.EVENT_KINDS if k not in dict(types)]
+    add = ""
+    if free:
+        add = str(components.button("Add type", "secondary full", submit=False, attrs="data-open-dialog=typeAdd"))
+        sheets.append(components.sheet("typeAdd", "Add type", str(components.text_field("name", "Name", "", "Meetup", attrs="required maxlength=30 autocomplete=off"))
+                                       + str(components.section("Counts as")) + str(components.seg_choice("kind", free, free[0][0])),
+                                       str(components.sheet_footer("Add type", value="save")), eyebrow=program["name"], form_action=request.path,
+                                       hidden=str(csrf_field())))
+    body = "%s%s%s" % (components.row_stack(rows), add, components.note(
+        "Each type counts as a practice, scrimmage or game for pricing and trials. New event shows only this sport’s types."))
+    return page(components.screen("rg-ck", body) + "".join(str(x) for x in sheets), tab="admin")
 @app.route("/manage/club/programs/<slug>/divisions", methods=["GET"])
 @admin_required
 def sport_divisions(slug):
@@ -15996,7 +16098,7 @@ def manage_schedule_html(d):
     out = []
     for act in ("practice", "scrimmage", "game"):
         if act not in groups: continue
-        out.append(components.section(sports.ACTIVITY_NAME.get(act, act.title())))
+        out.append(components.section(kind_word(groups[act][0]["sport"], act)))
         def _erow(p):  # a cancelled one reads like Schedule's: Cancelled · sport, graphite, no count
             when = " · ".join(x for x in (_ck_date_label(p["date"]), fmt_clock(p["start"]), p["location"] or "") if x)
             if p["cancelled"]:
@@ -16726,7 +16828,7 @@ def me_owe():
         pid = int((r["event_ref"] or "practice:0").split(":")[1] or 0)
         here = d.execute("SELECT 1 FROM checkins c JOIN practices p ON p.date=c.practice_date WHERE p.id=? AND c.member_id=?", (pid, m["id"])).fetchone()
         p = d.execute("SELECT * FROM practices WHERE id=?", (pid,)).fetchone()
-        lines.append(("%s · %s" % (_ck_date_label(p["date"]), sports.ACTIVITY_NAME.get(p["activity_type"] or "practice", "Practice")) if p else (r["label"] or "Session"),
+        lines.append(("%s · %s" % (_ck_date_label(p["date"]), row_word(p)) if p else (r["label"] or "Session"),
                       "Checked in" if here else "Going", "", "", pricing.money(r["amount_cents"])))
     month = dt.date.fromisoformat(due).strftime("%B") if due else ""
     how = ""
@@ -18949,8 +19051,9 @@ def notify_practice_cancelled(d, p):
     loc = p["location"] or ""
     reason = " ".join(str(p["cancel_reason"] or "").split())
     url = "/practices/%s" % p["id"]
-    subject = "Practice cancelled: %s" % fmt_d(p["date"])
-    title = "Practice cancelled"
+    word = row_word(p)  # D-116: Meetup cancelled
+    subject = "%s cancelled: %s" % (word, fmt_d(p["date"]))
+    title = "%s cancelled" % word
     body = ("%s at %s" % (when, loc)) if loc else when
     if reason: body = "%s. %s" % (body, reason)
     for m in d.execute("SELECT * FROM members WHERE COALESCE(role,'')!='system'"):
@@ -18958,7 +19061,7 @@ def notify_practice_cancelled(d, p):
         if m["email"] and claim_notice(d, m["id"], ek):
             if not smtp_ready(): release_notice(d, m["id"], ek)
             else:
-                text = "Hi %s,\n\nPractice is cancelled.\n\n%s\n%s\n" % (display_first(m), when, loc)
+                text = "Hi %s,\n\n%s is cancelled.\n\n%s\n%s\n" % (display_first(m), word, when, loc)
                 if reason: text += "\n%s\n" % reason
                 text += "\nGrunions Water Polo\n"
                 try: send_email(m["email"], subject, text, html=mailhtml.practice_cancelled_html(app_base(), display_first(m), when, loc, reason, app_base() + url, org_name(), p["date"]))
@@ -19085,7 +19188,7 @@ def practice_sport_name(p):
 def reminder_subject(p, today=None):
     clock, place = practice_clock_place(p)
     day = "today" if p["date"] == (today or today_pt()).isoformat() else "tomorrow"  # the evening-before and day-before reminders
-    return "%s practice %s at %s, %s" % (practice_sport_name(p), day, clock, place)
+    return "%s %s %s at %s, %s" % (practice_sport_name(p), row_word(p).lower(), day, clock, place)
 def reminder_message(practice, member, today=None):
     """One message for the whole team. The button opens this session."""
     clock, place = practice_clock_place(practice)
@@ -19095,7 +19198,7 @@ def reminder_message(practice, member, today=None):
     when = fmt_span(practice["start"] or "19:00", practice["end"] or "20:30")
     subject = reminder_subject(practice, today)
     sentence = subject + "."
-    button = "Sign up for practice"
+    button = "Sign up for %s" % row_word(practice).lower()
     sport = practice_sport_name(practice)
     text = "Hi %s,\n\n%s\n\n%s\n%s\n\nTurn off practice reminder emails: %s\n" % (first, sentence, button, url, unsub)
     html = mailhtml.practice_reminder_html(app_base(), first, subject, sentence, sport, when, place, url, button, unsub, org_name(), clock)
@@ -19110,7 +19213,7 @@ def practice_calendar(practice):
     """Title, Pacific start and end, venue address, and the event page, as an .ics file and a Google link."""
     start, end = _practice_span(practice)
     sport = practice_sport_name(practice)
-    title = "%s practice" % sport
+    title = "%s %s" % (sport, row_word(practice).lower())
     try:
         custom = " ".join(str(practice["title"] or "").split()) if "title" in practice.keys() else ""
     except (TypeError, AttributeError, KeyError, IndexError):
@@ -19304,7 +19407,7 @@ def _deliver_practice_reminder(d, practice, who="team", today=None):
         if choice in ("inapp", "both") and wants_push(member, "practice_reminder"):
             key = "push:practice_reminder:%s" % practice["id"]
             if claim_notice(d, member["id"], key):
-                if push_member(d, member, "practice_reminder", "Practice today" if practice["date"] == (today or today_pt()).isoformat() else "Practice tomorrow", subject, path):
+                if push_member(d, member, "practice_reminder", "%s %s" % (row_word(practice), "today" if practice["date"] == (today or today_pt()).isoformat() else "tomorrow"), subject, path):
                     inapp_sent += 1
                 else:
                     release_notice(d, member["id"], key)
