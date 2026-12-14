@@ -1081,7 +1081,7 @@ nav.nav3::before{content:"";position:absolute;inset:0;border-radius:inherit;back
  nav.nav3::before{background:var(--r2-nav-translucent);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
 }
 .nav3-crest{position:relative;width:56px;height:56px;flex:none;display:flex;align-items:center;justify-content:center;gap:10px;padding:0;border:0;border-radius:var(--r2-radius-pill);background:transparent;color:var(--r2-fixed-ink);cursor:pointer}
-.nav3-crest-face{width:56px;height:56px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:var(--r2-radius-pill);background:var(--r2-sun);color:var(--r2-fixed-ink);font:700 20px/1 var(--r2-font-display);box-sizing:border-box}
+.nav3-crest-face{width:56px;height:56px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:var(--r2-radius-pill);background:var(--crest-tone,var(--r2-sun));color:var(--r2-fixed-ink);font:700 20px/1 var(--r2-font-display);box-sizing:border-box}
 nav.nav3[data-place="me"] .nav3-crest-face{background:var(--r2-paper);color:var(--r2-ink)}
 nav.nav3[data-place="everything"] .nav3-crest-face{background:var(--r2-ink);color:var(--r2-lime);border:1px solid var(--r2-smoke)}
 .nav3-logo{display:none}
@@ -1090,10 +1090,12 @@ nav.nav3[data-place="everything"] .nav3-logo.lg.lime{display:block;width:auto;he
 [data-theme="light"] nav.nav3[data-place="everything"] .nav3-logo.lg.ink{display:block;width:auto;height:28px}
 .nav3-initials{display:none}
 .nav3-photo{display:none;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.nav3-crest-face:has(.nav3-photo){overflow:hidden}
 nav.nav3[data-place="me"] .nav3-initials,nav.nav3[data-place="team"] .nav3-initials{display:block}
-nav.nav3[data-place="me"] .nav3-photo{display:block}
-nav.nav3[data-place="me"]:has(.nav3-photo) .nav3-initials{display:none}
-.crestmark.who img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
+nav.nav3[data-place="me"] .nav3-photo,nav.nav3[data-place="team"] .nav3-photo{display:block}
+nav.nav3[data-place="me"]:has(.nav3-photo) .nav3-initials,nav.nav3[data-place="team"]:has(.nav3-photo) .nav3-initials{display:none}
+.crestmark.who img,.crestmark.logo img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.crestmark.logo{overflow:hidden}
 .nav3-more{position:absolute;left:38px;top:38px;width:20px;height:20px;border-radius:var(--r2-radius-pill);background:var(--r2-ink);color:var(--r2-paper);font:700 11px/20px var(--r2-font-sans);display:flex;align-items:center;justify-content:center}
 .nav3-switch-copy,.nav3-chevron,.nav3-menu-label,.nav3-rule,.nav3-dot{display:none}
 .nav3-tabs{position:relative;display:flex;flex:1;align-items:center;justify-content:flex-start;gap:6px;min-width:0;height:56px;padding:0;box-sizing:border-box}
@@ -2785,7 +2787,7 @@ BASE = (BASE[:_css_at] + '<style>{{ critical_css|safe }}</style><link rel=styles
         + BASE[_css_end + len("</style>"):])
 
 TABS = ("""</main>{% set nav = nav_context() %}{% if nav.show and not (nav_kind == 'sheet' and tab == 'flow') and tab != 'auth' and tab != 'event_new' and tab != 'create' and tab != 'lineup_edit' and tab != 'series_edit' and not (tab=='practice' and editing) %}<nav class="nav3 noprint" data-place="{{ nav.place }}" aria-label="Places">
-<button type="button" class="nav3-crest" aria-expanded="false" aria-controls="crestMenu" aria-label="Open places"><span class="nav3-crest-face"{% if nav.crest_tone %} style="--crest-tone:var(--team-{{ nav.crest_tone }})"{% endif %}><img class="nav3-logo lg lime" src="/static/nav/mark-lime.svg" width="28" height="28" alt=""><img class="nav3-logo lg ink" src="/static/nav/mark-ink.svg" width="28" height="28" alt=""><img class="nav3-logo sm ink" src="/static/nav/mark-ink.svg" width="20" height="20" alt="">{% if nav.place == 'me' and me().photo %}<img class="nav3-photo" src="/avatar/{{ me().id }}?v={{ me().photo }}" alt="">{% endif %}<span class="nav3-initials">{{ nav.crest }}</span></span><span class="nav3-more" aria-hidden="true">⋯</span><span class="nav3-switch-copy"><b>{{ nav.switch_title }}</b><small>{{ nav.switch_sub }}</small></span><span class="nav3-chevron" aria-hidden="true"></span></button>
+<button type="button" class="nav3-crest" aria-expanded="false" aria-controls="crestMenu" aria-label="Open places"><span class="nav3-crest-face"{% if nav.crest_tone %} style="--crest-tone:var(--team-{{ nav.crest_tone }})"{% endif %}><img class="nav3-logo lg lime" src="/static/nav/mark-lime.svg" width="28" height="28" alt=""><img class="nav3-logo lg ink" src="/static/nav/mark-ink.svg" width="28" height="28" alt=""><img class="nav3-logo sm ink" src="/static/nav/mark-ink.svg" width="20" height="20" alt="">{% if nav.place == 'me' and me().photo %}<img class="nav3-photo" src="/avatar/{{ me().id }}?v={{ me().photo }}" alt="">{% elif nav.place == 'team' and nav.crest_logo %}<img class="nav3-photo" src="{{ nav.crest_logo }}" alt="">{% endif %}<span class="nav3-initials">{{ nav.crest }}</span></span><span class="nav3-more" aria-hidden="true">⋯</span><span class="nav3-switch-copy"><b>{{ nav.switch_title }}</b><small>{{ nav.switch_sub }}</small></span><span class="nav3-chevron" aria-hidden="true"></span></button>
 <p class="nav3-menu-label">Menu</p>
 <span class="nav3-rule"></span>
 <div class="nav3-tabs"><span class="nav3-slide" aria-hidden="true"></span>{% for key, label, href, on in nav.tabs %}<a href="{{ href }}" data-tab="{{ key }}" {% if on %}class=on aria-current=page {% endif %}{% if label == 'Chat' %}data-badge=nav_chat{% endif %}>{{ nav_icon(key)|safe }}<span class="nav3-dot"></span><span class="nav3-meta"><span class="nav3-label">{{ label }}</span>{% if label == 'Chat' and nav.chat_unread %}<span class=nav3-badge>{{ nav.chat_unread }}</span>{% endif %}</span></a>{% endfor %}</div>
@@ -2796,7 +2798,7 @@ TABS = ("""</main>{% set nav = nav_context() %}{% if nav.show and not (nav_kind 
 {% if me() %}<a class="crestrow{% if nav.place == 'me' %} here{% endif %}" href="/calendar"><span class="crestmark who">{% if me().photo %}<img src="/avatar/{{ me().id }}?v={{ me().photo }}" alt="">{% else %}{{ initials(me()) }}{% endif %}</span><span><b>{{ nav.name }}</b><small>Calendar · chat · profile</small></span></a>{% endif %}
 {% if me() %}<span class="crestline"></span>
 <p class="crestlabel">YOUR GROUPS</p>
-{% for gr in nav.groups %}<a class="crestrow{% if gr.here and nav.place == 'team' %} here{% endif %}" href="{{ '/practices' if gr.here else '/groups/' ~ gr.slug ~ '/switch' }}"><span class="crestmark team" style="background:var(--team-{{ gr.tone }})">{{ gr.initials }}</span><span><b>{{ gr.name }}</b><small>{{ gr.sub }}</small></span><span class="rolechip role-{{ gr.role|lower }}">{{ gr.role }}</span></a>
+{% for gr in nav.groups %}<a class="crestrow{% if gr.here and nav.place == 'team' %} here{% endif %}" href="{{ '/practices' if gr.here else '/groups/' ~ gr.slug ~ '/switch' }}"><span class="crestmark team{% if gr.logo %} logo{% endif %}" style="background:var(--team-{{ gr.tone }})">{% if gr.logo %}<img src="{{ gr.logo }}" alt="">{% else %}{{ gr.initials }}{% endif %}</span><span><b>{{ gr.name }}</b><small>{{ gr.sub }}</small></span><span class="rolechip role-{{ gr.role|lower }}">{{ gr.role }}</span></a>
 {% endfor %}
 {% if nav.competitions %}<span class="crestline"></span>
 <p class="crestlabel">COMPETITIONS</p>
@@ -2945,6 +2947,7 @@ function nav3Sync(newNav){
  nav.setAttribute('data-place', newNav.getAttribute('data-place')||nav.getAttribute('data-place')||'');
  var face=nav.querySelector('.nav3-crest-face'), nface=newNav.querySelector('.nav3-crest-face');
  if(face&&nface&&face.innerHTML!==nface.innerHTML) face.innerHTML=nface.innerHTML;
+ if(face&&nface) face.style.cssText=nface.style.cssText;
  var copy=nav.querySelector('.nav3-switch-copy'), ncopy=newNav.querySelector('.nav3-switch-copy');
  if(copy&&ncopy) copy.innerHTML=ncopy.innerHTML;
  var menu=document.getElementById('crestMenu'), nmenu=newNav.ownerDocument.getElementById('crestMenu');
