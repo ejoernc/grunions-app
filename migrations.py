@@ -8,6 +8,10 @@ folder (for example /data/backups/grunions-0001_group_flags-20261214T211700Z.db)
 or too little disk), nothing runs and the app keeps working on the old schema. If a step fails, it is rolled back and the
 steps after it wait; the app keeps working. Either way the reason is logged, and the runner tries again after a restart.
 
+After a new copy is saved, older copies of the same file are cleaned up so they can't fill the disk: the newest copy
+from each of that file's last three migrations is kept (KEEP), the copy just made always among them. Only files in that
+backups/ folder whose names match the backup pattern for that file are ever deleted.
+
 A step function gets the connection inside an open transaction. It must not commit, and it must be additive: create
 tables, add columns, copy data into them. Never drop, rename or rewrite an existing column.
 """
@@ -15,6 +19,7 @@ import collections
 import datetime
 import logging
 import os
+import re
 import shutil
 import sqlite3
 import threading
@@ -22,6 +27,8 @@ import threading
 LOG = logging.getLogger("regulars.migrations")
 BACKUP_DIR = "backups"
 MIN_FREE_BYTES = 20 * 1024 * 1024  # headroom kept on the disk after a backup, on top of the backup itself
+KEEP = 3  # per file: the newest copy from each of its last three migrations
+_COPY = re.compile(r"^(?P<stem>.+)-(?P<label>\d{4}_[a-z0-9_]+)-(?P<stamp>\d{8}T\d{6}Z)\.db$")  # what backup() names a copy
 
 Step = collections.namedtuple("Step", "id about fn")
 GROUP = []     # every group's own file, Grunions included
@@ -80,6 +87,31 @@ def backup(conn, path, label):
     return dest
 
 
+def prune(path, keep=KEEP, current=None):
+    """Delete older backup copies of one file. Keeps the newest copy from each of its last `keep` migrations (by
+    label), counting `current`, the copy just made, first so it is never deleted. Retries of the same migration collapse
+    to their newest copy. Only regular files in backups/ beside `path` whose names match backup()'s pattern for this
+    file are touched. Returns the deleted paths."""
+    folder = os.path.join(os.path.dirname(os.path.abspath(path)), BACKUP_DIR)
+    stem = os.path.splitext(os.path.basename(path))[0]
+    copies = []
+    for name in os.listdir(folder):
+        m, full = _COPY.match(name), os.path.join(folder, name)
+        if m and m.group("stem") == stem and os.path.isfile(full) and not os.path.islink(full):
+            copies.append((full == current, m.group("stamp"), name, m.group("label"), full))
+    labels, gone = set(), []
+    for _, _, _, label, full in sorted(copies, reverse=True):  # the copy just made, then newest first
+        if full == current or (label not in labels and len(labels) < keep):
+            labels.add(label)
+            continue
+        try:
+            os.remove(full)
+            gone.append(full)
+        except FileNotFoundError:
+            pass
+    return gone
+
+
 def run(conn, registry):
     """Run this file's pending steps once per process. Returns the ids applied now. Never raises."""
     path = file_of(conn)
@@ -102,6 +134,12 @@ def run(conn, registry):
         except Exception:
             LOG.exception("Migrations skipped for %s: no backup", path)
             return []
+        try:
+            gone = prune(path, current=copy)
+            if gone:
+                LOG.warning("Deleted %d old backups of %s: %s", len(gone), path, ", ".join(map(os.path.basename, gone)))
+        except Exception:
+            LOG.exception("Couldn't clean up old backups of %s; migrations go ahead", path)
         done = []
         for s in pending:
             try:

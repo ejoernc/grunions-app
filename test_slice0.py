@@ -1,6 +1,7 @@
 """Slice 0 safety rails (build plan, Slice 0): schema changes run once per file after a backup (migrations.py),
 feature switches per group with a platform default (flags.py), and a copy of live data that proves existing rows
 are unchanged (datacopy.py)."""
+import datetime
 import hashlib
 import os
 import shutil
@@ -92,6 +93,74 @@ def test_duplicate_ids_are_refused_and_memory_databases_are_left_alone():
     with pytest.raises(ValueError):
         migrations.step(reg, "0001_a", "again")(lambda d: None)
     assert migrations.run(sqlite3.connect(":memory:"), reg) == []
+
+
+def _copy(folder, name):
+    os.makedirs(folder, exist_ok=True)
+    full = os.path.join(folder, name)
+    sqlite3.connect(full).close()
+    return full
+
+
+def test_prune_keeps_the_newest_copy_from_each_of_the_last_three_migrations():
+    root = tempfile.mkdtemp()
+    path, folder = os.path.join(root, "club-a.db"), os.path.join(root, migrations.BACKUP_DIR)
+    names = ["club-a-0001_a-20260101T000000Z.db",
+             "club-a-0002_b-20260201T000000Z.db", "club-a-0002_b-20260202T000000Z.db",  # a retried migration
+             "club-a-0003_c-20260301T000000Z.db", "club-a-0004_d-20260401T000000Z.db"]
+    for n in names:
+        _copy(folder, n)
+    others = [_copy(folder, "club-0001_a-20260101T000000Z.db"),  # another file's copy (a shorter name)
+              _copy(folder, "club-a-notes.db"), _copy(folder, "club-a-0001_a-20260101T000000Z.db-journal"),
+              _copy(root, "club-a-0001_a-20250101T000000Z.db")]  # same pattern, but not in backups/
+    gone = migrations.prune(path)
+    assert sorted(map(os.path.basename, gone)) == ["club-a-0001_a-20260101T000000Z.db", "club-a-0002_b-20260201T000000Z.db"]
+    assert sorted(os.listdir(folder)) == sorted(["club-a-0002_b-20260202T000000Z.db", "club-a-0003_c-20260301T000000Z.db",
+                                                  "club-a-0004_d-20260401T000000Z.db"] + [os.path.basename(o) for o in others[:3]])
+    assert all(os.path.exists(o) for o in others)
+    assert migrations.prune(path) == []  # nothing more to do
+
+
+def test_prune_never_deletes_the_copy_just_made():
+    root = tempfile.mkdtemp()
+    path, folder = os.path.join(root, "club.db"), os.path.join(root, migrations.BACKUP_DIR)
+    for n in ("club-0002_b-20260201T000000Z.db", "club-0003_c-20260301T000000Z.db", "club-0004_d-20260401T000000Z.db"):
+        _copy(folder, n)
+    current = _copy(folder, "club-0001_a-20250101T000000Z.db")  # an older stamp, as after a clock change
+    assert [os.path.basename(g) for g in migrations.prune(path, current=current)] == ["club-0002_b-20260201T000000Z.db"]
+    assert os.path.exists(current) and len(os.listdir(folder)) == 3
+
+
+def test_each_migration_run_cleans_up_older_backups_of_that_file(monkeypatch):
+    path, c = _file_db()
+    c.close()
+    reg, ticks = [], iter(range(10**6))
+
+    class Clock(datetime.datetime):  # a minute later on every call, so each copy gets its own stamp
+        @classmethod
+        def now(cls, tz=None):
+            return datetime.datetime(2026, 1, 1, tzinfo=tz) + datetime.timedelta(minutes=next(ticks))
+    monkeypatch.setattr(migrations.datetime, "datetime", Clock)
+    for i in range(1, 6):  # five releases, each with one new step, each after a restart
+        migrations.step(reg, "%04d_s%d" % (i, i), "step")(lambda d, i=i: d.execute("CREATE TABLE t%d(id INTEGER)" % i))
+        migrations._seen.clear()
+        conn = sqlite3.connect(path)
+        assert migrations.run(conn, reg) == ["%04d_s%d" % (i, i)]
+        conn.close()
+    assert [n.split("-")[1] for n in _backups(path)] == ["0003_s3", "0004_s4", "0005_s5"]
+    newest = sqlite3.connect(os.path.join(os.path.dirname(path), "backups", _backups(path)[-1]))
+    assert "t4" in _tables(newest) and "t5" not in _tables(newest)  # the copy from just before the last step
+
+
+def test_a_failed_cleanup_never_stops_the_migration(monkeypatch):
+    path, c = _file_db()
+    reg = []
+    migrations.step(reg, "0001_a", "a")(lambda d: d.execute("CREATE TABLE notes(id INTEGER)"))
+
+    def broken(*a, **k):
+        raise OSError("read-only folder")
+    monkeypatch.setattr(migrations, "prune", broken)
+    assert migrations.run(c, reg) == ["0001_a"] and len(_backups(path)) == 1
 
 
 def test_the_app_runs_m0_on_every_file_it_opens():
