@@ -35,6 +35,13 @@ Settings (which files are protected, which commands are blocked) are in `.cursor
 - **App tests:** advisory for now, because a few existing tests already fail (a missing `.env.local`, tests that need the network, and one legacy check-in test). Fix those, then remove `continue-on-error` to make tests blocking too.
 - To make the design check required before merging: GitHub › repo Settings › Branches › add a rule for `main` › require the "Design system check" status.
 
+## Live data (Slice 0)
+
+- **Backup before every migration:** schema changes go in `migrations.py`. Each runs once per database file, after the whole file is copied to `backups/` beside it (on Render, `/data/backups/`). No copy, or too little disk, means nothing runs and the app keeps the old schema. A failed step is rolled back. Nothing deletes old backups yet, so check the disk now and then.
+- **A copy of live data to test on:** `datacopy.py snapshot` copies `/data` read-only from the Render shell. `datacopy.py rehearse` then runs a branch's code on that copy, off Render, and fails if any existing row changed. Run it before merging anything that touches the schema. The copy holds members' personal data, so delete it when the work ships.
+- **Per-group switches:** `flags.py` turns a feature on or off for one group, or as the platform default, without a deploy. The `SHOW_*` constants in `app.py` are the value in code when nothing is set.
+- Each tool's first lines say how to run it.
+
 ## Changing the rules
 
 - A rule is wrong or too strict: edit `.cursor/hooks/guard_config.json`, or tell the agent what to change and make the edit yourself.

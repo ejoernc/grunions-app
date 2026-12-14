@@ -14,6 +14,8 @@ import publicfeed
 import sportspay
 import pricing
 import platform_groups
+import migrations
+import flags
 import flows2
 import clubdocs
 import leaders
@@ -279,6 +281,7 @@ def init_db(conn, bootstrap_admins=True):
     if bootstrap_admins:
         for e in ADMIN_EMAILS: conn.execute("UPDATE members SET is_admin=1 WHERE email=?", (e,))
     conn.commit()
+    migrations.run(conn, migrations.GROUP)  # Slice 0: new schema changes run once per file, after a backup
     return conn
 def migrate_intake(d):
     """A group's intake questions (D-071) and each member's answers. Additive."""
@@ -542,6 +545,15 @@ def fmt_phone(raw):
 SHOW_DISCOVER = False      # Dec 11 (Eli): off on live for now — "not correct"
 SHOW_FIND_TEAM = False     # Nov 13 live: hidden for now
 SHOW_EVERYTHING = False    # Dec 11 (Eli): off on live for now — "not correct"
+# The SHOW_* constants are each switch's value in code. A group's own setting, then the platform default, wins (flags.py).
+def feature_on(key):
+    """A feature switch for the current group (Slice 0). Read once per request."""
+    cache = g.setdefault("switches", {})
+    k = (current_group_slug(), key)
+    if k not in cache:
+        cache[k] = flags.value(key, db(), pf(), globals()[flags.SWITCHES[key][0]])
+    return cache[k]
+app.jinja_env.globals["feature_on"] = feature_on
 def _route_area():
     """Nav 3.0 lights the tab of the area the route belongs to (route tree), not where the user came from."""
     ep = request.endpoint or ""
@@ -579,8 +591,8 @@ def _competition_nav(m, c):
     return {"show": True, "place": "competition", "tabs": tabs, "crest": crest, "crest_tone": c["tone"], "name": name, "role": role,
             "competitions": _crest_competitions(m) if m else [],
             "team": "", "switch_title": c["name"], "switch_sub": "Competition", "chat_unread": 0,
-            "everything_href": "/discover" if SHOW_DISCOVER else "/home", "everything_sub": "Discover · map · chat" if SHOW_DISCOVER else "Map · chat",
-            "show_find": SHOW_FIND_TEAM and bool(m), "show_everything": SHOW_EVERYTHING and bool(m)}
+            "everything_href": "/discover" if feature_on("show_discover") else "/home", "everything_sub": "Discover · map · chat" if feature_on("show_discover") else "Map · chat",
+            "show_find": feature_on("show_find_team") and bool(m), "show_everything": feature_on("show_everything") and bool(m)}
 def _account_nav():
     """Nav bar · Place=Me for a Regulars account with no club (D-093): your crest and Chat (your messages to clubs)."""
     a = visitors.account(pf(), session.get("acct"))
@@ -588,7 +600,7 @@ def _account_nav():
     letters = "".join(w[:1] for w in name.split()[:2]).upper() or "?"
     return {"show": True, "place": "me", "tabs": [("chat", "Chat", "/messages", True)], "crest": letters, "name": name, "role": "",
             "competitions": [], "team": "", "switch_title": name, "switch_sub": "Chat", "chat_unread": 0,
-            "everything_href": "/discover" if SHOW_DISCOVER else "/home", "everything_sub": "", "show_find": False, "show_everything": False}
+            "everything_href": "/discover" if feature_on("show_discover") else "/home", "everything_sub": "", "show_find": False, "show_everything": False}
 def _visiting_nav(m, v):
     """Nav bar · Place=Visiting (library 121:17947): crest = the group's tone + initials with a dashed ring, then
     About · Schedule · Lineup · Join (no Chat). The public team page (D-091); shown signed out too."""
@@ -599,8 +611,8 @@ def _visiting_nav(m, v):
     return {"show": True, "place": "visiting", "tabs": tabs, "crest": v["crest"], "crest_tone": v["tone"], "name": name, "role": "",
             "competitions": _crest_competitions(m) if m else [],
             "team": "", "switch_title": v["name"], "switch_sub": "Visiting", "chat_unread": 0,
-            "everything_href": "/discover" if SHOW_DISCOVER else "/home", "everything_sub": "Discover · map · chat" if SHOW_DISCOVER else "Map · chat",
-            "show_find": SHOW_FIND_TEAM and bool(m), "show_everything": SHOW_EVERYTHING and bool(m)}
+            "everything_href": "/discover" if feature_on("show_discover") else "/home", "everything_sub": "Discover · map · chat" if feature_on("show_discover") else "Map · chat",
+            "show_find": feature_on("show_find_team") and bool(m), "show_everything": feature_on("show_everything") and bool(m)}
 def _role_in(path, email):
     """Member · Coach · Admin · Board in another group's database, read without migrating it."""
     try:
@@ -649,9 +661,9 @@ def nav_context():
         return {"show": False}
     path = request.path or "/"
     forced = (request.args.get("place") or "").strip()
-    if forced in ("everything", "me", "team") and (SHOW_EVERYTHING or forced != "everything"):
+    if forced in ("everything", "me", "team") and (feature_on("show_everything") or forced != "everything"):
         place = forced
-    elif path == "/home" and not SHOW_EVERYTHING:
+    elif path == "/home" and not feature_on("show_everything"):
         place = "team"
     elif path in ("/discover", "/find", "/home") or path.startswith("/inbox") or path.startswith("/n/"):
         place = "everything"
@@ -679,14 +691,14 @@ def nav_context():
     if place == "everything":
         on_personal = path.startswith("/inbox") or (path.startswith("/chat") and forced == "everything")
         tabs = []
-        if SHOW_DISCOVER:
+        if feature_on("show_discover"):
             tabs.append(("search", "Discover", "/discover", path == "/discover"))
         tabs.extend([
             ("pin", "Map", "/home", path == "/home"),
             ("chat", "Chat", "/inbox", on_personal),
         ])
         crest = ""
-        switch = ("Everything", "Discover · map · chat" if SHOW_DISCOVER else "Map · chat")
+        switch = ("Everything", "Discover · map · chat" if feature_on("show_discover") else "Map · chat")
     elif place == "me":
         # Calendar, Chat, Profile. Calendar is the first tab and the default.
         on_personal = (path.startswith("/inbox") and forced == "me") or (path.startswith("/chat") and forced == "me") or path.startswith("/messages")
@@ -716,9 +728,9 @@ def nav_context():
     return {"show": True, "place": place, "tabs": tabs, "crest": crest, "competitions": _crest_competitions(m),
             "name": ("%s %s" % (display_first(m), m["last"] or "")).strip(), "role": role,
             "team": org_short(), "groups": my_groups(m, role), "switch_title": switch[0], "switch_sub": switch[1], "chat_unread": unread,
-            "everything_href": "/discover" if SHOW_DISCOVER else "/home",
-            "everything_sub": "Discover · map · chat" if SHOW_DISCOVER else "Map · chat",
-            "show_find": SHOW_FIND_TEAM, "show_everything": SHOW_EVERYTHING}
+            "everything_href": "/discover" if feature_on("show_discover") else "/home",
+            "everything_sub": "Discover · map · chat" if feature_on("show_discover") else "Map · chat",
+            "show_find": feature_on("show_find_team"), "show_everything": feature_on("show_everything")}
 app.jinja_env.globals.update(components.jinja_globals())
 def membership_sexes():
     """[(slug, label)] for the sex on a governing-body membership, defined on the sport (Club › Sports)."""
@@ -2723,16 +2735,16 @@ def _everything_off():
     if request.method != "GET" or not me():
         return None
     p, place = request.path, request.args.get("place") or ""
-    if p == "/discover" and not SHOW_DISCOVER:
+    if p == "/discover" and not feature_on("show_discover"):
         return redirect("/practices")
-    if not SHOW_EVERYTHING and place != "me" and p == "/inbox":
+    if not feature_on("show_everything") and place != "me" and p == "/inbox":
         return redirect("/chat?view=list")
     return None
 @app.route("/find")
 @login_required
 def find_team():
     """Find or join opens Everything. The live push sends this to Map with the button off."""
-    return redirect("/discover" if SHOW_FIND_TEAM else "/home")
+    return redirect("/discover" if feature_on("show_find_team") else "/home")
 
 # ---------- Competitions (Figma App A11 · Competitions; D-013) ----------
 # Organizer: My competitions → setup (5 steps) → workspace. Everyone else: the public page, Join, schedule, standings.
@@ -10153,7 +10165,7 @@ SHOW_MANAGE_QUICK = False  # Practice / Event / Bulletin tiles on Manage. The he
 SHOW_HOME_SPORT_CHIPS = False  # Home and Schedule share this row. Set True to show All / sport chips again.
 def sport_filter_names():
     """Sport chips only when the org runs more than one active sport and the Home row is enabled."""
-    if not SHOW_HOME_SPORT_CHIPS:
+    if not feature_on("show_home_sport_chips"):
         return []
     try:
         rows = [row["name"] for row in sportspay.sports(db()) if row["active"] and not row["archived"]]
@@ -11405,8 +11417,7 @@ app.jinja_env.globals.update(all_sport_names=all_sport_names)
 SHOW_SHIFTS = False
 app.jinja_env.globals["show_shifts"] = SHOW_SHIFTS
 # The "Check interest first" prompt on Lineup events is hidden for now; interest checks already sent still show.
-SHOW_INTEREST_CHECK = False
-app.jinja_env.globals["show_interest_check"] = SHOW_INTEREST_CHECK
+SHOW_INTEREST_CHECK = False  # templates read feature_on('show_interest_check')
 def lineup_pack(d, rows):
     mid = me()["id"] if me() else 0
     organizer = can_host_practice() if me() else False
