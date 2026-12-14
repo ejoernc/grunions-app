@@ -168,8 +168,8 @@ def test_the_app_runs_m0_on_every_file_it_opens():
         A.db(); A.pf()
     g = sqlite3.connect(A.DB)
     p = sqlite3.connect(A.PLATFORM_DB)
-    assert [r[0] for r in g.execute("SELECT id FROM schema_migrations")] == ["0001_group_flags"]
-    assert [r[0] for r in p.execute("SELECT id FROM schema_migrations")] == ["0001_platform_flags"]
+    assert [r[0] for r in g.execute("SELECT id FROM schema_migrations ORDER BY id")] == [s.id for s in migrations.GROUP]
+    assert [r[0] for r in p.execute("SELECT id FROM schema_migrations ORDER BY id")] == [s.id for s in migrations.PLATFORM]
     assert {"group_flags"} <= _tables(g) and {"platform_flags"} <= _tables(p)
     assert any(n.startswith("grunions-0001_group_flags-") for n in _backups(A.DB))
     assert any(n.startswith("regulars-0001_platform_flags-") for n in _backups(A.PLATFORM_DB))
@@ -346,7 +346,7 @@ def test_rehearse_opens_the_copy_with_this_code_and_every_row_is_unchanged(snap,
     assert "Every existing row is unchanged." in out and "Opened regulars.db and %d group files" % groups in out
     # The older file got its backup and M0 in the copy; the snapshot itself is untouched.
     old = os.path.join(keep, "groups", "old-club.db")
-    assert sqlite3.connect(old).execute("SELECT id FROM schema_migrations").fetchall() == [("0001_group_flags",)]
+    assert [r[0] for r in sqlite3.connect(old).execute("SELECT id FROM schema_migrations ORDER BY id")] == [s.id for s in migrations.GROUP]
     (copy,) = _backups(old)
     assert "schema_migrations" not in _tables(sqlite3.connect(os.path.join(keep, "groups", "backups", copy)))
     assert "schema_migrations" not in _tables(sqlite3.connect(os.path.join(snap, "groups", "old-club.db")))

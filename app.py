@@ -16,6 +16,7 @@ import pricing
 import platform_groups
 import migrations
 import store
+import records  # Slice 1: associations and insurance records in typed fields (registers its migrations)
 import flags
 import flows2
 import clubdocs
