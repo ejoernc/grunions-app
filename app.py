@@ -17,6 +17,7 @@ import platform_groups
 import migrations
 import store
 import records  # Slice 1: associations and insurance records in typed fields (registers its migrations)
+import sportreqs  # Slice 2: sport requirements with typed fields (registers its migrations)
 import flags
 import flows2
 import clubdocs
@@ -11689,6 +11690,7 @@ app.jinja_env.globals["show_shifts"] = SHOW_SHIFTS
 # The "Check interest first" prompt on Lineup events is hidden for now; interest checks already sent still show.
 SHOW_INTEREST_CHECK = False  # templates read feature_on('show_interest_check')
 HAND_CHECK_RECORDS = False  # Slice 1: off until a group turns it on (flags.py set <group> hand_check_records on)
+SPORT_REQUIREMENTS = False  # Slice 2: off until a group turns it on (flags.py set <group> sport_requirements on)
 def lineup_pack(d, rows):
     mid = me()["id"] if me() else 0
     organizer = can_host_practice() if me() else False
