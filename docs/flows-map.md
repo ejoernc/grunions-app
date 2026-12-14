@@ -135,7 +135,7 @@ Figma App file page A7 · Check-in (`1:129`): Coach `1:130` (6 screens), Board /
 
 ## Inventory · Me (A6, Dec 8, 2026)
 
-Figma App file page A6 · Me (Cleared member row `1:115`, 13 screens; other rows are linked copies with role overrides: Profile/Settings say the role per club, Calendar marks Coaching; Pending/Uncleared/Trial/Expired change clearance lines). Code: `/calendar` (app.py ~1491, `when=upcoming|past|availability`), `flows2.AVAIL_WEEK`, `/availability*`, `/profile` (`T["profile"]`), `/settings` (`T["settings"]`), `/notifications`, `/privacy`, `/appearance` (`ui.APPEARANCE_PAGE`), `/rides/settings`, `/leave-by/settings`, `/profile/delete`.
+Figma App file page A6 · Me (Cleared member row `1:115`, 13 screens; other rows are linked copies with role overrides: Profile/Settings say the role per club, Calendar marks Coaching; Pending/Uncleared/Trial/Expired change clearance lines). Code: `/calendar` (app.py ~1491, `when=upcoming|past|availability`), `flows2.AVAIL_WEEK`, `/availability*`, `/profile` (`T["profile"]`), `/settings` (`T["settings"]`), `/notifications`, `/privacy`, `/appearance` (`ui.APPEARANCE_PAGE`), `/rides/settings`, `/leave-by/settings`, `/profile/leave` (`/profile/delete` still answers for pages opened before Dec 14, 2026).
 
 | # | Screen (Figma) | Code | Who | v3 component / recipe | Built? |
 |---|---|---|---|---|---|
@@ -144,13 +144,13 @@ Figma App file page A6 · Me (Cleared member row `1:115`, 13 screens; other rows
 | 3 | Me · Away dates | `#awaySheet` · POST `/availability/away` (id edits in place, keeps the note) | all | Sheet · Body / Calendar · Range (`components.calendar_range`, new, with Month and Year views) · Cancel · Save | ✅ Dec 8 (editing: Remove takes the secondary button, D-056) |
 | 4 | Me · Profile | `/profile` · `me_profile_html` · `profile_sports` · `_sport_requirement_rows` · POST action=usawp | all, role per club (`club_role_word`) | Top bar Large (ME) · Credential Expanded + Clearance line (new components) · List row · Metric row · Section headers · Sheets (sport requirements, USA Water Polo) | ✅ Dec 8 (coins use status tones per D-028, the frame shows team tones; only active sports, gray until asked; Member badge = an active club membership plan, D-055; This season from Sep 1 until Q-033; Finish setup (Pending row) not built yet); This season hidden until seasons exist, D-061 |
 | 5 | Me · Edit profile | `/profile/edit` · `me_edit_profile_html` (saves via `/profile` identity / photo) | all | Top bar Compact (nav) · Avatar L + Change photo · Section headers · Inputs · selects · Save | ✅ Dec 8 (Change photo opens the device picker and saves; the old crop step is gone; In your words appears only for Self-describe) |
-| 6 | Me · Settings | `/settings` · `me_settings_html` | all | List rows with values · Button secondary (Log out) · Button destructive | ✅ Dec 8 (Log out kept above Delete account and lands on Sign in, D-059; the club row opens the Schedule until a club page exists) |
+| 6 | Me · Settings | `/settings` · `me_settings_html` | all | List rows with values · Button secondary (Log out) · Button destructive | ✅ Dec 8 (Log out kept above Leave {group} and lands on Sign in, D-059; the club row opens the Schedule until a club page exists) |
 | 7 | Settings · Notifications | `/notifications` · `me_notifications_html` · POST `a6` (practice_reminder, team_chat, lineup, expiry) | all | Option rows Checkbox (save as you tap) · Callout | ✅ Dec 8 (Practice reminders reads the club's real lead time, "About N hours before"; Push on this phone row kept for device permission) |
 | 8 | Settings · Privacy | `/privacy` · `me_privacy_html` · POST `/privacy/location/forget` | all | Section headers · List row · Option rows Checkbox · Button secondary · Callout | ✅ Dec 8 (Profile visible to is read-only "Your teams"; the pronouns row has no subtitle when none are set) |
 | 9 | Settings · Appearance | `/appearance` · `me_appearance_html` | all | Option rows Radio | ✅ Dec 8 |
 | 10 | Settings · Rides | `/rides/settings` · `me_rides_html` · new column `ride_ask` | all | Option row · Inputs · Option row | ✅ Dec 8 (Women & non-binary only row stays for eligible members) |
 | 11 | Settings · Leave-by | `/settings/leave-by` · `me_leave_by_html` · POST `/leave-by/settings` `a6` | all | Option row · Input (select) | ✅ Dec 8 (matches Figma after D-060 removed Usually leave from and Drive / Transit) |
-| 12 | Settings · Delete account | `#deleteAccount` (`components.confirm`) · POST `/profile/delete` | all | Dialog · Input (type DELETE) · Keep my account · Delete account (enabled once DELETE is typed) | ✅ Dec 8 |
+| 12 | Settings · Leave {group} | `#leaveGroup` (`components.confirm`) · POST `/profile/leave` | all | Dialog · Stay · Leave {group} | ⚠️ Dec 14: code says Leave {group} (D-155); Figma still draws Delete account with type DELETE |
 | 13 | Me · What you owe | `/me/owe` (pushed from the Profile row) | members on end-of-period billing | Sheet: Next charge metric · sessions · how the plan prices them | ✅ Dec 8 (the row shows only when something is upcoming) |
 
 ## Inventory · Competitions (A11, Dec 7, 2026)
@@ -600,7 +600,7 @@ Audit date 2026-12-14. Code: the repo, branch main, read only.
 | Charges refusal | `/members/<id>/charges` (`can_settle`) | Coach, Admin lite | — | Missing | — |
 | Plan request refusal | `/plan-requests/<id>` (`can_review`) | Coach on an admins-only plan | — | Missing | Low: the row is hidden for them |
 | Group settings / tools for Admin lite | `/manage/club/*`, `/manage/email*`, `/manage/tools/*`, export (`admin_required` = `is_admin` or Board; **Admin lite excluded**) | Admin lite | — | Missing | The Figma note says "Admin lite runs … group settings and tools". Code refuses most of them with a bare 403 (only `/manage/club/g/<key>` and `/manage/area/<area>` let staff in, filtered). Verify which is right. |
-| Removed after a long break (D-116) | `/rejoin`: "You were away a while · You were taken off {club}'s roster… · Rejoin {club}" | Removed member | — | Partial | Figma draws "Removed from group … Find or join a group" (admin removal). The rejoin screen is not drawn. |
+| Removed after a long break (D-116), or left from Settings (D-155) | `/rejoin`: "You were away a while · You were taken off {club}'s roster… · Rejoin {club}"; after leaving, "You left {club} · Your history is still here…" | Removed member | — | Partial | Figma draws "Removed from group … Find or join a group" (admin removal). The rejoin screen is not drawn. |
 | Lineup host-only actions; hidden events | `/lineup/<eid>/edit`, `/email`, `/interest` setup, `/shifts` add → 403; unseen event → 404 | Members | — | Missing | Low: buttons hidden |
 | Competition organizer-only | `_cmp_organizer_or_403` | Non-organizers | — | Missing | A11 (not searched) |
 | Poll edit / end, poll in locked chat | 403 | Non-creator; locked chat | — | Missing | Low |
@@ -859,7 +859,7 @@ Flows captures: not checked. 2.0: not checked.
 #### A6 Me (merged page: A6 · Me)
 
 Code:
-- Routes in app.py: `/calendar` (`?week=&day=`, `?when=availability`, `&sheet=away`), `/availability` (windows), `/availability/{days,auto,away,fit,travel}`, `/profile` (actions photo · identity · usawp · save), `/profile/edit`, `/settings`, `/notifications`, `/privacy` (+ `/privacy/location/forget`), `/appearance`, `/rides/settings`, `/settings/leave-by` + `/leave-by/settings`, `/profile/delete`, `/me/owe`, `/inbox?place=me`.
+- Routes in app.py: `/calendar` (`?week=&day=`, `?when=availability`, `&sheet=away`), `/availability` (windows), `/availability/{days,auto,away,fit,travel}`, `/profile` (actions photo · identity · usawp · save), `/profile/edit`, `/settings`, `/notifications`, `/privacy` (+ `/privacy/location/forget`), `/appearance`, `/rides/settings`, `/settings/leave-by` + `/leave-by/settings`, `/profile/leave`, `/me/owe`, `/inbox?place=me`.
 - Helpers: `me_calendar_html`, `_me_week_items`, `your_week_line`, `me_week_html`, `me_profile_html`, `profile_sports`, `_sport_requirement_rows`, `club_role_word`, `me_edit_profile_html`, `me_settings_html`, `me_notifications_html`, `me_privacy_html`, `me_appearance_html`, `me_rides_html`, `me_leave_by_html`.
 
 Merged file: A6 sections Pending, Uncleared, Trial, Expired, Cleared member (17 frames incl. desktop/tablet), Practice coach, Coach, Board, Admin lite, Admin, Owner. Flows captures: not checked. 2.0: not checked.
@@ -890,7 +890,7 @@ Merged file: A6 sections Pending, Uncleared, Trial, Expired, Cleared member (17 
 | Edit profile: "In your words" (Self-describe) | `data-gender-self` | all | self chosen | Missing | State not drawn (minor) |
 | Settings: club · role, Notifications, Privacy, Appearance, Your week, Rides, Leave-by with values | `me_settings_html` | all roles | — | Present | Me · Settings + one per role |
 | Settings: Log out (D-059) | `components.button("Log out")` | all | — | Missing | Not on any Settings frame |
-| Delete account dialog (type DELETE) | `#deleteAccount`, POST `/profile/delete` | all | Delete enabled once typed | Present | Settings · Delete account + per role |
+| Leave {group} dialog (D-155) | `#leaveGroup`, POST `/profile/leave` | all | — | Partial | Figma Settings · Delete account still draws the old type-DELETE dialog |
 | Notifications (Push on this phone, 4 kinds, callout) | `me_notifications_html` | all | push unsupported = disabled | Present | Settings · Notifications. Copy differs: code says "About N hours before" from the club's setting; Figma says "The evening before and 2 hours before" |
 | Privacy (profile, messages, club emails, location, Forget my location) | `me_privacy_html` | all | — | Present | Settings · Privacy |
 | Appearance | `me_appearance_html` | all | — | Present | Settings · Appearance |

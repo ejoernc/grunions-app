@@ -2886,8 +2886,6 @@ html body .rg-mesettings{display:flex;flex-direction:column;gap:24px;padding-top
 html body .rg-mesettings>*{margin:0}
 html body .rg-mesettings>.rg-btn{width:100%}
 html body .rg-mesettings>.rg-btn+.rg-btn{margin-top:-16px}
-html body .medelete{display:flex;flex-direction:column;gap:16px}
-html body .medelete p{margin:0;color:var(--text-secondary);font:var(--style-body)}
 .rg-credhead .rg-txt{gap:0}
 .rg-credhead .rg-txt small{display:block}
 .rg-clrline .rg-coin{font:var(--style-caption-strong);letter-spacing:0;box-shadow:none}

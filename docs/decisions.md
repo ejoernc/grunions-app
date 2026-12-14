@@ -20,6 +20,10 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ---
 
+### D-155 · Settings says Leave {group}, not Delete account (Dec 14)
+- **Decision:** Settings' red button is "Leave {group}". Its dialog says what happens: you come off the group's roster, chats and schedule; your account, your history there and your other groups stay; you can rejoin when you sign in again. Leaving uses the D-116 removal (`removed_at`, with `removed_why='left'` so `/rejoin` says "You left {group}" instead of "You were away a while"). Nothing is deleted. The old dialog promised "Your RSVPs, messages and documents are deleted" and leaving every club, but only set `members.joined=0`, which `migrate_members` sets back to 1 on the next request. A real account delete waits for the roadmap's decision 7.
+- **Eli:** "Make the screen true now" · **Decided:** 2026-12-14
+
 ### D-154 · Who is in a By sport channel (Dec 14)
 - **Decision:** A By sport channel's Who's in is attendance, the test Me › Profile uses for a sport (D-054): someone who coaches the sport, or has said Going to or checked in at one of its practices. Admins read every channel (D-053) and the person who made a channel is always in it. This holds until the club has a sport roster.
 - **Known gaps:** a new member isn't in until they've been once; nobody drops out (Auto-remove when inactive isn't applied yet); check-ins match by date, so a check-in at another sport's practice that day counts.
@@ -579,7 +583,7 @@ Eli said yes to Q-023's stand-ins: the overview + opens Fit the schedule, a team
 - **Decided:** 2026-12-08 by Eli (answers Q-035)
 
 ### D-059 · Log out returns to Sign in
-- **Decision:** Log out ends the session (and clears the member's drive cache) and lands on the Sign in screen (`/login`). It stays a secondary button above Delete account in Settings.
+- **Decision:** Log out ends the session (and clears the member's drive cache) and lands on the Sign in screen (`/login`). It stays a secondary button above Leave {group} in Settings (was Delete account, D-155).
 - **Eli:** "Log out should go back to the sign in screen"
 - **Decided:** 2026-12-08 by Eli (answers Q-034)
 

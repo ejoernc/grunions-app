@@ -1105,7 +1105,7 @@ def test_me_profile_credential_clearance_and_settings():
                                   email="pia.a6@example.com", phone="7145550142", gender_identity="woman"))
     assert sql("SELECT preferred_first, pronouns FROM members WHERE id=?", (pid_,)) == [("Pi", "she/her")]
     settings = pf.get("/settings").get_data(as_text=True)
-    for word in ("Notifications", "Privacy", "Appearance", "Your week", "Rides", "Leave-by alerts", "Delete account", "Type DELETE to confirm"):
+    for word in ("Notifications", "Privacy", "Appearance", "Your week", "Rides", "Leave-by alerts", "Leave Grunions?", 'action="/profile/leave"'):
         assert word in settings
 
 

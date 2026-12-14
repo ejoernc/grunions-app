@@ -345,10 +345,10 @@ def test_schedule_is_not_the_old_home_and_profile_sheets_open():
     for href in re.findall(r'class="[^"]*(?:evcard2|evrow2|evcancel)[^"]*" href="([^"]+)"', schedule):
         assert href.startswith("/practices/")
     own = member.get("/profile").get_data(as_text=True)
-    # A6 · 4–6, 12: Profile links Edit profile and Settings; Settings opens Delete your account? (type DELETE).
+    # A6 · 4–6, 12: Profile links Edit profile and Settings; Settings opens Leave <group>? (Dec 14, 2026: it was Delete account).
     assert 'href="/profile/edit"' in own and 'href="/settings"' in own and "Legal name" in member.get("/profile/edit").get_data(as_text=True)
     settings = member.get("/settings").get_data(as_text=True)
-    assert "Delete your account?" in settings and "Type DELETE to confirm" in settings and "Keep my account" in settings and 'action="/profile/delete"' in settings
+    assert "Leave Grunions?" in settings and "Stay" in settings and 'action="/profile/leave"' in settings and "Delete account" not in settings
     staff = admin.get("/profile/%d" % sam).get_data(as_text=True)
     assert "Merge duplicate</h2>" in staff and "Remove Sam from Grunions?" in staff and "Edit Sam's details" in staff and "Keep which details?" in staff and "Send request" in staff
 
