@@ -231,6 +231,15 @@ def save_check(conn, member_id, slug, values, status, checked_by, checked_at):
                 sets.append("%s=?" % col); args.append(v[field] or None)
         conn.execute("UPDATE members SET %s WHERE id=?" % ", ".join(sets), args + [member_id])
         return
+    # Fields left out keep what is on file, so a partial save (the member's number alone) never blanks the rest.
+    try:
+        cur = conn.execute("""SELECT number, membership_type, valid_from, valid_until FROM external_memberships
+            WHERE member_id=? AND body=?""", (member_id, slug)).fetchone()
+    except sqlite3.OperationalError:
+        cur = None
+    for key, i in (("number", 0), ("type", 1), ("starts", 2), ("expires", 3)):
+        if key not in v:
+            v[key] = (cur[i] or "") if cur else ""
     conn.execute("""INSERT INTO external_memberships(member_id, body, number, membership_type, status, valid_from,
         valid_until, verified_by, verified_at) VALUES(?,?,?,?,?,?,?,?,?)
         ON CONFLICT(member_id, body) DO UPDATE SET number=excluded.number, membership_type=excluded.membership_type,
@@ -238,3 +247,32 @@ def save_check(conn, member_id, slug, values, status, checked_by, checked_at):
         verified_by=excluded.verified_by, verified_at=excluded.verified_at""",
                  (member_id, slug, v.get("number", ""), v.get("type", ""), status, v.get("starts", ""), v.get("expires", ""),
                   checked_by, checked_at))
+
+
+def sport_association(conn, code):
+    """The association slug behind a sport's governing-body code (programs.governing_body): a catalog slug as is, a
+    group's own body (gb<id>) through governing_bodies.association, '' for Self-insured, None and anything unmatched."""
+    code = str(code or "").strip()
+    if code in SLUGS:
+        return code
+    if code.startswith("gb") and code[2:].isdigit():
+        try:
+            row = conn.execute("SELECT association FROM governing_bodies WHERE id=?", (int(code[2:]),)).fetchone()
+        except sqlite3.OperationalError:
+            return ""
+        return (row[0] or "") if row else ""
+    return ""
+
+
+def group_associations(conn):
+    """[(slug, [sport names])] for the group's active sports that are insured through an association, first sport first."""
+    out = {}
+    try:
+        rows = conn.execute("SELECT name, governing_body FROM programs WHERE active=1 ORDER BY id").fetchall()
+    except sqlite3.OperationalError:
+        return []
+    for sport, code in rows:
+        slug = sport_association(conn, code)
+        if slug:
+            out.setdefault(slug, []).append(sport)
+    return list(out.items())

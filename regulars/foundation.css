@@ -3151,3 +3151,9 @@ header.profilebar .profileact.profilex{width:44px;min-width:44px;padding:0;justi
 /* List row with Slot/Check (pick lists): the chosen row shows a check */
 .rg-row .rg-pick{display:flex;color:var(--lime)}
 .rg-row .rg-pick svg{width:20px;height:20px}
+/* Slice 1 · Check insurance and Add your number (Regulars · Main 315:38692, 315:39270) */
+.rg-shintro{margin:0;color:var(--text-secondary);font:var(--style-body)}
+.rg-shnote{margin:0;color:var(--text-secondary);font:var(--style-small);text-align:center}
+.rg-fieldgroup{display:flex;flex-direction:column;gap:var(--gap-related)}
+.rg-fieldstatus{display:flex;align-items:center;gap:var(--gap-related)}
+.rg-fieldstatus small{color:var(--text-secondary);font:var(--style-small)}

@@ -4415,6 +4415,11 @@ def profile():
         d.commit()
         flash("Saved", "toast")
         return redirect("/profile")
+    if request.method == "POST" and request.form.get("action") == "association" and feature_on("hand_check_records"):
+        msg = _submit_association(d, m, request.form)
+        d.commit()
+        flash(msg, "toast") if msg == _SENT_FOR_CHECK % org_short() else flash(msg)
+        return redirect("/profile")
     if request.method == "POST" and request.form.get("action") == "usawp":  # Profile › USA Water Polo sheet (D-057)
         msg = _submit_usawp(d, m, request.form)
         flash(msg, "toast") if msg == _SENT_FOR_CHECK % org_short() else flash(msg)
@@ -4549,10 +4554,15 @@ def _sport_requirement_rows(d, m, sport):
     today = today_pt().isoformat()
     body, number, until = sport["body"], sport["number"], sport["until"]
     fix = 'data-open-dialog=usawpSheet' if body == "usawp" else ""
+    typed = feature_on("hand_check_records")
+    if typed:  # Slice 1: every association opens its own Add your number sheet
+        import records
+        slug = records.sport_association(d, body)
+        fix = ('data-open-dialog=record-%s' % slug) if slug and records.fields(pf(), slug) else ""
     if body not in ("none", "self", ""):
         name = clubadmin.body_label(d, body, "")
         if not number:
-            sub = "Missing · add it"
+            sub = "Missing · add your number" if typed and fix else "Missing · add it"
         elif until and until < today:
             sub = "Expired %s · renew" % _long_day(until)
         elif sport["record_status"] == "pending":
@@ -4579,6 +4589,56 @@ def _sport_requirement_rows(d, m, sport):
             sub = "Done %s" % _long_day(mr["completed_on"]) if mr["completed_on"] else "Done"
         rows.append(str(components.row(rule["name"], sub, "", chevron=bool(fix), extra=fix)))
     return rows
+def record_number_sheets(d, m, sports):
+    """Me · Profile · Add your number (Regulars · Main 315:39270, Slice 1): one sheet per association the member's
+    sports ask for. They type the number once; an admin checks it on the association's site by hand."""
+    import records
+    out, seen = [], set()
+    for sp in sports:
+        slug = records.sport_association(d, sp["body"])
+        fields = records.fields(pf(), slug) if slug else []
+        if not fields or slug in seen:
+            continue
+        seen.add(slug)
+        name = records.name(pf(), slug)
+        rec = records.record(d, m["id"], slug) or {"values": {}}
+        role = {f.get("role"): f for f in fields}
+        num = rec["values"].get(role["number"]["key"], "") if "number" in role else ""
+        pattern = " pattern=[0-9]{4,10}" if slug == records.USAWP else ""
+        body = [components.sheet_intro("Add your number once. An admin checks it on %s’s site, then you’re cleared." % name),
+                components.text_field("number", "%s member #" % name, num, "1002004", helper="On your card or the association’s site",
+                                      attrs="inputmode=numeric autocomplete=off required maxlength=20" + pattern)]
+        if "sex" in role:
+            body.append(components.select_field("legal_gender", "Legal sex", [("", "Choose")] + list(membership_sexes()), m["legal_gender"] or "",
+                                                helper="As %s’s records show it. Gender is separate." % name))
+        if slug == records.USAWP and is_role_coach(m):  # coaches keep sending their background screening date here
+            bg = background_view(d, m)
+            body.append(components.text_field("background_expires", "Background screening expires", (bg or {}).get("date", ""), type="date", trail_icon="calendar"))
+        out.append(str(components.sheet("record-%s" % slug, name, Markup("".join(str(x) for x in body)), components.sheet_footer("Save", value="association"),
+                                        eyebrow="Compliance", form_action="/profile",
+                                        hidden=Markup('%s<input type=hidden name=association value="%s">' % (csrf_field(), escape(slug))))))
+    return out
+def _submit_association(d, m, form):
+    """Profile › Add your number (Slice 1). USA Water Polo goes through its check request as before; any other
+    association stores the number as waiting for an admin's check. Returns the message."""
+    import records
+    slug = (form.get("association") or "").strip()
+    fields = records.fields(pf(), slug)
+    if not fields or slug not in dict(records.group_associations(d)):
+        return "That association isn't used here."
+    if "legal_gender" in form:
+        sex = flows2.clean_choice(form.get("legal_gender"), membership_sexes())
+        if sex: d.execute("UPDATE members SET legal_gender=? WHERE id=?", (sex, m["id"]))
+    num = (form.get("number") or "").strip()
+    if slug == records.USAWP:
+        return _submit_usawp(d, m, {"usawp_number": num, "background_expires": form.get("background_expires")})
+    if not re.fullmatch(r"[A-Za-z0-9-]{3,20}", num):
+        return "Enter the member number from your card."
+    rec = records.record(d, m["id"], slug)
+    if rec and rec["status"] == "verified" and rec["values"].get("number") == num:
+        return "Your %s number is already checked." % records.name(pf(), slug)
+    records.save_check(d, m["id"], slug, {"number": num}, "pending", "", "")
+    return _SENT_FOR_CHECK % org_short()
 def me_profile_html(d, m):
     """Me › Profile (A6 · 4, Figma 81:9620): Credential (role per club, Member badge for the club membership D-055,
     one Clearance line per sport D-028), Edit profile, This month (This season only while one runs, D-061; none can yet),
@@ -4616,6 +4676,9 @@ def me_profile_html(d, m):
                                            str(components.empty("Nothing to add", "This sport doesn't ask for anything yet.")))),
                                            eyebrow="Cleared sports")))
     usawp = next((sp for sp in sports if sp["body"] == "usawp"), None)
+    if feature_on("hand_check_records"):
+        sheets += record_number_sheets(d, m, asked)
+        usawp = None
     if usawp:
         coach = is_role_coach(m)
         bg = background_view(d, m) if coach else None
@@ -7677,11 +7740,14 @@ def person_manage_groups(d, person, viewer, ck_date="", ev=""):
             else:
                 form = components.row_form("/admin", keep, components.button("Check in", "primary"))
                 groups.append((event["title"], [("Not checked in", event["when"], form)]))
-    num = (person["usawp_number"] or "").strip()
-    until = str(person["usawp_valid_until"] or "")[:10]
-    who = "Coach" if (person["role"] or "") == "coach" else "Athlete"
-    usawp = " · ".join(x for x in (("#" + num) if num else "Not entered", who if num else "", ("valid until %s" % fmt_long(until)) if until else "") if x)
-    rows = [("USA Water Polo", usawp, "", "/admin/member/%d?edit=1" % mid)]
+    if feature_on("hand_check_records"):
+        rows = person_record_rows(d, person, viewer)
+    else:
+        num = (person["usawp_number"] or "").strip()
+        until = str(person["usawp_valid_until"] or "")[:10]
+        who = "Coach" if (person["role"] or "") == "coach" else "Athlete"
+        usawp = " · ".join(x for x in (("#" + num) if num else "Not entered", who if num else "", ("valid until %s" % fmt_long(until)) if until else "") if x)
+        rows = [("USA Water Polo", usawp, "", "/admin/member/%d?edit=1" % mid)]
     try:
         acc = flows2.accepted_waiver(d, mid)
         if acc is not None and not (acc["version"] if "version" in acc.keys() else 1) == 0:
@@ -7728,6 +7794,120 @@ def _club_sports(d):
         return d.execute("SELECT id, slug, family_id, COALESCE(NULLIF(public_name,''), name) AS name FROM programs ORDER BY name").fetchall()
     except store.OperationalError:
         return []
+def record_line(rec, fields):
+    """One line for an association record: "#1234567 · Athlete · valid until Aug 31, 2027", or Not entered."""
+    vals = (rec or {}).get("values") or {}
+    role = {f.get("role"): f["key"] for f in fields}
+    num, typ, until = vals.get(role.get("number", ""), ""), vals.get(role.get("type", ""), ""), str(vals.get(role.get("expires", ""), "") or "")[:10]
+    if not num:
+        return "Not entered"
+    return " · ".join(x for x in ("#" + num, typ, ("valid until %s" % fmt_long(until)) if until else "") if x)
+def person_record_rows(d, person, viewer):
+    """Person · Manage › Membership (Slice 1): one row per association the group's sports are insured through. Admins
+    open Check <association> (pushed); everyone else reads the line."""
+    import records
+    mid = person["id"]; rows = []
+    for slug, _sports in records.group_associations(d):
+        fields = records.fields(pf(), slug)
+        line = record_line(records.record(d, mid, slug), fields)
+        if is_club_admin(viewer):
+            rows.append((records.name(pf(), slug), line, "", "/members/%d/records/%s" % (mid, slug), "", True))
+        else:
+            rows.append((records.name(pf(), slug), line))
+    return rows
+def _pick_choice(value, choices):
+    """The choice an older free-text value means ("Coach Membership" -> Coach), so the form opens on it."""
+    v = str(value or "").strip()
+    if not v or v in choices:
+        return v
+    for c in choices:
+        if re.search(r"\b%s\b" % re.escape(c), v, re.IGNORECASE):
+            return c
+    return ""
+@app.route("/members/<int:mid>/records/<slug>", methods=["GET", "POST"])
+@login_required
+def person_record_check(mid, slug):
+    """Person · Check insurance (Regulars · Main 315:38692, Slice 1), pushed into the person sheet. An admin looks the
+    number up on the association's own site and records what it shows in the association's typed fields. Nothing here
+    looks anything up (D-098): Save check marks it checked by this admin today."""
+    if not is_club_admin(): abort(403)
+    if not feature_on("hand_check_records"): abort(404)
+    import records
+    d = db()
+    person = d.execute("SELECT * FROM members WHERE id=? AND COALESCE(role,'')!='system'", (mid,)).fetchone()
+    groups = dict(records.group_associations(d))
+    fields = records.fields(pf(), slug)
+    if not person or not fields or (slug not in groups and not records.record(d, mid, slug)): abort(404)
+    name = records.name(pf(), slug)
+    rec = records.record(d, mid, slug) or {"values": {}}
+    today = today_pt().isoformat()
+    sexes = membership_sexes()
+    ss_req = safesport_req(d)
+    role = {f.get("role"): f["key"] for f in fields}
+    if request.method == "POST":
+        values = {}
+        for f in fields:
+            key = f["key"]
+            if f["kind"] == "multi":
+                raw = "\n".join(x for x in request.form.getlist("f_" + key) if x in f["choices"])
+            else:
+                raw = " ".join((request.form.get("f_" + key) or "").split())[:120]
+            if f["kind"] == "date":
+                day = parse_date(raw); raw = day.isoformat() if day else ""
+            elif f.get("role") == "sex":
+                raw = flows2.clean_choice(raw, sexes) or "" if not f["choices"] else (raw if raw in f["choices"] else "")
+            elif f["kind"] == "choice" and f["choices"] and raw not in f["choices"]:
+                raw = ""
+            if raw:  # a blank field keeps what is on file; nothing is lost by saving
+                values[key] = raw
+        merged = dict(rec["values"], **values)
+        num, exp = merged.get(role.get("number", ""), ""), str(merged.get(role.get("expires", ""), "") or "")[:10]
+        status = "unknown" if not num else ("expired" if exp and exp < today else "verified")
+        who = "%s %s" % (me()["first"], me()["last"]); now = stamp_pt("minutes")
+        records.save_check(d, mid, slug, values, status, who, now)
+        if slug == records.USAWP:  # USA Water Polo still drives the coaching list and the member's check request
+            if values.get("type"): apply_membership_type(d, mid, values["type"], status == "verified")
+            if status != "verified": drop_usawp_coaching(d, mid)
+            pending = d.execute("SELECT id FROM verify_requests WHERE member_id=? AND status='pending' ORDER BY id DESC LIMIT 1", (mid,)).fetchone()
+            if pending:
+                d.execute("UPDATE verify_requests SET status='done', answered=?, result=?, note=? WHERE id=?",
+                          (now, json.dumps({"verified": status == "verified", "membership_type": merged.get("type", ""), "membership_expires_on": exp}),
+                           "Checked by hand", pending["id"]))
+                try: notify_verification_result(d, mid, status == "verified", parse_date(exp))
+                except Exception as e: app.logger.warning("verification push failed: %s", e)
+        if ss_req:
+            save_req_expiry(d, mid, ss_req, parse_date(request.form.get("safesport_expires")), who)
+        if not save_legal_name(d, mid):
+            d.rollback(); flash("Enter a legal first and last name."); return redirect(request.full_path)
+        d.commit()
+        flash("Saved the check for %s." % display_first(person), "toast")
+        back = request.form.get("back") or ""
+        return redirect(back if back.startswith("/") and not back.startswith("//") else "/members")
+    back = request.args.get("back") or (urllib.parse.urlparse(request.referrer or "").path if (request.referrer or "").startswith(request.host_url) else "/members")
+    vals = dict(rec["values"])
+    for f in fields:
+        if f["kind"] == "choice" and f["choices"]:
+            vals[f["key"]] = _pick_choice(vals.get(f["key"]), f["choices"])
+    exp = str(vals.get(role.get("expires", ""), "") or "")[:10]
+    status = None
+    if exp:
+        status = ("Cleared", "cleared", "Current through %s" % fmt_long(exp)) if exp >= today else ("Expired", "not-cleared", "Expired %s" % fmt_long(exp))
+    parts = components.record_check_fields(fields, vals, sexes, name, status)
+    extra = []
+    if ss_req:
+        extra.append(components.text_field("safesport_expires", "SafeSport valid until", screening_dates(d, mid).get("safesport", ""), type="date",
+                                           trail_icon="calendar", helper="Blank = no current SafeSport training."))
+    extra += [components.text_field("first", "Legal first name", person["first"] or "", attrs="required autocomplete=off"),
+              components.text_field("last", "Legal last name", person["last"] or "", attrs="required autocomplete=off")]
+    at = next((i for i, f in enumerate(fields) if f.get("role") == "sex"), len(parts))
+    parts[at:at] = extra
+    footer = components.sheet_footer("Save check", value="check", cancel="", back=True, note="Saving marks it checked by you today")
+    eyebrow = " · ".join(x for x in ("%s %s" % (display_first(person), person["last"] or ""), ", ".join(groups.get(slug, []))) if x.strip())
+    view = str(components.pushed_view("Check %s" % name, "".join(str(x) for x in parts), footer, eyebrow=eyebrow,
+                                      form_action="/members/%d/records/%s" % (mid, slug),
+                                      hidden='%s<input type=hidden name=back value="%s">' % (csrf_field(), escape(back))))
+    if request.args.get("sheet"): return view
+    return page(components.screen("rg-meset", view), tab="admin")
 def person_role_rows(d, person):
     """Person · Manage › Roles (D-127, App A9 · People over time 4): Club role, then each sport with the person's roles
     there. A sport row pushes its roles view (/members/<id>/sports/<slug>)."""
@@ -11430,6 +11610,7 @@ SHOW_SHIFTS = False
 app.jinja_env.globals["show_shifts"] = SHOW_SHIFTS
 # The "Check interest first" prompt on Lineup events is hidden for now; interest checks already sent still show.
 SHOW_INTEREST_CHECK = False  # templates read feature_on('show_interest_check')
+HAND_CHECK_RECORDS = False  # Slice 1: off until a group turns it on (flags.py set <group> hand_check_records on)
 def lineup_pack(d, rows):
     mid = me()["id"] if me() else 0
     organizer = can_host_practice() if me() else False
