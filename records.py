@@ -16,9 +16,8 @@ usawp_raw, verify_requests and usawp_submits stay as history.
 
 There is no automatic lookup anywhere: an admin checks a number on the association's own site and records it here.
 """
-import sqlite3
-
 import migrations
+import store
 
 KINDS = ("text", "number", "date", "choice", "multi")
 
@@ -76,7 +75,7 @@ def _platform_associations(conn):
     # are only read here (read-only), never written.
     try:
         groups = conn.execute("SELECT slug, db_file FROM groups").fetchall()
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         groups = []
     for slug, path in groups:
         for name in _group_body_names(path):
@@ -86,12 +85,12 @@ def _platform_associations(conn):
 
 def _group_body_names(path):
     try:
-        src = sqlite3.connect("file:%s?mode=ro" % str(path).replace("?", "%3f").replace("#", "%23"), uri=True)
-    except sqlite3.Error:
+        src = store.connect_readonly(path)
+    except store.Error:
         return []
     try:
         return [r[0] for r in src.execute("SELECT name FROM governing_bodies") if (r[0] or "").strip()]
-    except sqlite3.Error:
+    except store.Error:
         return []
     finally:
         src.close()
@@ -184,7 +183,7 @@ def fields(platform_conn, slug):
     try:
         rows = platform_conn.execute("""SELECT key, label, kind, choices, role FROM association_fields
             WHERE association=? ORDER BY sort""", (slug,)).fetchall()
-    except (sqlite3.OperationalError, AttributeError):
+    except (store.OperationalError, AttributeError):
         rows = []
     if rows:
         return [{"key": r[0], "label": r[1], "kind": r[2], "choices": [c for c in (r[3] or "").split("\n") if c], "role": r[4]}
@@ -198,7 +197,7 @@ def fields(platform_conn, slug):
 def name(platform_conn, slug):
     try:
         row = platform_conn.execute("SELECT name FROM associations WHERE slug=?", (slug,)).fetchone()
-    except (sqlite3.OperationalError, AttributeError):
+    except (store.OperationalError, AttributeError):
         row = None
     if row:
         return row[0]
@@ -210,7 +209,7 @@ def record(conn, member_id, slug):
     try:
         head = conn.execute("""SELECT status, checked_by, checked_at FROM person_associations
             WHERE member_id=? AND association=?""", (member_id, slug)).fetchone()
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         return None
     if not head:
         return None
@@ -235,7 +234,7 @@ def save_check(conn, member_id, slug, values, status, checked_by, checked_at):
     try:
         cur = conn.execute("""SELECT number, membership_type, valid_from, valid_until FROM external_memberships
             WHERE member_id=? AND body=?""", (member_id, slug)).fetchone()
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         cur = None
     for key, i in (("number", 0), ("type", 1), ("starts", 2), ("expires", 3)):
         if key not in v:
@@ -258,7 +257,7 @@ def sport_association(conn, code):
     if code.startswith("gb") and code[2:].isdigit():
         try:
             row = conn.execute("SELECT association FROM governing_bodies WHERE id=?", (int(code[2:]),)).fetchone()
-        except sqlite3.OperationalError:
+        except store.OperationalError:
             return ""
         return (row[0] or "") if row else ""
     return ""
@@ -269,7 +268,7 @@ def group_associations(conn):
     out = {}
     try:
         rows = conn.execute("SELECT name, governing_body FROM programs WHERE active=1 ORDER BY id").fetchall()
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         return []
     for sport, code in rows:
         slug = sport_association(conn, code)
