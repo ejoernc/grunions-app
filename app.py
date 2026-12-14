@@ -21506,11 +21506,71 @@ def trial_started_toast(m):
     length = "%d-week" % (days // 7) if days % 7 == 0 else "%d-day" % days
     return "Going · %s free trial started, through %s" % (length, fmt_md((start + dt.timedelta(days=days)).isoformat()))
 def signup_needs(d, m, practice=None):
-    """What the one-sheet sign-up still needs before this person can tap Going this practice."""
+    """What the one-sheet sign-up still needs before this person can tap Going this practice.
+    With sport requirements on (Slice 2), every association sport asks for its own number, not only USA Water Polo."""
     if not m: return []
     if isinstance(practice, int):
         practice = d.execute("SELECT * FROM practices WHERE id=?", (practice,)).fetchone()
-    return flows2.gate_needs(d, m, today_pt().isoformat(), _trial_active(m), practice)
+    needs = flows2.gate_needs(d, m, today_pt().isoformat(), _trial_active(m), practice)
+    if feature_on("sport_requirements") and practice is not None:
+        needs = [x for x in needs if x != "number"]
+        slug = gate_association(d, practice)
+        if slug and not _trial_active(m) and not _association_on_file(d, m, slug):
+            needs.insert(0, "number")
+    return needs
+def gate_association(d, practice):
+    """The association that insures this practice's sport, or '' (Self-insured, No insurance, or no sport)."""
+    import records
+    return records.sport_association(d, flows2.practice_body(d, practice))
+def _association_on_file(d, m, slug):
+    """True once the member has sent a number for this association or an admin checked it and it hasn't run out.
+    A number already sent is never asked for again; an admin's check follows."""
+    import records
+    rec = records.record(d, m["id"], slug) or {"status": "", "values": {}}
+    until = str(rec["values"].get("expires") or "")[:10]
+    if rec["status"] == "verified" and not (until and until < today_pt().isoformat()):
+        return True
+    if (rec["values"].get("number") or "").strip():
+        return True
+    if slug == "usawp":  # before the records migration has run on this file
+        return (m["usawp_status"] or "") == "verified" or bool((m["usawp_number"] or "").strip())
+    return False
+def _gate_steps(d, m, p, needs):
+    """First Going steps left (D-036): insurance, then the waiver and documents, then the pass."""
+    pay = sportspay.require_rsvp(d) and not sportspay.decide(d, m, p, today_pt().isoformat())["allow"]
+    return (1 if "number" in needs else 0) + (1 if ("waiver" in needs or "docs" in needs) else 0) + (1 if pay else 0)
+def gate_insurance_sheet(d, m, p, needs):
+    """First Going · 1 Insurance (Regulars · Main 8 247:220272 and 8d 247:220808): the sport's association number,
+    or No number yet for the group's free trial, and Legal sex when the association keeps one. Saved once to the
+    member's record, where an admin checks it by hand."""
+    import records, clubadmin
+    slug = gate_association(d, p)
+    fields = records.fields(pf(), slug)
+    name = records.name(pf(), slug)
+    role = {f.get("role"): f for f in fields}
+    total = max(1, _gate_steps(d, m, p, needs))
+    tw = trial_window(m)
+    trial_offer = not (m["trial_acknowledged_at"] or "") and not tw
+    t = clubadmin.trial_dict(d) or {}
+    days = int(t.get("duration_days") or TRIAL_DAYS)
+    length = ("%d-week" % (days // 7)) if days % 7 == 0 else ("%d-day" % days)
+    pattern = " pattern=[0-9]{4,10}" if slug == records.USAWP else " pattern=[A-Za-z0-9-]{3,20}"
+    body = [components.segment_meter(1, total, "Step 1 of %d" % total),
+            components.sheet_intro("Sessions are insured through %s. We ask once and save it to Me › Memberships." % name),
+            components.text_field("number", "%s member #" % name, "", "", helper="On your card or the association’s site",
+                                  attrs="inputmode=numeric autocomplete=off required maxlength=20 data-gate-number" + pattern)]
+    if trial_offer:
+        body.append(components.choice("trial", "1", "No number yet", "Use the group’s %s free trial. We’ll ask again when it ends." % length,
+                                      type="checkbox", attrs="data-gate-trial"))
+    if "sex" in role:
+        body.append(components.select_field("legal_gender", "Legal sex", [("", "Choose")] + list(membership_sexes()), m["legal_gender"] or "",
+                                            helper="As %s’s records show it. Gender is separate." % name))
+    script = Markup("""<script>(function(){var s=document.currentScript.closest('form'),c=s.querySelector('[data-gate-trial]'),n=s.querySelector('[data-gate-number]');
+if(!c||!n)return;function f(){n.disabled=c.checked;n.placeholder=c.checked?'Not needed during your free trial':'';if(c.checked)n.value='';}c.addEventListener('change',f);f();})();</script>""")
+    sheet = components.sheet("gate-insurance", "Your insurance", Markup("".join(str(x) for x in body)), components.sheet_footer("Continue", value="insurance"),
+                             eyebrow="Step 1 of %d · %s" % (total, practice_title(p)), form_action="/practices/%d/signup" % p["id"],
+                             hidden=Markup(str(csrf_field()) + str(script)))
+    return Markup(str(sheet).replace('<dialog ', '<dialog data-sheet-name=insurance ', 1))
 def hold_reason(r):
     """Check-in: why a coach should hold someone at the deck. Empty when they're good to go."""
     d = db()
@@ -21557,14 +21617,59 @@ def practice_flows(d, p):
     hint = ""
     if needs:
         w = flows2.waiver(d)
-        parts = (["USA Water Polo"] if "number" in needs else []) + (["club waiver"] if "waiver" in needs else []) + (["club documents"] if "docs" in needs else [])
+        body_name = "USA Water Polo"
+        if feature_on("sport_requirements") and "number" in needs:
+            import records
+            body_name = records.name(pf(), gate_association(d, p)) or body_name
+        parts = ([body_name] if "number" in needs else []) + (["club waiver"] if "waiver" in needs else []) + (["club documents"] if "docs" in needs else [])
         hint = "Requires " + " + ".join(parts)
     rides = flows2.rides_for(d, p["id"], m["id"]) if going else None
     wr = flows2.wrap(d, p["id"])
-    return {"going": going, "gate_hint": hint, "rides": rides, "last_area": _last_ride_area(d, m), "seats_default": flows2.ride_defaults(m)["seats"],
+    sheet = gate_insurance_sheet(d, m, p, needs) if (feature_on("sport_requirements") and "number" in needs) else ""
+    return {"going": going, "gate_hint": hint, "insurance_sheet": sheet, "rides": rides, "last_area": _last_ride_area(d, m), "seats_default": flows2.ride_defaults(m)["seats"],
             "seats_left": flows2.seats_left(d, rides["offer"]) if rides and rides["offer"] else 0,
             "in_window": flows2.ride_window(p, wall_pt()),
             "can_wrap": can_host_practice() and p["date"] <= today_pt().isoformat(), "closed": bool(wr and wr["closed_at"])}
+
+def _gate_next(d, m, p):
+    """After a First Going step: the next step still needed, else the pass, else Going."""
+    pid = p["id"]
+    if signup_needs(d, me(), p):
+        return redirect("/practices/%d/signup" % pid)
+    if sportspay.require_rsvp(d) and not sportspay.decide(d, me(), p, today_pt().isoformat())["allow"]:
+        session["pay_practice"] = pid
+        return redirect("/practices/%d/participate" % pid)
+    _write_going(d, pid, m["id"]); d.commit(); sync_practice_sheets(d)
+    flash(trial_started_toast(me()) if session.pop("trial_started", None) else "You're going. Saved to your profile, so next time Going is one tap.", "toast")
+    return redirect("/practices/%d" % pid)
+def _gate_insurance_post(d, m, p, needs):
+    """First Going · 1 Insurance, Continue: start the free trial (No number yet) or send the number for an admin's check."""
+    import records
+    pid = p["id"]
+    if "number" not in needs:
+        return _gate_next(d, m, p)
+    slug = gate_association(d, p)
+    name = records.name(pf(), slug)
+    back = "/practices/%d?sheet=insurance" % pid
+    if request.form.get("trial"):
+        if (m["trial_acknowledged_at"] or "") or trial_window(m):
+            flash("Your free trial has been used. Add your %s number to go." % name); return redirect(back)
+        d.execute("""UPDATE members SET trial_acknowledged_at=? WHERE id=? AND (trial_acknowledged_at IS NULL OR trial_acknowledged_at='')""",
+                  (dt.datetime.now().isoformat(timespec="seconds"), m["id"]))
+        d.commit(); g.pop("me", None); session["trial_started"] = 1
+        return _gate_next(d, me(), p)
+    num = (request.form.get("number") or "").strip()
+    ok = re.fullmatch(r"[0-9]{4,10}", num) if slug == records.USAWP else re.fullmatch(r"[A-Za-z0-9-]{3,20}", num)
+    if not ok:
+        flash("Enter the member number from your card, or pick No number yet."); return redirect(back)
+    form = {"association": slug, "number": num}
+    if "legal_gender" in request.form:
+        form["legal_gender"] = request.form.get("legal_gender") or ""
+    msg = _submit_association(d, m, form)
+    if msg != _SENT_FOR_CHECK % org_short() and not msg.startswith("Your "):
+        d.rollback(); flash(msg); return redirect(back)
+    d.commit(); g.pop("me", None)
+    return _gate_next(d, me(), p)
 
 @app.route("/practices/<int:pid>/signup", methods=["GET", "POST"])
 @login_required
@@ -21575,6 +21680,11 @@ def practice_signup(pid):
     if not p: abort(404)
     if p["cancelled"]: flash("This practice is cancelled."); return redirect("/practices/%d" % pid)
     needs = signup_needs(d, m, p)
+    v4 = feature_on("sport_requirements")
+    if v4 and request.method == "POST" and request.form.get("action") == "insurance":
+        return _gate_insurance_post(d, m, p, needs)
+    if v4 and request.method == "GET" and "number" in needs:
+        return redirect("/practices/%d?sheet=insurance" % pid)
     if request.method == "POST":
         action = request.form.get("action")
         if action == "trial" and "number" in needs:
@@ -21601,14 +21711,7 @@ def practice_signup(pid):
             for doc in pending_docs:
                 clubdocs.accept(d, doc, m["id"], typed, pid)
         d.commit()
-        if signup_needs(d, me(), p):
-            return redirect("/practices/%d/signup" % pid)
-        if sportspay.require_rsvp(d) and not sportspay.decide(d, me(), p, today_pt().isoformat())["allow"]:
-            session["pay_practice"] = pid
-            return redirect("/practices/%d/participate" % pid)
-        _write_going(d, pid, m["id"]); d.commit(); sync_practice_sheets(d)
-        flash(trial_started_toast(me()) if session.pop("trial_started", None) else "You're going. Saved to your profile, so next time Going is one tap.", "toast")
-        return redirect("/practices/%d" % pid)
+        return _gate_next(d, m, p)
     if not needs:
         return redirect("/practices/%d" % pid)
     tw = trial_window(m)

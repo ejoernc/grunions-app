@@ -724,6 +724,14 @@ def sheet_footer(primary, value="", name="action", cancel="Cancel", tone="primar
         ('<p class=rg-shnote>%s</p>' % _e(note)) if note else "", sec, "danger" if tone == "danger" else "primary", _e(name), _e(value), _e(primary)))
 
 
+def segment_meter(done, total, label=""):
+    """Segment meter (library 156:134): progress in 3 to 5 steps, 8 tall segments 4 apart, the done ones in lime.
+    First Going shows one segment per step. label names the progress for screen readers ("Step 1 of 3")."""
+    total = max(1, min(5, int(total)))
+    segs = "".join('<i%s></i>' % (" class=on" if n < done else "") for n in range(total))
+    return Markup('<div class=rg-meter role=img aria-label="%s">%s</div>' % (_e(label or "%d of %d" % (done, total)), segs))
+
+
 def sheet_intro(text):
     """Body / Intro: the line that opens a sheet's body (First Going · 1 Insurance, Add your number): Body, text/secondary."""
     return Markup('<p class=rg-shintro>%s</p>' % _e(text))

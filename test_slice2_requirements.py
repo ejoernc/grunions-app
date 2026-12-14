@@ -256,3 +256,74 @@ def test_make_your_own_with_an_added_choice_field(on):
 def test_insurance_lists_the_platform_associations(on):
     t = _text(_admin().get("/manage/club/programs/kick/insurance").get_data(as_text=True))
     assert "US Masters Swimming" in t and "USA Water Polo" in t and "Self-insured The group's own policy" in t
+
+
+# ---------- First Going · 1 Insurance for every association sport ----------
+def _newcomer(email):
+    with A.app.app_context():
+        d = A.db()
+        d.execute("INSERT INTO members(first, last, email, role, joined) VALUES('New', 'Comer', ?, 'athlete', 1)", (email,))
+        mid = d.execute("SELECT id FROM members WHERE email=?", (email,)).fetchone()[0]
+        d.commit()
+    c = A.app.test_client()
+    with c.session_transaction() as s:
+        s["mid"] = mid
+    return c, mid
+
+
+def _practice(sport, where):
+    with A.app.app_context():
+        d = A.db()
+        d.execute("INSERT INTO practices(date, start, end, location, sport) VALUES('2099-01-07', '18:30', '20:00', ?, ?)", (where, sport))
+        pid = d.execute("SELECT id FROM practices WHERE location=?", (where,)).fetchone()[0]
+        d.commit()
+        return pid
+
+
+def test_switch_off_the_gate_asks_only_usa_water_polo():
+    c, mid = _newcomer("gate-off@example.com")
+    with A.app.app_context():
+        d = A.db()
+        assert "number" not in A.signup_needs(d, d.execute("SELECT * FROM members WHERE id=?", (mid,)).fetchone(), _practice("Masters", "Pool A"))
+
+
+def test_an_association_sport_asks_for_its_own_number(on):
+    c, mid = _newcomer("gate-usms@example.com")
+    pid = _practice("Masters", "Pool B")
+    r = c.get("/practices/%d/signup" % pid)
+    assert r.status_code == 302 and r.headers["Location"].endswith("/practices/%d?sheet=insurance" % pid)
+    page = c.get("/practices/%d?sheet=insurance" % pid).get_data(as_text=True)
+    t = _text(page)
+    assert "data-sheet-name=insurance" in page and "rg-meter" in page
+    assert "Your insurance" in t and "US Masters Swimming member #" in t and "Sessions are insured through US Masters Swimming." in t
+    assert "Legal sex" not in t  # US Masters Swimming keeps no sex field
+    r = c.post("/practices/%d/signup" % pid, data={"csrf": _csrf(c, "/practices/%d" % pid), "action": "insurance", "number": "AB-12"})
+    with A.app.app_context():
+        d = A.db()
+        import records
+        assert records.record(d, mid, "usms")["values"]["number"] == "AB-12"
+        assert records.record(d, mid, "usms")["status"] == "pending"
+        m = d.execute("SELECT * FROM members WHERE id=?", (mid,)).fetchone()
+        assert "number" not in A.signup_needs(d, m, pid)  # asked once, never again
+
+
+def test_no_number_yet_starts_the_trial(on):
+    c, mid = _newcomer("gate-trial@example.com")
+    pid = _practice("Masters", "Pool C")
+    c.post("/practices/%d/signup" % pid, data={"csrf": _csrf(c, "/practices/%d" % pid), "action": "insurance", "trial": "1"})
+    with A.app.app_context():
+        d = A.db()
+        m = d.execute("SELECT * FROM members WHERE id=?", (mid,)).fetchone()
+        assert m["trial_acknowledged_at"]
+        assert "number" not in A.signup_needs(d, m, pid)
+
+
+def test_usa_water_polo_asks_legal_sex_and_self_insured_asks_nothing(on):
+    c, mid = _newcomer("gate-polo@example.com")
+    t = _text(c.get("/practices/%d?sheet=insurance" % _practice("Water polo", "Pool D")).get_data(as_text=True))
+    assert "USA Water Polo member #" in t and "Legal sex" in t and "Gender is separate." in t
+    with A.app.app_context():
+        d = A.db()
+        m = d.execute("SELECT * FROM members WHERE id=?", (mid,)).fetchone()
+        assert "number" not in A.signup_needs(d, m, _practice("Kickball", "Field E"))
+        assert "number" not in A.signup_needs(d, m, _practice("Trail running", "Trail F"))

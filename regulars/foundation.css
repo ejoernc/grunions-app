@@ -3153,6 +3153,9 @@ header.profilebar .profileact.profilex{width:44px;min-width:44px;padding:0;justi
 .rg-row .rg-pick{display:flex;color:var(--lime)}
 .rg-row .rg-pick svg{width:20px;height:20px}
 /* Slice 1 · Check insurance and Add your number (Regulars · Main 315:38692, 315:39270) */
+.rg-meter{display:flex;gap:4px;width:100%}
+.rg-meter i{flex:1 1 0;min-width:0;height:8px;border-radius:var(--radius-full);background:var(--surface-raised)}
+.rg-meter i.on{background:var(--action-primary)}
 .rg-shintro{margin:0;color:var(--text-secondary);font:var(--style-body)}
 .rg-shnote{margin:0;color:var(--text-secondary);font:var(--style-small);text-align:center}
 .rg-fieldgroup{display:flex;flex-direction:column;gap:var(--gap-related)}
