@@ -20,6 +20,10 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ---
 
+### D-153 · One Create list from either +; competitions and leagues start with a quick start (Dec 14)
+- **Decision:** The + on Schedule or Lineup opens one list of every event type, under **Scheduled** (Practice · Scrimmage · Game) and **Lineup** (Competition · League · Social · Camp or clinic · Trip · Volunteer); the + you came from puts its heading first. Practice, scrimmage and game keep their 3 steps (the step no longer asks Team schedule or Lineup event). Competition and League open a **quick start** (name, sport, dates or season and nights, where, host, optional fee, **Gauge interest first** on by default) and **Post**; the rest (divisions and format, registration, teams, fixtures; for leagues seasons, phases and fixtures) is scheduled from the hub. Socials, camps and trips use the Lineup event form. Updates D-128 ("+ on Lineup" only). Figma: main file A8 › Create; A4's create frames moved there.
+- **Eli:** "when you click the plus sign and the schedule or line up that's where it should live but we want to be able to switch between a scheduled event or lineup event or maybe we list out all the event types under the categories of scheduled and line up and then when you click competition I want to be able to have like a simplified fill out first version and then you can like really schedule it same thing with leagues" · then "Guess that sounds good can you build that" (Gauge interest first kept as a switch, on by default, and the list as proposed: Claude's call, stated) · **Decided:** 2026-12-14 · main-file product map Q-323
+
 ### D-152 · Merging from Edit picks the other account first (Dec 13)
 - **Decision:** Merge duplicate on a person's Edit opens a sheet, "Which account is also Jane?": likely matches first, then search for anyone in the group. Next opens the same Merge screen as Needs you (D-145): keep name, email and photo, then Merge. Figma: main file A9 › Duplicates (Merge duplicate · Pick the other account).
 - **Eli:** "A IS GOOD" (of A pick or search · B likely matches only · C only from Needs you) · **Decided:** 2026-12-13 · main-file product map Q-319
@@ -116,7 +120,7 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 - **Decision:** Players: Schedule · Results · Chat · About. Staff (director, co-host staff): Schedule · Results · Chat · Manage, where Manage is the workspace and About opens from it, because the phone bar fits four tabs. Answers Open Q-020 (A: a channel per competition) and Q-024 (A).
 - **Eli:** "go with your recommended" (Dec 13, on the main-file product map's decision list) · **Decided:** 2026-12-13 · main-file product map Q-302
 
-### D-128 · How a competition or league starts (Dec 13)
+### D-128 · How a competition or league starts (Dec 13) → updated by D-153
 - **Decision:** One way in: + on Lineup › Competition or League. It starts as an interest check; Set it up asks only the basics, and the rest is finished from the workspace's readiness overview. A11's five steps become those sections.
 - **Eli:** "go with your recommended" (Dec 13, on the main-file product map's decision list) · **Decided:** 2026-12-13 · main-file product map Q-301
 

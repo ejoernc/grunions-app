@@ -85,7 +85,7 @@ Main Figma file `1EEHL6aiLXSrCofvBryMqm`. Every page: one SECTION per role (role
 | A13 · Invitations & claims | Owner/Admin/Board · Coach · Signed out · Group that listed · Host claiming · Host that runs it · Group someone named | 32, 33, 39 | D-142, D-143 (auto checks, claim from Discover, merge) | Regulars review of a claim; claim emails |
 | A9 · Manage | Manage home · People · Person · Duplicates · Charges · Group settings (General, Sports & venues, Membership & payments, Roles & staff, Communication) · Activities · Tools | 28 A9 and its approved proposals, 31, 34, 35, 60·08, A10 (Intake questions, Discover listing) | D-136, D-144, D-145, D-146; Lift the ban (Q-318) and the merge pick step (Q-319) built with the recommended answer | Contact permissions (D-119), some sharing sheets, tablet/desktop beyond the three existing desktop frames (Q-317) |
 | A3 · Schedule | Cleared/Trial/Practice coach · Pending · Uncleared · Expired · Staff | 22 A3, 32·3.6, 39·10.9 | competition games, changed after publishing | — |
-| A4 · Lineup | Every member · Organizers | 23 A4, 40, 36·7.4, 37·8.2–8.3 | D-128 what you're posting, competition/league basics, interest by group, Share with groups (replaces Share to teams) | Set up now or later (superseded by D-128) |
+| A4 · Lineup | Every member · Organizers | 23 A4, 40, 36·7.4, 37·8.2–8.3 | interest results by group, Share with groups (replaces Share to teams); creating moved to A8 (D-153) | Set up now or later (superseded by D-128) |
 | A11 · Competitions | Player · Captain · Spectator | 99 A11, 50, 47·10.3, 42·5.4, 53·16.1, 52·15.5 | D-129, D-140 Results | — |
 | A11.1 · Setup & leagues | Director · Leagues · Hosts and co-host staff | 99 A11, 41, 42, 44, 46, 43·6.5, 52 | D-128 readiness overview | — |
 | A11.2 · Registration & teams | Player · Captain · Director | 43, 44, 45, 53 | charges ledger (D-132) | online payment (LATER) |
@@ -97,6 +97,7 @@ Main Figma file `1EEHL6aiLXSrCofvBryMqm`. Every page: one SECTION per role (role
 | A2 · Member flow | Pending · Uncleared · Trial · Expired and Cleared member | 21 A2 | — | — |
 | A5 · Chat | Members and Practice coach · Coach and Admin lite · Admin, Board and Owner · Board (Networks, LATER) | 24 A5 | — | — |
 | A6 · Me | one row per role (identity, Calendar and Profile differ) | 25 A6 | Profile proposal declined (D-115) | — |
+| A8 · Create (D-153) | Coach, Board, Admin lite, Admin and Owner | 27 A8, A4's create frames | one list from either + (Scheduled · Lineup), practice steps, competition and league quick start then hub, Lineup event form | — |
 | A7 · Check-in, A8 · Create, A10 · Access, Refusals, Email | per role as in the sources | 26, 27, 29, 29.1, 29.2 | A10's Discover, visitor messages and network pages → A14; group pages → W2 | — |
 | W1 · Marketing site | Home · For athletes · For organizers · Features · Pricing · Compare costs · Organization websites · Competitions · Resources · About · Help | 60·03, 38 | D-133 Start a group; D-138 Pricing links to Compare costs | — |
 | W2 · Team page | Established group · New group · States · In the app (Visiting) · Rules | 60·05, 60·06, 60·10, A10 group pages | D-121, D-123, D-096 | — |
