@@ -22,6 +22,7 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ### D-158 · Who may edit an event (Dec 14)
 - **Decision:** The host and admins edit any event. A coach edits only the practices they coach (Edit practice, when & where with This event · Following · All, skill level, division, Cancel and Undo cancel); on anyone else's practice the ⋯ menu says "Ask an admin to change it". Delete, Duplicate and Assign coaches stay with admins. Past dates never change. Code: `can_edit_practice` and `PRACTICE_EDIT_ACTIONS` in app.py.
+- **⋯ menu (approved Dec 14):** Copy link · Share · Edit practice (or Ask an admin to change it) · Add to calendar, then Duplicate for admins; after the divider Cancel practice (Undo cancel once cancelled) and, for admins, Delete practice. Check-in stays on Info and Coaches. Cancel and delete on a repeating practice ask Apply to: This event · Following · All (`rg_apply_to`), like when & where.
 - **Eli:** "Host and admins. Coaches edit only practices they coach." (roadmap decision 2; Figma 00 Read me §7) · **Decided:** 2026-12-14
 
 ### D-157 · Owner, Admin lite and Sport admin (Dec 14)

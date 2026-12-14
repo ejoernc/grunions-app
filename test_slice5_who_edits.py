@@ -125,3 +125,34 @@ def test_coach_following_change_leaves_past_dates_alone():
     _post(cam, now, action="when", date=day, start="18:00", end="19:30", location="Recreation Park", apply_to="following")
     assert _when(now) == _when(later) == ("18:00", "Recreation Park")
     assert _when(past) == ("19:00", "Bixby Park")
+
+
+def test_menu_matches_figma_for_each_role():
+    """A1 ⋯ menu: Copy link · Share · Edit practice (or Ask an admin) · Add to calendar, then Duplicate for admins;
+    after the divider Cancel practice (Undo cancel once cancelled) and, for admins, Delete practice."""
+    pid = _practice("Figma menu", 9)
+    def menu(c):
+        page = c.get("/practices/%d" % pid).get_data(as_text=True)
+        body = page.split('id="pqMore"', 1)[1].split("</dialog>", 1)[0]
+        return re.findall(r"<span class=rg-mlabel>([^<]+)</span>", body)
+    assert menu(boss) == ["Copy link", "Share", "Edit practice", "Add to calendar", "Duplicate", "Cancel practice", "Delete practice"]
+    assert menu(cam) == ["Copy link", "Share", "Edit practice", "Add to calendar", "Cancel practice"]
+    assert menu(cleo) == ["Copy link", "Share", "Ask an admin to change it", "Add to calendar"]
+    _post(cam, pid, action="cancel")
+    assert menu(cam) == ["Copy link", "Share", "Edit practice", "Add to calendar", "Undo cancel"]
+    _post(cam, pid, action="restore")
+    assert cam.get("/practices/%d/event.ics" % pid).status_code == 200
+
+
+def test_repeating_cancel_and_delete_ask_this_following_all():
+    sql("INSERT INTO practice_series(id, weekdays, start, end, location, start_date) VALUES(902, '0', '19:00', '20:30', 'Bixby Park', ?)",
+        (A.today_pt().isoformat(),))
+    pid = _practice("Repeats", 11, series=902)
+    page = boss.get("/practices/%d" % pid).get_data(as_text=True)
+    cancel = page.split("id=cancel%d" % pid, 1)[1].split("</dialog>", 1)[0]
+    delete = page.split("delete%d" % pid, 2)[2].split("</dialog>", 1)[0]
+    for sheet in (cancel, delete):
+        assert "<span>Apply to</span>" in sheet and all(w in sheet for w in ("This event", "Following", "All"))
+        assert 'name="series_scope" value="once" checked' in sheet
+    assert "Reason (optional)" in cancel and "Just this one" not in cancel and "’s practice?</h2>" in cancel
+    assert "Delete %s’s practice?" % A.weekday_name(sql("SELECT date FROM practices WHERE id=?", (pid,))[0][0]) in page
