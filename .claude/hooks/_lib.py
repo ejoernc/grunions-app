@@ -8,7 +8,7 @@ import sys
 ROOT = pathlib.Path(os.environ.get("CLAUDE_PROJECT_DIR") or pathlib.Path(__file__).resolve().parents[2])
 STATE = ROOT / ".claude" / "state"
 LIBRARY = "UawfbpdpVhsGuLY9yUlVsg"
-APP = "0SoNyF1LIJdCmYOVA58T2N"
+APP = "1EEHL6aiLXSrCofvBryMqm"  # Regulars · Main (merged Dec 13, 2026); the old Regulars · App is 0SoNyF1LIJdCmYOVA58T2N
 OLD = "X1hA7Tpq3qoRN9fKMPEw3R"
 
 # Files whose text is UI (a person sees it). Docs and skills quote banned words on purpose.

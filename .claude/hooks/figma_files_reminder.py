@@ -8,15 +8,16 @@ import json
 import sys
 
 LIBRARY = "UawfbpdpVhsGuLY9yUlVsg"
-APP = "0SoNyF1LIJdCmYOVA58T2N"
+APP = "1EEHL6aiLXSrCofvBryMqm"  # Regulars · Main (merged Dec 13, 2026); the old Regulars · App is 0SoNyF1LIJdCmYOVA58T2N
 OLD = "X1hA7Tpq3qoRN9fKMPEw3R"
 
 MAP = (
     "Regulars Figma files (.cursor/skills/regulars-figma-files): "
     "LIBRARY Regulars Design System " + LIBRARY + " = tokens and reusable parts only (foundations, icons, controls, "
     "building blocks, domain components, overlay bones/bodies/recipes, navigation); never screens, flows or feature pages. "
-    "APP Regulars · App " + APP + " = every screen and flow by area page (A1 Event page ... A11 Competitions, Email) "
-    "with one row per role; built only from library instances. Regulars 2.0 " + OLD + " is reference only."
+    "APP Regulars · Main " + APP + " = every screen and flow by area page (A1 Event page ... A14 Discover & networks, "
+    "Refusals, Email, W1-W3 web pages) with one row per role; built only from library instances; never build from a 99 Archive page. "
+    "Regulars 2.0 " + OLD + " and the old Regulars · App 0SoNyF1LIJdCmYOVA58T2N are reference only."
 )
 
 try:
@@ -34,6 +35,6 @@ if key == LIBRARY and "createPage(" in code:
     out["permissionDecision"] = "ask"
     out["permissionDecisionReason"] = (
         "This adds a page to the Regulars Design System library. The library holds components only; "
-        "screens, flows and feature pages go in Regulars · App (" + APP + ")."
+        "screens, flows and feature pages go in Regulars · Main (" + APP + ")."
     )
 print(json.dumps({"hookSpecificOutput": out}))
