@@ -11,6 +11,15 @@
               The app runs in a separate process with a clean environment: the copy as DATA_DIR, no mail settings, no
               scheduler. Exits 1 if any existing row changed.
 
+The move to Postgres (D-156; datacopy_pg.py does the work and says how it proves it):
+
+    to-postgres         Copy a snapshot into one Postgres schema per file, in one transaction that commits only when
+                        every table's rows match the snapshot. DATABASE_URL names the database.
+    back-to-sqlite      The way back after saves on Postgres: write every schema into new SQLite files under --out,
+                        built from --template's own CREATE statements, each table proven against Postgres.
+    postgres-rehearsal  The whole round trip on throwaway schemas: snapshot, to-postgres, back-to-sqlite, then drop
+                        the schemas and delete the copies. Prints counts, checksums and how long each step took.
+
 Taking a snapshot on Render (from the service's Shell tab):
 
     python datacopy.py snapshot --data-dir /data --out /tmp/regulars-copy
@@ -268,6 +277,42 @@ def rehearse(snap, keep=None, app_dir=None):
     return ok
 
 
+REHEARSAL_PREFIX = "rehearsal_"
+
+
+def postgres_rehearsal(data_dir, url):
+    """The move, end to end, on throwaway schemas: snapshot the data folder (read-only), copy it into rehearsal_
+    schemas, write those back into new SQLite files, and prove every table at each step. Then drop the schemas and
+    delete both copies, whatever happened. Returns True when every check passed."""
+    import time
+    import datacopy_pg
+    work = tempfile.mkdtemp(prefix="regulars-pg-rehearsal-")
+    snap, back = os.path.join(work, "snapshot"), os.path.join(work, "back")
+    timings, ok = [], False
+    try:
+        for name, step in (("Snapshot", lambda: snapshot(data_dir, snap) is not None),
+                           ("To Postgres", lambda: datacopy_pg.to_postgres(snap, url, REHEARSAL_PREFIX, replace=True)),
+                           ("Back to SQLite", lambda: datacopy_pg.back_to_sqlite(url, snap, back, REHEARSAL_PREFIX))):
+            print("== %s" % name)
+            started = time.monotonic()
+            done = step()
+            timings.append((name, time.monotonic() - started))
+            if not done:
+                break
+        else:
+            ok = True
+    finally:
+        try:
+            dropped = datacopy_pg.drop_rehearsal(url, snap, REHEARSAL_PREFIX) if os.path.isdir(snap) else []
+            print("Dropped %d rehearsal schemas." % len(dropped))
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+            print("Deleted the copies in %s." % work)
+    print("Timings: " + ", ".join("%s %.1f s" % t for t in timings))
+    print("Rehearsal passed: the copy and the way back both match, table for table." if ok else "Rehearsal failed. See STOPPED above.")
+    return ok
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -280,7 +325,27 @@ def main(argv=None):
     h = sub.add_parser("rehearse", help="open a copy with this code and check every existing row")
     h.add_argument("snapshot"); h.add_argument("--keep", help="folder to keep the opened copy in")
     h.add_argument("--app-dir", help="open with another checkout's code (for example main's), to see what it changes")
+    url = dict(default=os.environ.get("DATABASE_URL"), help="the Postgres database (default: DATABASE_URL)")
+    p = sub.add_parser("to-postgres", help="copy a snapshot into Postgres and prove every table")
+    p.add_argument("snapshot"); p.add_argument("--database-url", **url)
+    p.add_argument("--schema-prefix", default="", help="throwaway schemas for a rehearsal, for example rehearsal_")
+    p.add_argument("--replace", action="store_true", help="drop prefixed schemas that already exist (rehearsals only)")
+    b = sub.add_parser("back-to-sqlite", help="write every schema into new SQLite files and prove every table")
+    b.add_argument("--template", required=True, help="a folder of database files whose CREATE statements to use")
+    b.add_argument("--out", required=True); b.add_argument("--database-url", **url); b.add_argument("--schema-prefix", default="")
+    q = sub.add_parser("postgres-rehearsal", help="snapshot, copy to throwaway schemas and back, prove, clean up")
+    q.add_argument("--data-dir", required=True); q.add_argument("--database-url", **url)
     a = ap.parse_args(argv)
+    if a.cmd in ("to-postgres", "back-to-sqlite", "postgres-rehearsal") and not a.database_url:
+        sys.exit("Set DATABASE_URL or pass --database-url.")
+    if a.cmd == "to-postgres":
+        import datacopy_pg
+        sys.exit(0 if datacopy_pg.to_postgres(a.snapshot, a.database_url, a.schema_prefix, a.replace) else 1)
+    if a.cmd == "back-to-sqlite":
+        import datacopy_pg
+        sys.exit(0 if datacopy_pg.back_to_sqlite(a.database_url, a.template, a.out, a.schema_prefix) else 1)
+    if a.cmd == "postgres-rehearsal":
+        sys.exit(0 if postgres_rehearsal(a.data_dir, a.database_url) else 1)
     if a.cmd == "snapshot":
         snapshot(a.data_dir, a.out)
     elif a.cmd == "restore":

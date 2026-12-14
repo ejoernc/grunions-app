@@ -381,7 +381,7 @@ def test_members_get_chat_plus_with_ask_coaches_and_board_and_export_has_legal_g
     # New chat (A5 · 20) is New message · New group; asking the coaches or the board is the Ask the club rows.
     assert "chatplus" in t and ">New message<" in t and ">New group<" in t and "Ask the club" in t and "/chat?c=requests" in t
     # Requests (A5 · 24, 25): New request opens Ask the club — To Coaches · The board, then which coaches.
-    # The board is offered only once someone holds a board title (D-158).
+    # The board is offered only once someone holds a board title (D-159).
     r = member.get("/chat?c=requests").get_data(as_text=True)
     assert "New request" in r and "data-open-request" in r and 'id="requestSheet"' in r and "Which coaches" in r
     assert ">The board<" not in r
@@ -526,7 +526,7 @@ def test_practice_page_sheets_edit_when_coaches_notes_and_link_check_in():
     pid = _practice("Sheet Practice", 3)
     sql("INSERT OR IGNORE INTO coaching_list(member_id) VALUES(?)", (RAE,))
     page = boss.get("/practices/%d" % pid).get_data(as_text=True)
-    for bit in ("Start check-in", 'id="pqMore"', 'id="pqCoaches"', "Notes", "Check-in", "Practice plan", "Details", "/admin?date="):
+    for bit in ("Add to calendar", 'id="pqMore"', 'id="pqCoaches"', "Notes", "Check-in", "Practice plan", "Details", "/admin?date="):
         assert bit in page, bit
     tok = csrf(boss, "/practices/%d" % pid)
     day = (A.today_pt() + dt.timedelta(days=4)).isoformat()
@@ -539,7 +539,7 @@ def test_practice_page_sheets_edit_when_coaches_notes_and_link_check_in():
     page = boss.get("/practices/%d" % pid).get_data(as_text=True)
     assert "Head coach" in page and "Bring caps" in page
     mpage = member.get("/practices/%d" % pid).get_data(as_text=True)
-    assert 'id="pqMore"' not in mpage and "Start check-in" not in mpage and "Practice plan" not in mpage and "Bring caps" in mpage
+    assert 'id="pqMore"' not in mpage and "Add to calendar" not in mpage and "Practice plan" not in mpage and "Bring caps" in mpage
 
 
 def test_practice_page_level_and_division_sheets_save():
@@ -759,6 +759,8 @@ def test_checkin_date_chips_land_on_the_next_session():
     near = (dt.date.fromisoformat(day).weekday() + 1) % 7
     page = boss.get("/admin?week=%s&near=%d" % (day, near)).get_data(as_text=True)
     assert "Today" in page and "Pick a date" in page and A._ck_date_label(day) in page
+    # Eli, Dec 14: Pick a date opens the calendar straight away (dots on session days); Done shows that day. No middle sheet.
+    assert 'data-matfor="ckDateInput"' in page and "id=ckDateInput" in page and "data-practicedays=" in page and 'id="ckDate"' not in page
     assert ('/admin?date=%s' % day) in page
 
 def test_email_image_block_uploads_renders_and_is_public():

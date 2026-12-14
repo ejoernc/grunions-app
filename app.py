@@ -639,11 +639,11 @@ def my_groups(m, role):
         here = r["slug"] == cur
         out.append({"slug": r["slug"], "name": org_short() if r["slug"] == DEFAULT_GROUP else r["name"],
                     "initials": org_short()[:1] if r["slug"] == DEFAULT_GROUP else platform_groups.initials(r["name"]),
-                    "tone": r["tone"] or "sun", "sub": _group_detail(r) or "Your group", "here": here,
+                    "tone": r["tone"] or "sun", "logo": group_logo_src(r), "sub": _group_detail(r) or "Your group", "here": here,
                     "role": role if here else _role_in(group_db_path(r["slug"]), m["email"])})
     if not any(x["here"] for x in out):  # signed in before the platform knew them: the current group still shows
         cg = current_group()
-        out.insert(0, {"slug": cg["slug"], "name": org_short(), "initials": org_short()[:1], "tone": cg["tone"] or "sun",
+        out.insert(0, {"slug": cg["slug"], "name": org_short(), "initials": org_short()[:1], "tone": cg["tone"] or "sun", "logo": group_logo_src(cg),
                        "sub": _group_detail(cg) or "Your group", "here": True, "role": role})
     return out
 def nav_context():
@@ -721,13 +721,16 @@ def nav_context():
             tabs.append(("manage", "Manage", "/manage", _route_area() == "manage"))
         cur = current_group()
         crest = org_short()[:1] if cur["slug"] == DEFAULT_GROUP else platform_groups.initials(cur["name"])
+        crest_tone, crest_logo = cur["tone"] or "sun", group_logo_src(cur)  # the group's own crest, as in Your groups
         switch = (org_short() if cur["slug"] == DEFAULT_GROUP else cur["name"], role)
     staff = bool(m["is_admin"] or (m["role"] or "") == "coach")
     try:
         unread = chat_tab_unread(db(), m["id"], staff)
     except Exception:
         unread = 0
-    return {"show": True, "place": place, "tabs": tabs, "crest": crest, "competitions": _crest_competitions(m),
+    if place != "team":
+        crest_tone = crest_logo = ""
+    return {"show": True, "place": place, "tabs": tabs, "crest": crest, "crest_tone": crest_tone, "crest_logo": crest_logo, "competitions": _crest_competitions(m),
             "name": ("%s %s" % (display_first(m), m["last"] or "")).strip(), "role": role,
             "team": org_short(), "groups": my_groups(m, role), "switch_title": switch[0], "switch_sub": switch[1], "chat_unread": unread,
             "everything_href": "/discover" if feature_on("show_discover") else "/home",
@@ -1235,7 +1238,7 @@ def chat_enabled(d, ch):
     chat is also off while nobody is on the board."""
     try:
         import leaders
-        if ch == "board":  # no board yet = no board chat (D-158); its messages are kept
+        if ch == "board":  # no board yet = no board chat (D-159); its messages are kept
             return leaders.chat_on(d, "board") and bool(leaders.board_people(d))
         if ch == "coaches":
             return leaders.chat_on(d, "coach:" + legacy_coach_slug(d))
@@ -1247,7 +1250,7 @@ def chat_enabled(d, ch):
 def coach_channel(d, slug):
     return "coaches" if slug == legacy_coach_slug(d) else "coach:" + slug
 def can_read_leads(d, m, ch):
-    """A sport's leads chat (D-158): the people holding a role ticked for it. Admins read it too, without being in it."""
+    """A sport's leads chat (D-159): the people holding a role ticked for it. Admins read it too, without being in it."""
     import leads
     return bool(m) and (is_club_admin(m) or leads.is_in(d, m, leads.slug_of(ch)))
 def coach_room_members(d, slug, include_readers=False):
@@ -1290,6 +1293,17 @@ def can_host_practice(m=None):
         return clubadmin.member_has_permission(db(), m["id"], "admin_lite")
     except Exception:
         return False
+PRACTICE_EDIT_ACTIONS = ("when", "edit", "levels", "divisions", "cancel", "restore")  # can_edit_practice; the rest are admin only
+def can_edit_practice(pid, m=None):
+    """Decision 2 (Dec 14, 2026): the host and admins edit any event; a coach edits only the practices they coach.
+    Delete, duplicate and assigning coaches stay with admins."""
+    m = m or me()
+    if not m or not pid:
+        return False
+    if is_club_admin(m):
+        return True
+    return can_host_practice(m) and bool(db().execute(
+        "SELECT 1 FROM practice_coaches WHERE practice_id=? AND member_id=?", (pid, m["id"])).fetchone())
 def lineup_organizer_required(f):
     """Create, edit, and delete Lineup events. Members can still view and RSVP."""
     @functools.wraps(f)
@@ -6325,7 +6339,7 @@ def chat_muted(d, mid, channel):
         return True
     return when > dt.datetime.now(dt.timezone.utc)
 def _my_lead_channels(d, m):
-    """The sport leads chats someone is in (D-158)."""
+    """The sport leads chats someone is in (D-159)."""
     import leads
     try:
         return [leads.key(p["slug"]) for p in leads.sports_of(d, m)]
@@ -6519,7 +6533,7 @@ def _ask_rows(d, m):
                         extra=' data-open-request data-to="%s" data-lock=thread data-about=other' % escape(key))))
     return rows
 def _lead_ask_rows(d, m):
-    """Ask the club · <Sport> leads (D-158): each sport whose leads take requests, unless you're in its leads chat."""
+    """Ask the club · <Sport> leads (D-159): each sport whose leads take requests, unless you're in its leads chat."""
     import leads
     rows = []
     for p in leads.askable(d):
@@ -7223,7 +7237,7 @@ def _request_visible(row, m):
         return leads.is_in(db(), m, leads.slug_of(row["audience"]), "asked")
     return False
 def request_dest(d, row, the=True):
-    """Who a request went to, in words: the board, (the) coaches, (the) <sport> leads (D-158), or a thread's name (D-081)."""
+    """Who a request went to, in words: the board, (the) coaches, (the) <sport> leads (D-159), or a thread's name (D-081)."""
     aud = row["audience"] or ""
     if aud == "board": return "the board"
     if aud.startswith("th:"): return thread_name(d, aud)
@@ -7385,7 +7399,7 @@ def _section(label, rows):
         return ""
     return str(components.group(label, Markup("".join(rows))))
 def _leadership_rows(d, m):
-    """Chat › Leadership (A5 · 1b, D-158): each sport's leads chat you're in, and its requests when you answer them.
+    """Chat › Leadership (A5 · 1b, D-159): each sport's leads chat you're in, and its requests when you answer them.
     Admins see every sport's leads chat too, with its unread badge, as they do the coaches chats."""
     import leads
     rows, shown = [], set()
@@ -8227,7 +8241,7 @@ def chat_channel_delete():
 def _request_dialog(d):
     """Ask the club (A5 · 25, 25b): Sheet — To (Coaches · The board · Sport leads), Which coaches or Which sport,
     Subject (optional), Message; Cancel · Send. The board is offered only once someone is on it and it takes requests;
-    Sport leads only when a sport's leads take requests (D-158). Rows and buttons that open it can lock the audience
+    Sport leads only when a sport's leads take requests (D-159). Rows and buttons that open it can lock the audience
     (data-lock) or pick the sport (data-sport)."""
     import leaders, leads
     sports = [(sport["slug"], "%s coaches" % sport["name"].capitalize()) for sport in club_sports(d)]
@@ -8548,7 +8562,7 @@ def _load_request(d, rid):
 @login_required
 def chat_request_create():
     audience = request.form.get("audience") or "coaches"
-    if audience == "leads":  # Ask the club · Sport leads (D-158): the sport picked under Which sport
+    if audience == "leads":  # Ask the club · Sport leads (D-159): the sport picked under Which sport
         import leads
         slug = (request.form.get("lead_sport") or "").strip()
         if slug not in {p["slug"] for p in leads.askable(db())}:
@@ -10681,7 +10695,8 @@ def handle_practice_post(d):
             if not apply_practice_image(d, pid): flash("Choose a picture.")
         except ValueError as e:
             flash(str(e))
-    elif not is_club_admin(): abort(403)
+    elif a in PRACTICE_EDIT_ACTIONS and not can_edit_practice(pid): abort(403)
+    elif a not in PRACTICE_EDIT_ACTIONS and not is_club_admin(): abort(403)
     elif a == "when" and pid:
         # Figma Q · When & where sheet: just date, time and venue for this practice.
         old = d.execute("SELECT * FROM practices WHERE id=?", (pid,)).fetchone()
@@ -11386,8 +11401,9 @@ def practice_page(pid):
     if not g.get("public_view"): mark_practice_seen(d, me()["id"], pid); d.commit()
     g._unread_mid = None
     host = can_host_practice()
-    editing = request.args.get("edit") == "1" and bool(me()["is_admin"])
-    plan_editing = request.args.get("edit") == "1" and host and not me()["is_admin"]
+    editor = can_edit_practice(pid)
+    editing = request.args.get("edit") == "1" and editor
+    plan_editing = request.args.get("edit") == "1" and host and not editor
     bundle = practice_bundle(d, p)
     if g.get("public_view"):
         for key in ("going", "notgoing", "checked"): bundle[key] = _anon_people(bundle[key])
@@ -11418,7 +11434,7 @@ def practice_page(pid):
     level_opts = [(pid_, name, short, pid_ in lv) for pid_, name, short, _f in level_catalog(p["sport"], p["skill_levels"] or "")] if host else []
     div_opts = [(k, name, k in dv) for k, name in sports.DIVISIONS] if host else []
     sports_now = {"levels": sports.levels_label(p["skill_levels"] or "", level_catalog(p["sport"], p["skill_levels"] or "")), "division": sports.divisions_label(p["divisions"] or "", p["division_custom"] or "")}
-    return page(T["practice"], tab="practice", fx=practice_flows(d, p), x=bundle, to_play=to_play, holds=holds, coin=coin, pq_tab=tab, board=board, my_rides=my_rides, chat_rows=chat_rows, chat_locked=practice_chat_locked(d, 'practice:%d' % pid), level_opts=level_opts, div_opts=div_opts, sports_now=sports_now, editing=editing, plan_editing=plan_editing, pins=map_pins(p), coach_choices=coach_candidates(d) if host else [], from_admin=request.args.get("from") == "admin", social_cards=_practice_social_cards(p))
+    return page(T["practice"], tab="practice", fx=practice_flows(d, p), x=bundle, to_play=to_play, holds=holds, coin=coin, pq_tab=tab, board=board, my_rides=my_rides, chat_rows=chat_rows, chat_locked=practice_chat_locked(d, 'practice:%d' % pid), level_opts=level_opts, div_opts=div_opts, sports_now=sports_now, editing=editing, editor=editor, plan_editing=plan_editing, pins=map_pins(p), coach_choices=coach_candidates(d) if host else [], from_admin=request.args.get("from") == "admin", social_cards=_practice_social_cards(p))
 @app.route("/practices/series/new", methods=["GET", "POST"])
 @admin_required
 def series_new():
@@ -15785,7 +15801,7 @@ def staff_html(d, progs, view=""):
         body += [components.section_count(p["public_name"] or p["name"], action_label="Add", action_href="/manage/club/programs/%s/leadership/new" % p["slug"]),
                  components.row_stack(rows)]
     if view in ("", "board") and not leaders.board_people(d):
-        # Board & leadership · No board yet (Figma 328:24966, D-158): nobody on the board turns its chat and Ask the board off.
+        # Board & leadership · No board yet (Figma 328:24966, D-159): nobody on the board turns its chat and Ask the board off.
         body.append(components.notice("No board yet", "The board chat and Ask the board stay off until someone holds a board title. Add one to turn them on.",
                                       tone="neutral", icon_name="info", dismiss=False))
     body.append(components.notice("A title alone doesn’t give access", "Access is what someone can change in Manage. Set it in Permissions.",
@@ -16051,7 +16067,7 @@ def club_threads():
     return page(components.screen("rg-ck", str(components.row_stack(rows))) + str(menu), tab="admin", bar_self=True,
                 bar_action=components.more_button("threadsMore", "Threads menu"))
 def _lead_thread_rows(d):
-    """Chat threads · Sport leads chats (Figma 328:24811, D-158): one row per sport with leadership roles."""
+    """Chat threads · Sport leads chats (Figma 328:24811, D-159): one row per sport with leadership roles."""
     import clubadmin, leads
     rows = []
     for p in clubadmin.programs(d):
@@ -16060,7 +16076,7 @@ def _lead_thread_rows(d):
                                        "/manage/club/threads/" + leads.key(p["slug"])))
     return rows
 def _lead_thread_manage(key):
-    """Chat threads · <Sport> leads (Figma 328:24861, D-158): Roles in it (the sport's leadership roles), Allow requests,
+    """Chat threads · <Sport> leads (Figma 328:24861, D-159): Roles in it (the sport's leadership roles), Allow requests,
     Who answers, and the note that holding a role puts someone in it. It can't be deleted or renamed: it follows the sport."""
     import leads
     d = db()
@@ -18260,7 +18276,7 @@ def checkin_html(d, date, days, events, selected, filt, q, going, here, passed, 
     chips = [("d:" + today, "Today", admin_href(today))]
     if nxt: chips.append(("d:" + nxt, _ck_date_label(nxt), admin_href(nxt)))
     if date not in (today, nxt): chips.append(("d:" + date, _ck_date_label(date), admin_href(date, evkey)))
-    out = [components.filters(chips + [("pick", "Pick a date", "dialog:ckDate")], "d:" + date, label="Day")]
+    out = [components.filters(chips + [("pick", "Pick a date", "picker:ckDateInput")], "d:" + date, label="Day")]
     if len(events) > 1:
         out.append(components.filters([(e["key"], "%s · %s" % (e["pill"], e["title"]), admin_href(date, e["key"])) for e in events], evkey, label="Event"))
     keep = '%s<input type=hidden name=date value="%s">%s%s%s' % (
@@ -18318,8 +18334,10 @@ def checkin_html(d, date, days, events, selected, filt, q, going, here, passed, 
             keep,
             components.button("Not today", "secondary", submit=False, attrs="onclick=\"this.closest('dialog').close()\""),
             components.button("Check in", "primary", attrs="id=ckGo")), eyebrow="Check-in")
-    pick = components.sheet("ckDate", "Pick a date", components.text_field("date", "Date", date, type="date"),
-                            components.sheet_footer("Show", cancel="Cancel"), eyebrow="Check-in", form_action="/admin", method="get")
+    # Pick a date (Eli, Dec 14): the chip opens the calendar on the day shown, dots on days with a session; Done shows that day
+    days_json = json.dumps(sorted(set(schedule_days(d))))
+    pick = ('<form method=get action="/admin" id=ckDateForm hidden><input class=pickhold type=date name=date id=ckDateInput value="%s" '
+            "data-practicedays='%s' onchange=\"this.form.submit()\"></form>" % (Markup.escape(date), days_json))
     return "%s%s%s%s" % (components.screen("rg-ck", "".join(str(x) for x in out)), ck, pick, CHECKIN_JS)
 CHECKIN_JS = """<script>
 (function(){

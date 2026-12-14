@@ -135,13 +135,13 @@ Figma files: library `UawfbpdpVhsGuLY9yUlVsg` · app `1EEHL6aiLXSrCofvBryMqm` ·
 - **Templates:** `T["manage_schedule"]`, `T["practice"]`, `T["practices"]`, `T["series_edit"]`
 - **Sheets:** `#scheduleSheet`
 - **Components:** `practice_actions`, `social_card`
-- **Functions:** `app:_social_address_sql`, `app:migrate_practices`, `app:migrate_social_joins`, `app:migrate_practice_coaches`, `app:migrate_series`, `app:expiry_notes`, `app:view_expiry_notes`, `app:can_host_practice`, `app:competition_schedule`, `app:practice_chat_unread`, `app:flag_practice`, `app:mark_practice_seen`, `app:practice_chat_locked`, `app:practice_image`, `app:apply_practice_image`, `app:_past_practice_summary`, `app:join_practice_chat`, `app:_practice_sessions`, `app:practice_picker_html`, `app:note_schedule_gap`, `app:clear_schedule_gap`, `app:series_weekday_set`, `app:_series_val`, `app:series_interval`, `app:series_end_count`, `app:series_horizon`, `app:date_on_series`, `app:series_selected_rows`, `app:apply_series_selected`, `app:series_dates`
+- **Functions:** `app:_social_address_sql`, `app:migrate_practices`, `app:migrate_social_joins`, `app:migrate_practice_coaches`, `app:migrate_series`, `app:expiry_notes`, `app:view_expiry_notes`, `app:can_host_practice`, `app:can_edit_practice`, `app:competition_schedule`, `app:practice_chat_unread`, `app:flag_practice`, `app:mark_practice_seen`, `app:practice_chat_locked`, `app:practice_image`, `app:apply_practice_image`, `app:_past_practice_summary`, `app:join_practice_chat`, `app:_practice_sessions`, `app:practice_picker_html`, `app:note_schedule_gap`, `app:clear_schedule_gap`, `app:series_weekday_set`, `app:_series_val`, `app:series_interval`, `app:series_end_count`, `app:series_horizon`, `app:date_on_series`, `app:series_selected_rows`, `app:apply_series_selected`
 - **Emails:** `send_practice_signup`
 - **Watch:** Editing a whole practice lives behind ⋯.
 
 ## Chat, channels, requests, polls, networks
 
-- **Decisions:** D-158
+- **Decisions:** D-159
 - **Skills:** none
 - **Library (Figma):** 06 · Chat message, Chat row, Chat composer, Poll card, Poll bar, Reaction chip; 07 · Recipe / Chat actions, Message actions *, New chat/channel/request, Assign request, Seen by, Mute
 - **App file (Figma):** A5 Cleared member, Admin, Board (networks)
@@ -156,7 +156,7 @@ Figma files: library `UawfbpdpVhsGuLY9yUlVsg` · app `1EEHL6aiLXSrCofvBryMqm` ·
 
 ## Roles, permissions and leadership
 
-- **Decisions:** D-025, D-157, D-158
+- **Decisions:** D-025, D-157, D-159
 - **Skills:** none
 - **Library (Figma):** 07 · Recipe / Change role; 07 · Recipe / Person · *
 - **App file (Figma):** 01 Roles & permissions (matrix); A9 Club › Staff, Permissions; every page’s role rows

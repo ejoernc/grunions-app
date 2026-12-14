@@ -1,4 +1,4 @@
-"""Slice 3 sport leads chats and the no-board state (D-158; Figma 328:24811, 328:24861, 328:24966, 328:24999,
+"""Slice 3 sport leads chats and the no-board state (D-159; Figma 328:24811, 328:24861, 328:24966, 328:24999,
 328:25169). Each sport's leadership has its own chat, apart from its coaches chat: holding a role ticked for it puts
 someone in it, admins can read it, and with requests on, members can ask that sport's leads. While nobody is on the
 board, the board chat and Ask the board are off."""

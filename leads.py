@@ -1,4 +1,4 @@
-"""Sport leads chats (D-158; Figma A9 · Chat threads · Sport leads chats 328:24811, Volleyball leads 328:24861;
+"""Sport leads chats (D-159; Figma A9 · Chat threads · Sport leads chats 328:24811, Volleyball leads 328:24861;
 A5 · 1b Sport lead 328:24999; 25b Ask the club · Sport leads 328:25169).
 
 Each sport's leadership (leadership_roles with that sport's program_id: Head coach, Sport admin, ...) has its own chat,
