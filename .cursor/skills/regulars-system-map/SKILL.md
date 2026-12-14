@@ -5,7 +5,7 @@ description: Use at the start of any Regulars task, and before changing anything
 
 # The system map
 
-Regulars is one product in four places that must agree: the **library** (Figma `UawfbpdpVhsGuLY9yUlVsg`), the **app file** (Figma `0SoNyF1LIJdCmYOVA58T2N`), the **code** (this repo), and the **rules** (`docs/decisions.md`, skills, specs). Most of Eli's corrections come from a change that landed in one place and not the others. The map exists so you never rely on memory for "where else does this live?".
+Regulars is one product in four places that must agree: the **library** (Figma `UawfbpdpVhsGuLY9yUlVsg`), the **app file** (Figma Regulars · Main `1EEHL6aiLXSrCofvBryMqm`), the **code** (this repo), and the **rules** (`docs/decisions.md`, skills, specs). Most of Eli's corrections come from a change that landed in one place and not the others. The map exists so you never rely on memory for "where else does this live?".
 
 ## Files
 

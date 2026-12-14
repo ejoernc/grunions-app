@@ -342,25 +342,46 @@ async def _api(route):
     await route.fulfill(status=r.status_code, body=r.get_data(), headers=keep or {"Content-Type": "text/plain"})
 
 
-async def shoot(names, selector, wait, full=False, open_id="", size=(390, 844), click=""):
-    from playwright.async_api import async_playwright
-    handler = lambda *a, **k: http.server.SimpleHTTPRequestHandler(*a, directory=str(OUT), **k)
+# Requests the static page makes back to the app, answered by the signed-in test client.
+APP_ROUTES = [
+    "**/api/**",
+    "**/app.css*",  # D-100: the shared stylesheet comes from the app
+    "**/manage/area/**",  # desktop list pane loads its list with fetch (D-090)
+    "**/practices/*?panel=1",  # desktop event panel (D-090)
+    "**/lineup/*?panel=1",
+    "**/chat/person/**",  # person sheets load with fetch (data-push)
+    "**/members/*/notes**",
+    "**/members/*/charges**",
+    "**/plan-requests/**",
+    "**/me/owe**",
+]
+
+
+def serve():
+    """Serve the rendered pages from OUT on a free local port; returns the server (call .shutdown())."""
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a):  # one line per static file drowns the measurements
+            pass
+    handler = lambda *a, **k: Quiet(*a, directory=str(OUT), **k)
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
+
+
+async def new_page(browser, size):
+    pg = await browser.new_page(viewport={"width": size[0], "height": size[1]}, device_scale_factor=1 if size[0] > 600 else 2)
+    if CLIENT is not None:
+        for pattern in APP_ROUTES:
+            await pg.route(pattern, _api)
+    return pg
+
+
+async def shoot(names, selector, wait, full=False, open_id="", size=(390, 844), click=""):
+    from playwright.async_api import async_playwright
+    srv = serve()
     async with async_playwright() as pw:
         b = await pw.chromium.launch()
-        pg = await b.new_page(viewport={"width": size[0], "height": size[1]}, device_scale_factor=1 if size[0] > 600 else 2)
-        if CLIENT is not None:
-            await pg.route("**/api/**", _api)
-            await pg.route("**/app.css*", _api)  # D-100: the shared stylesheet comes from the app
-            await pg.route("**/manage/area/**", _api)  # desktop list pane loads its list with fetch (D-090)
-            await pg.route("**/practices/*?panel=1", _api)  # desktop event panel (D-090)
-            await pg.route("**/lineup/*?panel=1", _api)
-            await pg.route("**/chat/person/**", _api)  # person sheets load with fetch (data-push)
-            await pg.route("**/members/*/notes**", _api)
-            await pg.route("**/members/*/charges**", _api)
-            await pg.route("**/plan-requests/**", _api)
-            await pg.route("**/me/owe**", _api)
+        pg = await new_page(b, size)
         for n in names:
             await pg.goto("http://127.0.0.1:%d/%s.html" % (srv.server_port, n))
             await pg.wait_for_timeout(wait)  # the launch splash

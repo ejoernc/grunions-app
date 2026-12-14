@@ -1,11 +1,11 @@
 ---
 name: regulars-figma
-description: Use when designing or updating screens in the Regulars 2.0 Figma file (X1hA7Tpq3qoRN9fKMPEw3R), adding a feature's frames, updating screens a change affects, or checking that Figma uses only the library's components and variables.
+description: Use when designing or updating Regulars screens in Figma (Regulars · Main, 1EEHL6aiLXSrCofvBryMqm), adding a feature's frames, updating screens a change affects, or checking that Figma uses only the library's components and variables.
 ---
 
 # Designing in the Regulars Figma files
 
-**Which file first:** `.cursor/skills/regulars-figma-files/SKILL.md`. Screens and flows go in Regulars · App (`0SoNyF1LIJdCmYOVA58T2N`); reusable parts go in the library (`UawfbpdpVhsGuLY9yUlVsg`). The Regulars 2.0 file below is reference only now.
+**Which file first:** `.cursor/skills/regulars-figma-files/SKILL.md`. Screens and flows go in Regulars · Main (`1EEHL6aiLXSrCofvBryMqm`); reusable parts go in the library (`UawfbpdpVhsGuLY9yUlVsg`). The files merged into Main (Regulars · App and the others) and the Regulars 2.0 file described below are reference only now.
 
 The file is the design source of truth. Designs here are assembled from the library, not drawn fresh.
 
@@ -15,7 +15,7 @@ The file is the design source of truth. Designs here are assembled from the libr
 2. Read 00 Read me (how the file works, status labels, roles, nav, Decided) and 01 Foundations (variables, type, devices, rules).
 3. Find the components you need on 02 Components. If the design needs one that isn't there, stop: propose it as a new component on 02 Components and raise it in `docs/decisions.md` (Open). Never draw a one-off.
 
-## File structure (don't change it)
+## Regulars 2.0 file structure (reference only; Main's pages are listed in `regulars-figma-files`)
 
 - 00 Read me · 01 Foundations · 02 Components · 03 Navigation
 - 04–11 area pages: Home & Schedule, Practice & sign-up, Chat & notifications, Lineup & events, Manage & people, Me, Join/onboarding/public, Emails

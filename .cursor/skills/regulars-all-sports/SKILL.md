@@ -49,7 +49,7 @@ return figma.currentPage.findAll(n=>n.type==='TEXT'&&RX.test(n.characters)&&!/sp
 ```
 
 ## Status (Dec 13 2026)
-Library, Regulars · App screens and the public web file use the all-sports example set (Eastside Rec Club,
+Library and Regulars · Main screens (app and website pages) use the all-sports example set (Eastside Rec Club,
 volleyball as the default sport, Bixby Park, USA Volleyball as the example association). Kept on purpose:
 `Recipe / USA Water Polo · Athlete | Coach | Referee` (that association's own forms) and one water polo group in the
 crest menu's group mix. App-file role notes and decision notes still name USAWP where they describe real code.

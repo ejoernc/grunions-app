@@ -43,7 +43,10 @@ return hits.slice(0, 200);
 - App file: change the screen and its row **Note**; rows whose note says "same as X" inherit, so check X's note still holds.
 - Library changes reach the app only after Eli publishes. Add each changed library part to your report under **Needs publish** (the hook also records it in `.claude/state/pending-publish.json`).
 - Code: additive data changes only; never rewrite live rows; the component in `components.py`, not page markup.
+- **When Eli names a control, fix the class:** "the search bar" means every search bar. Inventory every instance (grep the component and any raw markup) before building, and change them all.
+- **Removing a feature** (e.g. for legal reasons, like the Sport:80 lookup on Dec 11): delete it everywhere: routes, helpers, settings, docs and tests. Keep only the hand process and stored data; never stub it or switch it off.
 - Docs: decision entry (new or updated), spec, glossary (new approved word or a banned one), skills that quote it, system map JSON if places moved.
+- **Decision IDs:** before numbering a decision, search `docs/decisions.md` and the library's component descriptions for the next free ID, and log every decision in `docs/decisions.md` the same day Figma uses it (Dec 13: D-116/D-117 were used in the library but not logged).
 
 ## 4. Verify (see `regulars-definition-of-done`)
 

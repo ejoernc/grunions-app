@@ -4,6 +4,9 @@
     "sessionStart": [
       { "command": "python3 .cursor/hooks/session_start.py", "timeout": 10 }
     ],
+    "beforeSubmitPrompt": [
+      { "command": "python3 .cursor/hooks/before_prompt.py", "timeout": 10 }
+    ],
     "preToolUse": [
       { "command": "python3 .cursor/hooks/guard_write.py", "matcher": "Write|Delete", "timeout": 10 }
     ],

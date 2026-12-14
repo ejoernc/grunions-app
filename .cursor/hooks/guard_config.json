@@ -1,11 +1,15 @@
 {
-  "_about": "Guardrail settings for the Cursor hooks in .cursor/hooks.json. Eli edits this file; agents are blocked from changing it.",
+  "_about": "Guardrail settings for the Cursor hooks (.cursor/hooks.json) and the Claude Code hooks (.claude/settings.json); both read it through scripts/guardrails.py. Eli edits this file; agents are blocked from changing it.",
 
   "protected_from_agent_edits": [
     ".cursor/hooks.json",
     ".cursor/hooks/",
+    ".claude/settings.json",
+    ".claude/hooks/",
+    "scripts/guardrails.py",
     "scripts/design_baseline.json",
     "scripts/check_design.py",
+    "scripts/check_lessons.py",
     ".github/workflows/"
   ],
   "deploy_files_need_eli": [
@@ -32,7 +36,7 @@
     ["git\\s+push\\b.*(\\s|:)(main|master)(\\s|$)", "Never push to main. Push a branch and open a pull request for Eli."],
     ["\\b(sqlite3|psql)\\b.*\\b(DROP\\s+(TABLE|COLUMN)|TRUNCATE)\\b", "Schema changes are additive only."],
     ["check_design\\.py\\s+.*--update-baseline", "Only Eli accepts design debt into the baseline."],
-    ["(\\b(rm|mv|cp|tee|truncate|chmod|ln)\\b|sed\\s+-i|>|\\bgit\\s+(rm|mv|checkout|restore)\\b)[^|;&]*(\\.cursor/hooks|design_baseline\\.json|\\.github/workflows)", "The guardrail files are Eli's. Agents don't edit, move or delete them."]
+    ["(\\b(rm|mv|cp|tee|truncate|chmod|ln)\\b|sed\\s+-i|>|\\bgit\\s+(rm|mv|checkout|restore)\\b)[^|;&]*(\\.cursor/hooks|\\.claude/hooks|\\.claude/settings\\.json|scripts/(guardrails|check_design|check_lessons)\\.py|design_baseline\\.json|\\.github/workflows)", "The guardrail files are Eli's. Agents don't edit, move or delete them."]
   ],
   "shell_ask": [
     ["git\\s+reset\\s+--hard|git\\s+clean\\s+-\\w*f|git\\s+checkout\\s+--\\s+\\.|git\\s+restore\\s+\\.", "This throws away uncommitted work."],

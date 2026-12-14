@@ -14,6 +14,8 @@ import json
 import re
 from _lib import FIGMA_WRITE, read_input
 
+import guardrails as G
+
 data = read_input()
 if data.get("stop_hook_active"):
     raise SystemExit(0)
@@ -42,9 +44,12 @@ for i, e in enumerate(entries):
         if any(b.get("type") == "text" for b in bs) and not all(b.get("type") == "tool_result" for b in bs):
             start = i
 turn = entries[start + 1:]
+prompt = " ".join(b.get("text") or "" for b in blocks(entries[start]) if b.get("type") == "text") if entries else ""
 
 CODE = re.compile(r"\.(py|css|js|html|jinja)$")
-VERIFY_SHELL = re.compile(r"pytest|run_tests|test_\w+\.py|check_design|build_system_map\.py --check|playwright", re.I)
+VERIFY_SHELL = re.compile(r"pytest|run_tests|test_\w+\.py|check_design|check_layout|check_lessons|"
+                          r"build_system_map\.py --check|playwright", re.I)
+lessons_written = False
 last_write = -1
 code_or_figma = False
 last_verify = -1
@@ -82,6 +87,8 @@ for i, e in enumerate(turn):
             last_write = i
             if CODE.search(inp.get("file_path") or ""):
                 code_or_figma = True
+            if (inp.get("file_path") or "").replace("\\", "/").endswith("docs/lessons.md"):
+                lessons_written = True
         elif name == "Bash" and VERIFY_SHELL.search(inp.get("command") or ""):
             last_verify = i
 
@@ -98,6 +105,10 @@ if last_copies >= 0 and (last_role_pass < last_copies or last_shot < max(last_ro
     problems.append("you placed copies on role rows: apply each role's differences in a use_figma described as 'role "
                     "differences', then get_screenshot each changed row and read it against the list "
                     "(.cursor/skills/regulars-role-rows)")
+if G.is_correction(prompt) and not lessons_written:
+    problems.append("Eli's message read as a correction: add the lesson at the top of docs/lessons.md › Lessons "
+                    "(date · what went wrong · rule · where it lives), put the rule in that place, and run "
+                    "python3 scripts/check_lessons.py. If it wasn't a correction, say so in one line")
 if last_figma_write >= 0 and last_icon < last_figma_write:
     problems.append("run the ICON_AUDIT snippet (regulars-definition-of-done) after your last Figma write: every icon must be "
                     "the color of its label; fix hits at the component or by giving the icon the label's paint")

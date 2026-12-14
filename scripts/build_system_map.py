@@ -60,8 +60,9 @@ def build():
         "Don't edit by hand: change the JSON (Figma, decisions, data) and re-run. "
         "Use it before every change: find the concept, then update every place listed (see `.cursor/skills/regulars-change-propagation`).",
         "",
-        "Figma files: library `%s` · app `%s` · 2.0 reference `%s` · workflow captures `%s`." % (
-            data["files"]["library"], data["files"]["app"], data["files"]["reference_2_0"], data["files"]["workflows_captures"]),
+        "Figma files: library `%s` · app (Regulars · Main) `%s` · merged source Regulars · App `%s` · 2.0 reference `%s` · "
+        "workflow captures `%s`." % (data["files"]["library"], data["files"]["app"], data["files"]["app_source"],
+                                     data["files"]["reference_2_0"], data["files"]["workflows_captures"]),
         "",
     ]
     for c in data["concepts"]:
