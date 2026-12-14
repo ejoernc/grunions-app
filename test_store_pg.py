@@ -245,3 +245,23 @@ def test_build_schema_matches_every_table(pg, monkeypatch):
         c.execute('DROP SCHEMA "%s" CASCADE' % c.schema)
         c.close()
         src.close()
+
+
+def test_now_defaults_write_the_text_sqlite_writes(pg, monkeypatch):
+    forms = ["CURRENT_TIMESTAMP", "(datetime('now'))", "( datetime( 'now' ) )", "CURRENT_DATE", "(date('now'))",
+             "CURRENT_TIME", "(time('now'))"]
+    ddl = "CREATE TABLE stamps(id INTEGER PRIMARY KEY, %s)" % ", ".join("c%d TEXT DEFAULT %s" % (i, f) for i, f in enumerate(forms))
+    src = sqlite3.connect(":memory:")
+    src.execute(ddl)
+    src.execute("INSERT INTO stamps(id) VALUES(1)")
+    want = src.execute("SELECT * FROM stamps").fetchone()[1:]
+    monkeypatch.setenv("REGULARS_DB", "postgres")
+    c = store.connect(pg)
+    store_pg.build_schema(src, c)
+    c.execute("INSERT INTO stamps(id) VALUES(1)")
+    got = c.execute("SELECT * FROM stamps").fetchone()[1:]
+    shape = lambda s: "".join("9" if ch.isdigit() else ch for ch in s)  # noqa: E731
+    assert [shape(g) for g in got] == [shape(w) for w in want]
+    c.execute('DROP SCHEMA "%s" CASCADE' % c.schema)
+    c.close()
+    src.close()

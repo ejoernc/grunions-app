@@ -364,7 +364,10 @@ def connect(schema, timeout=5.0, readonly=False):
 
 _TYPES = (("INT", "bigint"), ("CHAR", 'text COLLATE "C"'), ("CLOB", 'text COLLATE "C"'), ("TEXT", 'text COLLATE "C"'),
           ("REAL", "double precision"), ("FLOA", "double precision"), ("DOUB", "double precision"), ("BLOB", "bytea"))
-_NOW_TEXT = "(to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'))"  # SQLite's CURRENT_TIMESTAMP, as text
+# SQLite's "now" defaults, as the same UTC text SQLite writes.
+_NOW = {"current_timestamp": "YYYY-MM-DD HH24:MI:SS", "datetime('now')": "YYYY-MM-DD HH24:MI:SS",
+        "current_date": "YYYY-MM-DD", "date('now')": "YYYY-MM-DD",
+        "current_time": "HH24:MI:SS", "time('now')": "HH24:MI:SS"}
 _LITERAL = re.compile(r"^(?:-?\d+(?:\.\d+)?|'(?:[^']|'')*'|NULL)$", re.I)
 
 
@@ -380,10 +383,11 @@ def _pg_type(sqlite_type, table, column):
 
 def _default(value, table, column):
     v = value.strip()
-    if v.upper() == "CURRENT_TIMESTAMP":
-        return _NOW_TEXT
     while v.startswith("(") and v.endswith(")"):
         v = v[1:-1].strip()
+    now = _NOW.get(re.sub(r"\s+", "", v).lower())
+    if now:
+        return "(to_char(now() AT TIME ZONE 'UTC', '%s'))" % now
     if _LITERAL.match(v):
         return v
     raise ValueError("%s.%s: default %r isn't copied automatically" % (table, column, value))
