@@ -540,11 +540,15 @@ def test_payment_gate_stays_off_and_does_not_rewrite_rsvps():
         plan = None
         with A.app.app_context():
             plan = A.db().execute("SELECT id FROM payment_plans WHERE kind='monthly'").fetchone()["id"]
-        athlete.post("/practices/%d/participate" % pid, data={
-            "csrf": csrf(athlete, "/practices/%d/participate" % pid), "action": "paid", "plan_id": str(plan),
-        })
+        assert "completed payment" not in choose  # D-021: no self-reported payment; the board records it
+        assert athlete.post("/practices/%d/participate" % pid, data={
+            "csrf": csrf(athlete, "/practices"), "action": "paid", "plan_id": str(plan),
+        }).status_code == 405
         with A.app.app_context():
             d = A.db()
+            assert not d.execute("SELECT 1 FROM payment_checks WHERE member_id=? AND practice_id=?", (gid, pid)).fetchone()
+            sportspay.record_check(d, gid, pid, plan, "Enabled monthly on Club Assistant from Going")  # the drawer's own check
+            d.commit()
             assert d.execute("SELECT status FROM payment_checks WHERE member_id=? AND practice_id=?", (gid, pid)).fetchone()["status"] == "pending"
             assert d.execute("SELECT going FROM rsvps WHERE practice_id=? AND member_id=?", (pid, gid)).fetchone()["going"] == 1
             check_id = d.execute("SELECT id FROM payment_checks WHERE member_id=?", (gid,)).fetchone()["id"]

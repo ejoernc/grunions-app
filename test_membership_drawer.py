@@ -49,13 +49,32 @@ def test_drawer_shows_monthly_link_only_for_people_without_membership_and_only_o
     assert j["show"] and j["url"] == PLAN["external_url"] and j["start"] == "December 1, 2026"
     assert "/mo" in j["price"]
     assert _as(IDS["mo@example.com"]).get("/api/membership/prompt?pid=%d" % PID).get_json()["show"] is False
-    r = pia.post("/membership/ack", data={"csrf": _csrf(pia), "action": "registered", "pid": PID})
+    r = pia.post("/membership/ack", data={"csrf": _csrf(pia), "action": "enabled", "pid": PID})
     assert r.status_code == 200
     assert pia.get("/api/membership/prompt?pid=%d" % PID).get_json()["show"] is False
     with A.app.app_context():
         d = A.db()
         row = d.execute("SELECT note, status FROM payment_checks WHERE member_id=?", (IDS["pia@example.com"],)).fetchone()
-        assert row and row["status"] == "pending" and "already registered" in row["note"]
+        assert row and row["status"] == "pending" and "Enabled monthly" in row["note"]
+
+
+def test_no_already_registered_choice():
+    """D-021: paid members never see the drawer, so it has no "I've already registered", and the server refuses it."""
+    with A.app.app_context():
+        d = A.db()
+        d.execute("INSERT INTO members(first, last, email, role, joined) VALUES('Reg','Said','reg@example.com','athlete',1)")
+        rid = d.execute("SELECT id FROM members WHERE email='reg@example.com'").fetchone()[0]
+        d.commit()
+    reg = _as(rid)
+    j = reg.get("/api/membership/prompt?pid=%d" % PID).get_json()
+    assert j["show"] and "already registered" not in j["html"] and "data-mem-registered" not in j["html"]
+    assert "Enroll in membership" in j["html"] and "Not now" in j["html"]
+    page = reg.get("/practices").get_data(as_text=True)
+    assert "grunionsDuesGate" in page and "data-mem-registered" not in page
+    assert reg.post("/membership/ack", data={"csrf": _csrf(reg), "action": "registered", "pid": PID}).status_code == 400
+    assert reg.get("/api/membership/prompt?pid=%d" % PID).get_json()["show"] is True  # still asked next time
+    with A.app.app_context():
+        assert not A.db().execute("SELECT 1 FROM payment_checks WHERE member_id=?", (rid,)).fetchone()
 
 
 def test_going_is_never_blocked_by_the_drawer():

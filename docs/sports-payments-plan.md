@@ -48,6 +48,6 @@ Phase 2 reads the gate. When it is off, Going is the current RSVP. When it is on
 - D. The existing trial offer covers the activity and the athlete is eligible: RSVP with no payment prompt.
 - E. Expired entitlement: show renewal and drop-in. Do not charge.
 
-“I’ve completed payment” stores a pending check. An admin verifies it, which writes the entitlement and the audit. The RSVP is added only if the gate still passes and the practice still exists. A previous RSVP is left as it was.
+A member can't report their own payment (D-021, Dec 14): the self-report “I’ve completed payment” is gone. A pending check comes from the Going drawer's Enroll; an admin verifies it, which writes the entitlement and the audit. The RSVP is added only if the gate still passes and the practice still exists. A previous RSVP is left as it was.
 
 Phase 3 adds Schedule chips for All, Swimming, and Water Polo only when more than one sport is active. Each card shows the sport and Going, Eligible to register, Payment required, or Verification required. A person who already has access does not see a payment prompt.
