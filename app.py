@@ -15,6 +15,7 @@ import sportspay
 import pricing
 import platform_groups
 import migrations
+import store
 import flags
 import flows2
 import clubdocs
@@ -228,7 +229,7 @@ def current_group():
     return platform_groups.get(pf(), current_group_slug())
 def open_group_db(slug):
     """A connection to any group's database, set up exactly like db() (schema and additive migrations)."""
-    conn = sqlite3.connect(group_db_path(slug), timeout=10)
+    conn = store.connect(group_db_path(slug), timeout=10)
     return init_db(conn, bootstrap_admins=(slug or DEFAULT_GROUP) == DEFAULT_GROUP)
 def use_group(slug):
     """Make slug the current group for this request and the session; the next db() opens its file."""
@@ -238,12 +239,12 @@ def use_group(slug):
 def db():
     if "db" not in g:
         slug = current_group_slug()
-        g.db = init_db(sqlite3.connect(group_db_path(slug)), bootstrap_admins=slug == DEFAULT_GROUP)
+        g.db = init_db(store.connect(group_db_path(slug)), bootstrap_admins=slug == DEFAULT_GROUP)
     return g.db
 def init_db(conn, bootstrap_admins=True):
     """Schema and additive migrations for one group's database (Grunions or any other group). ADMIN_EMAIL is
     Grunions' bootstrap admin only, so other groups pass bootstrap_admins=False."""
-    conn.row_factory = sqlite3.Row; conn.executescript(SCHEMA)
+    conn.row_factory = store.Row; conn.executescript(SCHEMA)
     migrate_members(conn)
     import people_time; people_time.ensure(conn); conn.commit()  # D-116: members.removed_at (additive)
     migrate_practice_coaches(conn)
@@ -480,7 +481,7 @@ def migrate_notices(d):
     ):
         if col in cols: continue
         try: d.execute(sql)
-        except sqlite3.OperationalError: pass
+        except store.OperationalError: pass
 def migrate_seasons(d):
     """D-058: optional seasons a practice, scrimmage or game can join (leagues use them too). Additive."""
     d.execute("CREATE TABLE IF NOT EXISTS seasons(id INTEGER PRIMARY KEY, name TEXT NOT NULL, start_date TEXT NOT NULL DEFAULT '', end_date TEXT NOT NULL DEFAULT '', program_id INTEGER)")
@@ -574,7 +575,7 @@ def _crest_competitions(m):
             out.append({"id": c["id"], "name": c["name"], "crest": "".join(w[0] for w in words[:2]).upper(), "tone": c["tone"] or "mango",
                         "sub": sub, "chip": chip})
         return out[:6]
-    except sqlite3.Error:
+    except store.Error:
         return []
 def _competition_nav(m, c):
     """Nav bar · Place=Competition (library 121:17947): crest = the competition's tone + initials, then
@@ -616,12 +617,12 @@ def _visiting_nav(m, v):
 def _role_in(path, email):
     """Member · Coach · Admin · Board in another group's database, read without migrating it."""
     try:
-        con = sqlite3.connect("file:%s?mode=ro" % urllib.parse.quote(os.path.abspath(path), safe="/:"), uri=True); con.row_factory = sqlite3.Row
+        con = store.connect_readonly(path)
         try:
             r = con.execute("SELECT * FROM members WHERE email=?", (email,)).fetchone()
         finally:
             con.close()
-    except sqlite3.Error:
+    except store.Error:
         return "Member"
     if not r: return "Member"
     keys = r.keys()
@@ -1076,7 +1077,7 @@ def is_board(m=None, d=None):
     import grouproles
     try:
         return grouproles.in_thread(d if d is not None else db(), m, "board", "chat")
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         return is_board_member(m)
 def my_threads(d, m, kind="chat"):
     """New threads (D-081) a member is in, or asked in: [(th:<slug>, title)], then, for the club's board chat, the
@@ -1084,7 +1085,7 @@ def my_threads(d, m, kind="chat"):
     import grouproles
     try:
         out = grouproles.my_threads(d, m, kind) if m else []
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         out = []
     if m and kind == "chat":
         out += xb_threads(d, m)
@@ -1127,7 +1128,7 @@ def my_thread_people(d, ch):
     import grouproles
     try:
         return grouproles.people_in(d, ch)
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         return []
 def thread_name(d, ch):
     import grouproles
@@ -1136,7 +1137,7 @@ def asked_as_board(d, m):
     import grouproles
     try:
         return grouproles.in_thread(d, m, "board", "asked")
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         return is_board_member(m)
 def is_club_admin(m=None):
     """Full Manage. Board members are admins. Not every admin is on the board."""
@@ -1253,7 +1254,7 @@ def role_name(m):
     import grouproles
     try:
         return grouproles.name_of(db(), m)
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         return grouproles.ACCESS_WORDS[grouproles.access_of(m)]
 def club_roles_for_sheet(m):
     """Change role sheet rows: every role the group has, with the one this person holds."""
@@ -1367,7 +1368,7 @@ def _people_req_index(d):
                                     JOIN programs p ON p.id=rp.program_id"""):
             links.setdefault(rid, []).append(bool(on))
         reqs = [q for q in reqs if q["id"] not in links or any(links[q["id"]])]
-    except sqlite3.Error:
+    except store.Error:
         pass
     dates = {}
     for mid, rid, exp in d.execute("SELECT member_id, req_id, expires_on FROM member_reqs"):
@@ -1556,7 +1557,7 @@ def approval_count():
     m = me()
     if not m or not can_host_practice(m): return 0
     try: return db().execute("SELECT COUNT(*) FROM lineup_events WHERE status='pending'").fetchone()[0]
-    except sqlite3.OperationalError: return 0
+    except store.OperationalError: return 0
 def on_coaching_list(member):
     try: mid = member["id"]
     except (TypeError, KeyError, IndexError): return False
@@ -1828,7 +1829,7 @@ def discover():
             xthreads.ensure(pf())
             nets = pf().execute("""SELECT t.*, (SELECT COUNT(*) FROM xthread_groups y WHERE y.thread_id=t.id AND y.status='joined') AS n
                 FROM xthreads t WHERE t.deleted=0 AND t.public=1 ORDER BY t.title""").fetchall()
-        except sqlite3.OperationalError:
+        except store.OperationalError:
             nets = []
         if nets:  # D-095: public networks, each opening its page of clubs
             out += [components.section("Networks"), '<div class=cmp-list>%s</div>' % "".join(
@@ -1844,7 +1845,7 @@ def discover():
         try:
             evs = d.execute("""SELECT e.*, (SELECT COUNT(*) FROM lineup_rsvps r WHERE r.event_id=e.id AND r.state='going') AS n FROM lineup_events e
                 WHERE COALESCE(e.status,'published')='published' AND e.date>=? ORDER BY e.date LIMIT 2""", (today.isoformat(),)).fetchall()
-        except sqlite3.OperationalError:
+        except store.OperationalError:
             evs = []
         for e in evs:
             when = " · ".join(x for x in (_cm.weekday_short(e["date"]), e["city"] or "") if x)
@@ -1940,7 +1941,7 @@ def _team_about(slug, row):
     try:  # D-095: public networks this club is in
         import xthreads
         nets = xthreads.public_for_group(pf(), slug)
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         nets = []
     if nets:
         body.append(_cmp_list([components.row("Part of %s" % n_["title"], "%d clubs · visit the others" % n_["n"], "/n/%d" % n_["id"]) for n_ in nets]))
@@ -2259,7 +2260,7 @@ def team_page_events(slug):
             try:
                 evs = d.execute("""SELECT e.*, (SELECT COUNT(*) FROM lineup_rsvps r WHERE r.event_id=e.id AND r.state IN ('going','registered')) AS n
                     FROM lineup_events e WHERE e.status='published' AND e.date>=? ORDER BY e.date, e.start LIMIT 12""", (today.isoformat(),)).fetchall()
-            except sqlite3.OperationalError:
+            except store.OperationalError:
                 evs = []
             for e in evs:
                 clk = fmt_clock(e["start"]).split(" ") if e["start"] else []
@@ -2573,7 +2574,7 @@ def _me_week_items(d, m, first, last):
             (SELECT COUNT(*) FROM lineup_rsvps r WHERE r.event_id=e.id AND r.state IN ('going','registered')) AS n
             FROM lineup_events e WHERE COALESCE(e.status,'published')='published' AND e.date BETWEEN ? AND ?
             ORDER BY e.date, e.start""", (m["id"], first, last)).fetchall()
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         events = []
     for e in events:
         if (e["state"] or "") not in ("going", "registered", "interested"):
@@ -2594,7 +2595,7 @@ def _me_week_items(d, m, first, last):
             items.append((str(gm["day"])[:10], gm["start"] or "", "/competitions/%d/schedule" % gm["competition_id"], "GAME",
                           "%s vs. %s" % (tn.get(gm["home_id"], "TBD"), tn.get(gm["away_id"], "TBD")),
                           " · ".join(x for x in (fmt_clock(gm["start"]) if gm["start"] else "", gm["cname"]) if x), None, "game"))
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         pass
     items.sort(key=lambda item: (item[0], item[1]))
     return items
@@ -3868,7 +3869,7 @@ def sync_person(member_id):
     for r in platform_groups.groups_for(pf(), m["email"]):
         if r["slug"] == current_group_slug():
             continue
-        conn = sqlite3.connect(group_db_path(r["slug"]), timeout=10)
+        conn = store.connect(group_db_path(r["slug"]), timeout=10)
         try:
             have = {x[1] for x in conn.execute("PRAGMA table_info(members)")}
             use = [c for c in cols if c in have]
@@ -3887,7 +3888,7 @@ def rename_person_email(old, new):
         return
     for r in platform_groups.groups_for(pf(), old):
         if r["slug"] != current_group_slug():
-            conn = sqlite3.connect(group_db_path(r["slug"]), timeout=10)
+            conn = store.connect(group_db_path(r["slug"]), timeout=10)
             try:
                 if not conn.execute("SELECT 1 FROM members WHERE email=?", (new,)).fetchone():
                     conn.execute("UPDATE members SET email=? WHERE email=?", (new, old)); conn.commit()
@@ -4530,7 +4531,7 @@ def holds_club_membership(d, m):
         return d.execute("""SELECT 1 FROM access_entitlements e JOIN payment_plans p ON p.id=e.plan_id
             WHERE e.member_id=? AND e.status='active' AND p.kind NOT IN ('drop_in','pack','trial')
             AND (e.paid_through='' OR e.paid_through>=?) LIMIT 1""", (m["id"], today_pt().isoformat())).fetchone() is not None
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         return False
 def _long_day(iso):
     """May 29, 2027."""
@@ -5228,7 +5229,7 @@ def _channel_row(d, slug):
     """An official (custom) channel's row, or None for an old ch: room that only has messages (open to the team, as before)."""
     try:
         return d.execute("SELECT slug, created_by, rules FROM chat_channels WHERE slug=? AND kind='official'", (slug,)).fetchone()
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         return None
 def _channel_audience(row):
     try:
@@ -5445,7 +5446,7 @@ def seed_preview_club(d):
         pid = practice["id"]
         try:
             d.execute("UPDATE practices SET date=?, start='19:00', end='20:30', sport='Water Polo', title='Preview practice' WHERE id=?", (when, pid))
-        except sqlite3.IntegrityError:
+        except store.IntegrityError:
             pass
     else:
         pid = d.execute("""INSERT INTO practices(date,start,end,location,address,note,sport,title)
@@ -5609,7 +5610,7 @@ def seed_preview_club(d):
             harbor_id = harbor["id"]
         try:
             d.execute("INSERT OR IGNORE INTO lineup_rsvps(event_id, member_id, going, state) VALUES(?,?,1,'going')", (harbor_id, eli["id"]))
-        except sqlite3.OperationalError:
+        except store.OperationalError:
             pass
         channel = dm_channel(eli["id"], ids["adele.voss@preview.regulars.invalid"])
         if not d.execute("SELECT 1 FROM messages WHERE COALESCE(NULLIF(channel,''),'team')=? AND body LIKE 'Preview: Eli,%'", (channel,)).fetchone():
@@ -6278,7 +6279,7 @@ def _action_meta(channel):
                 rules = json.loads(row["rules"])
                 if rules.get("can_leave") is False:
                     required = 1
-        except (sqlite3.OperationalError, TypeError, ValueError):
+        except (store.OperationalError, TypeError, ValueError):
             pass
         return "channel", required, 1 if is_club_admin() else 0, "", ""
     return "", 0, 0, "", ""
@@ -6300,7 +6301,7 @@ def _action_attrs(channel, title):
         mute_label = _mute_status(db(), me()["id"], channel)
         try:
             pinned = 1 if db().execute("SELECT 1 FROM chat_pins WHERE member_id=? AND channel=?", (me()["id"], channel)).fetchone() else 0
-        except sqlite3.OperationalError:
+        except store.OperationalError:
             pinned = 0
     admin = 1 if (me() and is_club_admin()) else 0
     return ('data-ch="%s" data-kind="%s" data-required="%d" data-manage="%d" data-title="%s" data-profile="%s" data-permanent="%s" data-people="%d" data-muted="%d" data-mute="%s" data-pinned="%d" data-admin="%d" data-channels="%d"'
@@ -6381,7 +6382,7 @@ def _askable(d):
     import grouproles
     try:
         return grouproles.askable_threads(d)
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         return []
 def _pick_people(d, m, ask=False):
     import leaders
@@ -6439,7 +6440,7 @@ def _channel_sheet(d, current=None):
     the sheet (D-052, library Recipe / New channel · By sport / By role / Pick people); the row's subtitle shows it."""
     try:
         sports = d.execute("SELECT slug, public_name, name FROM programs WHERE COALESCE(active,0)=1 ORDER BY name").fetchall()
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         sports = []
     if not sports:
         sports = [{"slug": "water-polo", "public_name": "Water polo", "name": "Water polo"},
@@ -6617,7 +6618,7 @@ def _personal_requests(d, m):
     rows = []
     try:
         mine = d.execute("SELECT * FROM club_requests WHERE member_id=? ORDER BY updated_at DESC LIMIT 20", (m["id"],)).fetchall()
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         mine = []
     for r in mine:
         ch = "req:%d" % r["id"]
@@ -6665,7 +6666,7 @@ def personal_chat_html(d, m):
         for row in d.execute("SELECT slug, title FROM chat_channels WHERE kind='group'"):
             seen.add("grp:" + row["slug"])
             titles["grp:" + row["slug"]] = row["title"]
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         pass
     for channel in seen:
         if _hidden_row(d, mid, channel):
@@ -6847,7 +6848,7 @@ def practice_picker_html(d, m, query="", sheet=False):
         lineup = d.execute("""SELECT e.id, e.date, e.start, e.kind, e.title, e.venue, e.city, e.description FROM lineup_events e
             JOIN lineup_rsvps r ON r.event_id=e.id AND r.member_id=? AND (r.going=1 OR r.state='going')
             ORDER BY e.date DESC LIMIT 16""", (m["id"],)).fetchall()
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         lineup = []
     q = (query or "").strip().lower()
     def keep_practice(row):
@@ -6989,7 +6990,7 @@ def _hidden_row(d, mid, channel):
         return False
     try:
         row = d.execute("SELECT at_id, reason FROM chat_hidden WHERE member_id=? AND channel=?", (mid, channel)).fetchone()
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         return False
     if not row:
         return False
@@ -7010,7 +7011,7 @@ def _dm_blocked(d, mid, channel):
     other = hi if lo == mid else lo
     try:
         return d.execute("SELECT 1 FROM chat_blocks WHERE member_id=? AND other_id=?", (mid, other)).fetchone() is not None
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         return False
 def _without_hidden(d, mid, rows):
     kept, left = [], []
@@ -7029,7 +7030,7 @@ def _pins_first(d, mid, rows):
         if ch:
             try:
                 hit = d.execute("SELECT 1 FROM chat_pins WHERE member_id=? AND channel=?", (mid, ch)).fetchone()
-            except sqlite3.OperationalError:
+            except store.OperationalError:
                 hit = None
         (pinned if hit else rest).append(html)
     return pinned + rest
@@ -7170,7 +7171,7 @@ def _request_status(row, viewer):
 def _requests_for(d, m):
     try:
         rows = d.execute("SELECT * FROM club_requests ORDER BY updated_at DESC").fetchall()
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         return []
     return [row for row in rows if _request_visible(row, m)]
 def _requests_inbox_meta(d, m):
@@ -7651,7 +7652,7 @@ def can_settle(m=None):
     try:
         return bool(db().execute("""SELECT 1 FROM leadership_members lm JOIN leadership_roles r ON r.id=lm.role_id
             WHERE lm.member_id=? AND r.permission='admin'""", (m["id"],)).fetchone())
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         return False
 def person_manage_groups(d, person, viewer, ck_date="", ev=""):
     """Body / Person · Manage (library 161:7462), for coaches and admins: the event in view (check-in), Membership
@@ -7724,7 +7725,7 @@ def _club_sports(d):
     """Every club sport, by name, with what sportroles needs."""
     try:
         return d.execute("SELECT id, slug, family_id, COALESCE(NULLIF(public_name,''), name) AS name FROM programs ORDER BY name").fetchall()
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         return []
 def person_role_rows(d, person):
     """Person · Manage › Roles (D-127, App A9 · People over time 4): Club role, then each sport with the person's roles
@@ -7806,7 +7807,7 @@ def chat_person(mid):
     month = d.execute("SELECT COUNT(*) FROM checkins WHERE member_id=? AND substr(practice_date,1,7)=?", (mid, today.isoformat()[:7])).fetchone()[0]
     try:
         events = d.execute("SELECT COUNT(*) FROM lineup_rsvps WHERE member_id=? AND going=1", (mid,)).fetchone()[0]
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         events = 0
     show_stats = person["show_attendance"] != 0 or can_host_practice()
     together = [r["t"] for r in d.execute("""SELECT COALESCE(NULLIF(p.title,''), 'Practice') AS t FROM practices p
@@ -8368,7 +8369,7 @@ def auto_on(d, key):
     """An automatic message's club switch (Communication › Automated communications). On unless an admin turned it off."""
     try:
         row = d.execute("SELECT value FROM club_meta WHERE key=?", ("auto_" + key,)).fetchone()
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         return True
     return not row or row[0] != "0"
 
@@ -8378,7 +8379,7 @@ def nudge_stale_requests(d):
     if not auto_on(d, "nudges"): return
     try:
         rows = d.execute("SELECT * FROM club_requests WHERE status='open' AND COALESCE(staff_replied,0)=0 AND COALESCE(nudged_at,'')=''").fetchall()
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         return
     cutoff = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=48)
     for row in rows:
@@ -8510,13 +8511,13 @@ def mark_chat_present(d, member_id, ch):
         d.execute("CREATE TABLE IF NOT EXISTS chat_presence(member_id INTEGER NOT NULL, channel TEXT NOT NULL, at REAL NOT NULL, PRIMARY KEY(member_id, channel))")
         d.execute("INSERT INTO chat_presence(member_id, channel, at) VALUES(?,?,?) ON CONFLICT(member_id, channel) DO UPDATE SET at=excluded.at", (member_id, ch, now))
         d.commit()
-    except sqlite3.Error:
+    except store.Error:
         pass
 def chat_viewers(d, ch, within=15):
     import time
     try:
         return {r[0] for r in d.execute("SELECT member_id FROM chat_presence WHERE channel=? AND at>=?", (ch, time.time() - within))}
-    except sqlite3.Error:
+    except store.Error:
         return set()
 @app.route("/api/messages", methods=["GET", "POST"])
 @login_required
@@ -8932,7 +8933,7 @@ def sync_series(d, sid, today=None):
             d.execute("""UPDATE practices SET start=?, end=?, location=?, activity_type=?, sport=?, title=?, skill_levels=?,
                 divisions=?, division_custom=?, opponent=?, home_away=?, gameplay_notes=?, segments=?, comp_format=? WHERE id=?""",
                 (row["start"], row["end"], row["location"], *sports.sports_tuple(sp), p["id"]))
-        except sqlite3.IntegrityError:
+        except store.IntegrityError:
             pass
     for day in series_dates(row, today):
         iso = day.isoformat()
@@ -8943,7 +8944,7 @@ def sync_series(d, sid, today=None):
             sp = sports.sports_from_row(row)
             cur = d.execute("""INSERT INTO practices(date,start,end,location,series_id,activity_type,sport,title,skill_levels,divisions,division_custom,opponent,home_away,gameplay_notes,segments,comp_format)
                 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (iso, row["start"], row["end"], row["location"], sid, *sports.sports_tuple(sp)))
-        except sqlite3.IntegrityError:
+        except store.IntegrityError:
             continue
         clear_schedule_gap(d, iso, row["location"])
         copy_series_coaches(d, sid, cur.lastrowid)
@@ -8960,7 +8961,7 @@ def restore_series_date(d, sid, iso):
         sp = sports.sports_from_row(row)
         cur = d.execute("""INSERT INTO practices(date,start,end,location,series_id,activity_type,sport,title,skill_levels,divisions,division_custom,opponent,home_away,gameplay_notes,segments,comp_format)
             VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (iso, row["start"], row["end"], row["location"], sid, *sports.sports_tuple(sp)))
-    except sqlite3.IntegrityError:
+    except store.IntegrityError:
         return
     clear_schedule_gap(d, iso, row["location"])
     copy_series_coaches(d, sid, cur.lastrowid)
@@ -9065,7 +9066,7 @@ def _apply_series_rows(d, rows, start, end, loc, coach_ids, lead, sp):
                     (start, end, loc, *sports.sports_tuple(sp), p["id"]))
             else:
                 d.execute("UPDATE practices SET start=?, end=?, location=?, series_detached=0 WHERE id=?", (start, end, loc, p["id"]))
-        except sqlite3.IntegrityError:
+        except store.IntegrityError:
             continue
         prev = {r["member_id"]: (r["focus"] or "") for r in d.execute("SELECT member_id, focus FROM practice_coaches WHERE practice_id=?", (p["id"],))}
         save_practice_coaches(d, p["id"], coach_ids, lead=lead, focuses={i: prev.get(int(i), "") for i in coach_ids if str(i).isdigit()})
@@ -9636,7 +9637,7 @@ class SqliteRouteCap:
             try:
                 d.execute("""INSERT INTO route_usage(day, purpose, calls) VALUES(?,?,1)
                     ON CONFLICT(day, purpose) DO UPDATE SET calls=calls+1""", (day, _route_purpose.get()))
-            except sqlite3.OperationalError:
+            except store.OperationalError:
                 pass
         d.commit()
         return cur.rowcount == 1
@@ -10026,7 +10027,7 @@ def price_session(d, mid, pid, moment, by_id=None):
         prog = clubadmin.program_for_label(d, p["sport"] or "")
         return pricing.charge_session(d, mid, p, prog["slug"] if prog else "", p["activity_type"] or "practice",
                                       member_plans(d, mid, p["date"]), moment, by_id)
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         return None
 def backfill_program_coaches_once(d):
     """Once per database: put every sport's coaches on that sport's upcoming practices and series (coaches added
@@ -10037,7 +10038,7 @@ def backfill_program_coaches_once(d):
             sync_program_coaches(d, pid)
         d.execute("INSERT OR IGNORE INTO club_meta(key, value) VALUES('coach_sync_v1', ?)", (today_pt().isoformat(),))
         d.commit()
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         d.rollback()
 def sync_program_coaches(d, program_id, removed=()):
     """Coaches follow their sport onto the schedule: every coach of a sport is on each upcoming practice (today on,
@@ -10364,7 +10365,7 @@ def handle_practice_post(d):
                                       (start, end, loc, other["id"]))
                             flag_practice(d, other["id"], "change", me()["id"])
                     d.execute("UPDATE practice_series SET start=?, end=?, location=? WHERE id=?", (start, end, loc, old["series_id"]))
-            except sqlite3.IntegrityError:
+            except store.IntegrityError:
                 d.rollback(); flash("A practice already exists at that place on that date.")
     elif a in ("levels", "divisions") and pid:
         # Practice page sheets: skill levels and division, one at a time; the rest of the session details stay.
@@ -10384,7 +10385,7 @@ def handle_practice_post(d):
         if request.form.get("repeat"):
             try: save_series(d)
             except ValueError as e: flash(str(e))
-            except sqlite3.IntegrityError: flash("A practice already exists at that place on that date.")
+            except store.IntegrityError: flash("A practice already exists at that place on that date.")
         else:
             try:
                 sp = _sports_form()
@@ -10392,7 +10393,7 @@ def handle_practice_post(d):
                     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                     (request.form["date"], request.form.get("start") or "19:00", request.form.get("end") or "20:30", request.form.get("location") or "TBD", request.form.get("note"), *sports.sports_tuple(sp)))
                 clear_schedule_gap(d, request.form["date"], request.form.get("location") or "TBD")
-            except sqlite3.IntegrityError: flash("A practice already exists at that place on that date.")
+            except store.IntegrityError: flash("A practice already exists at that place on that date.")
     elif a == "edit" and pid:
         old = d.execute("SELECT date, start, end, location, note, series_id FROM practices WHERE id=?", (pid,)).fetchone()
         raw_date = request.form.get("date")
@@ -10413,7 +10414,7 @@ def handle_practice_post(d):
                     apply_series_all(d, old["series_id"], start, end, loc, request.form.getlist("coach"), request.form.get("lead"), sp)
                 else:
                     apply_series_following(d, old["series_id"], old["date"], start, end, loc, request.form.getlist("coach"), request.form.get("lead"), sp)
-            except sqlite3.IntegrityError:
+            except store.IntegrityError:
                 flash("A practice already exists at that place on that date.")
                 d.rollback()
                 return redirect("/practices/%s?edit=1" % pid if request.form.get("back") == "page" else "/practices#p%s" % pid)
@@ -10443,7 +10444,7 @@ def handle_practice_post(d):
                         apply_series_all(d, old["series_id"], start, end, loc, request.form.getlist("coach"), request.form.get("lead"), sp)
                     else:
                         d.execute("UPDATE practices SET series_detached=1 WHERE id=?", (pid,))
-            except sqlite3.IntegrityError:
+            except store.IntegrityError:
                 flash("A practice already exists at that place on that date.")
                 d.rollback()
                 return redirect("/practices/%s?edit=1" % pid if request.form.get("back") == "page" else "/practices#p%s" % pid)
@@ -10767,7 +10768,7 @@ def combined_view(entry):
         try:
             role = d.execute("""SELECT r.name FROM leadership_members lm JOIN leadership_roles r ON r.id=lm.role_id
                 WHERE lm.member_id=? ORDER BY (r.program_id IS NOT NULL), r.sort LIMIT 1""", (ann["member_id"],)).fetchone()
-        except sqlite3.OperationalError:
+        except store.OperationalError:
             role = None
         ann_author = ("%s %s" % (display_first(ann), ann["last"] or "")).strip() + ((" · " + role["name"]) if role else "")
     vr_pending = d.execute("SELECT 1 FROM verify_requests WHERE member_id=? AND status='pending'", (m["id"],)).fetchone() is not None
@@ -11124,7 +11125,7 @@ def series_page(sid):
             apply_series_selected(d, sid, action); d.commit(); flash("Saved", "toast")
         except ValueError as e:
             flash(str(e)); d.rollback()
-        except sqlite3.IntegrityError:
+        except store.IntegrityError:
             flash("A practice already exists at that place on that date."); d.rollback()
         return redirect("/practices/series/%d#manage" % sid)
     coaches = d.execute("SELECT member_id, is_lead FROM series_coaches WHERE series_id=?", (sid,)).fetchall()
@@ -12560,7 +12561,7 @@ def _email_live(d):
             try:
                 rows = d.execute("""SELECT * FROM lineup_events WHERE status='published' AND date>=? AND date<=? ORDER BY date LIMIT 12""",
                                  (today.isoformat(), (today + dt.timedelta(days=30)).isoformat())).fetchall()
-            except sqlite3.OperationalError:
+            except store.OperationalError:
                 return []
             return [(r["title"], " · ".join(x for x in (day_word(r["date"]), ", ".join(y for y in (r["venue"], r["city"]) if y)) if x)) for r in rows]
         return []
@@ -13776,7 +13777,7 @@ def event_new():
             except ValueError as e:
                 flash(str(e))
                 return _event_draft_back("/events/new")
-            except sqlite3.IntegrityError:
+            except store.IntegrityError:
                 flash("A practice already exists at that place on that date.")
                 return _event_draft_back("/events/new")
         title = " ".join((request.form.get("line_title") or "").split())
@@ -13891,7 +13892,7 @@ def approvals():
                     (day.isoformat(), start, end, loc, "", *sports.sports_tuple(sp)))
                 clear_schedule_gap(d, day.isoformat(), loc)
                 d.commit(); flash("Created", "toast")
-            except sqlite3.IntegrityError:
+            except store.IntegrityError:
                 flash("A practice already exists at that place on that date.")
             return redirect("/admin/approvals")
         eid = request.form.get("event_id", type=int)
@@ -13963,7 +13964,7 @@ def first_seen_days(d):
     return {mid: day for mid, day in first.items() if day}
 def pending_requests_count(d):
     try: return d.execute("SELECT COUNT(*) FROM lineup_events WHERE status='pending'").fetchone()[0]
-    except sqlite3.OperationalError: return 0
+    except store.OperationalError: return 0
 def _reminders_meta(d):
     import clubadmin
     try: return "On" if clubadmin.reminder_settings(d)["enabled"] else "Off"
@@ -14064,7 +14065,7 @@ def _manage_week(d, admin):
                                   "sort": (str(e["date"]), "", e["id"])})
                 except (TypeError, ValueError):
                     continue
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         pass
     items.sort(key=lambda item: item["sort"])
     return items
@@ -17089,10 +17090,7 @@ def attendance_payload(d):
                        "attendees": attendees})
     return {"people": people, "events": events}
 def readonly_db():
-    path = os.path.abspath(DB)
-    d = sqlite3.connect("file:%s?mode=ro" % urllib.parse.quote(path, safe="/:"), uri=True)
-    d.row_factory = sqlite3.Row
-    return d
+    return store.connect_readonly(DB)
 @app.route("/api/attendance")
 def api_attendance():
     bot_auth()
@@ -17796,7 +17794,7 @@ def checkin_html(d, date, days, events, selected, filt, q, going, here, passed, 
                 WHERE a.status='pending'""").fetchall():
             if can_settle() or (a["approvers"] == "admins_coaches" and is_active_coach()):
                 pending.setdefault(a["member_id"], a)
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         pass
     def row(c):
         if c["id"] in pending and not c["checked"]:
@@ -18594,7 +18592,7 @@ def _member_roles(d, m):
     sports = []
     try:
         progs = d.execute("SELECT id, slug, COALESCE(NULLIF(public_name,''), name) AS name FROM programs ORDER BY name").fetchall()
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         progs = []
     mine = {r[0] for r in d.execute("SELECT program_id FROM program_coaches WHERE member_id=?", (m["id"],))}
     for p in progs:
@@ -18682,7 +18680,7 @@ def _people_sheets(d):
         # Memberships the board marks by hand. Coaches passes aren't here: they follow the Coach switch.
         plans = d.execute("""SELECT id, name, kind FROM payment_plans WHERE active=1 AND kind IN ('monthly','annual')
             AND COALESCE(audience,'')!='coaches' AND COALESCE(archived,0)=0 ORDER BY kind DESC, name""").fetchall()
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         plans = []
     roles = d.execute("SELECT id, name, board FROM leadership_roles WHERE program_id IS NULL ORDER BY board DESC, sort, name").fetchall()
     board = {r[0] for r in d.execute("SELECT id FROM members WHERE COALESCE(board_member,0)=1")}
@@ -18877,7 +18875,7 @@ def _sheet_conn():
         if "db" in g: return g.db, False
     except RuntimeError:
         pass
-    d = sqlite3.connect(DB, timeout=5); d.row_factory = sqlite3.Row
+    d = store.connect(DB, timeout=5)
     return d, True
 def save_sheet_status(ok, detail):
     d, owned = _sheet_conn()
@@ -19031,7 +19029,7 @@ def payment_csv_rows(d):
     try:
         rows = d.execute("""SELECT r.at, m.first, m.preferred_first, m.last, m.email, p.name AS plan, r.amount_cents, r.status, r.note, r.actor
             FROM payment_records r LEFT JOIN members m ON m.id=r.member_id LEFT JOIN payment_plans p ON p.id=r.plan_id ORDER BY r.at, r.id""").fetchall()
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         return []
     out = []
     for r in rows:
@@ -19317,7 +19315,7 @@ def open_db(slug=None):
             slug = current_group_slug() if has_request_context() else DEFAULT_GROUP
         except RuntimeError:
             slug = DEFAULT_GROUP
-    d = sqlite3.connect(_group_path_offline(slug), timeout=30); d.row_factory = sqlite3.Row
+    d = store.connect(_group_path_offline(slug), timeout=30)
     d.executescript(SCHEMA); migrate_members(d); migrate_messages(d); migrate_notices(d); migrate_practices(d); migrate_lineup(d); migrate_series(d)
     seed_chat_reads(d); d.commit(); return d
 def claim_notice(d, member_id, kind):
@@ -19359,7 +19357,7 @@ def notice_failed(d, member_id, kind):
 def claim_job(d, name, ttl):
     now = dt.datetime.now()
     try: d.execute("BEGIN IMMEDIATE")
-    except sqlite3.OperationalError: return False
+    except store.OperationalError: return False
     row = d.execute("SELECT locked_at FROM job_locks WHERE name=?", (name,)).fetchone()
     if row:
         try: locked = dt.datetime.fromisoformat(row["locked_at"])
@@ -19694,7 +19692,7 @@ def weather_home_request(d, m):
     if not m or not can_host_practice(): return None
     try:
         rows = d.execute("SELECT * FROM club_requests WHERE topic='weather' AND status='open' ORDER BY id DESC LIMIT 10").fetchall()
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         return None
     for row in rows:
         if not _staff_view(row, m): continue
