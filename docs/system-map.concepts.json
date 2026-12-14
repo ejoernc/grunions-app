@@ -121,12 +121,12 @@
     {
       "id": "roles",
       "name": "Roles, permissions and leadership",
-      "keywords": ["role", "is_admin", "coach", "board", "permission", "leadership", "admin_lite", "roleSheet", "seatSheet", "boardSheet"],
-      "decisions": ["D-025"],
+      "keywords": ["role", "is_admin", "coach", "board", "permission", "leadership", "admin_lite", "owner", "area_required", "roleSheet", "seatSheet", "boardSheet"],
+      "decisions": ["D-025", "D-157"],
       "skills": [],
       "library": ["07 · Recipe / Change role", "07 · Recipe / Person · *"],
       "app": ["01 Roles & permissions (matrix)", "A9 Club › Staff, Permissions", "every page’s role rows"],
-      "data": ["members.role/is_admin/board_member", "leadership_roles", "leadership_members"],
+      "data": ["members.role/is_admin/board_member", "leadership_roles", "leadership_members", "group_owner", "club_flags admin_lite_off:<id>"],
       "watch": "Roles are per team. Update the matrix on 01 whenever access changes."
     },
     {
