@@ -20,6 +20,17 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ---
 
+### D-158 · Who may edit an event (Dec 14)
+- **Decision:** The host and admins edit any event. A coach edits only the practices they coach (Edit practice, when & where with This event · Following · All, skill level, division, Cancel and Undo cancel); on anyone else's practice the ⋯ menu says "Ask an admin to change it". Delete, Duplicate and Assign coaches stay with admins. Past dates never change. Code: `can_edit_practice` and `PRACTICE_EDIT_ACTIONS` in app.py.
+- **⋯ menu (approved Dec 14):** Copy link · Share · Edit practice (or Ask an admin to change it) · Add to calendar, then Duplicate for admins; after the divider Cancel practice (Undo cancel once cancelled) and, for admins, Delete practice. Check-in stays on Info and Coaches. Cancel and delete on a repeating practice ask Apply to: This event · Following · All (`rg_apply_to`), like when & where.
+- **Eli:** "Host and admins. Coaches edit only practices they coach." (roadmap decision 2; Figma 00 Read me §7) · **Decided:** 2026-12-14
+
+### D-157 · Owner, Admin lite and Sport admin (Dec 14)
+- **Decision:** Access levels, highest first: Owner · Admin · Board · Admin lite · Coach · Member, per group (D-001), in one check (`access.can`, Slice 3). **Owner:** one per group (`group_owner`), has everything, can't lose Admin or be removed, and alone hands ownership on, to another Admin, who confirms "Make {name} the owner?"; the old owner stays an Admin. Whoever starts a group owns it; existing groups start with their first admin still on the roster (migration 0003_group_owner). **Admin lite:** Activities, Group settings and Tools; never People, Pricing & charges (D-025) or the staff chats. People pages and the coaches and board chats show Refusals · Admin lite. An admin can switch Activities, Group settings or Tools off for one Admin lite person (Permissions · Admin lite). **Sport admin** is a title for one sport and adds no access, so Permissions doesn't list it.
+- **Figma:** Read me pick 1 (313:40421); Permissions 310:26, · Admin lite 310:85, · Owner 310:180, Transfer ownership 310:290; Manage · Admin lite 223:3329; Refusals · Admin lite 247:190601.
+- **Judgment (not drawn):** Transfer ownership opens a sheet listing the group's other Admins; each opens the confirm dialog.
+- **Eli:** roadmap decision 1, "Admin lite = settings and tools, no money and no staff chat. Add Owner (one per group, can transfer). Sport admin shows on the role rows of every sport area." · **Decided:** 2026-12-14
+
 ### D-156 · One Postgres database before leagues (Dec 14)
 - **Decision:** Regulars moves from one SQLite file per group to one Postgres database (a schema per group, ids unchanged) before leagues are built, so leagues and later payments can read across groups. Payments are not started. The plan doc "Regulars: move to one Postgres database" has the steps; code lands one PR at a time behind `REGULARS_DB`, and the app opens databases only through `store.py`. Creating the database (it costs money) and switching the live app each need Eli's own yes.
 - **Eli:** "Let's move to the postgres if that's your recommendation for leagues and then payments. Which we won't touch payments yet" · "Start building it" · **Decided:** 2026-12-14

@@ -639,11 +639,11 @@ def my_groups(m, role):
         here = r["slug"] == cur
         out.append({"slug": r["slug"], "name": org_short() if r["slug"] == DEFAULT_GROUP else r["name"],
                     "initials": org_short()[:1] if r["slug"] == DEFAULT_GROUP else platform_groups.initials(r["name"]),
-                    "tone": r["tone"] or "sun", "sub": _group_detail(r) or "Your group", "here": here,
+                    "tone": r["tone"] or "sun", "logo": group_logo_src(r), "sub": _group_detail(r) or "Your group", "here": here,
                     "role": role if here else _role_in(group_db_path(r["slug"]), m["email"])})
     if not any(x["here"] for x in out):  # signed in before the platform knew them: the current group still shows
         cg = current_group()
-        out.insert(0, {"slug": cg["slug"], "name": org_short(), "initials": org_short()[:1], "tone": cg["tone"] or "sun",
+        out.insert(0, {"slug": cg["slug"], "name": org_short(), "initials": org_short()[:1], "tone": cg["tone"] or "sun", "logo": group_logo_src(cg),
                        "sub": _group_detail(cg) or "Your group", "here": True, "role": role})
     return out
 def nav_context():
@@ -721,13 +721,16 @@ def nav_context():
             tabs.append(("manage", "Manage", "/manage", _route_area() == "manage"))
         cur = current_group()
         crest = org_short()[:1] if cur["slug"] == DEFAULT_GROUP else platform_groups.initials(cur["name"])
+        crest_tone, crest_logo = cur["tone"] or "sun", group_logo_src(cur)  # the group's own crest, as in Your groups
         switch = (org_short() if cur["slug"] == DEFAULT_GROUP else cur["name"], role)
     staff = bool(m["is_admin"] or (m["role"] or "") == "coach")
     try:
         unread = chat_tab_unread(db(), m["id"], staff)
     except Exception:
         unread = 0
-    return {"show": True, "place": place, "tabs": tabs, "crest": crest, "competitions": _crest_competitions(m),
+    if place != "team":
+        crest_tone = crest_logo = ""
+    return {"show": True, "place": place, "tabs": tabs, "crest": crest, "crest_tone": crest_tone, "crest_logo": crest_logo, "competitions": _crest_competitions(m),
             "name": ("%s %s" % (display_first(m), m["last"] or "")).strip(), "role": role,
             "team": org_short(), "groups": my_groups(m, role), "switch_title": switch[0], "switch_sub": switch[1], "chat_unread": unread,
             "everything_href": "/discover" if feature_on("show_discover") else "/home",
@@ -1051,9 +1054,52 @@ def admin_required(f):
     @functools.wraps(f)
     def w(*a, **k):
         if not me(): return redirect(url_for("login", next=request.path))
-        if not is_club_admin(): abort(403)
+        if not is_club_admin():
+            if request.path.startswith(_PEOPLE_PATHS) and access_level() == "admin_lite":
+                return refusal_page("people")
+            abort(403)
         return f(*a, **k)
     return w
+def area_required(area):
+    """Slice 3: a Manage area (access.AREAS). Admins, Board and the owner open every area; Admin lite opens
+    activities, group settings and tools (Read me pick 1, Dec 14, 2026)."""
+    def deco(f):
+        @functools.wraps(f)
+        def w(*a, **k):
+            if not me(): return redirect(url_for("login", next=request.path))
+            if not can(area):
+                if area in ("people", "staff_chats") and access_level() == "admin_lite":
+                    return refusal_page(area)
+                abort(403)
+            return f(*a, **k)
+        return w
+    return deco
+def access_level(m=None):
+    """owner · admin · board · admin_lite · coach · member (access.level)."""
+    import access
+    m = m or me()
+    return access.level(db(), m) if m else "member"
+def can(action, m=None):
+    """One check for Manage areas and the owner's actions (access.can)."""
+    import access
+    m = m or me()
+    return bool(m) and access.can(db(), m, action)
+# Manage pages that are People (the roster, roles and who holds them): Admin lite gets Refusals · Admin lite (247:190604).
+_PEOPLE_PATHS = ("/members", "/manage/area/people", "/manage/club/roles", "/manage/club/permissions", "/manage/club/leaders",
+                 "/manage/club/leadership", "/manage/club/people-over-time", "/manage/club/intake")
+def refusal_page(area, bar=""):
+    """Refusals · Admin lite (Figma 247:190601): what Admin lite runs, and the way back."""
+    if area == "staff_chats":
+        empty = components.empty("Staff only", "This chat is for %s coaches and the board. Admin lite runs settings and tools, not staff chats." % org_short())
+        back = components.button("Back to chats", "primary full", href="/chat?view=list")
+        tab = "chat"
+    else:
+        empty = components.empty("People is for admins", "Admin lite runs activities, group settings and tools. Admins manage the roster, pricing and charges.")
+        back = components.button("Back to Manage", "primary full", href="/manage")
+        tab = "admin"
+    if bar:
+        return page(bar + components.screen("rg-ck", "%s%s" % (empty, back)), tab=tab), 403
+    return page(components.screen("rg-ck", "%s%s" % (empty, back)), tab=tab, bar_self=True), 403
 def is_active_coach(m=None):
     """Coach access from Make active coach. Being an admin does not count."""
     m = m or me()
@@ -1242,6 +1288,17 @@ def can_host_practice(m=None):
         return clubadmin.member_has_permission(db(), m["id"], "admin_lite")
     except Exception:
         return False
+PRACTICE_EDIT_ACTIONS = ("when", "edit", "levels", "divisions", "cancel", "restore")  # can_edit_practice; the rest are admin only
+def can_edit_practice(pid, m=None):
+    """Decision 2 (Dec 14, 2026): the host and admins edit any event; a coach edits only the practices they coach.
+    Delete, duplicate and assigning coaches stay with admins."""
+    m = m or me()
+    if not m or not pid:
+        return False
+    if is_club_admin(m):
+        return True
+    return can_host_practice(m) and bool(db().execute(
+        "SELECT 1 FROM practice_coaches WHERE practice_id=? AND member_id=?", (pid, m["id"])).fetchone())
 def lineup_organizer_required(f):
     """Create, edit, and delete Lineup events. Members can still view and RSVP."""
     @functools.wraps(f)
@@ -2377,6 +2434,8 @@ def _approve_team(row):
         mid = conn.execute("""INSERT INTO members(first, last, email, phone, is_admin, preferred_first, joined, birth_date)
             VALUES(?,?,?,?,1,?,1,?)""", (prof.get("first") or (who[0] if who else "Owner"), prof.get("last") or (" ".join(who[1:]) or "-"),
                                         row["email"], prof.get("phone") or "", prof.get("preferred_first"), prof.get("birth_date"))).lastrowid
+        import access
+        access.set_owner(conn, mid)  # Slice 3: whoever started the group owns it
         conn.commit()
     finally:
         conn.close()
@@ -4519,7 +4578,9 @@ def profile_sports(d, m):
 def club_role_word(d, m):
     """Role at this club, as Profile and Settings say it (A6 rows: Owner · Admin · Admin lite · Board · Coach ·
     Practice coach · Member)."""
-    import clubadmin
+    import access, clubadmin
+    if access.is_owner(d, m):
+        return "Owner"
     if m["is_admin"]:
         return "Admin"
     if clubadmin.member_has_permission(d, m["id"], "admin_lite"):
@@ -4927,6 +4988,9 @@ def leave_group():
     migrate_members sets it back to 1 on every open for anyone with a phone. A group keeps at least one admin."""
     import people_time
     d = db(); mid = me()["id"]
+    if is_owner_id(d, mid):
+        flash("Transfer ownership before you leave.", "toast")
+        return redirect("/settings")
     if is_last_admin(d, mid):
         flash("Make someone else an admin before you leave.", "toast")
         return redirect("/settings")
@@ -4978,10 +5042,16 @@ def person_role(mid):
         import grouproles
         r = grouproles.get(d, int(role))
         if not r: abort(400)
+        if r["access"] != "admin" and r["builtin"] != "board" and is_owner_id(d, mid):
+            flash(OWNER_STAYS, "toast")
+            return redirect("/profile/%d" % mid)
         if r["access"] != "admin" and is_last_admin(d, mid):
             flash("Can't remove the last admin.", "toast")
             return redirect("/profile/%d" % mid)
         grouproles.assign(d, mid, r["id"])
+    elif role in ("coach", "coach_lite", "member") and is_owner_id(d, mid):
+        flash(OWNER_STAYS, "toast")
+        return redirect("/profile/%d" % mid)
     elif role in ("coach", "coach_lite"):
         d.execute("UPDATE members SET role='coach', coach_lite=?, is_admin=0, role_id=NULL WHERE id=?", (int(role == "coach_lite"), mid))
     elif role == "member":
@@ -4994,6 +5064,9 @@ def person_role(mid):
 @login_required
 def person_remove(mid):
     if not is_club_admin() or mid == me()["id"]: abort(403)
+    if is_owner_id(db(), mid):
+        flash("The owner can’t be removed. Transfer ownership first.", "toast")
+        return redirect("/profile/%d" % mid)
     db().execute("UPDATE members SET joined=0 WHERE id=?", (mid,))
     db().commit()
     flash("Removed from %s. Their account stays." % org_short(), "toast")
@@ -6971,6 +7044,9 @@ def chat():
         return page(requests_list_html(d, me()) + _request_dialog(d) + _actions_bundle(), tab="chat")
     ch = parse_channel(raw)
     if not can_read(ch):
+        if (ch in ("coaches", "board") or ch.startswith("coach:")) and access_level() == "admin_lite":
+            bar = _thread_bar(db(), me(), ch).replace('id=threadMore', 'id=threadMore hidden', 1)
+            return refusal_page("staff_chats", bar)  # Refusals · Admin lite, Coaches chat (310:401)
         if ch == "coaches" or ch.startswith("coach:"):
             # Coaches room · not for you (A5 · 27): say whose room it is and where to ask instead, not a bare 403.
             d = db()
@@ -10520,7 +10596,8 @@ def handle_practice_post(d):
             if not apply_practice_image(d, pid): flash("Choose a picture.")
         except ValueError as e:
             flash(str(e))
-    elif not is_club_admin(): abort(403)
+    elif a in PRACTICE_EDIT_ACTIONS and not can_edit_practice(pid): abort(403)
+    elif a not in PRACTICE_EDIT_ACTIONS and not is_club_admin(): abort(403)
     elif a == "when" and pid:
         # Figma Q · When & where sheet: just date, time and venue for this practice.
         old = d.execute("SELECT * FROM practices WHERE id=?", (pid,)).fetchone()
@@ -11225,8 +11302,9 @@ def practice_page(pid):
     if not g.get("public_view"): mark_practice_seen(d, me()["id"], pid); d.commit()
     g._unread_mid = None
     host = can_host_practice()
-    editing = request.args.get("edit") == "1" and bool(me()["is_admin"])
-    plan_editing = request.args.get("edit") == "1" and host and not me()["is_admin"]
+    editor = can_edit_practice(pid)
+    editing = request.args.get("edit") == "1" and editor
+    plan_editing = request.args.get("edit") == "1" and host and not editor
     bundle = practice_bundle(d, p)
     if g.get("public_view"):
         for key in ("going", "notgoing", "checked"): bundle[key] = _anon_people(bundle[key])
@@ -11257,7 +11335,7 @@ def practice_page(pid):
     level_opts = [(pid_, name, short, pid_ in lv) for pid_, name, short, _f in level_catalog(p["sport"], p["skill_levels"] or "")] if host else []
     div_opts = [(k, name, k in dv) for k, name in sports.DIVISIONS] if host else []
     sports_now = {"levels": sports.levels_label(p["skill_levels"] or "", level_catalog(p["sport"], p["skill_levels"] or "")), "division": sports.divisions_label(p["divisions"] or "", p["division_custom"] or "")}
-    return page(T["practice"], tab="practice", fx=practice_flows(d, p), x=bundle, to_play=to_play, holds=holds, coin=coin, pq_tab=tab, board=board, my_rides=my_rides, chat_rows=chat_rows, chat_locked=practice_chat_locked(d, 'practice:%d' % pid), level_opts=level_opts, div_opts=div_opts, sports_now=sports_now, editing=editing, plan_editing=plan_editing, pins=map_pins(p), coach_choices=coach_candidates(d) if host else [], from_admin=request.args.get("from") == "admin", social_cards=_practice_social_cards(p))
+    return page(T["practice"], tab="practice", fx=practice_flows(d, p), x=bundle, to_play=to_play, holds=holds, coin=coin, pq_tab=tab, board=board, my_rides=my_rides, chat_rows=chat_rows, chat_locked=practice_chat_locked(d, 'practice:%d' % pid), level_opts=level_opts, div_opts=div_opts, sports_now=sports_now, editing=editing, editor=editor, plan_editing=plan_editing, pins=map_pins(p), coach_choices=coach_candidates(d) if host else [], from_admin=request.args.get("from") == "admin", social_cards=_practice_social_cards(p))
 @app.route("/practices/series/new", methods=["GET", "POST"])
 @admin_required
 def series_new():
@@ -12207,7 +12285,7 @@ MAPBOX_FREE_MONTHLY = max(1, int(os.environ.get("MAPBOX_FREE_MONTHLY") or 100000
 @login_required
 def tools_usage():
     """Tools › Usage (Figma 61 · M4.4): calls today vs yesterday, last 7 days, this month vs the free tier, by use."""
-    if not is_club_admin(): abort(403)
+    if not can("tools"): abort(403)
     d = db(); today = today_pt()
     def day_calls(day):
         row = d.execute("SELECT calls FROM route_budget WHERE day=?", (day.isoformat(),)).fetchone()
@@ -12592,7 +12670,7 @@ def _changed_label(d):
 
 
 @app.route("/manage/widget", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def manage_widget():
     d = db()
     if request.method == "POST":
@@ -12843,7 +12921,7 @@ def _email_date(raw):
     except Exception:
         return "", ""
 @app.route("/manage/email", methods=["GET", "POST"])
-@admin_required
+@area_required("activities")
 def email_home():
     d = db(); clubemail.ensure(d)
     if request.method == "POST":
@@ -12876,7 +12954,7 @@ def email_home():
     return page(T["email_home"], tab="admin", bar_self=True, sections=[("Drafts", drafts), ("Sent", sent)],
                 start_from_rows=[components.choice("template", k, name, line, checked=(i == 0), type="radio") for i, (k, name, line) in enumerate(clubemail.START_FROM)])
 @app.route("/manage/email/<int:eid>", methods=["GET", "POST"])
-@admin_required
+@area_required("activities")
 def email_builder(eid):
     d = db(); clubemail.ensure(d)
     row = clubemail.get(d, eid)
@@ -12933,7 +13011,7 @@ def email_builder(eid):
     return page(T["email_builder"], tab="flow", row=row, auds=auds, blocks=blocks, repeat_line=_email_repeat_line(row), template_name=tname, templates=clubemail.TEMPLATES,
                 kinds=clubemail.BLOCK_KINDS, practices=_email_practices(d), tones=list(clubemail.TONES.keys()))
 @app.route("/manage/email/<int:eid>/repeat", methods=["GET", "POST"])
-@admin_required
+@area_required("activities")
 def email_repeat(eid):
     """Repeat (Figma Email · Repeat 229:26354): Send every week (off by default), Day, Time. A copy goes out each week;
     this email stays as the template (D-084)."""
@@ -12959,7 +13037,7 @@ def email_repeat(eid):
     form = '<form method=post class=mesform>%s%s</form>' % (csrf_field(), "".join(str(x) for x in body))
     return page(components.screen("rg-meset", form), tab="admin", bar_self=True, bar_title="Repeat")
 @app.route("/manage/email/<int:eid>/preview", methods=["GET", "POST"])
-@admin_required
+@area_required("activities")
 def email_preview(eid):
     d = db(); clubemail.ensure(d)
     row = clubemail.get(d, eid)
@@ -13000,7 +13078,7 @@ def email_preview(eid):
     html = _email_render(d, row, first=display_first(me()), dark=(mode != "light"))
     return page(T["email_preview"], tab="admin", row=row, n=len(people), audience=label, mode=mode, email_html=html, smtp=smtp_ready())
 @app.route("/manage/email/<int:eid>/report", methods=["GET", "POST"])
-@admin_required
+@area_required("activities")
 def email_report(eid):
     d = db(); clubemail.ensure(d)
     row = clubemail.get(d, eid)
@@ -14155,48 +14233,67 @@ def _manage_catalog(d):
     """Destinations the signed-in person may open. Counts stay off when they are zero."""
     host, staff, admin = can_host_practice(), is_staff(), is_club_admin()
     board = is_board(None, d)
+    # Slice 3: each row belongs to one area of Manage (access.AREAS); Admin lite has activities, group settings, tools.
+    import access
+    reach = access.areas(d, me()) if me() else set()
+    activities, people, club, pricing, staff_chats, tools = (a in reach for a in ("activities", "people", "club", "pricing", "staff_chats", "tools"))
     rows = []
     def add(area, title, desc, href, icon, keywords, count=0, tone="info", meta="", group=""):
         rows.append({"area": area, "title": title, "desc": desc, "href": href, "icon": icon, "group": group,
                      "keywords": keywords, "count": count or 0, "tone": tone, "meta": meta or (str(count) if count else "")})
     if board:
         add("activities", "Board chat", "Private to the board", "/chat?c=board", "tray", "board chat room")
-    if staff or admin:
+    if staff or admin or activities:
         add("activities", "Schedule", "Practices, scrimmages and games", "/manage/schedule", "cal", "practice scrimmage game schedule")
-    if admin:
+    if activities:
         add("activities", "Weekly schedule", "Each sport’s regular times, for your website", "/manage/usual-schedule", "cal", "usual regular weekly hours times general schedule website embed")
     if host:
         add("activities", "Lineup", "Events, tournaments, camps and socials", "/manage/lineup", "people", "event tournament camp trip lineup")
         # Bulletin hidden for now (Nov 13).
         add("activities", "Requests", "Member-submitted events", "/manage/requests", "tray", "approval pending request", pending_requests_count(d))
-    if admin:
+    if people:
         add("people", "People", "Participants, members, coaches, admins, and referees", "/manage/area/people", "people", "participant member coach admin referee roster compliance membership certification expiring", expiring_people_count(d), "warn")
         # Nov 13: Compliance is covered per sport, so it's folded into Sports (its route stays for old links).
+    if club:
         add("club", "Sports", "Club sports, insurance and requirements", "/manage/club/programs", "cal",
             "sport program water polo swimming requirement safesport usawp usms eligibility division compliance insurance credentials background screening certification",
             d.execute("SELECT COUNT(*) FROM programs WHERE COALESCE(active,0)=1").fetchone()[0], group="sports")
         # Club list (Figma 61 · M3): Sports, Plans & payments, Venues, Documents, Roles & permissions, Website & sharing, Reminders.
+    if pricing:
         add("club", "Plans & payments", "Memberships, drop-ins, pricing and how members pay", "/manage/club/plans", "seal", "pricing payment trial free trial drop-in drop in plan pass integration club assistant provider payment link", group="membership")
+    if club:
         add("club", "Venues", "Locations, assigned to sports", "/manage/club/venues", "pin", "venue pool location address marina westminster", group="sports")
+    if people:
         add("club", "People over time", "Who's inactive, and when people come off the roster", "/manage/club/people-over-time", "people",
             "inactive active removed remove roster lapsed people over time", group="membership")
+    if club:
         add("club", "Documents", "Waiver and agreements, signed at first Going", "/manage/club/documents", "shield", "waiver liability agreement sign version document code of conduct", group="membership")
         add("club", "Group profile", "Name, city, color, banner and the line people see before they join", "/manage/club/profile", "people", "group profile name city color description about", group="general")
+    if people:
         add("club", "Roles & permissions", "Member, coach and admin roles, and what each can do", "/manage/club/roles", "key", "role roles part-time coach access member admin pass", group="roles")
+    if staff_chats:
         add("club", "Chat threads", "Which roles are in each chat, and who members can ask", "/manage/club/threads", "tray", "thread threads chat board chat coaches chat ask the board ask the coaches requests", group="communication")
+    if people:
         add("club", "Board & leadership", "President, treasurer, secretary and board titles", "/manage/club/leaders?view=board", "key", "staff coaches coach leaders leadership board president treasurer secretary sport leads head coach captain permission admin admin lite sport admin who can manage role", group="roles")
         add("club", "Sport leads", "Who leads each sport", "/manage/club/leaders?view=leads", "key", "staff coaches coach leaders leadership board president treasurer secretary sport leads head coach captain permission admin admin lite sport admin who can manage role", group="roles")
         add("club", "Coaches & referees", "By sport. Adding someone makes them active", "/manage/club/leaders?view=coaches", "key", "staff coaches coach leaders leadership board president treasurer secretary sport leads head coach captain permission admin admin lite sport admin who can manage role", group="roles")
+    if club:
         add("club", "Website & sharing", "Public schedule and the website widget", "/manage/widget", "widget", "embed website widget preview", group="general")
+    if people:
         add("club", "Joining", "Intake questions and approving new members", "/manage/club/intake", "tray", "intake join questions sign up new member",
             d.execute("SELECT COUNT(*) FROM intake_questions").fetchone()[0], group="membership")
+    if club:
         add("club", "Practice & event reminders", "Before a practice. Off until you turn them on.", "/manage/club/reminders", "tray", "practice reminder email hours before", meta=_reminders_meta(d), group="communication")
+    if staff_chats:
         add("club", "Contact permissions", "Who members can ask: the board and each sport's leads", "/manage/club/contact", "tray",
             "contact permissions ask the board ask leads requests questions allow requests", group="communication")
+    if club:
         add("club", "Automated communications", "What the club sends on its own", "/manage/club/automated", "tray",
             "automated automatic emails notices reminders digest nudges weather confirmation", group="communication",
             meta="%d on" % (sum(1 for k in AUTO_SWITCHES if auto_on(d, k)) + (1 if weather_tracking_on(d) else 0) + (1 if _reminders_meta(d) == "On" else 0)))
+    if activities:
         add("club", "Announcements", "Emails to members, templates and what went out", "/manage/email", "tray", "email newsletter news announcement send", group="communication")
+    if tools:
         add("tools", "QR codes", "Join the club", "/manage/tools/qr", "qr", "qr code join check-in")
         add("tools", "Data transfer", "Import and export", "/manage/tools/transfer", "swap", "csv import export export csv")
         add("tools", "Usage", "Mapbox calls today", "/manage/tools/usage", "rules", "mapbox usage", mapbox_calls_today())
@@ -14394,7 +14491,7 @@ def manage_insights_html(d, sport=""):
         sheet = components.sheet("insightsFilter", "Filter", "".join(str(x) for x in body), foot, form_action="/manage#insights", method="get")
     return Markup("%s%s" % (components.insights(head, chips, data["charts"]), sheet))
 @app.route("/manage/club/profile", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def club_profile():
     """Club settings › General › Group profile (D-088, D-117, D-128, Figma 369:29975): the Group card as the live
     preview (logo in the crest, banner behind), Logo and Banner as two rows that open their upload sheets, the sports
@@ -14449,7 +14546,7 @@ def club_profile():
     return page(components.screen("rg-meset", tpl), gp_card=str(card), gp_looks=str(looks), gp_sports=str(sports), gp_logo=logo, gp_banner=banner,
                 gp_rest="".join(str(x) for x in rest), tab="admin", bar_self=True, bar_title="Group profile")
 @app.route("/manage/club/profile/image", methods=["POST"])
-@admin_required
+@area_required("club")
 def club_profile_image():
     """Group profile › Logo or Banner sheet (D-128): save the picked image, or remove it."""
     xp = pf(); slug = current_group_slug()
@@ -14913,7 +15010,7 @@ def _club_page(title, subtitle, body, back):
     return page(ui.ADMIN_NAV + "{{ admin_page(title, subtitle) }}<div class=pageactrow>{% if add_href %}<a class=\"btn btn-secondary\" href=\"{{ add_href }}\">{{ add_label }}</a>{% endif %}</div>{{ club_body|safe }}",
         tab="admin", admin_back=back, title=title, subtitle=subtitle, club_body=body, add_href="", add_label="")
 @app.route("/manage/club/programs/new", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def club_program_new():
     import clubadmin
     d = db()
@@ -15064,7 +15161,7 @@ def _has_table(d, name):
 def _has_col(d, table, col):
     return col in [r[1] for r in d.execute("PRAGMA table_info(%s)" % table)]
 @app.route("/manage/club/programs", methods=["GET"])
-@admin_required
+@area_required("club")
 def club_programs():
     import clubadmin
     d = db()
@@ -15078,7 +15175,7 @@ def club_programs():
     return page(ui.ADMIN_NAV + "{{ admin_page('Sports', 'Club supported sports, sports insurance and requirements.') }}{{ club_body|safe }}",
         tab="admin", club_body=body)
 @app.route("/manage/club/programs/<slug>", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def club_program(slug):
     import clubadmin
     d = db()
@@ -15129,7 +15226,7 @@ def club_program(slug):
     return page(ui.ADMIN_NAV + "{{ admin_page(title, 'Who needs what, and skill divisions.') }}{{ club_body|safe }}",
         tab="admin", admin_back="/manage/club/programs", title=program["name"], club_body=clubadmin.program_detail_html(d, program, csrf_field()))
 @app.route("/manage/club/programs/<slug>/insurance", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def sport_insurance(slug):
     """A sport › Insurance (D-118): governing body, then Sex on a membership and the free trial."""
     import clubadmin
@@ -15150,7 +15247,7 @@ def sport_insurance(slug):
 
 
 @app.route("/manage/club/programs/<slug>/venues", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def sport_venues(slug):
     """A sport › Venues (D-118): tap a club venue to add it to this sport or take it off (venue_programs)."""
     import clubadmin
@@ -15170,7 +15267,7 @@ def sport_venues(slug):
 
 
 @app.route("/manage/club/programs/<slug>/requirements/new", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def club_program_requirement_new(slug):
     import clubadmin
     d = db()
@@ -15201,7 +15298,7 @@ def _rule_line(rule, role="athlete"):
     when = "Within %d days" % rule["within_days"] if rule["timing"] == "within_days" else (req if rule["enforced"] else "Asked at first Going")
     return when + (" · expires" if rule["tracks_expiration"] else "")
 @app.route("/manage/club/programs/<slug>/requirements", methods=["GET"])
-@admin_required
+@area_required("club")
 def sport_requirements(slug):
     """Sport › Requirements (Figma A9 81:33245): one section per role (Athletes · Coaches · Referees), a row per
     requirement; ⋯ › Add requirement."""
@@ -15250,7 +15347,7 @@ def _rule_form_v3(d, program, row, role):
     remove = ('<form method=post>%s%s</form>' % (csrf_field(), components.button("Remove from this sport", "ghost destructive full", name="action", value="remove"))) if row else ""
     return components.screen("rg-meset", form + remove)
 @app.route("/manage/club/programs/<slug>/roles/<role>", methods=["GET"])
-@admin_required
+@area_required("club")
 def sport_role_rules(slug, role):
     import clubadmin
     d = db()
@@ -15264,11 +15361,11 @@ def sport_role_rules(slug, role):
         subtitle="Requirements for %s in %s." % (label.lower(), program["name"]),
         club_body=clubadmin.role_rules_html(d, program, role))
 @app.route("/manage/club/programs/<slug>/rules/new", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def sport_rule_new(slug):
     return _sport_rule_form(slug, None)
 @app.route("/manage/club/programs/<slug>/rules/<int:rule_id>", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def sport_rule_edit(slug, rule_id):
     return _sport_rule_form(slug, rule_id)
 def _sport_rule_form(slug, rule_id):
@@ -15320,7 +15417,7 @@ def _sport_rule_form(slug, rule_id):
     return page(ui.ADMIN_NAV + "{{ admin_page(title, 'This rule applies to this sport only.') }}{{ club_body|safe }}",
         tab="admin", admin_back=back, title=title, club_body=clubadmin.rule_edit_html(d, program, row, csrf_field(), preset_role=role))
 @app.route("/manage/club/programs/<slug>/divisions", methods=["GET"])
-@admin_required
+@area_required("club")
 def sport_divisions(slug):
     import clubadmin
     d = db()
@@ -15331,16 +15428,16 @@ def sport_divisions(slug):
     return page(ui.ADMIN_NAV + "{{ admin_page('Divisions', 'Skill levels for this sport. All levels stays available on each session.') }}{{ club_body|safe }}",
         tab="admin", admin_back="/manage/club/programs/" + slug, club_body=clubadmin.divisions_html(d, program))
 @app.route("/manage/club/compliance", methods=["GET"])
-@admin_required
+@area_required("club")
 def club_compliance():
     """Retired (Nov 13): covered by Sports. Shared definitions are listed on the Sports page."""
     return redirect("/manage/club/programs#requirements", 301)
 @app.route("/manage/club/compliance/new", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def club_compliance_new():
     return _definition_form(None)
 @app.route("/manage/club/compliance/<int:req_id>", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def club_compliance_edit(req_id):
     return _definition_form(req_id)
 def _definition_form(req_id):
@@ -15367,7 +15464,7 @@ def _definition_form(req_id):
     return page(ui.ADMIN_NAV + "{{ admin_page(title, 'Defined once. Each sport sets its own rule.') }}{{ club_body|safe }}",
         tab="admin", admin_back="/manage/club/compliance", title=title, club_body=clubadmin.definition_edit_html(d, req, csrf_field()))
 @app.route("/manage/club/venues", methods=["GET"])
-@admin_required
+@area_required("club")
 def club_venues():
     import clubadmin
     d = db()
@@ -15381,11 +15478,11 @@ def club_venues():
     return page(components.screen("rg-ck", str(components.row_stack(rows, "No venues yet."))) + str(menu), tab="admin", bar_self=True,
                 bar_action=components.more_button("venuesMore", "Venues menu"))
 @app.route("/manage/club/venues/new", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def club_venue_new():
     return _venue_form(None)
 @app.route("/manage/club/venues/<int:venue_id>", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def club_venue_edit(venue_id):
     return _venue_form(venue_id)
 def _venue_form(venue_id):
@@ -15435,7 +15532,7 @@ def _venue_form(venue_id):
     return page(ui.ADMIN_NAV + "{{ admin_page(title, 'Name, address, and which sports use it.') }}{{ club_body|safe }}",
         tab="admin", admin_back="/manage/club/venues", title=title, club_body=clubadmin.venue_edit_html(d, row, csrf_field()))
 @app.route("/manage/club/reminders", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def club_reminders():
     import clubadmin
     d = db()
@@ -15524,7 +15621,7 @@ def api_practice_reminder_tonight():
         "location": practice["location"], "sport": practice["sport"] if "sport" in practice.keys() else "",
     }, result=result, recorded={"email": email_n, "inapp": push_n})
 @app.route("/manage/club/reminders/send/<int:pid>", methods=["POST"])
-@admin_required
+@area_required("club")
 def club_reminder_send(pid):
     """One session, even while automatic reminders are off. Does not change RSVPs."""
     d = db()
@@ -16070,23 +16167,24 @@ def club_thread(key):
         action = components.more_button("threadMore", "Thread menu")
     return page(components.screen("rg-meset", form) + extra + _THREAD_FORM_JS, tab="admin", bar_self=True, bar_title=title,
                 **({"bar_action": action} if action else {}))
-PERMISSION_WORDS = {"admin": ("Admin", "everything in Manage"), "admin_lite": ("Admin lite", "activities, club, tools"),
-                    "coach": ("Coach", "schedule and check-in")}
 def permissions_html_v3(d):
-    """A9 · Club · Permissions (Figma 81:33243): one row per person who can change something in Manage, with what
-    they can change: Admin · everything in Manage, Admin lite · activities, club, tools (never pricing or charges),
-    Sport admin · the sport, Coach · schedule and check-in. Each opens their access. A title alone gives none."""
-    import clubadmin
+    """A9 · Group settings · Permissions (Figma 310:26): one row per person who can change something in Manage, with
+    what they can change: Owner · everything, one per group; Admin · everything in Manage; Admin lite · settings and
+    tools, no money or staff chats; Coach · schedule and check-in. Each opens their access. Sport admin is a title for
+    one sport and adds no access, so it isn't listed here (Read me pick 1, Dec 14, 2026)."""
+    import access
     best = {}
-    order = {"admin": 0, "admin_lite": 1, "sport_admin": 2, "coach": 3}
-    for r in d.execute("""SELECT m.id, r.permission, p.name AS program_name FROM leadership_members lm
-            JOIN leadership_roles r ON r.id=lm.role_id JOIN members m ON m.id=lm.member_id LEFT JOIN programs p ON p.id=r.program_id
-            WHERE r.permission IN ('admin','admin_lite','sport_admin') AND COALESCE(m.role,'')!='system'""").fetchall():
+    order = {"owner": -1, "admin": 0, "admin_lite": 1, "coach": 3}
+    for r in d.execute("""SELECT m.id, r.permission FROM leadership_members lm
+            JOIN leadership_roles r ON r.id=lm.role_id JOIN members m ON m.id=lm.member_id
+            WHERE r.permission IN ('admin','admin_lite') AND COALESCE(m.role,'')!='system'""").fetchall():
         cur = best.get(r["id"])
         if cur is None or order[r["permission"]] < order[cur[0]]:
-            best[r["id"]] = (r["permission"], r["program_name"] or "")
+            best[r["id"]] = (r["permission"], "")
     for r in d.execute("SELECT id FROM members WHERE is_admin=1 AND COALESCE(role,'')!='system'").fetchall():
         best[r["id"]] = ("admin", "")
+    if access.owner_id(d) in best:
+        best[access.owner_id(d)] = ("owner", "")
     for r in d.execute("""SELECT id FROM members WHERE COALESCE(role,'')!='system' AND (role='coach' OR id IN (SELECT member_id FROM coaching_list))""").fetchall():
         best.setdefault(r["id"], ("coach", ""))
     people = {r["id"]: r for r in d.execute("SELECT * FROM members WHERE id IN (%s)" % ",".join(str(i) for i in best) or "0")} if best else {}
@@ -16094,7 +16192,7 @@ def permissions_html_v3(d):
     for mid, (level, sport) in sorted(best.items(), key=lambda kv: (order[kv[1][0]], display_first(people[kv[0]]).lower()) if kv[0] in people else (9, "")):
         m = people.get(mid)
         if not m: continue
-        word, what = PERMISSION_WORDS.get(level, ("Sport admin", sport or "one sport"))
+        word, what = access.LEVEL_WORDS[level]
         if level == "coach" and (m["role"] or "") == "coach":
             word = role_name(m)  # D-078: Manage names the group's role (Part-time coach)
             if "coach_lite" in m.keys() and m["coach_lite"]: what += ", pays like a member"
@@ -16118,6 +16216,16 @@ def _permission_form(member_id):
         member = d.execute("SELECT * FROM members WHERE id=? AND COALESCE(role,'')!='system'", (member_id,)).fetchone()
         if not member:
             abort(404)
+    import access
+    if member and request.args.get("roles") != "1":
+        lv = access.level(d, member)
+        if lv == "admin_lite" and request.method == "POST":
+            access.set_lite_areas(d, member["id"], request.form.getlist("area"))
+            d.commit()
+            flash("Saved", "toast")
+            return redirect("/manage/club/permissions/%d" % member["id"])
+        if lv in ("owner", "admin_lite") and request.method == "GET":
+            return permission_areas_page(d, member, lv)
     if request.method == "POST":
         try:
             before_admin = d.execute("SELECT id FROM members WHERE is_admin=1").fetchall()
@@ -16133,6 +16241,67 @@ def _permission_form(member_id):
     title = clubadmin._person_name(member) if member else "Assign"
     return page(ui.ADMIN_NAV + "{{ admin_page(title, 'Admin, Admin lite, or Sport admin.') }}{{ club_body|safe }}",
         tab="admin", admin_back="/manage/club/permissions", title=title, club_body=clubadmin.permission_edit_html(d, member, csrf_field()))
+def permission_areas_page(d, member, lv):
+    """Permissions · Owner (Figma 310:180) and Permissions · Admin lite (310:85): the six areas of Manage as Option rows.
+    The owner has all six. An admin can switch Activities, Group settings and Tools on or off for an Admin lite
+    person; People, Pricing & charges and Staff chats are Admin and Owner only. ⋯ › Change roles opens the role form."""
+    import access
+    owner = lv == "owner"
+    held = access.areas(d, member)
+    rows = []
+    for key, title, sub in access.AREAS:
+        locked = owner or key not in access.LITE_AREAS
+        if not owner and key in ("pricing", "staff_chats"):
+            sub += " · Admin and Owner only"
+        rows.append(components.choice("area", key, title, sub, checked=key in held, type="checkbox",
+                                      attrs="disabled" if locked else ""))
+    stack = str(components.choice_list(rows))
+    name = ("%s %s" % (display_first(member), member["last"] or "")).strip()
+    menu = components.menu("permPersonMore", [components.menu_item("Change roles", "key", href="/manage/club/permissions/%d?roles=1" % member["id"])])
+    if not owner:
+        form = '<form method=post class="rg-screen rg-ck">%s%s%s</form>' % (csrf_field(), stack, components.button("Save", "primary full"))
+        return page(form + str(menu), tab="admin", bar_self=True, bar_title=name, admin_back="/manage/club/permissions",
+                    bar_action=components.more_button("permPersonMore", "Permissions menu"))
+    mine = access.is_owner(d, me())
+    group = org_name()
+    notice = components.notice("You own %s" % group if mine else "%s owns %s" % (display_first(member), group),
+                               "The owner has every permission and can delete the group. There is one owner; hand it on before you leave.",
+                               tone="neutral", icon_name="info", dismiss=False)
+    parts, extra = [stack, notice], ""
+    choices = access.transfer_choices(d) if mine else []
+    if choices:
+        parts.append(components.button("Transfer ownership", "secondary full", submit=False, attrs='data-open-dialog="ownTransfer"'))
+        pick = []
+        for c in choices:
+            cname = ("%s %s" % (display_first(c), c["last"] or "")).strip()
+            pick.append(components.row(cname, "Admin", extra=' data-open-dialog="ownTo%d"' % c["id"]))
+            extra += str(components.confirm(
+                "ownTo%d" % c["id"], "Make %s the owner?" % cname,
+                "<p>%s gets every permission, including deleting %s. You stay on as an Admin.</p>" % (escape(display_first(c)), escape(group)),
+                "Make owner", form_action="/manage/club/permissions/transfer", hidden=str(csrf_field()), cancel="Cancel",
+                name="to", value=str(c["id"]), tone="primary"))
+        extra = str(components.sheet("ownTransfer", "Transfer ownership", str(components.row_stack(pick)),
+                                     sub="Choose an admin. You stay on as an Admin.")) + extra
+    return page(components.screen("rg-ck", "".join(str(x) for x in parts)) + extra + str(menu), tab="admin", bar_self=True,
+                bar_title=name, admin_back="/manage/club/permissions", bar_action=components.more_button("permPersonMore", "Permissions menu"))
+@app.route("/manage/club/permissions/transfer", methods=["POST"])
+@admin_required
+def club_transfer_ownership():
+    """Only the owner hands the group on, to another Admin (Figma 310:290). They stay on as an Admin."""
+    import access
+    d = db()
+    to = request.form.get("to") or ""
+    try:
+        access.transfer(d, me(), int(to) if to.isdigit() else 0)
+    except PermissionError:
+        abort(403)
+    except ValueError as exc:
+        flash(str(exc), "toast")
+        return redirect("/manage/club/permissions")
+    d.commit()
+    who = d.execute("SELECT * FROM members WHERE id=?", (int(to),)).fetchone()
+    flash("%s is the owner now" % display_first(who), "toast")
+    return redirect("/manage/club/permissions")
 @app.route("/manage/club/leadership", methods=["GET"])
 @admin_required
 def club_leadership():
@@ -16230,11 +16399,11 @@ def _leadership_form(role_id, slug):
     return page(ui.ADMIN_NAV + "{{ admin_page(title, 'A role is a title plus a permission. It does not change an RSVP.') }}{{ club_body|safe }}",
         tab="admin", admin_back=back, title=title, club_body=clubadmin.leadership_edit_html(d, role, csrf_field(), program))
 @app.route("/manage/club/programs/<slug>/schedule/new", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def sport_schedule_day_new(slug):
     return _schedule_day_form(slug, None)
 @app.route("/manage/club/programs/<slug>/schedule/<int:day_id>", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def sport_schedule_day_edit(slug, day_id):
     return _schedule_day_form(slug, day_id)
 def _schedule_day_form(slug, day_id):
@@ -16272,11 +16441,11 @@ def _schedule_day_form(slug, day_id):
     return page(ui.ADMIN_NAV + "{{ admin_page(title, 'One weekday and its times. Saving does not add a session.') }}{{ club_body|safe }}",
         tab="admin", admin_back=back, title=title, club_body=clubadmin.schedule_day_edit_html(program, row, csrf_field(), attempt))
 @app.route("/manage/club/programs/<slug>/divisions/new", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def sport_division_new(slug):
     return _division_form(slug, None)
 @app.route("/manage/club/programs/<slug>/divisions/<int:div_id>", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def sport_division_edit(slug, div_id):
     return _division_form(slug, div_id)
 def _division_form(slug, div_id):
@@ -16905,7 +17074,7 @@ def contact_permissions():
 
 
 @app.route("/manage/club/automated", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def automated_comms():
     """Club settings › Communication › Automated communications (D-118, Figma 276:30284): what the club sends on its own.
     Messages with their own page (practice reminders, the weekly roundup, weather) show On/Off and open it; the rest
@@ -16955,7 +17124,8 @@ def manage_area(area):
     if area not in _AREA_COPY: abort(404)
     if not can_host_practice(): abort(403)
     if area == "people":
-        if not is_club_admin(): abort(403)
+        if not is_club_admin():
+            return refusal_page("people") if access_level() == "admin_lite" else abort(403)
         return redirect("/members" + (("?" + request.query_string.decode()) if request.query_string else ""))  # A9: People is the list
         d = db()
         sets = roster_sets(d)
@@ -16983,7 +17153,7 @@ def manage_area(area):
     # A9 · Activities / Club / Tools (Figma 81:33203 · 81:33206 · 81:33207): List rows, a meta (count, On or Off) and a chevron
     return page(components.screen("rg-ck", components.row_stack([components.row(r["title"], r["desc"], r["href"], trail=r["meta"]) for r in rows])), tab="admin", bar_self=True)
 @app.route("/manage/usual-schedule")
-@admin_required
+@area_required("activities")
 def manage_usual_schedule():
     """General weekly times per sport for the website (not sessions). Sports that are on, each opens its own page."""
     d = db()
@@ -16998,7 +17168,7 @@ def manage_usual_schedule():
                               tone="neutral", icon_name="calendar", dismiss=False)]
     return page(components.screen("rg-ck", "".join(str(x) for x in body)), tab="admin", bar_self=True)
 @app.route("/manage/usual-schedule/<slug>", methods=["GET", "POST"])
-@admin_required
+@area_required("activities")
 def manage_usual_sport(slug):
     d = db()
     r = d.execute("SELECT slug, name, public_name FROM programs WHERE slug=?", (slug,)).fetchone()  # D-118: a sport that is off still has its settings
@@ -17035,7 +17205,7 @@ def _weekly_line(reg):
     if not reg["slots"]: return "Not set"
     return "; ".join("%s %s" % (" · ".join(publicfeed.DAY_SHORT[x] for x in sl["days"]), _weekly_time(sl)) for sl in reg["slots"])
 @app.route("/manage/usual-schedule/<slug>/day", methods=["GET", "POST"])
-@admin_required
+@area_required("activities")
 def manage_usual_day(slug):
     """Weekly schedule · day (Figma 151:25037): Day · Start · End, Save, Remove. One weekday of one slot; editing a
     day that shares a slot with others moves it to its own slot so the others stay put."""
@@ -17321,7 +17491,7 @@ def _public_group_links(resp):
     resp.set_data(html)
     return resp
 @app.route("/manage/tools/qr")
-@admin_required
+@area_required("tools")
 def tools_qr():
     """Tools › QR codes (Figma 61 · M4.2). Practice check-in isn't here: members can't check themselves in yet."""
     if request.args.get("classic") == "1":
@@ -17404,6 +17574,9 @@ def handle_member_detail(d, mid):
               f"{me()['first']} {me()['last']}", dt.datetime.now().isoformat(timespec="minutes")))
     elif act == "role":
         role = request.form.get("role")
+        if role != "admin" and is_owner_id(d, mid):
+            flash(OWNER_STAYS)
+            return "halt"
         if role != "admin" and is_last_admin(d, mid):
             flash("Can't remove the last admin.")
             return "halt"
@@ -17439,7 +17612,8 @@ def apply_member_roles(d, mid):
     want_coach = request.form.get("is_coach") == "1"
     want_ref = request.form.get("is_referee") == "1"
     if row["is_admin"] and not want_admin:
-        if is_last_admin(d, mid): flash("The last admin cannot be removed.", "toast")
+        if is_owner_id(d, mid): flash(OWNER_STAYS, "toast")
+        elif is_last_admin(d, mid): flash("The last admin cannot be removed.", "toast")
         elif (row["email"] or "") in ADMIN_EMAILS: flash("That admin is set by ADMIN_EMAIL.", "toast")
         else: d.execute("UPDATE members SET is_admin=0 WHERE id=?", (mid,))
     elif want_admin and not row["is_admin"]:
@@ -18124,6 +18298,11 @@ def api_expiring():
 def is_last_admin(d, mid):
     r = d.execute("SELECT is_admin FROM members WHERE id=?", (mid,)).fetchone()
     return bool(r and r["is_admin"]) and d.execute("SELECT COUNT(*) FROM members WHERE is_admin=1").fetchone()[0] <= 1
+OWNER_STAYS = "The owner stays an Admin. Transfer ownership first."
+def is_owner_id(d, mid):
+    """Slice 3: the group's owner (one per group) can't lose Admin or be removed until they hand it on."""
+    import access
+    return access.owner_id(d) == mid
 @app.route("/admins", methods=["GET", "POST"])
 @admin_required
 def admins():
@@ -18135,6 +18314,7 @@ def admins():
         if not m: abort(404)
         if act == "make_admin": d.execute("UPDATE members SET is_admin=1 WHERE id=?", (mid,))
         elif act == "remove_admin":
+            if is_owner_id(d, mid): flash(OWNER_STAYS); return redirect("/admins")
             if is_last_admin(d, mid): flash("Can't remove the last admin."); return redirect("/admins")
             if m["email"] in ADMIN_EMAILS: flash(f"{display_first(m)} is set as admin by the ADMIN_EMAIL setting; change it there."); return redirect("/admins")
             d.execute("UPDATE members SET is_admin=0 WHERE id=?", (mid,))
@@ -18426,7 +18606,8 @@ def members():
             d.commit(); sync_practice_sheets(d)
             flash("%s is now an admin." % name, "toast")
         elif act == "remove_admin":
-            if is_last_admin(d, mid): flash("The last admin cannot be removed.", "toast")
+            if is_owner_id(d, mid): flash(OWNER_STAYS, "toast")
+            elif is_last_admin(d, mid): flash("The last admin cannot be removed.", "toast")
             elif m["email"] in ADMIN_EMAILS: flash("%s is set as admin by ADMIN_EMAIL." % display_first(m), "toast")
             else:
                 d.execute("UPDATE members SET is_admin=0 WHERE id=?", (mid,))
@@ -18735,7 +18916,8 @@ def member_roles_save(mid):
             if request.form.get("on") == "1":
                 d.execute("UPDATE members SET is_admin=1 WHERE id=?", (mid,))
             elif m["is_admin"]:
-                if is_last_admin(d, mid): note = "The last admin can't be removed."
+                if is_owner_id(d, mid): note = OWNER_STAYS
+                elif is_last_admin(d, mid): note = "The last admin can't be removed."
                 elif (m["email"] or "") in ADMIN_EMAILS: note = "This admin is set by the ADMIN_EMAIL setting."
                 else: d.execute("UPDATE members SET is_admin=0 WHERE id=?", (mid,))
         elif act == "coach":
@@ -19172,7 +19354,7 @@ def transfer_page():
     if request.method == "GET": return redirect(url_for("tools_transfer"), 301)
     return render_transfer(take_import())
 @app.route("/manage/tools/transfer", methods=["GET", "POST"])
-@admin_required
+@area_required("tools")
 def tools_transfer():
     """Tools › Data transfer (Figma 61 · M4.3). Imports never delete; exports are read-only."""
     return render_transfer(take_import() if request.method == "POST" else None)
@@ -19914,7 +20096,7 @@ def weather_close_for_cancelled(d, p, who):
 @app.route("/manage/tools/weather", methods=["GET", "POST"])
 @login_required
 def tools_weather():
-    if not is_club_admin(): abort(403)
+    if not can("tools"): abort(403)
     import clubadmin
     d = db(); clubadmin.ensure(d)
     if request.method == "POST":
@@ -21458,7 +21640,7 @@ def club_doc_pdf(key):
     resp.headers["Cache-Control"] = "private, max-age=3600"
     return resp
 @app.route("/manage/club/documents", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def club_documents():
     """Figma 62 · D1 Documents ‹ Club."""
     d = db(); clubdocs.ensure(d)
@@ -21485,7 +21667,7 @@ def club_documents():
         return page(components.screen("rg-ck", "".join(str(x) for x in body)) + str(add), tab="admin", bar_self=True)
     return page(T["documents"], tab="admin", live=live, rest=rest, missing=missing, team=clubdocs.team_size(d))
 @app.route("/manage/club/documents/<key>", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def club_document(key):
     """Figma 62 · D2 Document ‹ Documents, D3 edit sheet, D4 publish a new version."""
     d = db(); clubdocs.ensure(d)

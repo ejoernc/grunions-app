@@ -404,10 +404,20 @@ def test_group_profile_saves_to_the_group_card():
     assert got.status_code == 200
     with Image.open(io.BytesIO(got.data)) as im:
         assert im.size[0] == im.size[1] == 200  # center-cropped square
+    # The nav crest and the crest menu's group row show the group's logo on its color, not the default sun
+    team = c.get("/practices").get_data(as_text=True)
+    face = re.search(r'<span class="nav3-crest-face"[^>]*>.*?</span></span>', team).group(0)
+    assert 'style="--crest-tone:var(--team-sky)"' in face and 'class="nav3-photo" src="/group-logo/grunions?v=' in face
+    assert re.search(r'<span class="crestmark team logo" style="background:var\(--team-sky\)"><img src="/group-logo/grunions\?v=', team)
     c.post("/manage/club/profile/image", data={"csrf": csrf(c, "/manage/club/profile"), "kind": "logo", "logo_clear": "1"}, content_type="multipart/form-data")
     c.post("/manage/club/profile/image", data={"csrf": csrf(c, "/manage/club/profile"), "kind": "banner", "banner_clear": "1"}, content_type="multipart/form-data")
     page = c.get("/manage/club/profile").get_data(as_text=True)
     assert 'tone-sky img"' not in page and 'rg-gccrest logo' not in page and A.app.test_client().get("/group-banner/grunions").status_code == 404
+    # No logo: the nav crest is the group's color with its initials; Me keeps its own paper crest
+    team = c.get("/practices").get_data(as_text=True)
+    face = re.search(r'<span class="nav3-crest-face"[^>]*>.*?</span></span>', team).group(0)
+    assert 'style="--crest-tone:var(--team-sky)"' in face and "nav3-photo" not in face and "crestmark team logo" not in team
+    assert "--crest-tone" not in re.search(r'<span class="nav3-crest-face"[^>]*>', c.get("/calendar").get_data(as_text=True)).group(0)
     # D-128: City is searched; picking a place saves its region and country; the results are List rows
     A._CITY_CACHE["long b"] = [{"city": "Long Beach", "region": "California", "country": "United States", "label": "Long Beach, CA", "detail": "California, United States"}]
     rows = c.get("/manage/club/city-search?q=long b").get_data(as_text=True)
