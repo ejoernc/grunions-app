@@ -8152,7 +8152,7 @@ T["practice"] = """{% set p = x.p %}
 {% endif %}</div>{% endif %}
 </div>
 {% if host %}
-{# Figma A1 · ⋯ menu (Coach · their practice 310:642, another coach's 310:956; Admin adds Duplicate and Delete, D-156).
+{# Figma A1 · ⋯ menu (Coach · their practice 310:642, another coach's 310:956; Admin adds Duplicate and Delete, D-157).
    Check-in lives on Info and Coaches, not here. Cancelled: Undo cancel takes Cancel's place in the default tone. #}
 {% set p_link = app_base() ~ '/practices/' ~ p.id %}
 {% set mi = [rg_menu_item('Copy link', 'arrow_up_right', '', 'data-copy="' ~ p_link ~ '"'),
