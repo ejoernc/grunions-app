@@ -60,9 +60,10 @@ def test_can_edit_practice_by_role():
 
 def test_menu_shows_edit_to_admins_and_their_coaches_only():
     pid = _practice("Menu", 3)
+    edit = "/practices/%d?edit=1" % pid
     for c in (boss, cam):
         page = c.get("/practices/%d" % pid).get_data(as_text=True)
-        assert "Edit practice" in page and "Ask an admin to change it" not in page
+        assert edit in page and "Ask an admin to change it" not in page
         assert 'data-open-dialog="cancel%d"' % pid in page and "id=cancel%d" % pid in page
         assert "id=pqWhen" in page or 'id="pqWhen"' in page
     dup = re.compile(r"lane=schedule&(amp;)?copy=%d\b" % pid)
@@ -71,8 +72,8 @@ def test_menu_shows_edit_to_admins_and_their_coaches_only():
     boss_page = boss.get("/practices/%d" % pid).get_data(as_text=True)
     assert "Delete practice" in boss_page and dup.search(boss_page)
     other = cleo.get("/practices/%d" % pid).get_data(as_text=True)
-    assert "Ask an admin to change it" in other and "Edit practice" not in other and "id=cancel%d" % pid not in other
-    assert "Edit practice" not in rae.get("/practices/%d" % pid).get_data(as_text=True)
+    assert "Ask an admin to change it" in other and edit not in other and "id=cancel%d" % pid not in other
+    assert edit not in rae.get("/practices/%d" % pid).get_data(as_text=True)
 
 
 def test_edit_page_opens_for_their_coach_not_another():
