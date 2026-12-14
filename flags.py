@@ -16,6 +16,8 @@ import os
 import sqlite3
 import sys
 
+import store
+
 # key: (constant in app.py that holds the value in code, what it shows). Every switch the app reads is here.
 SWITCHES = {
     "show_discover": ("SHOW_DISCOVER", "Discover in Everything, and the /discover page"),
@@ -33,7 +35,7 @@ def stored(conn, table, key):
         return None
     try:
         row = conn.execute("SELECT value FROM %s WHERE key=?" % table, (key,)).fetchone()
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         return None
     return None if row is None else bool(row[0])
 

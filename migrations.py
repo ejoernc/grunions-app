@@ -24,6 +24,8 @@ import shutil
 import sqlite3
 import threading
 
+import store
+
 LOG = logging.getLogger("regulars.migrations")
 BACKUP_DIR = "backups"
 MIN_FREE_BYTES = 20 * 1024 * 1024  # headroom kept on the disk after a backup, on top of the backup itself
@@ -58,7 +60,7 @@ def ensure(conn):
 def applied(conn):
     try:
         return {r[0] for r in conn.execute("SELECT id FROM schema_migrations")}
-    except sqlite3.OperationalError:  # a file the runner hasn't reached yet
+    except store.OperationalError:  # a file the runner hasn't reached yet
         return set()
 
 

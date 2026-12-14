@@ -20,6 +20,10 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ---
 
+### D-156 · One Postgres database before leagues (Dec 14)
+- **Decision:** Regulars moves from one SQLite file per group to one Postgres database (a schema per group, ids unchanged) before leagues are built, so leagues and later payments can read across groups. Payments are not started. The plan doc "Regulars: move to one Postgres database" has the steps; code lands one PR at a time behind `REGULARS_DB`, and the app opens databases only through `store.py`. Creating the database (it costs money) and switching the live app each need Eli's own yes.
+- **Eli:** "Let's move to the postgres if that's your recommendation for leagues and then payments. Which we won't touch payments yet" · "Start building it" · **Decided:** 2026-12-14
+
 ### D-155 · Settings says Leave {group}, not Delete account (Dec 14)
 - **Decision:** Settings' red button is "Leave {group}". Its dialog says what happens: you come off the group's roster, chats and schedule; your account, your history there and your other groups stay; you can rejoin when you sign in again. Leaving uses the D-116 removal (`removed_at`, with `removed_why='left'` so `/rejoin` says "You left {group}" instead of "You were away a while"). Nothing is deleted. The old dialog promised "Your RSVPs, messages and documents are deleted" and leaving every club, but only set `members.joined=0`, which `migrate_members` sets back to 1 on the next request. A real account delete waits for the roadmap's decision 7.
 - **Eli:** "Make the screen true now" · **Decided:** 2026-12-14
