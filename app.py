@@ -4661,8 +4661,9 @@ def profile_edit():
     return page(me_edit_profile_html(db(), me()), tab="me_screen")
 def me_settings_html(d, m):
     """Me › Settings (A6 · 6, Figma 81:9621): your club and role, Notifications · Privacy · Appearance · Your week ·
-    Rides · Leave-by alerts as List rows with their current value, Log out (Q-034), then Delete account, which opens
-    the Delete your account? dialog (A6 · 12): type DELETE, Keep my account · Delete account."""
+    Rides · Leave-by alerts as List rows with their current value, Log out (Q-034), then Leave <group>, which opens
+    the Leave <group>? dialog (A6 · 12). It says what leaving does today: off this group's roster, chats and schedule;
+    the account, history and other groups stay. A real account delete waits for decision 7 (Eli, Dec 14, 2026)."""
     keys = m.keys()
     push_on = bool(d.execute("SELECT 1 FROM push_subscriptions WHERE member_id=?", (m["id"],)).fetchone())
     theme = {"system": "System", "light": "Light", "dark": "Dark"}.get((m["appearance"] if "appearance" in keys else "") or "dark", "Dark")
@@ -4675,15 +4676,14 @@ def me_settings_html(d, m):
             components.row("Your week", "", "/calendar?when=availability", trail=days),
             components.row("Rides", "", "/rides/settings", trail="Offering" if m["ride_offer"] else "Off"),
             components.row("Leave-by alerts", "", "/settings/leave-by", trail=leave)]
-    word = components.text_field("confirm", "Type DELETE to confirm", "", "DELETE", attrs='autocomplete=off autocapitalize=characters data-delete-word')
-    dialog = components.confirm("deleteAccount", "Delete your account?", Markup(
-        '<div class=medelete><p>You’ll leave %s and every other club. Your RSVPs, messages and documents are deleted. This can’t be undone.</p>%s</div>' % (
-            escape(org_short()), word)), "Delete account", form_action="/profile/delete", hidden=Markup(str(csrf_field())), cancel="Keep my account")
-    script = ('<script>(function(){var w=document.querySelector("[data-delete-word]");if(!w)return;var b=w.form.querySelector(".rg-btn.danger");'
-              'function f(){b.disabled=w.value.trim()!=="DELETE"}w.addEventListener("input",f);f();})();</script>')
-    return "%s%s%s" % (components.screen("rg-mesettings", '<div class=mprows>%s</div>%s%s' % (
+    group = org_short()
+    dialog = components.confirm("leaveGroup", "Leave %s?" % group, Markup(
+        '<p>You’ll come off %s’s roster, chats and schedule. Your account, your history here and your other groups stay. '
+        'You can rejoin when you sign in again.</p>' % escape(group)),
+        "Leave %s" % group, form_action="/profile/leave", hidden=Markup(str(csrf_field())), cancel="Stay")
+    return "%s%s" % (components.screen("rg-mesettings", '<div class=mprows>%s</div>%s%s' % (
         "".join(str(r) for r in rows), components.button("Log out", "secondary", "/logout"),
-        components.button("Delete account", "danger", submit=False, attrs="data-open-dialog=deleteAccount"))), dialog, script)
+        components.button("Leave %s" % group, "danger", submit=False, attrs="data-open-dialog=leaveGroup"))), dialog)
 def _autosave_form(action, inner, hidden=""):
     """One form whose controls save as you change them (A6 settings pages: no Save button)."""
     return '<form method=post action="%s" class=mesform onchange="this.requestSubmit()">%s%s%s</form>' % (action, csrf_field(), hidden, inner)
@@ -4837,18 +4837,24 @@ def appearance():
             flash("Saved", "toast")
         return redirect("/appearance")
     return page(me_appearance_html(db(), m), tab="me_screen")
-@app.route("/profile/delete", methods=["POST"])
+@app.route("/profile/leave", methods=["POST"])
+@app.route("/profile/delete", methods=["POST"])  # pages opened before Dec 14, 2026
 @login_required
-def delete_own_account():
-    """Leaves this club. The row stays so history is not rewritten; the person is signed out."""
+def leave_group():
+    """Leave this group: off its roster, chats and schedule the way D-116 removes people (removed_at). Nothing is
+    deleted: history stays, other groups stay, and signing in again offers Rejoin. members.joined is not the switch:
+    migrate_members sets it back to 1 on every open for anyone with a phone. A group keeps at least one admin."""
+    import people_time
     d = db(); mid = me()["id"]
-    if (request.form.get("confirm") or "") != "DELETE":
-        flash("Type DELETE to confirm.", "toast")
+    if is_last_admin(d, mid):
+        flash("Make someone else an admin before you leave.", "toast")
         return redirect("/settings")
-    d.execute("UPDATE members SET joined=0 WHERE id=?", (mid,))
+    people_time.leave(d, mid, today_pt())
     d.commit()
+    group = org_short()
     session.clear()
-    return redirect("/join")
+    flash("You left %s" % group, "toast")
+    return redirect("/login")
 @app.route("/profile/<int:mid>", methods=["GET"])
 @login_required
 def person_profile(mid):
@@ -16654,7 +16660,8 @@ def people_over_time():
 
 @app.route("/rejoin", methods=["GET", "POST"])
 def rejoin():
-    """A removed person (D-116) signs in: they're off the roster until they rejoin; rejoining brings everything back."""
+    """A removed person (D-116), or someone who left (Settings › Leave), signs in: they're off the roster until they
+    rejoin; rejoining brings everything back."""
     import people_time
     me()
     gone = g.get("removed")
@@ -16664,7 +16671,10 @@ def rejoin():
         g.pop("me", None)
         flash("Welcome back", "toast")
         return redirect("/practices")
-    body = (str(components.empty("You were away a while", "You were taken off %s's roster after a long break. Your history is still here." % org_short(),
+    left = people_time.left_on_purpose(gone)
+    body = (str(components.empty("You left %s" % org_short() if left else "You were away a while",
+                                 ("Your history is still here. Rejoin to get its chats and schedule back." if left else
+                                  "You were taken off %s's roster after a long break. Your history is still here." % org_short()),
                                  icon_name="people"))
             + '<form method=post>%s%s</form>' % (csrf_field(), components.button("Rejoin %s" % org_short(), "primary full")))
     return page(components.screen("rg-ck", body), tab="flow")

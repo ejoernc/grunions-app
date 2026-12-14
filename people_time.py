@@ -13,6 +13,8 @@ def ensure(d):
     cols = [r[1] for r in d.execute("PRAGMA table_info(members)")]
     if "removed_at" not in cols:
         d.execute("ALTER TABLE members ADD COLUMN removed_at TEXT")  # additive; NULL = on the roster
+    if "removed_why" not in cols:
+        d.execute("ALTER TABLE members ADD COLUMN removed_why TEXT")  # additive; 'left' = they left themselves
     d.execute("CREATE TABLE IF NOT EXISTS club_meta(key TEXT PRIMARY KEY, value TEXT)")
 
 
@@ -81,5 +83,17 @@ def run_removals(d, today=None):
     return len(gone)
 
 
+def leave(d, member_id, today=None):
+    """They leave the group themselves (Settings › Leave): off the roster like a removal, nothing deleted."""
+    ensure(d)
+    today = today or dt.date.today()
+    d.execute("UPDATE members SET removed_at=?, removed_why='left' WHERE id=?", (today.isoformat(), member_id))
+
+
+def left_on_purpose(member):
+    return "removed_why" in member.keys() and (member["removed_why"] or "") == "left"
+
+
 def rejoin(d, member_id):
-    d.execute("UPDATE members SET removed_at=NULL WHERE id=?", (member_id,))
+    ensure(d)
+    d.execute("UPDATE members SET removed_at=NULL, removed_why=NULL WHERE id=?", (member_id,))
