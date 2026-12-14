@@ -999,12 +999,12 @@ def relative_day(iso):
     if left == 1: return "TOMORROW"
     if 2 <= left <= 6: return day.strftime("%A").upper()
     return day.strftime("%b ") + str(day.day)
-def remind(d, mid, by="Grunions"):
+def remind(d, mid, by=None):
     r = d.execute("SELECT first, preferred_first, usawp_valid_until FROM members WHERE id=?", (mid,)).fetchone()
     if not r: return
     n = days_left(r["usawp_valid_until"])
     when = "has expired" if n is not None and n < 0 else (f"expires in {n} days ({r['usawp_valid_until']})" if n is not None else "needs to be confirmed")
-    d.execute("INSERT INTO notices(member_id, body) VALUES(?,?)", (mid, f"Hi {display_first(r)}, your USA Water Polo membership {when}. Renew at usawp.sport80.com with Grunions as your club so you can keep playing. ({by})"))
+    d.execute("INSERT INTO notices(member_id, body) VALUES(?,?)", (mid, f"Hi {display_first(r)}, your USA Water Polo membership {when}. Renew at usawp.sport80.com with {org_short()} as your club so you can keep playing. ({by or org_short()})"))
 app.jinja_env.globals.update(days_left=days_left, EXPIRING_DAYS=EXPIRING_DAYS, trial_window=trial_window, trial_badge=trial_badge, trial_left_phrase=trial_left_phrase, TRIAL_JOIN_URL=TRIAL_JOIN_URL, relative_day=relative_day)
 @app.teardown_appcontext
 def _close(e):
@@ -2714,7 +2714,10 @@ s.addEventListener("touchend",function(){if(x0===null)return;x0=null;var go=lock
 })();</script>"""
     return "%s%s" % (components.screen("rg-mecal", "".join(str(x) for x in out)), script)
 def org_short():
-    return (org_name() or "Team").split()[0]
+    """The group's name in copy every group sees. Grunions is "Grunions" (first word of ORG_NAME); any other group is
+    its own full name, as group lists, the crest menu and join pages show it."""
+    name = org_name() or "Team"
+    return name.split()[0] if name == org_name_default() else name
 app.jinja_env.globals.update(org_short=org_short)
 @app.before_request
 def _everything_off():
@@ -4127,9 +4130,9 @@ def send_link(email):
             link += "?g=" + current_group_slug()  # the link may open in another browser: it names its group
         if smtp_ready():
             try:
-                plain = (f"Hi {display_first(m)},\n\nTap to sign in to the Grunions team app:\n{link}\n\n"
-                         f"This link works once and expires in {LINK_MINUTES} minutes. If you didn't ask for it, ignore this email.\n\nGrunions Water Polo")
-                send_email(email, "Your Grunions login link", plain, html=mailhtml.sign_in_html(PUBLIC_URL or request.host_url, display_first(m), link, LINK_MINUTES, org_name()))
+                plain = (f"Hi {display_first(m)},\n\nTap to sign in to {org_short()}:\n{link}\n\n"
+                         f"This link works once and expires in {LINK_MINUTES} minutes. If you didn't ask for it, ignore this email.\n\n{org_name()}")
+                send_email(email, "Your %s login link" % org_short(), plain, html=mailhtml.sign_in_html(PUBLIC_URL or request.host_url, display_first(m), link, LINK_MINUTES, org_name()))
             except Exception as e:
                 app.logger.error("login email failed at %s: %s", getattr(e, "stage", "send"), getattr(e, "cause", e).__class__.__name__)
         elif DEV_SHOW_LINKS: app.logger.warning("MAGIC LINK for %s: %s", email, link)
@@ -4273,7 +4276,7 @@ def auth_google_callback():
     if m and (m["role"] or "") != "system" and (m["joined"] or m["is_admin"]):
         return redirect(auth_destination(m["id"]))
     session.clear()
-    flash(Markup("We couldn't find a Grunions registration for ") + escape(email) + Markup(
+    flash(Markup("We couldn't find a %s registration for ") % org_short() + escape(email) + Markup(
         '. Sign up first at /join using this email, or sign in with the email you registered with.'
         '<a class="rg-btn secondary primary full" href="/join" style="margin-top:12px">Sign up</a>'))
     return redirect("/login")
@@ -4323,9 +4326,10 @@ def home():
         d.commit(); sync_practice_sheets(d); return redirect("/home")
     if request.method == "POST":
         msg = _submit_usawp(d, m, request.form)
-        flash(msg, "toast") if msg == "Sent to Grunions for verification" else flash(msg)
+        flash(msg, "toast") if msg == _SENT_FOR_CHECK % org_short() else flash(msg)
         return redirect("/home")
     return combined_view("home")
+_SENT_FOR_CHECK = "Sent to %s for verification"
 def _submit_usawp(d, m, form):
     """A member sends their USA Water Polo number for a check (Home, Profile › USA Water Polo). Returns the message."""
     until = m["usawp_valid_until"] or ""
@@ -4343,7 +4347,7 @@ def _submit_usawp(d, m, form):
     if bg_exp: save_background_expiry(d, m["id"], bg_exp, display_first(m) + " " + (m["last"] or ""))
     create_verify_request(d, m["id"], update_pending=True)
     sync_practice_sheets(d)
-    return "Sent to Grunions for verification"
+    return _SENT_FOR_CHECK % org_short()
 
 @app.route("/profile", methods=["GET", "POST"])
 @login_required
@@ -4399,7 +4403,7 @@ def profile():
         return redirect("/profile")
     if request.method == "POST" and request.form.get("action") == "usawp":  # Profile › USA Water Polo sheet (D-057)
         msg = _submit_usawp(d, m, request.form)
-        flash(msg, "toast") if msg == "Sent to Grunions for verification" else flash(msg)
+        flash(msg, "toast") if msg == _SENT_FOR_CHECK % org_short() else flash(msg)
         return redirect("/profile")
     if request.method == "POST" and request.form.get("action") == "save":
         phone = normalize_phone(request.form.get("phone"))
@@ -4432,7 +4436,7 @@ def profile():
             d.commit(); sync_practice_sheets(d)
             if new_num:
                 create_verify_request(d, m["id"], update_pending=True)
-                flash("Sent to Grunions for verification", "toast")
+                flash(_SENT_FOR_CHECK % org_short(), "toast")
             else:
                 flash("Saved", "toast")
         except ValueError as e:
@@ -4909,7 +4913,7 @@ def person_remove(mid):
     if not is_club_admin() or mid == me()["id"]: abort(403)
     db().execute("UPDATE members SET joined=0 WHERE id=?", (mid,))
     db().commit()
-    flash("Removed from Grunions. Their account stays.", "toast")
+    flash("Removed from %s. Their account stays." % org_short(), "toast")
     return redirect("/manage")
 @app.route("/profile/<int:mid>/report", methods=["POST"])
 @login_required
@@ -4923,7 +4927,7 @@ def person_report(mid):
     d.execute("""INSERT INTO club_requests(member_id, audience, topic, subject, status, created_at, updated_at, last_side, staff_replied)
         VALUES(?, 'board', 'other', ?, 'open', ?, ?, 'member', 0)""", (me()["id"], "Report %s" % name[:60], now, now))
     d.commit()
-    flash("Sent to the Grunions admins.", "toast")
+    flash("Sent to the %s admins." % org_short(), "toast")
     return redirect("/profile/%d" % mid)
 def _merge_people(d, person):
     phone = normalize_phone(person["phone"] or "")
@@ -6091,7 +6095,7 @@ def _active_polls(d, channel):
     except Exception:
         return 0
 def _unread_bits(d, mid):
-    """Short line for the Grunions row: name the chats that still have unread messages."""
+    """Short line for the group's row: name the chats that still have unread messages."""
     bits = []
     total = 0
     n_team = chat_unread_n(d, mid, "team")
@@ -6324,7 +6328,7 @@ def _joined_people(d, mid):
 def _chat_title(mode, eye="", plus=True):
     # Nov 13: everyone gets the +. Members: message someone on their teams, ask the coaches, ask the board.
     # Top bar · Large (Figma A5 · 1, 23): caps eyebrow = the place (team / ME / EVERYTHING), Display/M "Chat", primary +.
-    eye = eye or ("Me" if mode == "direct" else "Grunions")
+    eye = eye or ("Me" if mode == "direct" else org_short())
     return ('<div class="chathead rg-tbl"><span class=rg-tbltitles><span class=rg-tbleye>%s</span><h1 class=chatdisplay>Chat</h1></span>'
             '%s</div>') % (escape(eye), ('<button type=button class="chatplus rg-plus rg-tblplus" data-scope="%s" aria-label="New chat">%s</button>'
                                          % (mode, components.icon("plus"))) if plus else "")
@@ -6471,7 +6475,7 @@ def _channel_sheet(d, current=None):
                                                                     checked=rules.get("auto_remove", False)))), list_class=""))
     foot = components.sheet_footer("Save" if current else "Create channel", value="save")
     hidden = str(csrf_field()) + (('<input type=hidden name=edit value="%s">' % escape(current["slug"])) if current else "")
-    eyebrow = ("#" + current["title"].lstrip("#")) if current else "Grunions · official team chat"
+    eyebrow = ("#" + current["title"].lstrip("#")) if current else "%s · official team chat" % org_short()
     sid, fid = ("channelEditSheet", "channelEditForm") if current else ("channelSheet", "channelForm")
     return (str(components.sheet(sid, title, Markup(body), Markup(foot), eyebrow=eyebrow, form_action="/chat/channels",
                                  hidden=Markup(hidden), form_id=fid, views=Markup(views)))
@@ -6611,13 +6615,13 @@ def _personal_requests(d, m):
     rows.sort(key=lambda x: x[0], reverse=True)
     return "".join(html for _k, html in rows)
 def personal_chat_html(d, m):
-    """YOUR TEAMS, then DIRECT. Grunions is the only live team."""
+    """YOUR TEAMS (this group), then DIRECT."""
     mid = m["id"]
     place = "me" if (request.args.get("place") or "") == "me" else "everything"
     total, blurb = _unread_bits(d, mid)
     _preview, when = channel_preview(d, "team")
     roster = d.execute("SELECT COUNT(*) FROM members WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1 AND removed_at IS NULL").fetchone()[0]
-    teams = _chat_row("/chat?view=list", "G", "Grunions <span class=count>%d</span>" % roster, blurb, when, total, "lime")
+    teams = _chat_row("/chat?view=list", org_short()[:1].upper(), "%s <span class=count>%d</span>" % (escape(org_short()), roster), blurb, when, total, "lime")
     directs = []
     board = ""
     if is_board(None, d) and chat_enabled(d, "board"):
@@ -6770,7 +6774,7 @@ def team_chat_html(d, m, sheets=True):
         html + _rejoin_form(ch) for html in left for ch in [_row_channel(html)])) if left else ""
     return (_chat_title("team") + '<div class=chatlistpage><div class=chatlist>%s</div>%s'
             '%s%s%s</div>%s') % (
-                personal, practice, components.group("Grunions · team", Markup("".join(channels))), _inbox_role_sections(d, m), left_html,
+                personal, practice, components.group("%s · team" % org_short(), Markup("".join(channels))), _inbox_role_sections(d, m), left_html,
                 chat_sheets(d, m, "team") if sheets else "")
 def join_practice_chat(d, pid, mid):
     """Going, or opening that practice's Chat, keeps the session on My practices."""
@@ -7350,9 +7354,9 @@ def _thread_subtitle(d, ch):
         n = _thread_people(d, ch)
         return "%d %s · Admins & Board can view" % (n, "coach" if n == 1 else "coaches")
     if ch.startswith("grp:"):
-        return "Group · Grunions Aquatics"
+        return "Group · %s" % org_short()
     n = _thread_people(d, ch)
-    return "%d %s · Grunions Aquatics" % (n, "person" if n == 1 else "people")
+    return "%d %s · %s" % (n, "person" if n == 1 else "people", org_short())
 def _thread_mark(d, m, ch):
     """40×40 rounded-square mark. Channels use # on the inbox color. A 1:1 uses a photo or initials."""
     if ch.startswith("dm:"):
@@ -7462,7 +7466,7 @@ def _actions_bundle():
         'if(kind==="everyone") sub.textContent=people+" people · the whole team";'
         'else if(kind==="direct") sub.textContent="Direct chat · Me › Chat";'
         'else if(src.getAttribute("data-permanent")==="coaches") sub.textContent=people+(people==="1"?" coach":" coaches")+" · Admins & Board can view";'
-        'else sub.textContent=people+" people · Grunions Aquatics";'
+        'else sub.textContent=people+' + json.dumps(" people · " + org_short()).replace("<", "\\u003c") + ';'
         'var mark=document.getElementById("actMark");'
         'mark.textContent=kind==="direct"?((title.match(/[A-Za-z]/g)||["?"]).slice(0,2).join("").toUpperCase()):"#";'
         'document.getElementById("actMutes").hidden=true;document.getElementById("actMain").hidden=false;document.getElementById("actDeleteForm").hidden=true;'
@@ -11544,7 +11548,7 @@ def notify_lineup_review(d, event, kind):
         notify_lineup_people(d, admins, "Lineup suggestion", body.strip(), "/manage/requests")
         return
     elif kind == "official":
-        body = "%s is an official Grunions event. Your interest is saved." % title
+        body = "%s is an official %s event. Your interest is saved." % (title, org_short())
         notify_lineup_people(d, lineup_rsvp_members(d, event["id"], ("interested",)), "We're official", body, "/lineup/%d" % event["id"])
         return
     elif kind == "dated":
@@ -19868,7 +19872,7 @@ def notify_practice_cancelled(d, p):
             else:
                 text = "Hi %s,\n\nPractice is cancelled.\n\n%s\n%s\n" % (display_first(m), when, loc)
                 if reason: text += "\n%s\n" % reason
-                text += "\nGrunions Water Polo\n"
+                text += "\n%s\n" % org_name()
                 try: send_email(m["email"], subject, text, html=mailhtml.practice_cancelled_html(app_base(), display_first(m), when, loc, reason, app_base() + url, org_name(), p["date"]))
                 except Exception as e:
                     app.logger.error("cancel email to %s failed: %s", m["email"], e); release_notice(d, m["id"], ek)
@@ -19918,8 +19922,8 @@ def deliver_expiry(d, m, kind, date_iso, left):
             if not smtp_ready(): notice_failed(d, m["id"], ek)
             else:
                 text = ("Hi %s,\n\n%s\n\nReverify in the app: %s/home\nGet a USAWP membership: %s\n\n"
-                        "You can turn off these reminder emails in Notification settings. Practice cancellation emails still send.\n\nGrunions Water Polo\n") % (
-                        display_first(m), sentence, app_base(), TRIAL_JOIN_URL)
+                        "You can turn off these reminder emails in Notification settings. Practice cancellation emails still send.\n\n%s\n") % (
+                        display_first(m), sentence, app_base(), TRIAL_JOIN_URL, org_name())
                 try:
                     send_email(m["email"], title, text, html=mailhtml.expiry_html(app_base(), display_first(m), title, sentence, app_base() + "/home", org_name(), mailhtml.expiry_eyebrow(kind), left)); notice_sent(d, m["id"], ek)
                 except Exception as e:

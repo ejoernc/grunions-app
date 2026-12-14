@@ -2343,7 +2343,7 @@ dialog.memberedit .help a{color:var(--t1)}
 {% if not cl.ok %}{% if not vr_pending %}{% for line in ex.lines %}<p class="sm" style="margin:8px 0 0">{{line}}</p>{% endfor %}{% elif ex.safesport %}<p class="sm" style="margin:8px 0 0">SafeSport expired {{ex.safesport}}</p>{% endif %}
 {% if ex.rest %}<p class="ty-body sm" style="margin:8px 0 0">Needs: {{ex.rest|join(', ')}}</p>{% endif %}{% endif %}
 {% if m.usawp_status=='verified' and dl is not none and dl <= EXPIRING_DAYS %}<p class="sm" style="margin:8px 0 0"><span class="st st-warn"></span> Your membership expires in <b>{{dl}} days</b> ({{m.usawp_valid_until}}). <a href=https://usawp.sport80.com>Renew</a></p>{% endif %}
-{% if m.usawp_status != 'verified' %}<p class="ty-body sm" style="margin:8px 0 0">Register or renew at <a href=https://usawp.sport80.com>usawp.sport80.com</a> and choose Grunions as your club.</p>{% endif %}
+{% if m.usawp_status != 'verified' %}<p class="ty-body sm" style="margin:8px 0 0">Register or renew at <a href=https://usawp.sport80.com>usawp.sport80.com</a> and choose {{ org_short() }} as your club.</p>{% endif %}
 {% if ex.membership and not vr_pending %}
 <button type=button class="rg-btn primary full" id=reverifyOpen style="margin-top:14px">Reverify membership</button>
 <form id=reverifyForm hidden method=post action=/home style="margin-top:14px">{{csrf_field()}}
@@ -6097,7 +6097,7 @@ T["person"] = """<div class=profilehero>
 {% if staff and needs %}<div class=needcard><p class=needkicker>Needs attention</p><b>{{ display_first(m) }}'s {{ needs }}.</b><p>Once you've checked USAWP and SafeSport, mark them in ⋯ › Update compliance.</p></div>{% endif %}
 <div class=metrics><div class="metric sun"><b>{{ '%02d'|format(0 if attendance_private else hist|length) }}</b><span>Attended</span></div><div class="metric sky"><b>{{ '%02d'|format(0 if attendance_private else (nmonth or 0)) }}</b><span>This month</span></div></div>
 <div class=rg-day>Cleared sports</div>
-<div class=sporthead><b>Grunions</b></div>
+<div class=sporthead><b>{{ org_short() }}</b></div>
 {% if staff %}
 <div class=sportline><span>Water polo</span><span class="st {{ 'st-ok' if cleared else 'st-warn' }}">{{ 'Cleared' if cleared else 'Pending' }}</span></div>
 {% if not cleared %}<p class='ty-muted ty-sm'>Not cleared for any sports yet</p>{% endif %}
@@ -6119,7 +6119,7 @@ T["person"] = """<div class=profilehero>
 {% endif %}
 </div>
 <dialog id=personMenu class="botsheet profmenu"><div class=sheet><div class=grab aria-hidden=true></div>
-<div class=menuwho><span class="mark sky">{{ initials(m) }}</span><span class=grow><b>{{ display_first(m) }} {{ m.last }}</b><small>{% if staff %}Grunions · {{ 'Admin' if m.is_admin else ('Coach' if m.role=='coach' else 'Member') }} · you're {{ 'an admin' if me().is_admin else 'a coach' }}{% else %}Grunions{% endif %}</small></span></div>
+<div class=menuwho><span class="mark sky">{{ initials(m) }}</span><span class=grow><b>{{ display_first(m) }} {{ m.last }}</b><small>{% if staff %}{{ org_short() }} · {{ 'Admin' if m.is_admin else ('Coach' if m.role=='coach' else 'Member') }} · you're {{ 'an admin' if me().is_admin else 'a coach' }}{% else %}{{ org_short() }}{% endif %}</small></span></div>
 {% if staff %}
 <div class=newcard>
 <a class=newrow href="{{ message_href }}"><span class=grow><b>Message {{ display_first(m) }}</b><small>From you, not the board</small></span><span class=chatgo>›</span></a>
@@ -6129,13 +6129,13 @@ T["person"] = """<div class=profilehero>
 </div>
 <button type=button class=newrow data-open=roleSheet><span class=grow><b>Change role</b><small>Pick one of the club's roles</small></span><span class=chatgo>›</span></button>
 <div class=newcard>
-<button type=button class="newrow actdanger" data-open=removeSheet><span class=grow><b>Remove from Grunions</b><small>{{ display_first(m) }}'s account and other clubs stay</small></span></button>
+<button type=button class="newrow actdanger" data-open=removeSheet><span class=grow><b>Remove from {{ org_short() }}</b><small>{{ display_first(m) }}'s account and other clubs stay</small></span></button>
 </div>
-<p class='ty-muted ty-sm'>Only Grunions admins see these. Nothing here changes {{ display_first(m) }}'s other clubs.</p>
+<p class='ty-muted ty-sm'>Only {{ org_short() }} admins see these. Nothing here changes {{ display_first(m) }}'s other clubs.</p>
 {% else %}
 <div class=newcard>
 <a class=newrow href="{{ message_href }}"><span class=grow><b>Message {{ display_first(m) }}</b><small>Opens a direct chat</small></span><span class=chatgo>›</span></a>
-<form method=post action="/profile/{{ m.id }}/report">{{ csrf_field() }}<button class=newrow><span class=grow><b>Report</b><small>Tell the Grunions admins</small></span></button></form>
+<form method=post action="/profile/{{ m.id }}/report">{{ csrf_field() }}<button class=newrow><span class=grow><b>Report</b><small>Tell the {{ org_short() }} admins</small></span></button></form>
 <form method=post action=/chat/block>{{ csrf_field() }}<input type=hidden name=c value="{{ dm }}"><button class="newrow actdanger"><span class=grow><b>Block</b><small>{{ display_first(m) }} can't message you</small></span></button></form>
 </div>
 <p class='ty-muted ty-sm'>Members don't see compliance, contact info or roles.</p>
@@ -6144,7 +6144,7 @@ T["person"] = """<div class=profilehero>
 {% if staff %}
 <dialog id=roleSheet class="botsheet profmenu"><div class=sheet><div class=grab aria-hidden=true></div>
 <form method=post action="/profile/{{ m.id }}/role">{{ csrf_field() }}
-<h2 class=newtitle>Role on Grunions</h2>
+<h2 class=newtitle>Role on {{ org_short() }}</h2>
 {% for r in club_roles_for_sheet(m) %}<button class="roleopt{% if r.on %} on{% endif %}" name=role value="{{ r.id }}"><span class=grow><b>{{ r.name }}</b><small>{{ r.line }}</small></span><em>{% if r.on %}Current{% else %}Choose{% endif %}</em></button>
 {% endfor %}<p class="ty-muted ty-sm sm">Roles are per team. {{ display_first(m) }} stays a member on any other team they're on. Board is not a role on this sheet.</p>
 </form></div></dialog>
@@ -6161,12 +6161,12 @@ T["person"] = """<div class=profilehero>
 </form></div></dialog>
 <dialog id=removeSheet class="botsheet profmenu"><div class=sheet><div class=grab aria-hidden=true></div>
 <form method=post action="/profile/{{ m.id }}/remove">{{ csrf_field() }}
-<h2 class=newtitle>Remove {{ display_first(m) }} from Grunions?</h2>
-<p>{{ display_first(m) }}'s account stays. Only Grunions access ends.</p>
-<p><b>Leaves</b><br>Grunions chats, schedule and lineup.</p>
+<h2 class=newtitle>Remove {{ display_first(m) }} from {{ org_short() }}?</h2>
+<p>{{ display_first(m) }}'s account stays. Only {{ org_short() }} access ends.</p>
+<p><b>Leaves</b><br>{{ org_short() }} chats, schedule and lineup.</p>
 <p><b>Kept</b><br>Attendance history in your club records.</p>
 <p><b>Not affected</b><br>{{ display_first(m) }}'s other clubs and login.</p>
-<button class="rg-btn secondary btn-tangerine full">Remove from Grunions</button>
+<button class="rg-btn secondary btn-tangerine full">Remove from {{ org_short() }}</button>
 </form>
 <button type=button class="rg-btn secondary full" onclick="this.closest('dialog').close()">Cancel</button>
 <p class='ty-muted ty-sm'>{{ display_first(m) }} gets an email. You can add {{ display_first(m) }} back from Manage › People. The preview does not send that email.</p>
@@ -6177,7 +6177,7 @@ T["person"] = """<div class=profilehero>
 <input type=hidden name=step id=mergeStep value=merge>
 <h2 class=newtitle id=mergeTitle>Merge duplicate</h2>
 <div id=mergeFind>
-<p class='ty-muted ty-sm'>Which account is also {{ display_first(m) }} {{ m.last }}? We look for the same email, phone or name in Grunions.</p>
+<p class='ty-muted ty-sm'>Which account is also {{ display_first(m) }} {{ m.last }}? We look for the same email, phone or name in {{ org_short() }}.</p>
 <p class=rg-day>Likely matches</p>
 <div id=mergeMatches></div>
 {{ rg_text_field('', 'Search', '', 'Search name, email or phone', 'search', '', 'id=mergeSearch autocomplete=off') }}
@@ -6187,7 +6187,7 @@ T["person"] = """<div class=profilehero>
 <p class='ty-muted ty-sm'>Keep which details? Pick one for each. Everything else is combined.</p>
 <div id=mergeFields></div>
 <p class=rg-day>Combined automatically</p>
-<p class='ty-muted ty-sm'>Attendance counts add. Compliance keeps the newest valid record. Role in Grunions keeps the higher of the two. Chats and history move into one inbox.</p>
+<p class='ty-muted ty-sm'>Attendance counts add. Compliance keeps the newest valid record. Role in {{ org_short() }} keeps the higher of the two. Chats and history move into one inbox.</p>
 <button type=button class="rg-btn primary full" id=mergeReview>Review merge</button>
 </div>
 <div id=mergeConfirm hidden>
@@ -6228,7 +6228,7 @@ T["person"] = """<div class=profilehero>
  document.getElementById('mergeMatches').addEventListener('click', function(e){ var b=e.target.closest('[data-pick]'); if(!b) return; picked=people.filter(function(p){ return String(p.id)===b.getAttribute('data-pick'); })[0]; paint(); });
  document.getElementById('mergeContinue').onclick=function(){ if(!picked) return; document.getElementById('mergeOther').value=picked.id; document.getElementById('mergeTitle').textContent='Keep which details?'; var rows=['name','email','phone','photo']; document.getElementById('mergeFields').innerHTML=rows.map(function(key){ var a=picked.fields[key], b=picked.keep[key]; return '<p><b>'+key+'</b><br><label><input type=radio name=keep_'+key+' value=other checked> '+a+'</label><br><label><input type=radio name=keep_'+key+' value=kept> '+b+'</label></p>'; }).join(''); show('mergeKeep'); };
  document.getElementById('mergeReview').onclick=function(){
-  if(picked.other){ document.getElementById('mergeStep').value='ask'; document.getElementById('mergeTitle').textContent='Needs '+picked.name.split(' ')[0]; document.getElementById('mergeAskCopy').textContent=picked.name+' is also in '+picked.other+'. You can only merge accounts that are just in Grunions. We will ask them to confirm by signing in to both. Other club: not affected until they confirm.'; document.getElementById('mergeAskGo').textContent='Send request to '+picked.name.split(' ')[0]; show('mergeAsk'); return; }
+  if(picked.other){ document.getElementById('mergeStep').value='ask'; document.getElementById('mergeTitle').textContent='Needs '+picked.name.split(' ')[0]; document.getElementById('mergeAskCopy').textContent=picked.name+' is also in '+picked.other+'. You can only merge accounts that are just in '+{{ org_short()|tojson }}+'. We will ask them to confirm by signing in to both. Other club: not affected until they confirm.'; document.getElementById('mergeAskGo').textContent='Send request to '+picked.name.split(' ')[0]; show('mergeAsk'); return; }
   document.getElementById('mergeStep').value='merge'; document.getElementById('mergeTitle').textContent='Merge into '+first+'?'; document.getElementById('mergeConfirmCopy').textContent=picked.name+"'s login stops working. "+first.split(' ')[0]+' gets an email that the accounts were merged. You can undo this for 30 days from Manage › People › History. The preview does not send that email.'; show('mergeConfirm');
  };
  paint();
@@ -7441,8 +7441,8 @@ T["event_new"] = """<form id=planForm method=post action=/events/new enctype=mul
 <div class=rg-day>Who can sign up</div>
 <p class="ty-muted ty-sm sm">For this event. Club default is set in Manage · Club.</p>
 <div class=signupopts role=radiogroup aria-label="Who can sign up">
-{{ rg_choice('signup_scope', 'anyone', 'Anyone', 'Open to people outside Grunions. They can see it on the public schedule.') }}
-{{ rg_choice('signup_scope', 'network', 'Our network', "Grunions plus partner clubs you've linked.") }}
+{{ rg_choice('signup_scope', 'anyone', 'Anyone', 'Open to people outside ' ~ org_short() ~ '. They can see it on the public schedule.') }}
+{{ rg_choice('signup_scope', 'network', 'Our network', org_short() ~ " plus partner clubs you've linked.") }}
 {{ rg_choice('signup_scope', 'team', 'Team members only', "Outside people can see it but can't sign up.", true) }}
 </div>
 </div>

@@ -642,7 +642,7 @@ Audit date 2026-12-14. Code: the repo, branch main, read only.
 
 | Feature | Code | Who gets it | States / trigger | Merged file | Evidence / what's missing |
 |---|---|---|---|---|---|
-| Member sign-in link | `send_link` → `mailhtml.sign_in_html`; subject **"Your Grunions login link"**; plain text "Grunions team app … Grunions Water Polo" | Member | 15 min, once; throttled per IP and per email; same "Check your email" screen | Present | "Email · Sign-in link". Subject and plain text are Grunions / Water Polo branded (all-sports rule). |
+| Member sign-in link | `send_link` → `mailhtml.sign_in_html`; subject **"Your {group} login link"**; plain text "Tap to sign in to {group} … {group's full name}" (Dec 14, 2026; was Grunions in every group) | Member | 15 min, once; throttled per IP and per email; same "Check your email" screen | Present | "Email · Sign-in link". |
 | Regulars account sign-in link (no club, D-093) | `_send_account_link` "Your Regulars sign-in link" (plain text only) | Visitor account | — | Partial | Only the member link is drawn |
 | Confirm your Regulars account | `/account/new` → "Confirm your Regulars account" (plain text) | New visitor account | — | Missing | — |
 | You're going (single) | `_send_signup_single` → `practice_signup_html` + `.ics` + Google Calendar link; queued 1 min (`practice_signup_queue`); off if reminders are off or the club switch is off | Member who taps Going / registers / is checked in | — | Present | "Email · You're going" |
@@ -681,8 +681,7 @@ Audit date 2026-12-14. Code: the repo, branch main, read only.
 5. **Unsubscribe and turn-off pages** are missing; two are unstyled. Code: app.py:12761, 15243, 19738.
 6. **Account and visitor emails** (Regulars account sign-in, Confirm account, visitor ↔ club, Start a group approve/decline, setup invites) are missing. They are plain text in code.
 7. **Copy debt to carry into the rework:**
-   - The sign-in subject "Your Grunions login link".
-   - "Grunions Water Polo" plain-text footers (sign-in, cancelled, expiry).
+   - ~~The sign-in subject "Your Grunions login link"~~ and ~~"Grunions Water Polo" plain-text footers~~: each group's own name since Dec 14, 2026.
    - USAWP-only expiry and trial copy and "Get a USAWP membership" (vs per-sport insurance, D-118).
    - Practice-reminder defaults "Water Polo" / "the pool".
    - "team" in Start a group emails.
