@@ -102,13 +102,13 @@ def seg(items, current):
         '<a href="%s"%s>%s</a>' % (_e(h), ' class=on aria-current=page' if k == current else "", _e(l)) for k, l, h in items))
 
 
-def seg_choice(name, items, value, autosubmit=False):
+def seg_choice(name, items, value, autosubmit=False, label=""):
     """2.0 / Segmented control as a form field. items = [(value, label)]. Radios, so it works without JS
-    and is keyboard-accessible; autosubmit saves on change (settings rows)."""
+    and is keyboard-accessible; autosubmit saves on change (settings rows). label names the group for screen readers."""
     opts = "".join('<label><input type=radio name="%s" value="%s"%s%s><span>%s</span></label>' % (
         _e(name), _e(v), " checked" if v == value else "", " onchange=this.form.requestSubmit()" if autosubmit else "", _e(l))
         for v, l in items)
-    return Markup('<div class="rg-seg rg-segform" role=radiogroup>%s</div>' % opts)
+    return Markup('<div class="rg-seg rg-segform" role=radiogroup%s>%s</div>' % ((' aria-label="%s"' % _e(label)) if label else "", opts))
 
 
 def map_unavailable(line="We can't show the map right now.", sub="Your week is below. Open a practice for directions.",
@@ -689,9 +689,10 @@ def person_group(label, body):
     return Markup('<section class=rg-psgroup>%s%s</section>' % (('<p class=rg-day>%s</p>' % _e(label)) if label else "", body))
 
 
-def sheet_footer(primary, value="", name="action", cancel="Cancel", tone="primary", pushed=False, swap="", back=False):
+def sheet_footer(primary, value="", name="action", cancel="Cancel", tone="primary", pushed=False, swap="", back=False, note=""):
     """_Footer (library 13:651): Secondary (Cancel on the first view, Back on a pushed one) hugs its label;
     Primary fills the rest and carries the result. tone=danger for Delete/Remove.
+    note: the _Footer Helper, a centered Small line over the buttons (Check insurance: "Saving marks it checked by you today").
     pushed=True: a view pushed inside a form sheet — Back (data-view-back) returns, Primary (data-view-done) keeps the pick.
     back=True: a data-push view that is its own form — Back pops the view (data-sheet-back), Primary submits."""
     if pushed:
@@ -700,8 +701,51 @@ def sheet_footer(primary, value="", name="action", cancel="Cancel", tone="primar
     sec = ('<button type=button class="rg-btn secondary" onclick="%s">%s</button>' % (_CLOSE_SHEET, _e(cancel))) if cancel else ""
     if back: sec = '<button type=button class="rg-btn secondary" data-sheet-back>Back</button>'
     sec = str(swap) + sec  # swap: a hidden secondary (e.g. Remove when editing) the page shows in Cancel's place
-    return Markup('<div class=rg-shacts>%s<button class="rg-btn %s" name="%s" value="%s">%s</button></div>' % (
-        sec, "danger" if tone == "danger" else "primary", _e(name), _e(value), _e(primary)))
+    return Markup('%s<div class=rg-shacts>%s<button class="rg-btn %s" name="%s" value="%s">%s</button></div>' % (
+        ('<p class=rg-shnote>%s</p>' % _e(note)) if note else "", sec, "danger" if tone == "danger" else "primary", _e(name), _e(value), _e(primary)))
+
+
+def sheet_intro(text):
+    """Body / Intro: the line that opens a sheet's body (First Going · 1 Insurance, Add your number): Body, text/secondary."""
+    return Markup('<p class=rg-shintro>%s</p>' % _e(text))
+
+
+def field_status(label, status, text):
+    """An Input's Result line (Check insurance › valid until): Status pill, then a Small line in text/secondary, 8 apart."""
+    return Markup('<div class=rg-fieldstatus>%s<small>%s</small></div>' % (status_pill(label, status), _e(text)))
+
+
+def record_check_fields(fields, values, sexes=(), name="", status=None):
+    """Recipe / Association · Check (Person · Check insurance, 315:38692) and Add your number (315:39270): an
+    association's typed fields as Inputs. fields from records.fields(); values {key: value}. Field names are f_<key>.
+    text/number: Input (the number field says where to look it up); choice: Segmented control up to 3 options, a
+    select past that; multi: chips; date: date Input, and the valid-until field shows status = (label, status, text).
+    A sex field with no choices of its own takes sexes (the sport's options). Returns one Markup per field."""
+    out = []
+    for f in fields:
+        key, label, kind, role = f["key"], f["label"], f["kind"], f.get("role", "")
+        v = str(values.get(key) or "")
+        n = "f_%s" % key
+        choices = list(f.get("choices") or ())
+        if role == "sex":
+            opts = [(a, b) for a, b in sexes] if not choices else [(c, c) for c in choices]
+            out.append(select_field(n, label, [("", "Choose")] + opts, v,
+                                    helper="As %s’s records show it. Each governing body has its own options." % name if name else ""))
+        elif kind == "date":
+            box = text_field(n, label, v[:10], type="date", trail_icon="calendar")
+            if role == "expires" and status:
+                box = Markup('<div class=rg-fieldgroup>%s%s</div>' % (box, field_status(*status)))
+            out.append(box)
+        elif kind == "choice" and choices and len(choices) <= 3:
+            out.append(seg_choice(n, [(c, c) for c in choices], v, label=label))
+        elif kind == "choice":
+            out.append(select_field(n, label, [("", "Choose")] + [(c, c) for c in choices], v))
+        elif kind == "multi":
+            out.append(question(label, chip_picks(n, [(c, c) for c in choices], [x for x in v.split("\n") if x])))
+        else:
+            helper = ("Look it up on %s’s site, then fix anything that differs" % name) if role == "number" and name else ""
+            out.append(text_field(n, label, v, attrs="autocomplete=off maxlength=40" + (" inputmode=numeric" if kind == "number" else ""), helper=helper))
+    return out
 
 
 def text_area(name, label, value="", helper="", placeholder="", maxlength=4000, autofocus=True):

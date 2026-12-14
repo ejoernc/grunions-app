@@ -12,6 +12,7 @@ import sqlite3  # only for error names in open PRs written before store.py; use 
 
 import migrations
 import store
+import records  # noqa: F401  registers the Slice 1 migrations (associations, typed records)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS groups(
