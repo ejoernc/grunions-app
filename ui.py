@@ -8119,7 +8119,7 @@ T["practice"] = """{% set p = x.p %}
 <form method=post action="/practices/{{ p.id }}" class=pqrsvp>{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page>{{ rsvp_base('p' ~ p.id) }}
 {{ rsvp_btn('Going', x.mine == 1, 'going') }}
 {{ rsvp_btn('Pass', x.mine == 0, 'notgoing') }}</form>{% if x.mine == 1 %}<p class=pqhint>You’re going. Tap Going again to undo.</p>{% endif %}</section>{% endif %}
-{% if fx and fx.gate_hint and not p.cancelled %}{{ rg_callout(fx.gate_hint, 'First time only', 'Once', '/practices/' ~ p.id ~ '/signup', 'graphite') }}{% endif %}
+{% if fx and fx.gate_hint and not p.cancelled %}{{ rg_callout(fx.gate_hint, 'First time only', 'Once', '/practices/' ~ p.id ~ '/signup', 'graphite') }}{% endif %}{% if fx and fx.insurance_sheet and not p.cancelled %}{{ fx.insurance_sheet }}{% endif %}
 {% set check_href = '/admin?date=' ~ p.date ~ '&ev=p-' ~ p.id ~ '&from=practice' %}
 {% if p.note %}<section class=pqnotes><h2 class=pqh>Notes</h2><p>{{ p.note }}</p></section>{% endif %}
 {% if p.location and not p.cancelled %}<div data-pqdrive="{{ p.id }}">{{ rg_row('Getting there', 'Tap to plan when to leave', '/practices/' ~ p.id ~ '/leave-by', rg_icon('pin')) }}</div>{% endif %}

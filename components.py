@@ -458,6 +458,15 @@ def pick_row(title, sub="", name="", value="", selected=False):
         _e(name), _e(value), "true" if selected else "false", _e(title), ('<small>%s</small>' % _e(sub)) if sub else "", side))
 
 
+def submit_row(title, sub="", name="", value="", plus=False):
+    """List row as a submit button (Make your own › What members fill in, 245:577): the row saves the form it sits in
+    and opens what it names, so nothing typed above it is lost. plus = the Add row (Slot/Icon plus, no chevron)."""
+    lead = '<span class="rg-lead icon">%s</span>' % icon("plus") if plus else ""
+    side = "" if plus else '<span class=rg-chev aria-hidden=true>%s</span>' % icon("chevron_right")
+    return Markup('<button type=submit class="rg-row rg-settings" name="%s" value="%s" formnovalidate>%s<span class=rg-txt><b>%s</b>%s</span>%s</button>' % (
+        _e(name), _e(value), lead, _e(title), ('<small>%s</small>' % _e(sub)) if sub else "", side))
+
+
 def place_field(name, label, value="", placeholder="", helper="", search_url="", hidden=()):
     """Input with the search icon that looks places up as you type (Group profile › City, D-128): the results show
     below as place_row()s; picking one fills the field and the hidden fields (region, country)."""
@@ -713,6 +722,14 @@ def sheet_footer(primary, value="", name="action", cancel="Cancel", tone="primar
     sec = str(swap) + sec  # swap: a hidden secondary (e.g. Remove when editing) the page shows in Cancel's place
     return Markup('%s<div class=rg-shacts>%s<button class="rg-btn %s" name="%s" value="%s">%s</button></div>' % (
         ('<p class=rg-shnote>%s</p>' % _e(note)) if note else "", sec, "danger" if tone == "danger" else "primary", _e(name), _e(value), _e(primary)))
+
+
+def segment_meter(done, total, label=""):
+    """Segment meter (library 156:134): progress in 3 to 5 steps, 8 tall segments 4 apart, the done ones in lime.
+    First Going shows one segment per step. label names the progress for screen readers ("Step 1 of 3")."""
+    total = max(1, min(5, int(total)))
+    segs = "".join('<i%s></i>' % (" class=on" if n < done else "") for n in range(total))
+    return Markup('<div class=rg-meter role=img aria-label="%s">%s</div>' % (_e(label or "%d of %d" % (done, total)), segs))
 
 
 def sheet_intro(text):

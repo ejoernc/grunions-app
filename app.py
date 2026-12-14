@@ -17,6 +17,7 @@ import platform_groups
 import migrations
 import store
 import records  # Slice 1: associations and insurance records in typed fields (registers its migrations)
+import sportreqs  # Slice 2: sport requirements with typed fields (registers its migrations)
 import flags
 import flows2
 import clubdocs
@@ -4554,7 +4555,8 @@ def profile_sports(d, m):
         names = {prog["name"].lower(), prog["public_name"].lower(), prog["slug"], (prog["legacy_slug"] or "").lower()}
         asked = bool(labels & names) or prog["slug"] in coached or bool(number)
         role = "coach" if prog["slug"] in coached else "athlete"
-        elig = clubadmin.eligibility(d, m, prog, "practice", role, today)
+        elig = sportreqs.eligibility(d, pf(), m, prog, "practice", role, today) if feature_on("sport_requirements") \
+            else clubadmin.eligibility(d, m, prog, "practice", role, today)  # Slice 2: same answer until a setting changes
         short = _SPORT_BODY_SHORT.get(body, clubadmin.body_label(d, body, ""))
         line, state = "", "none"
         tw = trial_window(m) if body == "usawp" else None
@@ -11689,6 +11691,7 @@ app.jinja_env.globals["show_shifts"] = SHOW_SHIFTS
 # The "Check interest first" prompt on Lineup events is hidden for now; interest checks already sent still show.
 SHOW_INTEREST_CHECK = False  # templates read feature_on('show_interest_check')
 HAND_CHECK_RECORDS = False  # Slice 1: off until a group turns it on (flags.py set <group> hand_check_records on)
+SPORT_REQUIREMENTS = False  # Slice 2: off until a group turns it on (flags.py set <group> sport_requirements on)
 def lineup_pack(d, rows):
     mid = me()["id"] if me() else 0
     organizer = can_host_practice() if me() else False
@@ -15090,7 +15093,8 @@ def sport_hub_html(d, program):
     people = "%d coach%s · %s" % (len(coaches), "" if len(coaches) == 1 else "es",
                                   ("%d referee%s" % (len(refs), "" if len(refs) == 1 else "s")) if refs else "no referees yet")
     out = [components.section("Who can join"),
-           components.row_stack([components.row("Insurance", " · ".join(ins), "/manage/club/programs/%s/insurance" % slug),
+           components.row_stack([components.row("Insurance", " · ".join(ins), "/manage/club/programs/%s/insurance" % slug)]
+                                + ([components.row("Roles", " · ".join(_sport_role_names(d, program)), chevron=False)] if feature_on("sport_requirements") else []) + [
                                  components.row("Requirements", " · ".join(req_bits) or "None yet", "/manage/club/programs/%s/requirements" % slug,
                                                 trail=str(n_req) if n_req else "")]),
            components.section("Practices"),
@@ -15112,11 +15116,19 @@ def sport_insurance_html(d, program):
     import clubadmin
     slug, cur = program["slug"], program["governing_body"] or "none"
     real = cur not in ("none", "self")
-    bodies = [(cur, clubadmin.body_label(d, cur), "Association · members need a current membership number")] if real else \
-             [(c, n, "Association · " + g.lower()) for c, n, g in clubadmin.BUILTIN_BODIES] + \
-             [("gb%d" % r["id"], r["name"], "Association") for r in d.execute("SELECT id, name FROM governing_bodies ORDER BY name")]
+    listed = feature_on("sport_requirements")  # Slice 2: the platform's association list, approved by Regulars
+    if listed:
+        import records
+        label = records.name(pf(), cur) or clubadmin.body_label(d, cur)
+        bodies = [(cur, label, "Association · members need a current membership number")] if real else \
+                 [(r[0], r[1], "Association · members need a current membership number")
+                  for r in pf().execute("SELECT slug, name FROM associations WHERE status='approved' ORDER BY name")]
+    else:
+        bodies = [(cur, clubadmin.body_label(d, cur), "Association · members need a current membership number")] if real else \
+                 [(c, n, "Association · " + g.lower()) for c, n, g in clubadmin.BUILTIN_BODIES] + \
+                 [("gb%d" % r["id"], r["name"], "Association") for r in d.execute("SELECT id, name FROM governing_bodies ORDER BY name")]
     picks = [components.pick_row(n, sub, "governing_body", c, c == cur) for c, n, sub in bodies]
-    picks += [components.pick_row("Self-insured", "The club's own policy", "governing_body", "self", cur == "self"),
+    picks += [components.pick_row("Self-insured", "The group's own policy" if listed else "The club's own policy", "governing_body", "self", cur == "self"),
               components.pick_row("No insurance", "Nothing checked", "governing_body", "none", cur == "none")]
     form = '<form method=post action="/manage/club/programs/%s/insurance">%s<input type=hidden name=action value=body>%s</form>' % (
         slug, csrf_field(), components.row_stack(picks))
@@ -15124,7 +15136,7 @@ def sport_insurance_html(d, program):
     sexes = ""
     if real:
         trial = _sport_trial(d)
-        out += [components.section("What %s records" % clubadmin.body_label(d, cur)),
+        out += [components.section("What %s records" % (label if listed else clubadmin.body_label(d, cur))),
                 components.row_stack([components.row("Sex on a membership", ", ".join(lab for _k, lab in clubadmin.sex_options(program)), extra=" data-open-dialog=sexSheet"),
                                       components.row("Free trial", _trial_line(trial) + (" · offered at the insurance step" if trial else ""),
                                                      "/manage/club/plans/%d" % trial["id"] if trial else "/manage/club/plans/new?kind=trial")])]
@@ -15235,8 +15247,11 @@ def sport_insurance(slug):
     if not program: abort(404)
     if request.method == "POST":
         try:
+            pick = (request.form.get("governing_body") or "").strip()
             if request.form.get("action") == "sex_options":
                 clubadmin.save_sex_options(d, slug, request.form)
+            elif feature_on("sport_requirements") and pf().execute("SELECT 1 FROM associations WHERE slug=? AND status='approved'", (pick,)).fetchone():
+                d.execute("UPDATE programs SET governing_body=? WHERE id=?", (pick, program["id"]))  # Slice 2: any approved association
             else:
                 clubadmin.save_body(d, slug, request.form)
             d.commit(); flash("Saved", "toast")
@@ -15306,6 +15321,14 @@ def sport_requirements(slug):
     d = db(); clubadmin.ensure(d)
     program = clubadmin.program_by_slug(d, slug)
     if not program: abort(404)
+    if feature_on("sport_requirements"):  # Slice 2: the page follows the sport's insurance pick (245:264, 245:368, 245:424)
+        import sportreqs
+        title = "%s requirements" % (program["public_name"] or program["name"])
+        if sportreqs.insurance(d, program) == "none":  # nothing to add until the sport picks Self-insured or an association
+            return page(sport_requirements_v4_html(d, program), tab="admin", bar_self=True, bar_title=title)
+        menu = components.menu("reqMore", [components.menu_item("Add a requirement", "plus", href="/manage/club/programs/%s/rules/new" % slug)])
+        return page(sport_requirements_v4_html(d, program) + str(menu), tab="admin", bar_self=True, bar_title=title,
+                    bar_action=components.more_button("reqMore", "Requirements menu"))
     parts = []
     for code, label in clubadmin.REQ_GROUPS:
         rows = clubadmin.rules_for(d, program["id"], code)
@@ -15384,6 +15407,8 @@ def _sport_rule_form(slug, rule_id):
     if role not in dict(clubadmin.REQ_GROUPS):
         role = "athlete"
     classic = request.args.get("classic") == "1"
+    if feature_on("sport_requirements") and not classic:  # Slice 2: Make your own (245:577) and its fields
+        return _sport_rule_v4(d, program, row, role)
     back = "/manage/club/programs/%s/roles/%s" % (slug, role) if classic else "/manage/club/programs/%s/requirements" % slug
     if request.method == "POST":
         action = request.form.get("action") or "save"
@@ -15416,6 +15441,353 @@ def _sport_rule_form(slug, rule_id):
         return page(_rule_form_v3(d, program, row, role), tab="admin", bar_self=True, bar_title=title)
     return page(ui.ADMIN_NAV + "{{ admin_page(title, 'This rule applies to this sport only.') }}{{ club_body|safe }}",
         tab="admin", admin_back=back, title=title, club_body=clubadmin.rule_edit_html(d, program, row, csrf_field(), preset_role=role))
+# ---------- Slice 2: a sport's requirements follow its insurance pick (Regulars · Main, Group settings · Sports) ----------
+def _req_role_words(d, program):
+    """[(code, plural label)] for a sport's requirement sections: its participant word (Players, Runners), Coaches,
+    Referees. Codes stay athlete/coach/referee, as program_rules stores them."""
+    import sportroles
+    sportroles.ensure(d)
+    word, _extras = sportroles.sport_roles(d, program)
+    many = (word or "Player").strip()
+    many = many[:-1] + "ies" if many.endswith("y") and many[-2:-1] not in "aeiou" else many + ("es" if many.endswith(("s", "ch", "sh")) else "s")
+    return [("athlete", many), ("coach", "Coaches"), ("referee", "Referees")]
+
+
+def _sport_role_names(d, program):
+    """Players, Coaches, then the sport's other roles (Referees, Line judges), plural."""
+    import sportroles
+    sportroles.ensure(d)
+    _word, extras = sportroles.sport_roles(d, program)
+    return [_req_role_words(d, program)[0][1], "Coaches"] + [e if e.endswith("s") else e + "s" for e in extras]
+
+
+def _sport_roles_row(d, program):
+    """Roles row (245:264, 245:368): "Players · Coaches" or "4 roles" over the list. The sport Roles page isn't built
+    yet, so the row opens nothing."""
+    names = _sport_role_names(d, program)
+    name = program["public_name"] or program["name"]
+    if len(names) > 2:
+        return components.row("%d roles" % len(names), " · ".join(names), chevron=False)
+    return components.row(" · ".join(names), "Who takes part in %s" % name, chevron=False)
+
+
+def _insurance_row(d, program):
+    import sportreqs, records
+    ins = sportreqs.insurance(d, program)
+    href = "/manage/club/programs/%s/insurance" % program["slug"]
+    if ins == "none":
+        return components.row("No insurance", "Nothing checked · the group's choice", href)
+    if ins == "self":
+        return components.row("Self-insured", "Your group carries its own insurance", href)
+    return components.row(records.name(pf(), ins), "Association · membership + insurance", href)
+
+
+def _ask_line(asks, fields):
+    """"number + expiry": the association fields a sport asks for at events or competitions."""
+    words = {"number": "number", "expires": "expiry", "type": "type", "sex": "sex", "starts": "start date"}
+    asked = [words.get(f["key"], f["label"].lower()) for f in fields if asks.get(f["key"]) != "admin"]
+    return " + ".join(asked) or "admins fill it in"
+
+
+def sport_requirements_v4_html(d, program):
+    """Sport › Requirements (245:264 association, 245:368 self-insured, 245:424 no insurance): Insurance · Roles ·
+    a section per role with the association's membership first, then the group's own · Add a requirement."""
+    import clubadmin, sportreqs
+    slug, name = program["slug"], program["public_name"] or program["name"]
+    ins = sportreqs.insurance(d, program)
+    s = sportreqs.assoc_settings(d, pf(), program)
+    out = [components.section("Insurance"), components.row_stack([_insurance_row(d, program)]),
+           components.section("Roles"), components.row_stack([_sport_roles_row(d, program)])]
+    sections = []
+    for code, label in _req_role_words(d, program):
+        rows = []
+        if s and (not s["roles"] or code in s["roles"]):
+            rows.append(components.row("%s membership" % s["name"],
+                                       "Set by %s · %s" % (s["name"], _ask_line(s["asks"], s["fields"]) if s["on"] else "not asked"),
+                                       "/manage/club/programs/%s/requirements/association" % slug))
+        for r in clubadmin.rules_for(d, program["id"], code):
+            if (r["kind"] or "") == "membership" and s:
+                continue  # the association's own membership is the row above
+            rows.append(components.row(r["name"], "Your group · " + _due_line(d, r), "/manage/club/programs/%s/rules/%d" % (slug, r["id"])))
+        if rows:
+            sections += [components.section(label), components.row_stack(rows)]
+    add = components.row("Add a requirement", ("Just for your group, on top of %s" % s["name"]) if s else "Just for your group · no review",
+                         "/manage/club/programs/%s/rules/new" % slug, lead=components.icon("plus"), lead_tone="icon", chevron=False)
+    if sections:
+        out += sections
+    elif ins == "none":
+        out += [components.section("Requirements"),
+                components.empty("Nothing to ask", "No insurance, so %s asks members for nothing. Pick Self-insured or an association to add requirements." % name, icon_name="check")]
+    else:
+        out += [components.section("Requirements"),
+                components.empty("No requirements yet", "Add what your group asks of each role. They're just for your group.", icon_name="check")]
+    if ins != "none" or sections:
+        out.append(components.row_stack([add]))
+    return components.screen("rg-ck", "".join(str(x) for x in out))
+
+
+_DUE = (("both", "Scheduled events · Competitions"), ("events", "Scheduled events"), ("competitions", "Competitions"),
+        ("first", "Asked at first Going"))
+
+
+def _due_value(d, rule):
+    import sportreqs
+    comp = sportreqs.competitions(d, rule["id"])
+    if rule["timing"] == "within_days":
+        return "within"
+    if rule["enforced"]:
+        return "both" if comp else "events"
+    return "competitions" if comp else "first"
+
+
+def _due_line(d, rule):
+    v = _due_value(d, rule)
+    line = "Within %d days" % rule["within_days"] if v == "within" else dict(_DUE)[v]
+    return line + (" · expires" if rule["tracks_expiration"] else "")
+
+
+def sport_association_html(d, program):
+    """Association membership on a sport (245:1100): Who · Ask when missing (one row per association field, each
+    opens a pick of when it's asked) · How it works · Save · Remove from this sport."""
+    import sportreqs
+    s = sportreqs.assoc_settings(d, pf(), program)
+    slug = program["slug"]
+    action = "/manage/club/programs/%s/requirements/association" % slug
+    who = ",".join(s["roles"])
+    opts = [("", "Everyone")] + _req_role_words(d, program)
+    if who and who not in dict(opts):
+        opts.append((who, " · ".join(dict(_req_role_words(d, program)).get(c, c) for c in s["roles"])))
+    rows, sheets = [], []
+    for f in s["fields"]:
+        ask = s["asks"][f["key"]]
+        rows.append(components.row(f["label"], sportreqs.ASK_WORDS[ask], extra=" data-open-dialog=ask-%s" % f["key"]))
+        picks = components.row_stack([components.pick_row(w, "", "ask", a, a == ask) for a, w in sportreqs.ASK_WORDS.items()])
+        sheets.append(components.sheet("ask-%s" % f["key"], f["label"], str(picks), eyebrow="Ask when missing", form_action=action,
+                                       hidden=str(csrf_field()) + '<input type=hidden name=action value=ask><input type=hidden name=field value="%s">' % escape(f["key"])))
+    body = [components.select_field("who", "Who", opts, who),
+            components.section("Ask when missing"), components.row_stack(rows),
+            components.text_field("how", "How it works", "Once an admin verifies it, events stop asking", "", "text",
+                                  "Fields come from the association, %s. The group picks when each is asked; admins verify the answers." % s["name"],
+                                  "readonly tabindex=-1"),
+            components.button("Save", "primary full", name="action", value="save")]
+    form = '<form method=post action="%s" class=mesform>%s%s</form>' % (action, csrf_field(), "".join(str(x) for x in body))
+    remove = '<form method=post action="%s">%s%s</form>' % (action, csrf_field(), components.button(
+        "Add to this sport" if not s["on"] else "Remove from this sport", "ghost full" if not s["on"] else "ghost destructive full",
+        name="action", value="add" if not s["on"] else "remove"))
+    return components.screen("rg-meset", form + remove) + "".join(str(x) for x in sheets)
+
+
+def sport_own_requirement_html(d, program, rule, role):
+    """Make your own (245:577) and a group requirement's page: Name · Who needs it · What members fill in (its date,
+    then the fields the group added, then Add a field) · Due (an existing one) · Add for <who> / Save · Remove."""
+    import sportreqs
+    slug = program["slug"]
+    words = _req_role_words(d, program)
+    picked = [c for c in (rule["roles"].split(",") if rule and rule["roles"] else [role]) if c in dict(words)]
+    if rule and rule["everyone"]:
+        picked = [c for c, _w in words]
+    req = {"id": rule["requirement_id"], "expires": rule["tracks_expiration"]} if rule else {"id": 0, "expires": 1}
+    fields = sportreqs.req_fields(d, req) if rule else [dict(sportreqs.COMPLETED, expires=1)]
+    base = "/manage/club/programs/%s/rules/%s" % (slug, rule["id"] if rule else "new")
+    frows = []
+    for f in fields:
+        sub = dict(sportreqs.FIELD_KINDS)[f["kind"]]
+        if f["kind"] in ("choice", "multi") and f["choices"]:
+            sub = " or ".join(f["choices"][:2]) + ("…" if len(f["choices"]) > 2 else "")
+        if f["builtin"] and (rule["tracks_expiration"] if rule else 1):
+            sub += " · remind them before it lapses"
+        elif f.get("expires"):
+            sub += " · remind them before it lapses"
+        label = sportreqs.COMPLETED["label"] if f["builtin"] else f["label"]
+        frows.append(components.submit_row(label, sub, "open_field", f["key"]))
+    frows.append(components.submit_row("Add a field", "Date, number, text or a choice", "open_field", "new", plus=True))
+    names = [w for c, w in words if c in picked]
+    body = [components.text_field("name", "Name", (d.execute("SELECT name FROM requirements WHERE id=?", (rule["requirement_id"],)).fetchone()[0] if rule else ""),
+                                  "Season orientation", "text", "", "maxlength=80 autocomplete=off required"),
+            components.section("Who needs it"), components.chip_picks("who", words, picked),
+            components.section("What members fill in"), components.row_stack(frows)]
+    if rule:
+        body += [components.section("Due"), components.select_field("due", "When it's asked", list(_DUE) + (
+            [("within", "Within %d days" % rule["within_days"])] if rule["timing"] == "within_days" else []), _due_value(d, rule))]
+    label = ("Add for " + " and ".join(names)) if names and not rule else "Save"
+    body.append(components.button(label if not rule else "Save", "primary full", name="action", value="save"))
+    form = '<form method=post action="%s" class=mesform>%s%s</form>' % (base, csrf_field(), "".join(str(x) for x in body))
+    remove = ('<form method=post action="%s">%s%s</form>' % (base, csrf_field(), components.button("Remove from this sport", "ghost destructive full", name="action", value="remove"))) if rule else ""
+    return components.screen("rg-meset", form + remove)
+
+
+def sport_field_html(d, program, rule, field, form_url):
+    """Add a field (245:906): Question · Answer type · Choices (a choice type, once added) · Rules: Required, Expires ·
+    Add field / Save. The date every requirement has shows only its Expires rule."""
+    import sportreqs
+    f = field or {"key": "", "label": "", "kind": "date", "choices": [], "required": 1, "expires": 0, "builtin": False}
+    expires = rule["tracks_expiration"] if f["builtin"] else f["expires"]
+    body = []
+    if not f["builtin"]:
+        body += [components.text_field("label", "Question", f["label"], "Which skills does your card show?", "text", "", "maxlength=80 autocomplete=off"),
+                 components.section("Answer type"), components.chip_picks("kind", list(sportreqs.FIELD_KINDS), f["kind"], multi=False)]
+        if field and f["kind"] in ("choice", "multi"):
+            rows = [components.row(c, "", extra=" data-open-dialog=choice-%d" % i) for i, c in enumerate(f["choices"])]
+            rows.append(components.row("Add a choice", "", lead=components.icon("plus"), lead_tone="icon", chevron=False, extra=" data-open-dialog=choice-new"))
+            body += [components.section("Choices"), components.row_stack(rows)]
+    body += [components.section("Rules")]
+    rules = [] if f["builtin"] else [components.pick_row("Required", "They can't be cleared without an answer", "flip", "required", bool(f["required"]))]
+    if f["builtin"] or f["kind"] == "date":
+        rules.append(components.pick_row("Expires", "Date answers only: remind them before it lapses", "flip", "expires", bool(expires)))
+    body += [components.row_stack(rules),
+             components.button("Save" if field else "Add field", "primary full", name="action", value="save")]
+    form = '<form method=post action="%s" class=mesform>%s<input type=hidden name=required value="%d"><input type=hidden name=expires value="%d">%s</form>' % (
+        form_url, csrf_field(), 1 if f["required"] else 0, 1 if expires else 0, "".join(str(x) for x in body))
+    remove = ('<form method=post action="%s">%s%s</form>' % (form_url, csrf_field(), components.button("Remove field", "ghost destructive full", name="action", value="remove"))) \
+        if field and not f["builtin"] else ""
+    sheets = []
+    if field and f["kind"] in ("choice", "multi"):
+        for i, c in enumerate(f["choices"] + [""]):
+            sheets.append(components.sheet("choice-%d" % i if c else "choice-new", "Edit choice" if c else "Add a choice",
+                                           str(components.text_field("choice", "Choice", c, "Concussion response", "text",
+                                                                     "Leave it empty to remove it." if c else "", "maxlength=60 autocomplete=off autofocus")),
+                                           components.sheet_footer("Save" if c else "Add", value="choice"), form_action=form_url,
+                                           hidden=str(csrf_field()) + "<input type=hidden name=index value=%d>" % (i if c else -1)))
+    return components.screen("rg-meset", form + remove) + "".join(str(s) for s in sheets)
+
+
+@app.route("/manage/club/programs/<slug>/requirements/association", methods=["GET", "POST"])
+@admin_required
+def sport_association_requirement(slug):
+    """A sport's association membership (245:1100): who needs it and when each of its fields is asked."""
+    import clubadmin, sportreqs
+    if not feature_on("sport_requirements"): abort(404)
+    d = db(); clubadmin.ensure(d)
+    program = clubadmin.program_by_slug(d, slug)
+    if not program: abort(404)
+    s = sportreqs.assoc_settings(d, pf(), program)
+    back = "/manage/club/programs/%s/requirements" % slug
+    if not s: return redirect(back)
+    if request.method == "POST":
+        action = request.form.get("action") or "save"
+        roles, asks, on = s["roles"], dict(s["asks"]), s["on"]
+        if action == "ask" and request.form.get("field") in asks and request.form.get("ask") in sportreqs.ASKS:
+            asks[request.form["field"]] = request.form["ask"]
+        elif action == "save":
+            roles = [c for c in (request.form.get("who") or "").split(",") if c]
+        elif action in ("remove", "add"):
+            on = action == "add"
+        sportreqs.save_assoc_settings(d, pf(), program, roles, asks, on)
+        d.commit(); flash("Saved", "toast")
+        return redirect(back if action in ("save", "remove") else "/manage/club/programs/%s/requirements/association" % slug)
+    return page(sport_association_html(d, program), tab="admin", bar_self=True, bar_title="%s membership" % s["name"])
+
+
+def _own_rule_post(d, program, row):
+    """Make your own / a group requirement's page, saved: Name, Who needs it, Due onto program_rules."""
+    import clubadmin, sportreqs
+    if request.form.get("action") == "remove" and row:
+        clubadmin.remove_program_rule(d, program, row["id"])
+        return None
+    name = " ".join((request.form.get("name") or "").split())
+    if not name: raise ValueError("Give it a name.")
+    current = d.execute("SELECT name FROM requirements WHERE id=?", (row["requirement_id"],)).fetchone()[0] if row else ""
+    form = {"kind": "custom"} if not row else {}
+    if name != current: form["new_name"] = name
+    else: form["requirement"] = str(row["requirement_id"])
+    for code in request.form.getlist("who"):
+        form["role_%s" % code] = "1"
+    due = request.form.get("due") or (_due_value(d, row) if row else "both")
+    if due == "within" and row:
+        form["timing"], form["within_days"] = "within_days", str(row["within_days"])
+    if due in ("both", "events"): form["enforced"] = "1"
+    if (row["tracks_expiration"] if row else 1): form["tracks_expiration"] = "1"
+    form["verification"] = clubadmin.rule_verification(row) if row else "review"
+    rule_id = clubadmin.save_program_rule(d, program, row["id"] if row else None, form)
+    sportreqs.set_competitions(d, rule_id, due in ("both", "competitions"))
+    return rule_id
+
+
+def _sport_rule_v4(d, program, row, role):
+    slug = program["slug"]
+    back = "/manage/club/programs/%s/requirements" % slug
+    if request.method == "POST":
+        try:
+            before = d.execute("SELECT COUNT(*) FROM rsvps").fetchone()[0]
+            rule_id = _own_rule_post(d, program, row)
+            d.commit()
+            if d.execute("SELECT COUNT(*) FROM rsvps").fetchone()[0] != before:
+                raise RuntimeError("a requirement must not change RSVPs")
+            opened = request.form.get("open_field")
+            if rule_id and opened:
+                return redirect("/manage/club/programs/%s/rules/%d/fields/%s" % (slug, rule_id, opened))
+            flash("Saved", "toast")
+            return redirect(back)
+        except ValueError as exc:
+            flash(str(exc))
+            return redirect(request.path)
+    title = "Add a requirement"
+    if row:
+        named = d.execute("SELECT name FROM requirements WHERE id=?", (row["requirement_id"],)).fetchone()
+        title = named["name"] if named else "Requirement"
+    return page(sport_own_requirement_html(d, program, row, role), tab="admin", bar_self=True, bar_title=title)
+
+
+@app.route("/manage/club/programs/<slug>/rules/<int:rule_id>/fields/<key>", methods=["GET", "POST"])
+@admin_required
+def sport_rule_field(slug, rule_id, key):
+    """Add a field (245:906) to a group requirement, or change one: the date it has always had, or one the group added."""
+    import clubadmin, sportreqs
+    if not feature_on("sport_requirements"): abort(404)
+    d = db(); clubadmin.ensure(d)
+    program = clubadmin.program_by_slug(d, slug)
+    if not program: abort(404)
+    rule = d.execute("SELECT * FROM program_rules WHERE id=? AND program_id=?", (rule_id, program["id"])).fetchone()
+    if not rule: abort(404)
+    req = {"id": rule["requirement_id"], "expires": rule["tracks_expiration"]}
+    fields = sportreqs.req_fields(d, req)
+    field = next((f for f in fields if f["key"] == key), None)
+    if key != "new" and not field: abort(404)
+    here = "/manage/club/programs/%s/rules/%d/fields/%s" % (slug, rule_id, key)
+    back = "/manage/club/programs/%s/rules/%d" % (slug, rule_id)
+    if request.method == "POST":
+        action = request.form.get("action") or ""
+        flip = request.form.get("flip") or ""
+        kind = request.form.get("kind") or "date"
+        required = int(request.form.get("required") or 0) ^ (flip == "required")
+        expires = int(request.form.get("expires") or 0) ^ (flip == "expires")
+        try:
+            if field and field["builtin"]:
+                d.execute("UPDATE program_rules SET tracks_expiration=? WHERE id=?", (expires, rule_id))
+            elif action == "remove":
+                sportreqs.save_req_fields(d, rule["requirement_id"], [f for f in fields if f["key"] != key])
+            elif action == "choice":
+                choices = list(field["choices"])
+                text = " ".join((request.form.get("choice") or "").split())[:60]
+                i = request.form.get("index", type=int)
+                if i is not None and 0 <= i < len(choices):
+                    if text: choices[i] = text
+                    else: choices.pop(i)
+                elif text and text not in choices:
+                    choices.append(text)
+                field["choices"] = choices
+                sportreqs.save_req_fields(d, rule["requirement_id"], fields)
+            else:
+                label = " ".join((request.form.get("label") or "").split())
+                if not label: raise ValueError("Add the question.")
+                if field:
+                    field.update(label=label, kind=kind, required=required, expires=expires and kind == "date")
+                else:
+                    key = sportreqs.field_key(label, {f["key"] for f in fields})
+                    fields.append({"key": key, "label": label, "kind": kind, "choices": [], "required": required,
+                                   "expires": expires and kind == "date", "builtin": False})
+                sportreqs.save_req_fields(d, rule["requirement_id"], fields)
+            d.commit()
+        except ValueError as exc:
+            flash(str(exc))
+            return redirect(here)
+        stay = flip or action == "choice" or (action == "save" and not field and kind in ("choice", "multi"))
+        if stay and action != "remove":
+            return redirect("/manage/club/programs/%s/rules/%d/fields/%s" % (slug, rule_id, key))
+        flash("Saved", "toast")
+        return redirect(back)
+    title = "Date completed" if field and field["builtin"] else (field["label"] if field else "Add a field")
+    return page(sport_field_html(d, program, rule, field, here), tab="admin", bar_self=True, bar_title=title)
 @app.route("/manage/club/programs/<slug>/divisions", methods=["GET"])
 @area_required("club")
 def sport_divisions(slug):
@@ -21134,11 +21506,71 @@ def trial_started_toast(m):
     length = "%d-week" % (days // 7) if days % 7 == 0 else "%d-day" % days
     return "Going · %s free trial started, through %s" % (length, fmt_md((start + dt.timedelta(days=days)).isoformat()))
 def signup_needs(d, m, practice=None):
-    """What the one-sheet sign-up still needs before this person can tap Going this practice."""
+    """What the one-sheet sign-up still needs before this person can tap Going this practice.
+    With sport requirements on (Slice 2), every association sport asks for its own number, not only USA Water Polo."""
     if not m: return []
     if isinstance(practice, int):
         practice = d.execute("SELECT * FROM practices WHERE id=?", (practice,)).fetchone()
-    return flows2.gate_needs(d, m, today_pt().isoformat(), _trial_active(m), practice)
+    needs = flows2.gate_needs(d, m, today_pt().isoformat(), _trial_active(m), practice)
+    if feature_on("sport_requirements") and practice is not None:
+        needs = [x for x in needs if x != "number"]
+        slug = gate_association(d, practice)
+        if slug and not _trial_active(m) and not _association_on_file(d, m, slug):
+            needs.insert(0, "number")
+    return needs
+def gate_association(d, practice):
+    """The association that insures this practice's sport, or '' (Self-insured, No insurance, or no sport)."""
+    import records
+    return records.sport_association(d, flows2.practice_body(d, practice))
+def _association_on_file(d, m, slug):
+    """True once the member has sent a number for this association or an admin checked it and it hasn't run out.
+    A number already sent is never asked for again; an admin's check follows."""
+    import records
+    rec = records.record(d, m["id"], slug) or {"status": "", "values": {}}
+    until = str(rec["values"].get("expires") or "")[:10]
+    if rec["status"] == "verified" and not (until and until < today_pt().isoformat()):
+        return True
+    if (rec["values"].get("number") or "").strip():
+        return True
+    if slug == "usawp":  # before the records migration has run on this file
+        return (m["usawp_status"] or "") == "verified" or bool((m["usawp_number"] or "").strip())
+    return False
+def _gate_steps(d, m, p, needs):
+    """First Going steps left (D-036): insurance, then the waiver and documents, then the pass."""
+    pay = sportspay.require_rsvp(d) and not sportspay.decide(d, m, p, today_pt().isoformat())["allow"]
+    return (1 if "number" in needs else 0) + (1 if ("waiver" in needs or "docs" in needs) else 0) + (1 if pay else 0)
+def gate_insurance_sheet(d, m, p, needs):
+    """First Going · 1 Insurance (Regulars · Main 8 247:220272 and 8d 247:220808): the sport's association number,
+    or No number yet for the group's free trial, and Legal sex when the association keeps one. Saved once to the
+    member's record, where an admin checks it by hand."""
+    import records, clubadmin
+    slug = gate_association(d, p)
+    fields = records.fields(pf(), slug)
+    name = records.name(pf(), slug)
+    role = {f.get("role"): f for f in fields}
+    total = max(1, _gate_steps(d, m, p, needs))
+    tw = trial_window(m)
+    trial_offer = not (m["trial_acknowledged_at"] or "") and not tw
+    t = clubadmin.trial_dict(d) or {}
+    days = int(t.get("duration_days") or TRIAL_DAYS)
+    length = ("%d-week" % (days // 7)) if days % 7 == 0 else ("%d-day" % days)
+    pattern = " pattern=[0-9]{4,10}" if slug == records.USAWP else " pattern=[A-Za-z0-9-]{3,20}"
+    body = [components.segment_meter(1, total, "Step 1 of %d" % total),
+            components.sheet_intro("Sessions are insured through %s. We ask once and save it to Me › Memberships." % name),
+            components.text_field("number", "%s member #" % name, "", "", helper="On your card or the association’s site",
+                                  attrs="inputmode=numeric autocomplete=off required maxlength=20 data-gate-number" + pattern)]
+    if trial_offer:
+        body.append(components.choice("trial", "1", "No number yet", "Use the group’s %s free trial. We’ll ask again when it ends." % length,
+                                      type="checkbox", attrs="data-gate-trial"))
+    if "sex" in role:
+        body.append(components.select_field("legal_gender", "Legal sex", [("", "Choose")] + list(membership_sexes()), m["legal_gender"] or "",
+                                            helper="As %s’s records show it. Gender is separate." % name))
+    script = Markup("""<script>(function(){var s=document.currentScript.closest('form'),c=s.querySelector('[data-gate-trial]'),n=s.querySelector('[data-gate-number]');
+if(!c||!n)return;function f(){n.disabled=c.checked;n.placeholder=c.checked?'Not needed during your free trial':'';if(c.checked)n.value='';}c.addEventListener('change',f);f();})();</script>""")
+    sheet = components.sheet("gate-insurance", "Your insurance", Markup("".join(str(x) for x in body)), components.sheet_footer("Continue", value="insurance"),
+                             eyebrow="Step 1 of %d · %s" % (total, practice_title(p)), form_action="/practices/%d/signup" % p["id"],
+                             hidden=Markup(str(csrf_field()) + str(script)))
+    return Markup(str(sheet).replace('<dialog ', '<dialog data-sheet-name=insurance ', 1))
 def hold_reason(r):
     """Check-in: why a coach should hold someone at the deck. Empty when they're good to go."""
     d = db()
@@ -21185,14 +21617,59 @@ def practice_flows(d, p):
     hint = ""
     if needs:
         w = flows2.waiver(d)
-        parts = (["USA Water Polo"] if "number" in needs else []) + (["club waiver"] if "waiver" in needs else []) + (["club documents"] if "docs" in needs else [])
+        body_name = "USA Water Polo"
+        if feature_on("sport_requirements") and "number" in needs:
+            import records
+            body_name = records.name(pf(), gate_association(d, p)) or body_name
+        parts = ([body_name] if "number" in needs else []) + (["club waiver"] if "waiver" in needs else []) + (["club documents"] if "docs" in needs else [])
         hint = "Requires " + " + ".join(parts)
     rides = flows2.rides_for(d, p["id"], m["id"]) if going else None
     wr = flows2.wrap(d, p["id"])
-    return {"going": going, "gate_hint": hint, "rides": rides, "last_area": _last_ride_area(d, m), "seats_default": flows2.ride_defaults(m)["seats"],
+    sheet = gate_insurance_sheet(d, m, p, needs) if (feature_on("sport_requirements") and "number" in needs) else ""
+    return {"going": going, "gate_hint": hint, "insurance_sheet": sheet, "rides": rides, "last_area": _last_ride_area(d, m), "seats_default": flows2.ride_defaults(m)["seats"],
             "seats_left": flows2.seats_left(d, rides["offer"]) if rides and rides["offer"] else 0,
             "in_window": flows2.ride_window(p, wall_pt()),
             "can_wrap": can_host_practice() and p["date"] <= today_pt().isoformat(), "closed": bool(wr and wr["closed_at"])}
+
+def _gate_next(d, m, p):
+    """After a First Going step: the next step still needed, else the pass, else Going."""
+    pid = p["id"]
+    if signup_needs(d, me(), p):
+        return redirect("/practices/%d/signup" % pid)
+    if sportspay.require_rsvp(d) and not sportspay.decide(d, me(), p, today_pt().isoformat())["allow"]:
+        session["pay_practice"] = pid
+        return redirect("/practices/%d/participate" % pid)
+    _write_going(d, pid, m["id"]); d.commit(); sync_practice_sheets(d)
+    flash(trial_started_toast(me()) if session.pop("trial_started", None) else "You're going. Saved to your profile, so next time Going is one tap.", "toast")
+    return redirect("/practices/%d" % pid)
+def _gate_insurance_post(d, m, p, needs):
+    """First Going · 1 Insurance, Continue: start the free trial (No number yet) or send the number for an admin's check."""
+    import records
+    pid = p["id"]
+    if "number" not in needs:
+        return _gate_next(d, m, p)
+    slug = gate_association(d, p)
+    name = records.name(pf(), slug)
+    back = "/practices/%d?sheet=insurance" % pid
+    if request.form.get("trial"):
+        if (m["trial_acknowledged_at"] or "") or trial_window(m):
+            flash("Your free trial has been used. Add your %s number to go." % name); return redirect(back)
+        d.execute("""UPDATE members SET trial_acknowledged_at=? WHERE id=? AND (trial_acknowledged_at IS NULL OR trial_acknowledged_at='')""",
+                  (dt.datetime.now().isoformat(timespec="seconds"), m["id"]))
+        d.commit(); g.pop("me", None); session["trial_started"] = 1
+        return _gate_next(d, me(), p)
+    num = (request.form.get("number") or "").strip()
+    ok = re.fullmatch(r"[0-9]{4,10}", num) if slug == records.USAWP else re.fullmatch(r"[A-Za-z0-9-]{3,20}", num)
+    if not ok:
+        flash("Enter the member number from your card, or pick No number yet."); return redirect(back)
+    form = {"association": slug, "number": num}
+    if "legal_gender" in request.form:
+        form["legal_gender"] = request.form.get("legal_gender") or ""
+    msg = _submit_association(d, m, form)
+    if msg != _SENT_FOR_CHECK % org_short() and not msg.startswith("Your "):
+        d.rollback(); flash(msg); return redirect(back)
+    d.commit(); g.pop("me", None)
+    return _gate_next(d, me(), p)
 
 @app.route("/practices/<int:pid>/signup", methods=["GET", "POST"])
 @login_required
@@ -21203,6 +21680,11 @@ def practice_signup(pid):
     if not p: abort(404)
     if p["cancelled"]: flash("This practice is cancelled."); return redirect("/practices/%d" % pid)
     needs = signup_needs(d, m, p)
+    v4 = feature_on("sport_requirements")
+    if v4 and request.method == "POST" and request.form.get("action") == "insurance":
+        return _gate_insurance_post(d, m, p, needs)
+    if v4 and request.method == "GET" and "number" in needs:
+        return redirect("/practices/%d?sheet=insurance" % pid)
     if request.method == "POST":
         action = request.form.get("action")
         if action == "trial" and "number" in needs:
@@ -21229,14 +21711,7 @@ def practice_signup(pid):
             for doc in pending_docs:
                 clubdocs.accept(d, doc, m["id"], typed, pid)
         d.commit()
-        if signup_needs(d, me(), p):
-            return redirect("/practices/%d/signup" % pid)
-        if sportspay.require_rsvp(d) and not sportspay.decide(d, me(), p, today_pt().isoformat())["allow"]:
-            session["pay_practice"] = pid
-            return redirect("/practices/%d/participate" % pid)
-        _write_going(d, pid, m["id"]); d.commit(); sync_practice_sheets(d)
-        flash(trial_started_toast(me()) if session.pop("trial_started", None) else "You're going. Saved to your profile, so next time Going is one tap.", "toast")
-        return redirect("/practices/%d" % pid)
+        return _gate_next(d, m, p)
     if not needs:
         return redirect("/practices/%d" % pid)
     tw = trial_window(m)
