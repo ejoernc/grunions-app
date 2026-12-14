@@ -1,5 +1,5 @@
 name: Postgres backend
-# store.py on Postgres (D-156): the contract test_store_pg.py pins, against a real Postgres 16.
+# store.py on Postgres (D-156) and the move to it (datacopy_pg.py), against a real Postgres 16.
 # Production still runs SQLite; this keeps the Postgres side honest while the move is built.
 on:
   pull_request:
@@ -27,3 +27,4 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt pytest
       - run: python -m pytest -q test_store_pg.py
+      - run: python -m pytest -q test_datacopy_pg.py
