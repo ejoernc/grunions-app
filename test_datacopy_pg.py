@@ -22,7 +22,7 @@ pytestmark = pytest.mark.skipif(not PG, reason="no test Postgres (set REGULARS_T
 D = tempfile.mkdtemp()
 os.environ.update(DATA_DIR=D, ADMIN_EMAIL="move.admin@example.com", GRUNIONS_SCHEDULER="0", GRUNIONS_SHEET_SYNC="0",
                   DEV_SHOW_LINKS="0")
-for k in ("GRUNIONS_DB", "REGULARS_PLATFORM_DB", "REGULARS_DEMO_GROUPS", "IS_PULL_REQUEST", "REGULARS_DB", "DATABASE_URL"):
+for k in ("GRUNIONS_DB", "REGULARS_PLATFORM_DB", "REGULARS_DEMO_GROUPS", "IS_PULL_REQUEST", "REGULARS_DB"):
     os.environ.pop(k, None)
 
 import app as A  # noqa: E402
