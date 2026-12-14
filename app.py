@@ -15009,7 +15009,7 @@ def club_program_requirement_new(slug):
     return page(ui.ADMIN_NAV + "{{ admin_page('Add requirement', subtitle) }}{{ club_body|safe }}",
         tab="admin", admin_back="/manage/club/programs/" + slug, subtitle="Starts checked for %s. Check another sport to share it." % program["name"],
         club_body=clubadmin.requirement_edit_html(d, None, None, csrf_field(), preset_ids=[program["id"]], sport=slug, preset_role=role))
-_REQ_VERIFY_WORDS = (("review", "An admin checks by hand"), ("auto", "Checked automatically"), ("attest", "They confirm it themselves"))
+_REQ_VERIFY_WORDS = (("review", "An admin checks by hand"), ("attest", "They confirm it themselves"))  # D-098: never automatic
 _REQ_WHEN_WORDS = (("going", "Before saying Going"), ("first", "Asked at first Going"), ("within", "Within the days below"))
 def _rule_line(rule, role="athlete"):
     """Sport · Requirements row line (Figma 81:33245): athletes "Required to say Going · expires" / "Asked at first
@@ -15060,7 +15060,7 @@ def _rule_form_v3(d, program, row, role):
             components.select_field("when", "When", list(_REQ_WHEN_WORDS), when),
             components.text_field("within_days", "Days", str(row["within_days"] or 30) if row else "30", "", "number",
                                   "How soon after joining it’s needed", "min=1 max=365 inputmode=numeric"),
-            components.select_field("verification", "Verification", list(_REQ_VERIFY_WORDS), row["verification"] if row else "review"),
+            components.select_field("verification", "Verification", list(_REQ_VERIFY_WORDS), clubadmin.rule_verification(row)),
             components.toggle("tracks_expiration", "Tracks expiration", "Asks again before it expires", bool(row["tracks_expiration"]) if row else True),
             components.button("Save", "primary full")]
     form = '<form method=post class=mesform data-ruleform>%s%s</form>' % (csrf_field(), "".join(str(x) for x in body))

@@ -1076,7 +1076,7 @@ Code: `/manage/club/programs` (`sports_list_html`), `/programs/new` (`add_progra
 | Sex on a membership sheet (choices, one per line) | `sexSheet` | Adm | — | Partial | The row is drawn ("Man, Woman, Prefer not to say"); the editing sheet is not |
 | Add a governing body (club-wide) | `add_body` (classic sport page only) | Adm | — | Present (redesigned) | "Request an association" (reviewed by Regulars). Code has no review |
 | Requirements list per role (Athletes · Coaches · Referees), ⋯ Add requirement, empty | `sport_requirements` | Adm | empty, association, self, none | Present | Three variants (association / self-insured / no insurance) |
-| Requirement editor: pick existing or new name, Kind (6 typed kinds), Who, When (before Going / first Going / within N days), Days, Verification, Tracks expiration, Remove from this sport | `_rule_form_v3`, KIND_LABELS | Adm | add, edit | Present (redesigned) | "Add a requirement" (+ Make your own, Certification, Your own certification, CPR detail, Add a field, USA Volleyball membership). Code's **"Checked automatically" verification option** (`_REQ_VERIFY_WORDS`) conflicts with D-098: drop it from code |
+| Requirement editor: pick existing or new name, Kind (6 typed kinds), Who, When (before Going / first Going / within N days), Days, Verification, Tracks expiration, Remove from this sport | `_rule_form_v3`, KIND_LABELS | Adm | add, edit | Present (redesigned) | "Add a requirement" (+ Make your own, Certification, Your own certification, CPR detail, Add a field, USA Volleyball membership). The old "Checked automatically" verification option was removed (D-098, Dec 14): admin review or self-confirmation only |
 | Role rules view `/roles/<role>` | `sport_role_rules` | Adm | — | Present | Folded into the per-role sections of Requirements |
 | Club-wide requirement definitions / Compliance page | `/manage/club/compliance…`, `/manage/club/requirements/<id>` | Adm | — | Dropped (D-118/D-126) | Covered per sport |
 | Sport › Venues: plays at (tap to remove), other club venues (tap to add), Add a new venue | `sport_venues_html` | Adm | none | Present | "Volleyball · Venues" |
@@ -1091,7 +1091,7 @@ Code: `/manage/club/programs` (`sports_list_html`), `/programs/new` (`add_progra
 1. Add a sport form — Missing. A new group can't add its second sport. Code: `club_program_new` (app.py 14616), `clubadmin.add_program_html`.
 2. Division editor (add, reorder, remove) — Missing. Code: `sport_division_new/edit` (app.py 15975), `division_edit_html`.
 3. Sex on a membership sheet — Partial. Code: `sport_insurance_html` `sexSheet`.
-4. "Checked automatically" verification still in code — conflicts with D-098. Remove it from `_REQ_VERIFY_WORDS` (app.py 14896). This is a code fix, not a Figma gap.
+4. Done Dec 14: the "Checked automatically" verification option is gone from both rule forms (D-098); saved 'auto' rules show as admin review.
 
 ---
 
@@ -1254,7 +1254,7 @@ Code: `/manage/tools/qr`, `/qr`, `/qr.svg`, `/manage/tools/transfer` (`transfer_
 9. **Add a sport form** and **Division editor** — Missing. `club_program_new`, `sport_division_edit`.
 10. **Coaches & referees per-sport list + seat picker** — Partial. `_leaders_group`.
 
-Code-side conflicts with decisions (fix in code, not Figma): the "Checked automatically" requirement verification (app.py 14896) vs D-098; Google Sheet sync in Data transfer (app.py 18852) vs the removal decision, which Figma "Tools · Data transfer" also still draws.
+Code-side conflicts with decisions (fix in code, not Figma): Google Sheet sync in Data transfer (app.py 18852) vs the removal decision, which Figma "Tools · Data transfer" also still draws.
 
 #### New in Figma, not in code (brief)
 - Needs you extra kinds: Possible duplicates (auto-detected), Invitations, Merge listings; "Possible duplicates" page.
