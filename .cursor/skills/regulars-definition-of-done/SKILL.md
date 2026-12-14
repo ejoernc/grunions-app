@@ -15,7 +15,9 @@ description: Use before saying any Regulars task is done, built, fixed or ready.
 | App-file screens | A screenshot of **every** new or changed screen (batch them: clone into a temporary row, screenshot, delete); the app audit below; every role row has screens (linked copies count; a Note alone does not); rows restacked with no overlap |
 | Wording | The propagation search returns 0 hits for the old words in both Figma files and the code (or listed exceptions); glossary updated |
 | Rule / decision | Decision entry written; roles matrix (app 01) updated if access changed; spec and skills updated; every affected row note updated |
-| Code | Tests for the behavior; the affected test files run and pass (paste the summary); `python3 scripts/check_design.py --changed` clean; `python3 scripts/build_system_map.py --check` passes; Playwright measurements against the Figma frame for UI (AGENTS.md › Matching Figma) |
+| Code | Tests for the behavior; the affected test files run and pass (paste the summary); `python3 scripts/check_design.py --changed` clean; `python3 scripts/build_system_map.py --check` passes; for UI, Playwright measurements against the Figma frame (AGENTS.md › Matching Figma) and `python3 scripts/check_layout.py <routes>` at the four sizes adds no finding (run it on main too if unsure; list findings that were already there under Not checked) |
+| Markup or a form field | Every test file grepped for the old string (`rg -n "<old>" test_*.py`); a field that sends a value has a test that the value changes the result (Dec 12: search sent `?q=` and nothing read it) |
+| Merge to main | Live-only switches and "live push" notes found (`rg -n "live push\|first live" app.py`) and set first; the advisory app-test log read, not only its pass count |
 | Data | Additive migration only; a test proves existing rows are unchanged; export/CSV still includes the field if it should |
 
 ### App-file audit (read-only `use_figma`, run after the last write)
@@ -71,6 +73,9 @@ When Eli asks for "everything", "all screens" or "the whole thing", write the sc
 ## Learning loop (every correction from Eli)
 
 In the same turn as the fix:
-1. Add a line to `docs/lessons.md`: `YYYY-MM-DD · what went wrong · the rule that prevents it · where the rule now lives`.
-2. Put the rule where it will be read next time: the relevant skill, the glossary (`banned` with `use` and `why`), the system map (`watch` or a missing place), or a decision.
-3. If a hook could have caught it, note it under "Hook ideas" in `docs/lessons.md` so Eli can add it.
+1. Put the rule where it will be read next time: the relevant skill, the glossary (`banned` with `use` and `why`), the system map (`watch` or a missing place), or a decision. A rule that only lives in the lessons log is lost: agents read just the top five lines.
+2. Add a line at the **top** of `docs/lessons.md` › Lessons: `YYYY-MM-DD · what went wrong · the rule that prevents it · where the rule now lives`.
+3. Run `python3 scripts/check_lessons.py` (newest first, four parts, a real place named). The pull request check runs it too.
+4. If a hook or check could have caught it, note it under "Hook ideas" in `docs/lessons.md` (undated) so Eli can add it. Would the system catch this on its own next time? If not, that's a hook idea.
+
+The stop hooks (Claude Code and Cursor) ask for the lesson when Eli's message reads as a correction. Every so often, and whenever Eli asks to reflect, run `.cursor/skills/regulars-reflect`.

@@ -14,8 +14,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: No new drift from tokens and components
+      - name: No new drift from tokens, sizes and components
         run: python3 scripts/check_design.py
+      - name: Every lesson has a home (docs/lessons.md)
+        run: python3 scripts/check_lessons.py
+      - name: No crash-level Python errors (ruff E9, F63, F7, F82)
+        run: |
+          pip install ruff
+          ruff check --select E9,F63,F7,F82 .
       - name: Guardrail hooks behave
         run: |
           pip install pytest

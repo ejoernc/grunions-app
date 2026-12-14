@@ -27,6 +27,24 @@ The Figma skill page (`2688:3905`) installs React, Tailwind, and `npx shadcn`. D
 
 **Controls Figma lacks:** when the code has a filter or control the Figma frame doesn't, design the merge first (e.g. one chip row with a Filter chip that opens a sheet, D-036) and ask Eli before shipping a stacked second row.
 
+**One filter pattern:** a filter on any list or dashboard reuses the People pattern (D-029, D-120): Section header with a Filter (· N) action → the Filter sheet → active filters as removable chips. Never a new segmented control or chip row for filtering.
+
+**Sizes snap to the scale:** padding, margin, gap, radius and font size use the tokens in `foundation.css` (`--space-*`, `--gap-*`, `--inset-*`, `--radius-*`, the text-style sizes). A value no token has is blocked (`off-scale`); a raw number a token already has is flagged (`raw-size`, write `var(--…)`). If Figma has an off-scale value, that's drift in Figma: raise it, don't copy it.
+
+**Own top bar = sheet:** a page that draws its own top bar is registered as a sheet in `nav.py`, so the shell doesn't add a second header.
+
+**Wrappers that lay out as absent:** a `display:contents` wrapper (e.g. `[data-live-results]`, D-108) must be added to every child-combinator rule of its parent (`.rg-ck>[data-live-results]>*`), or the children lose the parent's spacing rules.
+
+**Height needs min-height:** when a container resizes buttons, set `min-height` too; `.rg-btn`'s own min-height otherwise wins.
+
+**Icon buttons:** measure the icon's box inside the button (equal insets on all sides) and reset inherited `svg` size, `line-height` and pseudo-elements on the button itself.
+
+**Optional marks keep their space:** in a row of cells (week strip dates), every cell reserves the space of optional marks (dots), so cells without one don't sit lower.
+
+**Swipes:** follow the finger and swap prefetched pages in place (`grunionsApply`); never a full page load per swipe.
+
+**Templates:** read a `<template>`'s text from `.content`, not `.textContent` (always ""). A seed that silently fails must fail a test.
+
 **`.rg-ic` is only the icon wrapper:** an old block reused the class name and gave every icon a 12px top and bottom margin (removed Dec 7). Never reuse a component's class name for a layout block.
 
 **Hug metrics can't be size containers:** `.rg-metric` carries `container-type:inline-size`, which makes a tile ignore its own content width. Where a Metric hugs (Person sheet), reset it to `container-type:normal`.

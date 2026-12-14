@@ -12040,7 +12040,7 @@ def participate(pid):
 def _widget_payload(d, event_limit=None):
     payload = publicfeed.build_feed(d, publicfeed.load(d), practice_title, wall_pt(), org_name(), event_limit=event_limit)
     payload["kicker"] = org_name()
-    payload["club_title"] = club_display_name() if "club_display_name" in globals() else org_name()
+    payload["club_title"] = org_name()
     payload["join_url"] = signup_url()
     payload["join_label"] = "Join the team"
     return payload

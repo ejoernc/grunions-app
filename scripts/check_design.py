@@ -5,8 +5,11 @@ Flags code that drifts from the established system:
   error   color-literal   a raw color (hex, rgb(), hsl()) outside regulars/foundation.css
   error   new-palette     a raw color in foundation.css that isn't a declared palette token
   error   schema-drop     DROP TABLE / DROP COLUMN in app code (schema changes are additive only)
+  error   off-scale       a raw px spacing (padding, margin, gap), border-radius or font-size that no token in
+                          foundation.css has: snap it to the scale
   warn    font-family     a font-family outside foundation.css (use --font-sans / --font-display)
   warn    rg-markup       hand-written `rg-` component markup outside components.py (call a component)
+  warn    raw-size        a raw px size that a token already has: use the token (var(--space-3)), not the number
 
 Existing debt is recorded in scripts/design_baseline.json. Only NEW findings fail, so old
 code doesn't block work, but nothing new gets added.
@@ -46,6 +49,14 @@ DECL = re.compile(r"--[\w-]+\s*:\s*(#[0-9a-fA-F]{3,8})\b")
 FONT = re.compile(r"font-family\s*:")
 RG = re.compile(r"""class=\\?["']?rg-""")
 DROP = re.compile(r"\bDROP\s+(?:TABLE|COLUMN)\b", re.I)
+# A spacing, radius or font-size declaration (also inside style="" attributes). Values built with calc(), clamp(),
+# min(), max() or var() are responsive math or tokens already, so they're left alone.
+SIZE_PROP = re.compile(r"(?<![\w-])(padding|margin|gap|row-gap|column-gap|border-radius|font-size)(?:-[a-z-]+)?\s*:\s*([^;}\"'{]+)")
+FONT_SHORT = re.compile(r"(?<![\w-])font\s*:\s*(?:\d{3}\s+|italic\s+|normal\s+)*(\d*\.?\d+)px\b")
+PX = re.compile(r"-?\d*\.?\d+px\b")
+MATH = re.compile(r"\b(?:calc|clamp|min|max|var)\(")
+FAMILY = {"padding": "space", "margin": "space", "gap": "space", "row-gap": "space", "column-gap": "space",
+          "border-radius": "radius", "font-size": "font"}
 
 
 def rel(path):
@@ -83,12 +94,86 @@ def palette():
     return {m.group(1).lower() for m in DECL.finditer(text)}
 
 
+_SCALES = {}
+
+
+def scales():
+    """The size tokens declared in foundation.css, as {"space"|"radius"|"font": {px: [token names]}}.
+
+    The scale is whatever the token file declares (it mirrors Figma 01 Foundations), so adding a token there is
+    the one way to add a step. 0, and 1-2px hairlines in spacing, are always allowed.
+    """
+    if _SCALES:
+        return _SCALES
+    try:
+        css = open(os.path.join(ROOT, FOUNDATION), encoding="utf-8").read()
+    except OSError:
+        css = ""
+    decl = dict(re.findall(r"^\s*(--[\w-]+)\s*:\s*([^;]+);", css, re.M))
+    try:
+        styles = {s["scale"] for s in json.load(open(os.path.join(ROOT, "docs", "tokens.json"), encoding="utf-8"))["TextStyles"].values()}
+    except (OSError, ValueError, KeyError, TypeError):
+        styles = set()
+
+    def resolve(v, depth=0):
+        m = re.fullmatch(r"\s*var\((--[\w-]+)\)\s*", v)
+        return resolve(decl[m.group(1)], depth + 1) if m and depth < 6 and m.group(1) in decl else v.strip()
+
+    def px(v):
+        m = re.fullmatch(r"(-?\d*\.?\d+)(px|rem)", resolve(v))
+        return round(float(m.group(1)) * (16 if m.group(2) == "rem" else 1), 2) if m else None
+
+    out = {"space": {}, "radius": {}, "font": {}}
+    for name, v in decl.items():
+        fam = ("space" if re.match(r"--(r2-)?(space|gap|inset)-", name) else
+               "radius" if re.match(r"--(r2-)?radius-", name) else
+               "font" if re.match(r"--type-.*-size$", name) or name[len("--size-"):] in styles else None)
+        n = px(v)
+        if fam and n is not None:
+            out[fam].setdefault(n, []).append(name)
+        m = re.match(r"\s*\d{3}\s+(\d+)px/", v)  # font shorthand tokens (--r2-body: 500 15px/1.45 …)
+        if m and name.startswith("--r2-"):
+            out["font"].setdefault(float(m.group(1)), []).append(name)
+    for fam in out.values():  # suggest the current tokens first, the 2.0 (--r2-*) and older --type-* ones last
+        for names in fam.values():
+            names.sort(key=lambda t: (t.startswith("--r2-"), t.startswith("--type-")))
+    _SCALES.update(out)
+    return _SCALES
+
+
+def _fmt(n):
+    return ("%g" % n) + "px"
+
+
+def nearest(fam, n):
+    """The token step(s) closest to n, for the fix message: '14px → --space-3 (12px) or --space-4 (16px)'."""
+    steps = sorted(scales()[fam])
+    if not steps:
+        return ""
+    lo = max([s for s in steps if s < n], default=None)
+    hi = min([s for s in steps if s > n], default=None)
+    opts = [f"{scales()[fam][s][0]} ({_fmt(s)})" for s in (lo, hi) if s is not None]
+    return " or ".join(opts)
+
+
+def size_values(line):
+    """(family, px) for each raw px size in a spacing/radius/font-size declaration on this line."""
+    for m in SIZE_PROP.finditer(line):
+        if MATH.search(m.group(2)):
+            continue
+        for t in PX.findall(m.group(2)):
+            yield FAMILY[m.group(1)], abs(float(t[:-2]))
+    for m in FONT_SHORT.finditer(line):
+        yield "font", float(m.group(1))
+
+
 def scan_text(path, text, pal=None):
     """Return a Counter of (rule, key) -> count for one file's text."""
     p = rel(path)
     found = Counter()
     if pal is None:
         pal = palette()
+    sc = scales()
     for line in text.splitlines():
         stripped = line.strip()
         if p == FOUNDATION:
@@ -105,6 +190,13 @@ def scan_text(path, text, pal=None):
                 found[("color-literal", m.group(0).split("(")[0].lower() + "()")] += 1
             if FONT.search(line) and "var(--font" not in line:
                 found[("font-family", "")] += 1
+        for fam, n in size_values(line):
+            if n == 0 or (fam == "space" and n in (1, 2)):
+                continue
+            if n not in sc[fam]:
+                found[("off-scale", f"{fam} {_fmt(n)}")] += 1
+            elif p.split("/")[-1] not in COLOR_EXEMPT:  # email HTML can't use var(), so its raw steps are fine
+                found[("raw-size", f"{fam} {_fmt(n)}")] += 1
         if p != COMPONENTS and p.endswith(".py") and RG.search(line):
             found[("rg-markup", "")] += len(RG.findall(line))
         if p.endswith(".py") and DROP.search(line) and not stripped.startswith("#"):
@@ -112,9 +204,13 @@ def scan_text(path, text, pal=None):
     return found
 
 
-SEVERITY = {"color-literal": "error", "new-palette": "error", "schema-drop": "error",
-            "font-family": "warn", "rg-markup": "warn"}
+SEVERITY = {"color-literal": "error", "new-palette": "error", "schema-drop": "error", "off-scale": "error",
+            "font-family": "warn", "rg-markup": "warn", "raw-size": "warn"}
 FIX = {
+    "off-scale": "Snap it to the scale: use the nearest token from regulars/foundation.css (spacing --space-*/--gap-*/"
+                 "--inset-*, radius --radius-*, type the text-style tokens). If Figma truly has a value off the scale, "
+                 "that's drift in Figma: add it to docs/decisions.md under Open and ask Eli.",
+    "raw-size": "A token already has this value: write var(--…) instead of the number, so the scale can change in one place.",
     "color-literal": "Use a token from regulars/foundation.css (or components.event_tone(kind)). No raw colors.",
     "new-palette": "New raw colors come only from Figma 01 Foundations, with Eli's approval logged in docs/decisions.md.",
     "schema-drop": "Schema changes are additive only (CREATE TABLE IF NOT EXISTS / ADD COLUMN). Live data is on the Render disk.",
@@ -134,6 +230,20 @@ def key(rule, k):
     return f"{rule}|{k}"
 
 
+def hint(rule, value):
+    """The specific fix for a size finding: the nearest steps, or the token to write."""
+    try:
+        fam, v = value.split()
+        n = float(v[:-2])
+    except ValueError:
+        return ""
+    if rule == "off-scale":
+        return f"{value} → {nearest(fam, n)}. "
+    if rule == "raw-size":
+        return f"{value} → var({scales()[fam][n][0]}). "
+    return ""
+
+
 def new_findings(path, found, baseline):
     base = baseline.get(rel(path), {})
     out = []
@@ -141,7 +251,7 @@ def new_findings(path, found, baseline):
         extra = n - base.get(key(rule, k), 0)
         if extra > 0:
             out.append({"file": rel(path), "rule": rule, "value": k, "count": extra,
-                        "severity": SEVERITY[rule], "fix": FIX[rule]})
+                        "severity": SEVERITY[rule], "fix": hint(rule, k) + FIX[rule]})
     return out
 
 

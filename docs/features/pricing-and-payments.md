@@ -67,7 +67,7 @@ Today's default plan is picked by name ("monthly" and not "coach", `app.py`, `de
 
 ## Figma
 
-**Regulars · App** (`0SoNyF1LIJdCmYOVA58T2N`), one row per role:
+**Regulars · Main** (`1EEHL6aiLXSrCofvBryMqm`, app pages 20–29, merged from Regulars · App `0SoNyF1LIJdCmYOVA58T2N`), one row per role:
 
 - **A9 · Manage:** Admin row has Pricing (empty: "Practices are free"), the plan list, New plan, and every plan editor (membership ×3, club fee, drop-in, session pack, free trial, Who can get it: approval or hidden, Application question). Board row has a person's Charges, Review request, Change plan and Mark payment. Owner: same as Admin. Admin lite: none (D-025). Coach: none.
 - **A2 · Member flow:** Cleared member row has Pay for this practice, Before your first practice (club fee), plans with Apply and Pending, Apply · Financial aid, and Apply · Military. Notes on Pending, Uncleared, Trial and Expired.

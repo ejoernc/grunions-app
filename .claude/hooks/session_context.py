@@ -5,15 +5,16 @@ Adds: the two Figma files and what goes where, the system map and the change rul
 library changes that still need Eli to publish, and the newest lessons.
 """
 import re
-from _lib import ROOT, LIBRARY, APP, emit, load_state, read_input
+from _lib import ROOT, LIBRARY, MAIN, emit, load_state, read_input
 
 read_input()
 parts = [
     "REGULARS. Before any change: read docs/system-map.md for the concept, follow .cursor/skills/regulars-change-propagation "
     "(find every place in the library, the app file, code, emails and docs; change all; end with a 'Spread to:' block) and "
     ".cursor/skills/regulars-definition-of-done (proof after the last write; never claim a check you didn't run).",
-    "Figma: library %s = components only; Regulars · App %s = screens and flows by area page and role row. "
-    "Library changes reach the app only after Eli publishes." % (LIBRARY, APP),
+    "Figma: library %s = components only; Regulars · Main %s = screens and flows by area page and role row "
+    "(the files merged into it, like Regulars · App, are reference only). "
+    "Library changes reach the app only after Eli publishes." % (LIBRARY, MAIN),
     "Words: docs/glossary.json (approved and banned). Answers are only Going · Interested · Pass.",
 ]
 try:

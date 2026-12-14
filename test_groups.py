@@ -367,9 +367,7 @@ def test_each_group_has_its_own_public_schedule():
 
 def test_group_profile_saves_to_the_group_card():
     """D-088: Manage › Club › Group profile edits the name, city, color and About shown on the Group card."""
-    c = admin_client() if "admin_client" in globals() else None
-    if c is None:
-        c, _ = _board_member("grunions", "profileadmin@example.com", "Pat")
+    c, _ = _board_member("grunions", "profileadmin@example.com", "Pat")
     tok = csrf(c, "/manage/club/profile")
     c.post("/manage/club/profile", data=dict(csrf=tok, name="Grunions Water Polo", city="Huntington Beach", tone="sky", description="Adult water polo. All levels."))
     with A.app.test_request_context():

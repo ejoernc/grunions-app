@@ -1,6 +1,6 @@
 ---
 name: regulars-role-rows
-description: Use whenever placing or editing screens on a role row in Regulars · App (Pending, Uncleared, Trial, Expired, Cleared member, Practice coach, Coach, Board, Admin lite, Admin, Owner). A copy is only right once that role's differences are applied.
+description: Use whenever placing or editing screens on a role row in Regulars · Main's app pages (Pending, Uncleared, Trial, Expired, Cleared member, Practice coach, Coach, Board, Admin lite, Admin, Owner). A copy is only right once that role's differences are applied.
 ---
 
 # Role rows: every row shows what that role actually sees

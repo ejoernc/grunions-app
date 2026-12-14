@@ -1,4 +1,6 @@
-# Grunions Water Polo team app
+# Regulars App
+
+Adult sports and recreation club app (Grunions is the first club on it).
 Flask + SQLite. Dark, mobile-first. Runs locally or on Render/any Docker host (see Deploy).
 
 ## Run
