@@ -20,6 +20,22 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ---
 
+### D-150 · Tablet and desktop for every area's main screens (Dec 13)
+- **Decision:** Each area's home and key flows get a desktop frame (1280, sidebar) and a tablet frame (834 portrait, rail) in the main file; one sheet per area shows as a side panel; every other state follows D-090. Scope and the tablet size are Claude's call, stated to Eli.
+- **Eli:** "Tablet and desktop are important" · **Decided:** 2026-12-13 · main-file product map Q-317
+
+### D-149 · Events can have their own fee; members are covered or get a discount (Dec 13)
+- **Decision:** Extends D-027 to Lineup events. A custom price asks how members pay: **Covered by their membership** or **Members get a discount** (a member price); this replaces "Memberships still cover it". Register for one session (public event page) shows the visitor's price (the event's fee, or the group's drop-in under Group plans) and adds it to What you owe. Figma: main file A8 › Pricing, W3 › Public event.
+- **Eli:** "lineup events may have separate fees that memberships cover.. but we can choose to say it is covered under a membership or members get a discount" · **Decided:** 2026-12-13 · main-file product map Q-320
+
+### D-148 · No app nav when signed out (Dec 13)
+- **Decision:** Signed-out public competition pages have no app nav; About · Schedule · Results are tabs under the title. Figma: main file W3.
+- **Eli:** "Sure that works for q321" · **Decided:** 2026-12-13 · main-file product map Q-321
+
+### D-147 · Group profile has a logo (Dec 13)
+- **Decision:** Build the Regulars · App proposal "Group profile: logo, banner, city search" (A9, 369:29974): the Group card on top is the live preview (Banner=Image when a banner is set); Logo and Banner are two List rows (tap: Replace · Remove, or the file picker when empty), no big upload preview; the logo shows in the crest everywhere the Group card shows, plus Join, Discover and emails, else the initials; City is searched and saves city, state and country. Figma: main file A9 › Group settings · General.
+- **Eli:** "I think we need to match the new designs for the group profile that has a logo to include" · **Decided:** 2026-12-13 · main-file product map Q-322
+
 ### D-146 · The settings area is Group settings (Dec 13)
 - **Decision:** Manage's fourth tile and area is **Group settings**, with D-118's groups: General · Sports & venues · Membership & payments · Roles & staff · Communication. It replaces "Club settings" (D-118, the code's `_AREA_COPY`) and "Group" on the Manage tile. Figma: Main file `1EEHL6aiLXSrCofvBryMqm` product map Q-316; A9 · Manage page.
 - **Eli:** "I think it should be called group settings" · **Decided:** 2026-12-13 · main-file product map Q-316
@@ -188,15 +204,7 @@ size, 168 css px), crest menu and Everything nav (R at 50% of the coin, as Figma
 
 ## Open
 
-### Q-321 · No app nav on the signed-out competition page
-- **Context:** W3's signed-out competition pages (main file) carry the player's Competition nav bar with an avatar, as in the source.
-- **Recommendation:** signed out shows no app nav; About · Schedule · Results become a segmented control under the title, as the desktop page's tabs already are. Not changed yet.
-- **Raised:** 2026-12-13 by Claude (main-file rework, product map Q-321)
 
-### Q-320 · Public event page and Register for one session
-- **Context:** The 60·07 spec defines /e/p-<id>, /e/e-<id> and /register but charges nothing. Built in the main file's W3 from that spec (counts only, coaches by name; Going → Register: name, email, the club's waiver → You're on the list).
-- **Recommendation:** when the group has a Drop-in plan, Register shows its price and adds it to What you owe, like Going · Member price. That price step isn't drawn.
-- **Raised:** 2026-12-13 by Claude (product map Q-320)
 
 ### Q-319 · Merging from a person's Edit
 - **Context:** D-145 merges from Needs you, where the pair is known. From Edit › Merge duplicate there's no second account yet.
@@ -208,10 +216,6 @@ size, 168 css px), crest menu and Everything nav (R at 50% of the coin, as Figma
 - **Recommendation (built):** a banned person's Edit shows Lift the ban instead of Remove and Ban; a dialog confirms; they become Removed (can ask to join again, an admin approves). Main file A9 › Person.
 - **Raised:** 2026-12-13 by Claude (product map Q-318)
 
-### Q-317 · How much tablet and desktop to draw in the main file
-- **Context:** D-090 sets the size classes, side panels and list-detail. The main file carries only the desktop frames that already existed.
-- **Recommendation:** one Expanded frame per area home plus the list-detail screens D-090 names; other states follow the rules. Not drawn; waits for Eli.
-- **Raised:** 2026-12-13 by Claude (product map Q-317)
 
 ### Q-058 · The after-practice social's note
 - **Context:** Admins and coaches can type a Note on a social ("Grab a table on the patio"), but the v3 Social card (library 30:261 / 30:263) has no slot for it, so members never see it. Found while updating the old tests (Dec 11).
