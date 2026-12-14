@@ -747,7 +747,10 @@ def test_checkin_date_chips_land_on_the_next_session():
     Opening a week lands on its nearest session, shown as its own chip."""
     pid = _practice("Swipe Week", days=9)
     day = sql("SELECT date FROM practices WHERE id=?", (pid,))[0][0]
-    page = boss.get("/admin?week=%s&near=0" % day).get_data(as_text=True)
+    # near is the weekday the swipe started from (0 = Sunday). Use this session's own weekday so other tests'
+    # sessions in the same week can't be nearer, whatever day the suite runs.
+    near = (dt.date.fromisoformat(day).weekday() + 1) % 7
+    page = boss.get("/admin?week=%s&near=%d" % (day, near)).get_data(as_text=True)
     assert "Today" in page and "Pick a date" in page and A._ck_date_label(day) in page
     assert ('/admin?date=%s' % day) in page
 
