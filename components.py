@@ -448,6 +448,21 @@ def pick_row(title, sub="", name="", value="", selected=False):
         _e(name), _e(value), "true" if selected else "false", _e(title), ('<small>%s</small>' % _e(sub)) if sub else "", side))
 
 
+def place_field(name, label, value="", placeholder="", helper="", search_url="", hidden=()):
+    """Input with the search icon that looks places up as you type (Group profile › City, D-128): the results show
+    below as place_row()s; picking one fills the field and the hidden fields (region, country)."""
+    hid = "".join('<input type=hidden name="%s" value="%s">' % (_e(k), _e(v)) for k, v in hidden)
+    return Markup('%s%s<div class=rg-gcity data-city-results></div>' % (
+        text_field(name, label, value, placeholder, "text", helper, 'maxlength=60 autocomplete=off data-city-search="%s"' % _e(search_url), lead_icon="search"), hid))
+
+
+def place_row(title, sub="", attrs=""):
+    """List row as a button with no trailing slot: one result in a search list that fills a field (Group profile ›
+    City, D-128). attrs carry the data the script copies into the form."""
+    return Markup('<button type=button class="rg-row rg-settings" %s><span class=rg-txt><b>%s</b>%s</span></button>' % (
+        attrs, _e(title), ('<small>%s</small>' % _e(sub)) if sub else ""))
+
+
 CHEVRON = '<svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 5L13 10L8 15" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 
 
@@ -531,11 +546,12 @@ def avatar(initials, size="xs", photo=""):
 _CLOSE_SHEET = "var d=this.closest('dialog'); if(window.grunionsCloseSheet) grunionsCloseSheet(d); else d.close()"
 
 
-def sheet(dialog_id, title, body, footer="", eyebrow="", form_action="", hidden="", method="post", sub="", form_id="", views=""):
+def sheet(dialog_id, title, body, footer="", eyebrow="", form_action="", hidden="", method="post", sub="", form_id="", views="", upload=False):
     """Sheet (library 13:284): the shell for sheets — _Handle · _Header (caps eyebrow, Heading/M title that wraps,
     Close) · Body · _Footer. Compact = bottom sheet (top radius xl). body/footer/hidden are safe HTML.
     With form_action the whole shell is one form, so the footer's Primary submits it. views: sheet_view()s that push
-    over the first view inside the same form (the form gets class pushed while one shows), so their fields submit too."""
+    over the first view inside the same form (the form gets class pushed while one shows), so their fields submit too.
+    upload: the form sends files (Group profile › Logo and Banner)."""
     head = ('<div class=rg-shhandle aria-hidden=true></div><div class=rg-shhead><div class=rg-shtitles>%s<h2>%s</h2>%s</div>'
             '<button type=button class=rg-shclose aria-label="Close" onclick="%s">%s</button></div>') % (
         ('<p>%s</p>' % _e(eyebrow)) if eyebrow else "", _e(title), ('<small>%s</small>' % _e(sub)) if sub else "", _CLOSE_SHEET, icon("close"))
@@ -543,7 +559,8 @@ def sheet(dialog_id, title, body, footer="", eyebrow="", form_action="", hidden=
     # Focus goes to a field that asks for it (Body / Field); otherwise to the sheet itself, never to Close.
     focus = "" if "autofocus" in str(body) else " tabindex=-1 autofocus"
     if form_action:
-        inner = '<form method=%s action="%s" class=sheet%s%s>%s%s</form>' % ("get" if method == "get" else "post", _e(form_action),
+        inner = '<form method=%s action="%s" class=sheet%s%s%s>%s%s</form>' % ("get" if method == "get" else "post", _e(form_action),
+                                                                         " enctype=multipart/form-data" if upload else "",
                                                                          (' id="%s"' % _e(form_id)) if form_id else "", focus, hidden, inner)
     else:
         inner = '<div class=sheet%s>%s</div>' % (focus, inner)
@@ -580,8 +597,7 @@ def person_rows(rows):
 
 
 def _ps_groups(groups):
-    return "".join('<section class=rg-psgroup>%s%s</section>' % (('<p class=rg-day>%s</p>' % _e(label)) if label else "", _ps_rows(rows))
-                   for label, rows in groups if rows)
+    return "".join(str(person_group(label, Markup(_ps_rows(rows)))) for label, rows in groups if rows)
 
 
 def person_sheet(role, name, initials_, photo="", lines=(), actions="", metrics=(), groups=(), action=None, manage=()):
@@ -668,14 +684,21 @@ def pushed_view(title, body, footer="", eyebrow="", form_action="", hidden=""):
     return Markup(inner)
 
 
-def sheet_footer(primary, value="", name="action", cancel="Cancel", tone="primary", pushed=False, swap=""):
+def person_group(label, body):
+    """A person sheet group (library 161:7462): caps label over raised rows. body is safe HTML (person_rows, choice)."""
+    return Markup('<section class=rg-psgroup>%s%s</section>' % (('<p class=rg-day>%s</p>' % _e(label)) if label else "", body))
+
+
+def sheet_footer(primary, value="", name="action", cancel="Cancel", tone="primary", pushed=False, swap="", back=False):
     """_Footer (library 13:651): Secondary (Cancel on the first view, Back on a pushed one) hugs its label;
     Primary fills the rest and carries the result. tone=danger for Delete/Remove.
-    pushed=True: a view pushed inside a form sheet — Back (data-view-back) returns, Primary (data-view-done) keeps the pick."""
+    pushed=True: a view pushed inside a form sheet — Back (data-view-back) returns, Primary (data-view-done) keeps the pick.
+    back=True: a data-push view that is its own form — Back pops the view (data-sheet-back), Primary submits."""
     if pushed:
         return Markup('<div class=rg-shacts><button type=button class="rg-btn secondary" data-view-back>Back</button>'
                       '<button type=button class="rg-btn primary" data-view-done>%s</button></div>' % _e(primary))
     sec = ('<button type=button class="rg-btn secondary" onclick="%s">%s</button>' % (_CLOSE_SHEET, _e(cancel))) if cancel else ""
+    if back: sec = '<button type=button class="rg-btn secondary" data-sheet-back>Back</button>'
     sec = str(swap) + sec  # swap: a hidden secondary (e.g. Remove when editing) the page shows in Cancel's place
     return Markup('<div class=rg-shacts>%s<button class="rg-btn %s" name="%s" value="%s">%s</button></div>' % (
         sec, "danger" if tone == "danger" else "primary", _e(name), _e(value), _e(primary)))
@@ -1272,14 +1295,17 @@ def icon_button(icon_name, label, type="primary", name="", value="", disabled=Fa
         _e(type), _e(label), nv, " disabled" if disabled else "", (" " + attrs) if attrs else "", icon(icon_name)))
 
 
-def group_card(name, detail, initials_, tone="sun", private=False, banner_src=""):
+def group_card(name, detail, initials_, tone="sun", private=False, banner_src="", logo_src=""):
     """Group card (library set 420:1509). Banner=Tone (393:1531): the group's tone, ink type. Banner=Image (420:1498,
     D-117): the group's banner covers the card; crest, Private pill and the name/detail panel sit on glass in
-    text/primary, like Event card Banner=Image. Detail (Small): the sports that are on · city."""
+    text/primary, like Event card Banner=Image. Detail (Small): the sports that are on · city. The crest shows the
+    group's logo when it has one (D-128), else its initials."""
     pill = '<span class=rg-gcpriv>Private</span>' if private else ""
     img = (' img" style="background-image:url(%s)' % _e(banner_src)) if banner_src else ""
-    return Markup('<div class="rg-gcard tone-%s%s"><div class=rg-gctop><span class=rg-gccrest aria-hidden=true>%s</span>%s</div>'
-                  '<span class=rg-gcinfo><b class=rg-gcname>%s</b><small>%s</small></span></div>' % (_tone(tone, "sun"), img, _e(initials_), pill, _e(name), _e(detail)))
+    return Markup('<div class="rg-gcard tone-%s%s"><div class=rg-gctop><span class="rg-gccrest%s" aria-hidden=true>%s</span>%s</div>'
+                  '<span class=rg-gcinfo><b class=rg-gcname>%s</b><small>%s</small></span></div>' % (
+                      _tone(tone, "sun"), img, " logo" if logo_src else "",
+                      ('<img src="%s" alt="">' % _e(logo_src)) if logo_src else _e(initials_), pill, _e(name), _e(detail)))
 
 
 def question(label, choices_html, error=""):
@@ -1514,7 +1540,7 @@ def drive_card(minutes, note="", leave="", kicker="ESTIMATED DRIVE TO PRACTICE",
 def jinja_globals():
     return dict(rg_icon=icon, rg_chip=chip, rg_head=head, rg_section=section, rg_seg=seg, rg_seg_choice=seg_choice, rg_map_unavailable=map_unavailable, rg_month=month_divider, rg_callout_card=callout_card, rg_usawp_card=usawp_card, rg_ride_row=ride_row, rg_ride_pick=ride_pick, rg_week_grid=week_grid, rg_filters=filters, rg_filter_chip=filter_chip, rg_day=day, rg_label=label,
                 rg_event=event_line, rg_event_line=event_line, rg_event_row=event_row, rg_date_tile=date_tile, rg_event_tile=event_tile, rg_attendance=attendance, rg_sport_dot=sport_dot, rg_announcement=announcement, rg_sheet=sheet, rg_sheet_footer=sheet_footer, rg_menu=menu, rg_sheet_view=sheet_view, rg_menu_item=menu_item, rg_person_sheet=person_sheet, rg_text_field=text_field, rg_confirm=confirm, rg_text_area=text_area, rg_avatar=avatar, rg_rsvp_bar=rsvp_bar, rg_rsvp_bar_lineup=rsvp_bar_lineup, rg_event_card=event_card, rg_row=row, rg_callout=callout, rg_metric=metric, rg_metric_row=metric_row, rg_field_group=field_group,
-                rg_info=info, rg_empty=empty, rg_manage_tile=manage_tile, rg_social_card=social_card, rg_practice_actions=practice_actions, rg_search=search_field, rg_stat=stat_card, rg_chart_switch=chart_switch, rg_chart_card=chart_card, rg_chart_cards=chart_cards, rg_top_bar=top_bar, rg_chip_picks=chip_picks, rg_select_field=select_field, rg_qr_card=qr_card, rg_sheet_head=sheet_head, rg_page_title=page_title, rg_button=button, rg_settings_row=settings_row, rg_hub=hub_tile, rg_stack_tile=stack_tile, rg_counts=count_chips, rg_checklist=checklist, rg_checkin_row=checkin_row, rg_status_pill=status_pill, rg_row_stack=row_stack, rg_note=note, rg_reveal=reveal, rg_stat_tile=stat_tile, rg_sheet_actions=sheet_actions, rg_plus=plus_button, rg_event_hero=event_hero, rg_back=back_button, rg_toggle=toggle, rg_choice=choice, rg_section_count=section_count, rg_status_toggle=status_toggle, rg_choice_chips=choice_chips, rg_code=code_block, rg_steps=steps, rg_block_row=block_row, rg_auth_head=auth_head, rg_crest=crest, rg_brand=brand_mark, rg_notice=notice, rg_divider=divider, rg_dob=dob_field, rg_membership_sex=membership_sex, rg_info_block=info_block, rg_person=person_row, rg_leaders_card=leaders_card, rg_group_card=group_card, rg_detail_group=detail_group, rg_doc_card=doc_card, rg_notif=notif_preview, rg_person_status=person_status, rg_status_list=status_list, rg_pass=pass_card, rg_kv=kv_rows, rg_progress=progress_card, rg_drive=drive_card, rg_color_dots=color_dots, rg_team_color=team_color, rg_coach_row=coach_row, rg_poll=poll_card, rg_poll_kicker=poll_kicker, rg_poll_bar=poll_bar, rg_week_strip=week_strip, rg_credential=credential, rg_clearance_line=clearance_line, rg_calendar_range=calendar_range, CALENDAR_JS=CALENDAR_JS, event_tone=event_tone, row_color=row_color, EVENT_COLORS=EVENT_COLORS)
+                rg_info=info, rg_empty=empty, rg_manage_tile=manage_tile, rg_social_card=social_card, rg_practice_actions=practice_actions, rg_search=search_field, rg_stat=stat_card, rg_chart_switch=chart_switch, rg_chart_card=chart_card, rg_chart_cards=chart_cards, rg_top_bar=top_bar, rg_chip_picks=chip_picks, rg_select_field=select_field, rg_qr_card=qr_card, rg_sheet_head=sheet_head, rg_page_title=page_title, rg_button=button, rg_settings_row=settings_row, rg_hub=hub_tile, rg_stack_tile=stack_tile, rg_counts=count_chips, rg_checklist=checklist, rg_checkin_row=checkin_row, rg_status_pill=status_pill, rg_row_stack=row_stack, rg_note=note, rg_reveal=reveal, rg_stat_tile=stat_tile, rg_sheet_actions=sheet_actions, rg_plus=plus_button, rg_event_hero=event_hero, rg_back=back_button, rg_toggle=toggle, rg_choice=choice, rg_section_count=section_count, rg_status_toggle=status_toggle, rg_choice_chips=choice_chips, rg_code=code_block, rg_steps=steps, rg_block_row=block_row, rg_auth_head=auth_head, rg_crest=crest, rg_brand=brand_mark, rg_notice=notice, rg_divider=divider, rg_dob=dob_field, rg_membership_sex=membership_sex, rg_info_block=info_block, rg_person=person_row, rg_leaders_card=leaders_card, rg_group_card=group_card, rg_detail_group=detail_group, rg_doc_card=doc_card, rg_notif=notif_preview, rg_person_status=person_status, rg_person_group=person_group, rg_status_list=status_list, rg_pass=pass_card, rg_kv=kv_rows, rg_progress=progress_card, rg_drive=drive_card, rg_color_dots=color_dots, rg_team_color=team_color, rg_coach_row=coach_row, rg_poll=poll_card, rg_poll_kicker=poll_kicker, rg_poll_bar=poll_bar, rg_week_strip=week_strip, rg_credential=credential, rg_clearance_line=clearance_line, rg_calendar_range=calendar_range, CALENDAR_JS=CALENDAR_JS, event_tone=event_tone, row_color=row_color, EVENT_COLORS=EVENT_COLORS)
 
 
 def poll_kicker(s):

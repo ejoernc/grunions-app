@@ -1566,3 +1566,17 @@ def test_manage_insights_by_sport():
             d = A.db()
             for pid, act in saved: d.execute("UPDATE programs SET active=? WHERE id=?", (act, pid))
             d.execute("DELETE FROM practices WHERE location IN ('Insight Lagoon','Insight Pool')"); d.commit()
+
+
+def test_weekly_schedule_opens_for_a_sport_that_is_off():
+    """Eli, Dec 13: Weekly schedule on Open Water (off) was Not Found. Sports list on or off (D-118), so their
+    settings open either way."""
+    admin = client(); join(admin, "Wes", "Kly", "wes.kly@example.com")
+    with A.app.app_context():
+        d = A.db(); d.execute("UPDATE members SET is_admin=1 WHERE email='wes.kly@example.com'")
+        off = d.execute("SELECT slug FROM programs WHERE COALESCE(active,0)=0 LIMIT 1").fetchone()
+        d.commit()
+    assert off, "the seed has a sport that is off"
+    assert admin.get("/manage/usual-schedule/%s" % off["slug"]).status_code == 200
+    assert admin.get("/manage/usual-schedule/%s/day" % off["slug"]).status_code in (200, 302)
+    assert admin.get("/manage/usual-schedule/no-such-sport").status_code == 404

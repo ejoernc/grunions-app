@@ -145,6 +145,7 @@ route("manage_requests", "Requests", ("manage_area", {"area": "activities"}), "m
 route("manage_request", "Reply", "manage_requests", "manage", "sheet")
 route("admin", "Check-in", ("manage_area", {"area": "activities"}), "manage")
 route("staff_notes", "Staff notes", "admin", "manage", "sheet")
+route("person_sport_roles", "Sport roles", "members", "manage", "sheet")
 route("manage_usual_day", "Day", "manage_usual_sport", "manage", "sheet")
 route("member_charges_view", "Charges", "admin", "manage", "sheet")
 route("plan_request", "Review request", "admin", "manage", "sheet")
@@ -207,6 +208,7 @@ route("club_leadership", "Roles & permissions", "club_permissions", "manage", "r
 route("club_leadership_new", "New title", "club_leaders", "manage")
 route("club_leadership_edit", "Staff role", "club_leaders", "manage")
 route("club_profile", "Group profile", ("club_group", {"key": "general"}), "manage")
+route("club_city_search", "", "club_profile", "manage", "asset")  # D-128: City results for Group profile
 route("club_group", _club_group_title, ("manage_area", {"area": "club"}), "manage")
 route("manage_attendance", "Attendance", "manage_home", "manage", kind="redirect")
 route("club_roles", "Roles", ("club_group", {"key": "roles"}), "manage")
@@ -277,7 +279,7 @@ route("group_join_signed_in", "Join", "discover", "manage")
 route("switch_group", "Switch group", "discover", "manage", "redirect")
 route("login", "Log in", "discover", "public")
 # Files, feeds and endpoints that aren't screens
-for ep in ("avatar", "group_banner", "media", "email_image", "practice_image", "public_event_image", "public_event_page", "club_doc_pdf", "lineup_image", "practice_ics", "lineup_shift_ics", "practices_csv",
+for ep in ("avatar", "group_banner", "group_logo", "media", "email_image", "practice_image", "public_event_image", "public_event_page", "club_doc_pdf", "lineup_image", "practice_ics", "lineup_shift_ics", "practices_csv",
            "members_csv", "payments_csv", "export_all_zip", "qr_svg", "service_worker", "webmanifest", "app_css", "widget_frame", "auth", "auth_google",
            "auth_google_callback", "logout", "practice_reminder_off", "chat_emails_off", "admin_email_test", "static"):
     route(ep, "", None, "public", "asset")
