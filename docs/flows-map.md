@@ -1,5 +1,80 @@
 # Flows map
 
+## Inventory · A9 Manage merge (main file 1EEHL6aiLXSrCofvBryMqm, Dec 13, 2026)
+
+A9 is rebuilt in four parts, each reviewed before the next: **A9.1 Manage home** · A9.2 People (list, filter, person sheet, roles D-127, charges, import and invite from 34 People, merge duplicate) · A9.3 Club settings (D-118 groups; Sports & venues with insurance and requirements D-126; Membership & payments with plans, documents D-117, people over time D-116, joining; Roles & staff; Communication; General with Website & sharing Q-310 merged with 60·08) · A9.4 Activities (incl. competitions we host and enter, Q-303) and Tools. Sources: 28 A9 (approved, incl. the D-118/D-120/D-126 proposals now decided), 31 Groups 2.5–2.6, 34 People, 35 Insurance, 60·08.
+
+### A9.1 Manage home
+
+| Feature | Lives in code | Who | States | Source frame | Built? |
+|---|---|---|---|---|---|
+| Club app head (team · Manage) | shell, D-119 | all staff | — | 169:2019 | ✅ Dec 13 (A9 · Manage page 223:12) |
+| Search, live results, empty | `/manage?q=` `_manage_search` | Admin lite, Board, Admin, Owner | results, no matches | 169:1008 | ✅ Dec 13 (A9 · Manage page 223:12) |
+| Needs you (Q-309, replaces Reviews needed) | `manage_hub_html` notice; `/manage/join-requests`; `sport_clearance_now`; invitations (A13); merge a duplicate listing (Q-203) | Admin, Board, Owner; Admin lite and coaches see only what they can act on | items, nothing waiting (hidden) | 169:2019 callout, 31·15:269 | ✅ Dec 13 (A9 · Manage page 223:12) |
+| Finish setup checklist (new group, first visits) | `clubstart.setup_done`; items check off when done anywhere | Owner, Admin | 1 of 4 … done (hidden) | 31·15:269 | ✅ Dec 13 (A9 · Manage page 223:12) |
+| Check-in tiles (Wide one sport; Square per sport) | `manage_checkin_tiles` | coaches, admins | one sport, several, none | 169:1853, 169:2019 | ✅ Dec 13 (A9 · Manage page 223:12) |
+| Area tiles (Activities sun, People sky, Club settings tangerine, Tools lavender) | `_manage_catalog`, `_AREA_COPY` | per role (D-025) | counts | 169:2019, coach 169:272, admin lite 169:387 | ✅ Dec 13 (A9 · Manage page 223:12) |
+| Insights (Avg checked in, Participants by main sport or Clearance, Members) + Filter (Sport) | `manage_insights_html` | admins | all sports, one sport filtered, one sport on (no Filter) | 169:2019, 169:2195, 169:1853 | ✅ Dec 13 (A9 · Manage page 223:12) |
+
+A9.1 notes (Dec 13): Needs you adds Events to approve for anyone who approves member events (coaches, Admin lite, admins); Regulars admin's new-group queue stays in Regulars admin (A12), not a group's Needs you. Search shows for every role that opens Manage (code), coaches included. Not drawn yet: Insights filter sheet (same sheet as People, comes with A9.2), tablet and desktop (31 · 2.6 desktop to rework).
+
+### A9.2 People (Q-314 statuses, Q-315 duplicates)
+
+| Feature | Lives in code | Who | States | Source frame | Built? |
+|---|---|---|---|---|---|
+| People list (clearance, or Account until they join · plan · role), Export | `/members` `people_html`, `/members.csv` | Admin, Board, Owner | default, filtered, no matches | 169:534, 169:880 | ✅ Dec 13 |
+| Filter sheet: Role · Sport · Clearance · Membership · Status · Account | `peopleFilter` sheet | same | — | 169:896 + library Body / Filters (Status, Account) | ✅ Dec 13 |
+| Not invited + Invite N people + Send invites? | 34 · 5.4 spec (D-029, D-070) | same | not invited, invited | 29:236 | ✅ Dec 13 |
+| Inactive · Removed · Banned lists | `people_time` (D-116), Q-314 | same | each status | new | ✅ Dec 13 |
+| Person sheet · Manage (Membership, Roles D-127, Season) | `person_manage_groups`, `person_role_rows` | admins (coaches see it without Roles) | active, removed or banned (status callout) | 169:548 + Body / Person | ✅ Dec 13 (removed and banned sheets too) |
+| Sport roles (pushed) | `/members/<id>/sports/<slug>` | admins | — | 169:1696 | ✅ Dec 13 |
+| Change role (pushed) | `roleSheet`, `/members/<id>/roles` | admins | — | 169:1268 | ✅ Dec 13 |
+| Edit (admin): details, Merge duplicate, Remove, Ban | `/admin/member/<id>`, `personMenu` (D-113 header) | admins | — | 165:226 reworked | ✅ Dec 13 |
+| Remove and Ban confirms | `removeSheet`; Ban new (Q-314) | admins | — | Recipe / Remove person, Recipe / Ban person | ✅ Dec 13 |
+| Possible duplicates (Needs you › list › merge) | `mergeSheet` (pick, keep which details); detection new (Q-315) | admins | pairs, Not the same, merged | 169:1669 → Recipe / Merge duplicate | ✅ Dec 13 (pick-the-other-account step from Edit not drawn) |
+| Charges, Review request, Change plan, Mark payment | `/members/<id>/charges`, `/plan-requests/<id>` (D-025) | Admin, Board, Owner | owed, paid | 169:291, 169:296, 169:301, 169:306 | ✅ Dec 13 |
+
+A9.2 not drawn yet: Lift the ban on a banned person's Edit; the pick-the-other-account step when merging from Edit; tablet and desktop.
+
+### A9.3 Group settings (Q-316; D-118 groups) · General
+
+| Feature | Lives in code | Who | States | Source frame | Built? |
+|---|---|---|---|---|---|
+| Group settings home (5 groups) | `/manage/area/club`, `/manage/club/g/<key>` | Admin, Board, Owner (Admin lite: no Membership & payments) | — | 169:1719 | ✅ Dec 13 |
+| General | `/manage/club/g/general` | same | — | 169:1728 | ✅ Dec 13 |
+| Group profile (name, city, color, banner, about, sports) | `/manage/club/profile` (D-117) | same | — | 169:1841 | ✅ Dec 13 |
+| Website & sharing: page on/off, sections, sharing | `/manage/widget`, `/manage/club/group-search` (Q-310, D-121) | Admin, Board, Owner | on, off (new group) | 60·08 133:337, 133:353, 133:363 | ✅ Dec 13 |
+| Section sheets: Plans, Photos, Add sponsor | new (D-121) | same | — | 133:369, 133:380, 133:390 | ✅ Dec 13 (other sections' sheets not drawn) |
+| Schedule embed: published, preview, what visitors see, add to your site + Message, Tabs, Opens on, Color, Embed code | `/manage/widget` | same | — | 169:680 reworked, 169:1037–1053 | ✅ Dec 13 |
+| Discover listing, Join code, QR codes, Your own domain sheets | `/manage/club/group-search`, `/manage/tools/qr` | same | — | — | not drawn |
+
+### A9.3 Group settings · Sports & venues (D-118, D-126, D-127)
+
+| Feature | Lives in code | Who | States | Source frame | Built? |
+|---|---|---|---|---|---|
+| Sports & venues list | `/manage/club/programs`, `/manage/club/venues` | Admin, Board, Owner | on, off | 169:1759 | ✅ Dec 13 |
+| Sport page (who can join: insurance, roles, requirements; practices; people) | `/manage/club/programs/<slug>` | same | on, off | 169:1773 (+ Roles row) | ✅ Dec 13 |
+| Insurance pick (association · self-insured · none) | `…/insurance` | same | each | 169:1791 | ✅ Dec 13 |
+| Requirements by insurance pick | `…/requirements` | same | association (locked + own), self-insured (own), none (nothing asked) | 169:2539, 169:2573, 169:2432 | ✅ Dec 13 |
+| Add a requirement: type, make your own, certification, own certification, a suggestion added, add a field | `…/requirements/new` | same | — | 169:2443, 2559, 2460, 2475, 2499, 2518 | ✅ Dec 13 |
+| Sport roles + add a role (D-127) | `…/roles/<role>`, `club_sport_roles` | same | — | 169:2586, 169:2598 (+ Referees) | ✅ Dec 13 |
+| Association (group view), request a change, request an association, association requirement | D-126 review | same | pending | 169:1462, 1474, 1389, 1449 | ✅ Dec 13 |
+| Venues, venue | `…/venues`, `/manage/club/venues/<id>` | same | — | 169:1803, 169:792 | ✅ Dec 13 |
+| Divisions & levels | `…/divisions` | same | — | 169:853 | ✅ Dec 13 |
+| Platform › Associations, Sports, field editing (Regulars only) | Platform | Regulars admin | — | 169:1404, 1422, 1436, 1481, 1493 | goes with Regulars admin, not drawn here |
+
+### A9.3 Group settings · Membership & payments, Roles & staff, Communication · A9.4 Activities and Tools
+
+| Feature | Lives in code | Who | Source frame | Built? |
+|---|---|---|---|---|
+| Membership & payments list; Pricing (plans, empty, each type, approval, application question, hidden plan, payment providers); Documents, Document; People over time | `/manage/club/g/membership`, `/manage/club/plans…`, `/manage/club/documents…`, `/manage/club/people-over-time` | Admin, Owner (D-025) | 169:1734, 169:416–502, 169:982, 169:659, 169:804, 169:1814 | ✅ Dec 13 |
+| Joining (intake questions, approve new members) | `/manage/club/intake` | Admin, Board, Owner | — | not drawn (no approved design) |
+| Roles & staff list; Roles & permissions, role, board role; Permissions, person permissions; Board & leadership, board title; Sport leads; Coaches & referees | `/manage/club/roles…`, `/manage/club/permissions…`, `/manage/club/leaders?view=` | Admin, Board, Owner | 169:1742, 169:1057, 1066, 1079, 824, 832, 667 (three views), 814 | ✅ Dec 13 |
+| Communication list; Chat threads, coaches and board chat, new thread, networks, invite a group; reminders; automated communications; Announcements (email home → report, roundup, repeat) | `/manage/club/threads…`, `/manage/club/reminders`, `/manage/club/automated`, `/manage/email…` | Admin, Board, Owner; Admin lite sends Announcements | 169:1750, 169:1090–1281, 169:712, 169:1826, 169:604–1251 | ✅ Dec 13 |
+| Contact permissions (D-119) | `/manage/club/contact` | Admin, Board, Owner | — | not drawn (no approved design) |
+| Activities list (Email out per D-118; Competitions in per D-130); Schedule; Weekly schedule (+ sport, day); Requests (+ detail); Events to approve (+ event) | `/manage/area/activities`, `/manage/schedule`, `/manage/usual-schedule…`, `/manage/requests…`, `/approvals` | staff per role | 169:524, 581, 753, 760, 974, 591, 767, 989, 997; coach 169:279 | ✅ Dec 13 (Competitions list comes with A11) |
+| Tools; QR codes; Data transfer; Import → Preview → Imported · invite now or later; Usage; Weather tracking | `/manage/tools/…` | Admin, Board, Owner, Admin lite | 169:573, 720, 726; 34 · 29:180, 29:196, 29:215; 169:741, 748 | ✅ Dec 13 |
+
 ## Inventory · Manage (Dec 6, 2026)
 
 Top bar rule for Regulars · App screens (Dec 8): the compact bar names the page itself (‹ Staff), with no large heading in the body; `page(..., bar_self=True)`, ⋯ menus via `bar_action=components.more_button(...)` and `components.menu(...)`.
