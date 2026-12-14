@@ -49,11 +49,11 @@
           },
           {
             "type": "command",
-<<<<<<< HEAD
             "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/figma_icon_size.py\""
-=======
+          },
+          {
+            "type": "command",
             "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/sport_neutral_check.py\""
->>>>>>> origin/main
           }
         ]
       },
