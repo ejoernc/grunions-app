@@ -752,6 +752,8 @@ def test_checkin_date_chips_land_on_the_next_session():
     near = (dt.date.fromisoformat(day).weekday() + 1) % 7
     page = boss.get("/admin?week=%s&near=%d" % (day, near)).get_data(as_text=True)
     assert "Today" in page and "Pick a date" in page and A._ck_date_label(day) in page
+    # Eli, Dec 14: Pick a date opens the calendar straight away (dots on session days); Done shows that day. No middle sheet.
+    assert 'data-matfor="ckDateInput"' in page and "id=ckDateInput" in page and "data-practicedays=" in page and 'id="ckDate"' not in page
     assert ('/admin?date=%s' % day) in page
 
 def test_email_image_block_uploads_renders_and_is_public():

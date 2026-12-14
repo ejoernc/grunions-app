@@ -150,11 +150,13 @@ def filter_chip(dialog_id, picked="", clear_href="", label="Filter"):
 
 def filters(items, current, label="Filter", extra=""):
     """Chip row (library Chip 14:265): items = [(key, label, href)]; href "dialog:<id>" makes a chip that opens that
-    sheet. 32 high (44 hit area), surface/raised;
+    sheet; "picker:<input id>" opens the date picker on that input. 32 high (44 hit area), surface/raised;
     selected = brand fill + check, so selection never relies on color alone."""
     def one(k, l, h):
-        if h.startswith("dialog:"):  # a chip that opens a sheet (e.g. Pick a date)
+        if h.startswith("dialog:"):  # a chip that opens a sheet
             return '<button type=button data-open-dialog="%s">%s</button>' % (_e(h[7:]), _e(l))
+        if h.startswith("picker:"):  # a chip that opens the date picker on that input straight away (Pick a date, D-129)
+            return '<button type=button data-matfor="%s" aria-haspopup=dialog>%s</button>' % (_e(h[7:]), _e(l))
         return '<a href="%s"%s>%s%s</a>' % (_e(h), ' class=on aria-current=true' if k == current else "", icon("check", "sm") if k == current else "", _e(l))
     return Markup('<nav class=rg-filters data-seg aria-label="%s">%s</nav>' % (_e(label), "".join(one(k, l, h) for k, l, h in items) + str(extra)))
 
@@ -768,6 +770,8 @@ def text_field(name, label, value="", placeholder="", type="text", helper="", at
     border/control line, Body value, helper below. attrs: required, inputmode=numeric, maxlength=…
     error: State=Error (2px status border, helper in the status color). trail_icon: e.g. chevron_down on a date.
     lead_icon: the leading icon of a search field (search), 20 at 16 in, value 8 after it."""
+    if type in ("date", "month") and not trail_icon:  # Input trailing icon (library 13:38): a date shows the chevron
+        trail_icon = "chevron_down"
     field = '<input type="%s" name="%s" value="%s" placeholder="%s" %s>' % (_e(type), _e(name), _e(value), _e(placeholder), attrs)
     if type == "search":  # every search field gets a clear (×) at the right once something is typed (D-108)
         field = '<span class="rg-field%s">%s%s<button type=button class=rg-fieldclear aria-label="Clear search"%s>%s</button></span>' % (
