@@ -20,6 +20,10 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ---
 
+### D-151 · Lifting a ban makes them Removed (Dec 13)
+- **Decision:** A banned person's Edit shows Lift the ban instead of Remove and Ban; a dialog confirms ("Lift the ban on Jane Doe? She can ask to join Eastside Rec again. Her history stays, and she stays Removed until an admin approves her request."). After that they're Removed, not Active: they can ask to join again and an admin approves. Figma: main file A9 › Person (Edit (banned), Lift the ban?).
+- **Eli:** "A" (of A Removed · B Active right away · C button on the status callout) · **Decided:** 2026-12-13 · main-file product map Q-318
+
 ### D-150 · Tablet and desktop for every area's main screens (Dec 13)
 - **Decision:** Each area's home and key flows get a desktop frame (1280, sidebar) and a tablet frame (834 portrait, rail) in the main file; one sheet per area shows as a side panel; every other state follows D-090. Scope and the tablet size are Claude's call, stated to Eli.
 - **Eli:** "Tablet and desktop are important" · **Decided:** 2026-12-13 · main-file product map Q-317
@@ -210,11 +214,6 @@ size, 168 css px), crest menu and Everything nav (R at 50% of the coin, as Figma
 - **Context:** D-145 merges from Needs you, where the pair is known. From Edit › Merge duplicate there's no second account yet.
 - **Recommendation (built):** a sheet asks which account is also them (likely matches first, search for anyone), then the same Merge screen. Main file A9 › Duplicates.
 - **Raised:** 2026-12-13 by Claude (product map Q-319)
-
-### Q-318 · Lifting a ban
-- **Context:** D-144 has Banned; the Banned callout says "Lift the ban from Edit".
-- **Recommendation (built):** a banned person's Edit shows Lift the ban instead of Remove and Ban; a dialog confirms; they become Removed (can ask to join again, an admin approves). Main file A9 › Person.
-- **Raised:** 2026-12-13 by Claude (product map Q-318)
 
 
 ### Q-058 · The after-practice social's note
