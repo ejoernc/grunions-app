@@ -215,3 +215,45 @@ def test_old_ask_rooms_show_members_only_their_own_notes():
     _say(ana, "ask:coaches", "Private: knee injury")
     assert "Private: knee injury" not in str(ben.get("/api/messages?c=ask:coaches").get_json())
     assert "Private: knee injury" in str(_as(COACH).get("/api/messages?c=ask:coaches").get_json())
+
+
+def test_coaches_and_admins_only_channel_is_read_and_react_for_members():
+    """Who can post · Coaches and admins only: members read, react and vote; only coaches and admins post."""
+    ch = _channel(_as(COACH), "Announcements", who_posts="staff")
+    ana = _as(ANA)
+    mid = _say(_as(COACH), ch, "Pool is closed Friday")
+    _say(_as(COACH2), ch, "Bring fins Sunday")
+    _say(_as(ADMIN), ch, "Dues are due Monday")
+    coach = _as(COACH)
+    pid = int(coach.post("/polls/new", data={"csrf": _csrf(coach, "/polls/new?c=" + ch), "c": ch, "title": "Sat?",
+                                             "q0_text": "Coming?", "q0_multi": "0", "q0_opt": ["Yes", "No"]}).headers["Location"].split("poll=")[1])
+    # A member reads it and sees why there's no message box.
+    page = ana.get("/chat?c=" + ch).get_data(as_text=True)
+    assert "Only coaches and admins post here." in page and "<form id=f data-nonav hidden>" in page
+    assert ana.get("/api/messages?c=" + ch).status_code == 200
+    # ...but can't post, reply, send a photo or start a poll.
+    token = _csrf(ana)
+    r = ana.post("/api/messages?c=" + ch, json={"body": "can I?"}, headers={"X-CSRF": token})
+    assert r.status_code == 403 and r.get_json()["error"] == "Only coaches and admins post in this channel."
+    assert ana.post("/api/messages?c=" + ch, json={"body": "re", "reply_to": mid}, headers={"X-CSRF": token}).status_code == 403
+    assert ana.post("/api/messages?c=" + ch, data={"csrf": token, "body": "pic"}, headers={"X-CSRF": token}).status_code == 403
+    assert ana.get("/polls/new?c=" + ch).status_code == 403
+    assert ana.post("/polls/new", data={"csrf": token, "c": ch, "title": "x", "q0_text": "y", "q0_opt": ["a", "b"]}).status_code == 403
+    with A.app.app_context():
+        assert not A.db().execute("SELECT 1 FROM messages WHERE channel=? AND member_id=?", (ch, ANA)).fetchone()
+    # Reacting and voting stay open.
+    assert ana.post("/api/messages/%d/react" % mid, json={"emoji": "👍"}, headers={"X-CSRF": token}).status_code == 200
+    with A.app.app_context():
+        q, opt = A.db().execute("""SELECT q.id, o.id FROM poll_questions q JOIN poll_options o ON o.question_id=q.id
+            WHERE q.poll_id=? ORDER BY o.ord LIMIT 1""", (pid,)).fetchone()
+    assert ana.post("/polls/%d" % pid, data={"csrf": _csrf(ana, "/polls/%d" % pid), "q%d" % q: str(opt)}).status_code == 302
+    with A.app.app_context():
+        assert A.db().execute("SELECT 1 FROM poll_votes WHERE member_id=? AND option_id=?", (ANA, opt)).fetchone()
+    # Coaches see the box; switching the channel back to Everyone in it opens posting to members again.
+    assert "Only coaches and admins post here." not in _as(COACH2).get("/chat?c=" + ch).get_data(as_text=True)
+    admin = _as(ADMIN)
+    slug = ch.split(":", 1)[1]
+    assert admin.post("/chat/channels", data={"csrf": _csrf(admin, "/chat/channels"), "edit": slug, "title": "Announcements",
+                                              "audience": "everyone", "who_posts": "everyone", "can_leave": "1"}).status_code == 302
+    _say(ana, ch, "Thanks coach")
+    assert "Only coaches and admins post here." not in ana.get("/chat?c=" + ch).get_data(as_text=True)
