@@ -16698,7 +16698,7 @@ def manage_usual_schedule():
 @admin_required
 def manage_usual_sport(slug):
     d = db()
-    r = d.execute("SELECT slug, name, public_name FROM programs WHERE slug=? AND COALESCE(active,0)=1", (slug,)).fetchone()
+    r = d.execute("SELECT slug, name, public_name FROM programs WHERE slug=?", (slug,)).fetchone()  # D-118: a sport that is off still has its settings
     if not r: abort(404)
     if request.method == "POST":
         data = publicfeed.load(d)
@@ -16737,7 +16737,7 @@ def manage_usual_day(slug):
     """Weekly schedule · day (Figma 151:25037): Day · Start · End, Save, Remove. One weekday of one slot; editing a
     day that shares a slot with others moves it to its own slot so the others stay put."""
     d = db()
-    r = d.execute("SELECT slug, name, public_name FROM programs WHERE slug=? AND COALESCE(active,0)=1", (slug,)).fetchone()
+    r = d.execute("SELECT slug, name, public_name FROM programs WHERE slug=?", (slug,)).fetchone()  # D-118: a sport that is off still has its settings
     if not r: abort(404)
     data = publicfeed.load(d)
     reg = publicfeed.regular_for(data, slug)
