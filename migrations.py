@@ -173,3 +173,20 @@ def _group_flags(conn):
 def _platform_flags(conn):
     conn.execute("""CREATE TABLE platform_flags(key TEXT PRIMARY KEY, value INTEGER NOT NULL,
         set_at TEXT NOT NULL, set_by TEXT NOT NULL DEFAULT '')""")
+
+
+# ---------- Slice 3: one owner per group ----------
+
+@step(GROUP, "0003_group_owner", "The group's owner (one per group)")
+def _group_owner(conn):
+    """New table only. The owner starts as the group's first admin still on the roster (the person who started the
+    group is its first member); no existing row changes. A group with no admin gets no owner yet."""
+    conn.execute("""CREATE TABLE group_owner(id INTEGER PRIMARY KEY CHECK(id=1), member_id INTEGER NOT NULL,
+        since TEXT NOT NULL DEFAULT (datetime('now')))""")
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(members)")}
+    if "is_admin" not in cols:
+        return
+    gone = "AND removed_at IS NULL" if "removed_at" in cols else ""
+    system = "AND COALESCE(role,'')!='system'" if "role" in cols else ""
+    conn.execute("INSERT INTO group_owner(id, member_id) SELECT 1, id FROM members WHERE is_admin=1 %s %s "
+                 "ORDER BY id LIMIT 1" % (gone, system))

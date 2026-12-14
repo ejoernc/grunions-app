@@ -117,6 +117,9 @@ def assign(d, member_id, role_id):
             WHERE lm.member_id=? AND r.board=1 LIMIT 1""", (member_id,)).fetchone() if _has(d, "leadership_roles") else None
         if title:
             raise ValueError("They hold %s, a board title. Change that in Staff first." % title[0])
+    if r["access"] != "admin" and not board:
+        import access
+        access.guard_owner(d, member_id, losing_admin=True)  # Slice 3: the owner stays an Admin
     if r["access"] != "admin":
         m = d.execute("SELECT is_admin, COALESCE(board_member,0) AS b FROM members WHERE id=?", (member_id,)).fetchone()
         if m and (m["is_admin"] or m["b"]) and d.execute("""SELECT COUNT(*) FROM members WHERE (is_admin=1 OR COALESCE(board_member,0)=1)
