@@ -381,8 +381,15 @@ def test_members_get_chat_plus_with_ask_coaches_and_board_and_export_has_legal_g
     # New chat (A5 · 20) is New message · New group; asking the coaches or the board is the Ask the club rows.
     assert "chatplus" in t and ">New message<" in t and ">New group<" in t and "Ask the club" in t and "/chat?c=requests" in t
     # Requests (A5 · 24, 25): New request opens Ask the club — To Coaches · The board, then which coaches.
+    # The board is offered only once someone holds a board title (D-158).
     r = member.get("/chat?c=requests").get_data(as_text=True)
-    assert "New request" in r and "data-open-request" in r and 'id="requestSheet"' in r and ">The board<" in r and "Which coaches" in r
+    assert "New request" in r and "data-open-request" in r and 'id="requestSheet"' in r and "Which coaches" in r
+    assert ">The board<" not in r
+    sql("UPDATE members SET board_member=1 WHERE id=?", (RAE,))
+    try:
+        assert ">The board<" in member.get("/chat?c=requests").get_data(as_text=True)
+    finally:
+        sql("UPDATE members SET board_member=0 WHERE id=?", (RAE,))
     sql("UPDATE members SET legal_gender='female' WHERE id=?", (RAE,))
     import csv, io
     rows = list(csv.reader(io.StringIO(boss.get("/members.csv").get_data(as_text=True).lstrip("﻿"))))
