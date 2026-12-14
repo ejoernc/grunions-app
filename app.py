@@ -637,11 +637,11 @@ def my_groups(m, role):
         here = r["slug"] == cur
         out.append({"slug": r["slug"], "name": org_short() if r["slug"] == DEFAULT_GROUP else r["name"],
                     "initials": org_short()[:1] if r["slug"] == DEFAULT_GROUP else platform_groups.initials(r["name"]),
-                    "tone": r["tone"] or "sun", "sub": _group_detail(r) or "Your group", "here": here,
+                    "tone": r["tone"] or "sun", "logo": group_logo_src(r), "sub": _group_detail(r) or "Your group", "here": here,
                     "role": role if here else _role_in(group_db_path(r["slug"]), m["email"])})
     if not any(x["here"] for x in out):  # signed in before the platform knew them: the current group still shows
         cg = current_group()
-        out.insert(0, {"slug": cg["slug"], "name": org_short(), "initials": org_short()[:1], "tone": cg["tone"] or "sun",
+        out.insert(0, {"slug": cg["slug"], "name": org_short(), "initials": org_short()[:1], "tone": cg["tone"] or "sun", "logo": group_logo_src(cg),
                        "sub": _group_detail(cg) or "Your group", "here": True, "role": role})
     return out
 def nav_context():
@@ -719,13 +719,16 @@ def nav_context():
             tabs.append(("manage", "Manage", "/manage", _route_area() == "manage"))
         cur = current_group()
         crest = org_short()[:1] if cur["slug"] == DEFAULT_GROUP else platform_groups.initials(cur["name"])
+        crest_tone, crest_logo = cur["tone"] or "sun", group_logo_src(cur)  # the group's own crest, as in Your groups
         switch = (org_short() if cur["slug"] == DEFAULT_GROUP else cur["name"], role)
     staff = bool(m["is_admin"] or (m["role"] or "") == "coach")
     try:
         unread = chat_tab_unread(db(), m["id"], staff)
     except Exception:
         unread = 0
-    return {"show": True, "place": place, "tabs": tabs, "crest": crest, "competitions": _crest_competitions(m),
+    if place != "team":
+        crest_tone = crest_logo = ""
+    return {"show": True, "place": place, "tabs": tabs, "crest": crest, "crest_tone": crest_tone, "crest_logo": crest_logo, "competitions": _crest_competitions(m),
             "name": ("%s %s" % (display_first(m), m["last"] or "")).strip(), "role": role,
             "team": org_short(), "groups": my_groups(m, role), "switch_title": switch[0], "switch_sub": switch[1], "chat_unread": unread,
             "everything_href": "/discover" if feature_on("show_discover") else "/home",
