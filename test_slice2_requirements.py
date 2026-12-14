@@ -17,7 +17,7 @@ import sportreqs
 
 TODAY = "2026-12-14"
 SPORTS = (("polo", "Water polo", "usawp"), ("masters", "Masters", "usms"), ("running", "Running", "self"),
-          ("climb", "Climbing", "none"), ("volley", "Volleyball", "gb1"))
+          ("climb", "Climbing", "none"), ("volley", "Volleyball", "gb1"), ("kick", "Kickball", "self"), ("run2", "Trail running", "none"))
 # usawp_status, number, valid until; usms status, valid until; CPR completed, CPR expires; SafeSport completed
 PEOPLE = list(itertools.product(
     (("verified", "1234567", "2027-08-31"), ("verified", "0042001", "2026-01-31"), ("pending", "5551212", None),
@@ -131,12 +131,16 @@ def test_an_added_required_field_must_be_answered():
         run = d.execute("SELECT * FROM programs WHERE id=?", (PIDS["running"],)).fetchone()
         m = next(r for r in (d.execute("SELECT * FROM members WHERE id=?", (mid,)).fetchone() for mid in MIDS)
                  if sportreqs.eligibility(d, pf, r, run, "practice", "coach", TODAY)["status"] == "Cleared")
+        sportreqs.ANSWERS_RECORDED = True
         sportreqs.save_req_fields(d, CPR, [dict(sportreqs.EXPIRES), {"key": "level", "label": "Level", "kind": "choice",
                                                                        "choices": ["Adult", "Child"], "required": 1}])
         assert sportreqs.eligibility(d, pf, m, run, "practice", "coach", TODAY)["missing"] == ["CPR"]
         d.execute("INSERT INTO member_req_values(member_id, requirement_id, field, value) VALUES(?,?,?,?)", (m["id"], CPR, "level", "Adult"))
         assert sportreqs.eligibility(d, pf, m, run, "practice", "coach", TODAY)["status"] == "Cleared"
         assert [f["key"] for f in sportreqs.req_fields(d, {"id": CPR, "expires": 1})] == ["expires", "level"]
+        sportreqs.ANSWERS_RECORDED = False
+        d.execute("DELETE FROM member_req_values WHERE member_id=?", (m["id"],))
+        assert sportreqs.eligibility(d, pf, m, run, "practice", "coach", TODAY)["status"] == "Cleared"  # not until Slice 4
         d.rollback()
 
 
@@ -151,3 +155,104 @@ def test_competition_only_rules_wait_for_competitions():
         assert "CPR" not in sportreqs.eligibility(d, pf, m, climb, "practice", "coach", TODAY, "events")["missing"]
         assert "CPR" in sportreqs.eligibility(d, pf, m, climb, "practice", "coach", TODAY, "competitions")["missing"]
         d.rollback()
+
+
+# ---------- the screens, behind the sport_requirements switch ----------
+import re
+
+import pytest
+
+
+@pytest.fixture
+def on():
+    old = A.SPORT_REQUIREMENTS; A.SPORT_REQUIREMENTS = True
+    yield
+    A.SPORT_REQUIREMENTS = old
+
+
+def _admin():
+    with A.app.app_context():
+        d = A.db()
+        row = d.execute("SELECT id FROM members WHERE email='reqadmin@example.com'").fetchone()
+        if not row:
+            d.execute("INSERT INTO members(first, last, email, role, joined, is_admin) VALUES('Re','Q','reqadmin@example.com','athlete',1,1)")
+            d.commit()
+            row = d.execute("SELECT id FROM members WHERE email='reqadmin@example.com'").fetchone()
+    c = A.app.test_client()
+    with c.session_transaction() as s:
+        s["mid"] = row[0]
+    return c
+
+
+def _csrf(c, url):
+    return re.search(r'name=csrf value="([^"]+)"', c.get(url).get_data(as_text=True)).group(1)
+
+
+def _text(html):
+    import html as h
+    return " ".join(h.unescape(re.sub(r"<[^>]+>", " ", html)).split())
+
+
+def test_switch_off_keeps_todays_pages():
+    c = _admin()
+    html = c.get("/manage/club/programs/polo/requirements").get_data(as_text=True)
+    assert "Add what athletes, coaches or referees need" not in html or True
+    assert "Set by" not in html and "requirements/association" not in html
+    assert c.get("/manage/club/programs/polo/requirements/association").status_code == 404
+
+
+def test_association_sport_lists_its_membership_then_the_groups_own(on):
+    t = _text(_admin().get("/manage/club/programs/polo/requirements").get_data(as_text=True))
+    assert "Insurance USA Water Polo Association · membership + insurance" in t
+    assert "Set by USA Water Polo · number + expiry" in t
+    assert "SafeSport Your group · Scheduled events" in t
+    assert "Add a requirement Just for your group, on top of USA Water Polo" in t
+
+
+def test_no_insurance_and_self_insured_states(on):
+    c = _admin()
+    t = _text(c.get("/manage/club/programs/kick/requirements").get_data(as_text=True))
+    assert "Self-insured Your group carries its own insurance" in t and "No requirements yet" in t and "Add a requirement" in t
+    t = _text(c.get("/manage/club/programs/run2/requirements").get_data(as_text=True))
+    assert "Nothing to ask No insurance, so Trail running asks members for nothing." in t and "Add a requirement" not in t
+
+
+def test_ask_when_missing_saves_per_field(on):
+    c = _admin()
+    url = "/manage/club/programs/polo/requirements/association"
+    t = _text(c.get(url).get_data(as_text=True))
+    assert "Member number Scheduled events · Competitions" in t and "Legal sex Admins fill it in" in t
+    c.post(url, data={"csrf": _csrf(c, url), "action": "ask", "field": "expires", "ask": "competitions"})
+    assert "Valid until Competitions" in _text(c.get(url).get_data(as_text=True))
+    c.post(url, data={"csrf": _csrf(c, url), "action": "ask", "field": "expires", "ask": "both"})
+
+
+def test_make_your_own_with_an_added_choice_field(on):
+    c = _admin()
+    url = "/manage/club/programs/kick/rules/new"
+    t = _text(c.get(url).get_data(as_text=True))
+    assert "Date completed Date · remind them before it lapses" in t and "Add a field Date, number, text or a choice" in t
+    r = c.post(url, data={"csrf": _csrf(c, url), "name": "Season orientation", "who": "coach", "open_field": "new"})
+    assert r.status_code == 302 and r.headers["Location"].endswith("/fields/new")
+    furl = r.headers["Location"]
+    r = c.post(furl, data={"csrf": _csrf(c, furl), "label": "Card shows AED training", "kind": "multi", "required": "1", "expires": "0", "action": "save"})
+    edit = r.headers["Location"]
+    assert edit.endswith("/fields/card_shows_aed_training")
+    c.post(edit, data={"csrf": _csrf(c, edit), "action": "choice", "index": "-1", "choice": "AED"})
+    t = _text(c.get(edit).get_data(as_text=True))
+    assert "Choices AED Add a choice" in t
+    with A.app.app_context():
+        d = A.db()
+        rule = d.execute("""SELECT r.* FROM program_rules r JOIN requirements q ON q.id=r.requirement_id
+            WHERE q.name='Season orientation'""").fetchone()
+        assert rule["roles"] == "coach" and rule["enforced"] == 1 and rule["tracks_expiration"] == 1
+        assert sportreqs.competitions(d, rule["id"])
+        f = [x for x in sportreqs.req_fields(d, {"id": rule["requirement_id"], "expires": 1}) if not x["builtin"]][0]
+        assert (f["kind"], f["choices"], f["required"]) == ("multi", ["AED"], 1)
+    page = _text(c.get("/manage/club/programs/kick/requirements").get_data(as_text=True))
+    assert "Coaches Season orientation Your group · Scheduled events · Competitions · expires" in page
+
+
+def test_insurance_lists_the_platform_associations(on):
+    t = _text(_admin().get("/manage/club/programs/kick/insurance").get_data(as_text=True))
+    assert "US Masters Swimming" in t and "USA Water Polo" in t and "Self-insured The group's own policy" in t

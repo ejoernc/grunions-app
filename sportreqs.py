@@ -32,6 +32,9 @@ DEFAULT_ASKS = {"number": "both", "expires": "both"}
 FIELD_KINDS = (("date", "Date"), ("number", "Number"), ("text", "Text"), ("choice", "Single select"), ("multi", "Multi select"))
 ROLE_CODES = ("athlete", "coach", "referee")
 # The two dates every group requirement already has, stored on member_reqs (not copied anywhere).
+# Admins record answers to added fields on the check-in sheet (Slice 4). Until that ships, added fields are defined and
+# shown but don't hold anyone back, since nobody could record an answer yet.
+ANSWERS_RECORDED = False
 COMPLETED = {"key": "completed", "label": "Date completed", "kind": "date", "choices": [], "required": 1, "expires": 0, "builtin": True}
 EXPIRES = {"key": "expires", "label": "Valid until", "kind": "date", "choices": [], "required": 1, "expires": 1, "builtin": True}
 
@@ -176,7 +179,7 @@ def _req_met(conn, member, req, fields, today):
     """Today's rule for a group requirement (clubadmin._req_met), and every added required field answered."""
     if not clubadmin._req_met(conn, member, req, {"verification": "manual"}, today):
         return False
-    extra = [f for f in fields if not f["builtin"] and f["required"]]
+    extra = [f for f in fields if not f["builtin"] and f["required"]] if ANSWERS_RECORDED else []
     vals = _values(conn, member["id"], req["id"]) if extra else {}
     for f in extra:
         v = (vals.get(f["key"]) or "").strip()

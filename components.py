@@ -458,6 +458,15 @@ def pick_row(title, sub="", name="", value="", selected=False):
         _e(name), _e(value), "true" if selected else "false", _e(title), ('<small>%s</small>' % _e(sub)) if sub else "", side))
 
 
+def submit_row(title, sub="", name="", value="", plus=False):
+    """List row as a submit button (Make your own › What members fill in, 245:577): the row saves the form it sits in
+    and opens what it names, so nothing typed above it is lost. plus = the Add row (Slot/Icon plus, no chevron)."""
+    lead = '<span class="rg-lead icon">%s</span>' % icon("plus") if plus else ""
+    side = "" if plus else '<span class=rg-chev aria-hidden=true>%s</span>' % icon("chevron_right")
+    return Markup('<button type=submit class="rg-row rg-settings" name="%s" value="%s" formnovalidate>%s<span class=rg-txt><b>%s</b>%s</span>%s</button>' % (
+        _e(name), _e(value), lead, _e(title), ('<small>%s</small>' % _e(sub)) if sub else "", side))
+
+
 def place_field(name, label, value="", placeholder="", helper="", search_url="", hidden=()):
     """Input with the search icon that looks places up as you type (Group profile › City, D-128): the results show
     below as place_row()s; picking one fills the field and the hidden fields (region, country)."""
