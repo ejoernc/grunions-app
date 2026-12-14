@@ -56,6 +56,20 @@ return bad;
 The app file is big: if the audit errors, run it on `figma.root.children.slice(0, 8)` and `.slice(8)` separately. Exception: Nav item Layout=Rail (the active icon sits in a lime pill, the label sits outside it on the page background), so it's skipped. Fix every hit by giving the icon's vectors the label's paint (same token), or fix the component if the main is wrong. Switching a Button's Style keeps an old icon color override: that's how the light "+" on New request happened (Dec 6, 2026).
 
 
+### Icon size audit (read-only `use_figma` on the frames you touched; keep the `ICON_SIZE_AUDIT` marker)
+
+```js
+// ICON_SIZE_AUDIT: every icon is 16, 20 or 24, and the size its component uses (List row 20 in a 32 slot, Button 20, Callout 20, Chip 16)
+const roots = [/* ids of the frames or sections you changed */].map(id => figma.getNodeById(id));
+const bad = [];
+for (const r of roots) for (const n of r.findAll(n => n.type === 'INSTANCE' && /^Icon\//.test(n.mainComponent?.name || n.name))) {
+  const s = Math.round(Math.max(n.width, n.height));
+  if (![16, 20, 24].includes(s)) bad.push(n.id + ' ' + n.name + ' ' + s);
+}
+return bad;
+```
+Eli, Dec 13, 2026 (Regulars · Website, 06 — Organization Websites): "don't make the icons this large.. too large". Icons in list rows had been scaled up to about 40. Fix a hit by swapping in the component's own slot (List row Show leading + Slot/Icon) or resizing the icon back to its size, never by scaling the vector.
+
 ## Report format (end of every task)
 
 1. What changed, in a sentence or two.
