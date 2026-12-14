@@ -20,6 +20,11 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ---
 
+### D-154 · Who is in a By sport channel (Dec 14)
+- **Decision:** A By sport channel's Who's in is attendance, the test Me › Profile uses for a sport (D-054): someone who coaches the sport, or has said Going to or checked in at one of its practices. Admins read every channel (D-053) and the person who made a channel is always in it. This holds until the club has a sport roster.
+- **Known gaps:** a new member isn't in until they've been once; nobody drops out (Auto-remove when inactive isn't applied yet); check-ins match by date, so a check-in at another sport's practice that day counts.
+- **Eli:** picked "Keep attendance" over everyone in the club or a roster people join · **Decided:** 2026-12-14 (was Q-063)
+
 ### D-128 · Group profile: logo, banner rows, searched city (Dec 13)
 - **Decision:** The Group card stays on top as the live preview; its crest shows the group's logo (center-cropped square, 512 max, public at /group-logo/<slug>) or the initials. Logo and Banner are two List rows that open their upload sheets (Body / Upload, Replace · Remove); the second big banner preview is gone. City is searched (Mapbox places, else Nominatim cities) and picked from List rows; it saves the label ("Long Beach, CA"; "Toronto, Canada" outside the US) plus region and country (additive columns) for Discover and the requirement catalog's country. Figma 369:29974.
 - **Eli:** "Fix this please.. I want to be able to add the logo in there too" · "And the location should be searchable too" · "Approved" · **Decided:** 2026-12-13
@@ -116,13 +121,6 @@ size, 168 css px), crest menu and Everything nav (R at 50% of the coin, as Figma
 (Ink app icon). Boot loader is #248's R fold.
 
 ## Open
-
-### Q-063 · Who is in a By sport channel
-- **Context:** Custom channels now only open for the people in their Who's in (Dec 14 fix: any member could read any channel). Everyone, By role and Pick people are exact. By sport has no roster to check, so it uses the test Me › Profile uses for a sport (D-054): someone who coaches the sport, or has said Going to or checked in at one of its practices. A new member who hasn't been to that sport yet isn't in it. Admins read every channel (they edit and delete them, D-053), and the person who made a channel is always in it.
-- **Options:** A) keep the Profile test; B) everyone in the group counts for every sport, as sport roles (D-127) say "everyone else takes part"; C) a sport roster people join.
-- **Recommendation:** A until a roster exists, since a wrong yes shows a private channel and a wrong no only hides one.
-- **Blocks:** nothing; By sport channels work with A.
-- **Raised:** 2026-12-14 by Claude (channel access fix)
 
 ### Q-058 · The after-practice social's note
 - **Context:** Admins and coaches can type a Note on a social ("Grab a table on the patio"), but the v3 Social card (library 30:261 / 30:263) has no slot for it, so members never see it. Found while updating the old tests (Dec 11).
