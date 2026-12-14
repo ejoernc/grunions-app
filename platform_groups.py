@@ -35,8 +35,11 @@ def connect(path):
     cols = [r[1] for r in d.execute("PRAGMA table_info(groups)")]
     for col in ("logo", "region", "country"):  # D-128: the group's logo (uploads disk) and where its city is
         if col not in cols:
-            d.execute("ALTER TABLE groups ADD COLUMN %s TEXT" % col)
-            d.commit()
+            try:
+                d.execute("ALTER TABLE groups ADD COLUMN %s TEXT" % col)
+                d.commit()
+            except sqlite3.OperationalError as exc:  # another worker added it first (seen on the Dec 13 deploy)
+                if "duplicate column" not in str(exc): raise
     return d
 
 
