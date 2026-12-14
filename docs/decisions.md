@@ -20,6 +20,10 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ---
 
+### D-152 · Merging from Edit picks the other account first (Dec 13)
+- **Decision:** Merge duplicate on a person's Edit opens a sheet, "Which account is also Jane?": likely matches first, then search for anyone in the group. Next opens the same Merge screen as Needs you (D-145): keep name, email and photo, then Merge. Figma: main file A9 › Duplicates (Merge duplicate · Pick the other account).
+- **Eli:** "A IS GOOD" (of A pick or search · B likely matches only · C only from Needs you) · **Decided:** 2026-12-13 · main-file product map Q-319
+
 ### D-151 · Lifting a ban makes them Removed (Dec 13)
 - **Decision:** A banned person's Edit shows Lift the ban instead of Remove and Ban; a dialog confirms ("Lift the ban on Jane Doe? She can ask to join Eastside Rec again. Her history stays, and she stays Removed until an admin approves her request."). After that they're Removed, not Active: they can ask to join again and an admin approves. Figma: main file A9 › Person (Edit (banned), Lift the ban?).
 - **Eli:** "A" (of A Removed · B Active right away · C button on the status callout) · **Decided:** 2026-12-13 · main-file product map Q-318
@@ -209,11 +213,6 @@ size, 168 css px), crest menu and Everything nav (R at 50% of the coin, as Figma
 ## Open
 
 
-
-### Q-319 · Merging from a person's Edit
-- **Context:** D-145 merges from Needs you, where the pair is known. From Edit › Merge duplicate there's no second account yet.
-- **Recommendation (built):** a sheet asks which account is also them (likely matches first, search for anyone), then the same Merge screen. Main file A9 › Duplicates.
-- **Raised:** 2026-12-13 by Claude (product map Q-319)
 
 
 ### Q-058 · The after-practice social's note
