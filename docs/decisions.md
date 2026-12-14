@@ -20,6 +20,35 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ---
 
+### D-127 · Sport roles tie to club roles (Dec 13)
+- **Decision:** Each sport has roles: Regulars sets the defaults per sport on Platform › Sports (volleyball: Players · Coaches · Referees), and a club can add its own just for itself (Open Water: Kayak escorts); clubs' additions show on Platform where Eli can make one a default. They map to club roles (D-078), not a second system: Coaches = members with coach access; Athletes/Players = everyone else; any other role is given to a person per sport in People. Requirements' "Who needs it" lists the sport's roles, and coach requirements keep working as the code checks them today. Referee is the existing per-sport referee (program_referees + the club referee list), not a copy.
+- **Built (Dec 13):** People › person sheet › Manage › Roles (admins): Club role, then each sport with the person's roles; a sport pushes its roles view (`/members/<id>/sports/<slug>`): Player from the club role, Coach = coach access plus coaching that sport, other roles as checkboxes. `sportroles.py` holds the per-sport defaults (Platform editing comes later), `club_sport_roles` (a club's own; no Add a role screen yet) and `member_sport_roles`.
+- **Eli:** "the roles should be defined by sports" · picked "Option 1" (link them) · **Decided:** 2026-12-13
+
+### D-126 · Requirements follow the insurance pick (Dec 13)
+- **Decision:** No insurance: the sport asks members for nothing. Self-insured: the club adds its own requirements. Association: its requirements come preset and locked, and the club can add its own on top. A club's own requirements (suggested types or made from scratch) are just for that club and never reviewed. Review is only for a new association or a change to an association's requirements or fields (D-114 Request an association / Request a change). When nothing is required, the sport page shows one empty state, and roles with nothing required aren't listed.
+- **Eli:** "if there is no insurance . Then there are no requirements ... If there is self insurance.. then a group can add their own requirements ... The individual requirements don't need to be reviewed unless someone wants to add a requirement to it for review" · **Decided:** 2026-12-13
+
+### D-125 · No aquatic language; every sport welcome (Dec 13)
+- **Decision:** App UI, the marketing site, emails, onboarding and component defaults never use aquatic language (pool, lane, swim, in the water, USA Water Polo as a default). Words default to session, venue and the group's sport; a group's own word (practice, game, meetup) when it set one; governing-body steps only for sports that have one. Aquatics stays fully supported, and aquatic teams are welcome in examples next to volleyball, dodgeball and multisport groups. Rules: `.cursor/skills/regulars-all-sports`; checked by `scripts/sport_neutral.py` from the Claude and Cursor hooks.
+- **Eli:** "this is for all recreations not just aquatic sports" · "Like it will be for aquatics.. but the marketing and all in the app and marketing site cannot use aquatic language.. but it can use teams like volleyball or aquatics or dodgeball or multisport" · **Decided:** 2026-12-13
+
+### D-124 · Free in beta, then a small payment fee (Dec 13)
+- **Decision:** The marketing site leads with "Free while in beta". When online payments launch: free core (groups, schedule, Going, chat, team page), 1.5% per payment capped at $3 plus card processing (the club absorbs it or passes it on), and optional Club Pro at $19 a year (own domain, advanced roster tools, reports). Nothing is charged during the beta.
+- **Eli:** picked "Free while in beta", then, after his marketing Rebuild, "Free in beta, then that model" · **Decided:** 2026-12-13
+
+### D-123 · Public pages show prices, then Join (Dec 13)
+- **Decision:** A team page's Plans section shows each plan as information (library `Plan card`: name, price + period, what it covers, one detail line). The only action is Join; the plan is still picked at the first Going. Hidden plans and plans that need approval never show publicly.
+- **Eli:** picked "Prices, then Join" · **Decided:** 2026-12-13
+
+### D-122 · Discover is redesigned, with a map (Dec 13)
+- **Decision:** Discover (still off on live per D-106 until Eli approves the new design) is one surface with List and Map; the same search and kind chips (Groups · Events · Competitions · Networks) drive both. One pin per group at its main venue (library `Map pin` Type=Group / Group selected / Cluster). Tapping a pin opens a preview (Group card, next session, Open page, Directions). Start a club is the top bar's +. Figma: public web file › 04 Discover.
+- **Eli:** "Redesign it like your 1.. but I also need you to reimagine the map view for it too" · **Decided:** 2026-12-13 (design)
+
+### D-121 · The team page is the website (Dec 13)
+- **Decision:** /t/<group> is a group's public website at every size (extends D-091/D-096). Sections show only when their source has data, in a fixed order: hero, This week, Where we play, How to start, Plans, Lineup & competitions, People, Documents (public ones), Photos, Sponsors, Contact, Networks. Phone keeps the A10 layout; tablet/desktop add the library `Site header` / `Site footer`. Website & sharing turns the page on, hides sections, and holds the only website-only content (photos, sponsors, contact). No layout templates, no builder. The three layout concepts in the public-web file are archived.
+- **Eli:** picked "One team page" · **Decided:** 2026-12-13
+
 ### D-120 · Manage by sport: Needs you, the club grid, then Insights (Figma 288:28576)
 - **Decision:** (1) Manage reads top down: Reviews needed (join requests, then one "<sport> N not cleared" line per sport, D-028), Check-in (Wide with one sport; one Square Neutral tile per sport with a practice coming up; Wide named for the sport when only one has one), the four club tiles (club level, never filtered), then **Insights**. (2) Insights uses the People filter pattern: Section header with Filter (· N), the active sport as a removable chip, and the Filter sheet with Sport only (library Body / Filters, Show clearance off). Sport is one choice. The Filter shows only with 2+ sports. (3) Charts (Chart card): All sports = Avg checked in · Participants by main sport (the sport each person checks in to most this year; else Going; else the first sport that applies; cobalt · mango · aqua · bubblegum in club order) · Members. One sport = Avg checked in · **Clearance** (Cleared lime, incl. expiring; Not cleared grey; expiring named in the caption) · Members. Members show members only. Inactive and removed people don't count (D-116). (4) The Attendance tile and page are gone; /manage/attendance redirects to Insights.
 - **Eli:** "Can you redesign these visualization and put them to the bottom of the main Manage page below the grid.. and it should become sport specific" · "Noo I want it like the pattern for filtering people" · "We shouldn't show non members on the members one.. but I do think if we narrow per sport we should show if someone is good like insured" · "Approved" · **Decided:** 2026-12-13
@@ -134,6 +163,25 @@ size, 168 css px), crest menu and Everything nav (R at 50% of the coin, as Figma
 - **Context:** (1) every A11 Callout shows the component default Icon/Calendar, including "2 things to fix" and "Same charges as club pricing"; built as drawn. (2) Date fields show "Sat, Mar 14" in Figma; the code's date inputs show the browser's date format (mm/dd/yyyy), like every other form in the app. (3) Join's "Every player cleared…" box is drawn checked; built unchecked and required, since it's the captain's statement.
 - **Recommendation:** (1) a per-tone icon (alert for Critical, info for Neutral); (2) one Date field component that shows the formatted date app-wide; (3) keep it unchecked.
 - **Raised:** 2026-12-07 by Claude (A11 build)
+
+### Q-PW1 · Public flag on club documents
+- **Context:** D-121's Documents section needs a Public switch per club document (club_docs today are for member acceptance only).
+- **Options:** A) add `club_docs.public` (additive, off by default) with a switch in Club › Documents; B) no public documents.
+- **Recommendation:** A. **Raised:** 2026-12-13 by Claude (public web rebuild)
+
+### Q-PW2 · Website-only content storage
+- **Context:** Photos (with credit, first is the hero), sponsors (name, link, logo) and socials have no tables.
+- **Options:** A) `site_photos`, `site_sponsors`, `site_links` per group (additive); B) one JSON blob in publicfeed settings.
+- **Recommendation:** A (queryable, ordered, per-row images). **Raised:** 2026-12-13 by Claude
+
+### Q-PW3 · Group search moves into Website & sharing
+- **Context:** The public-web design puts listed/private, join code, embed, QR and the team page switch in one Website & sharing list.
+- **Options:** A) merge Group search into Website & sharing; B) keep two screens.
+- **Recommendation:** A. **Raised:** 2026-12-13 by Claude
+
+### Q-PW4 · Setup step 4 gets "Turn on your team page"
+- **Context:** Start a team · 3 invite gains one row, on by default when "Use Regulars for our website" was checked (D-030).
+- **Recommendation:** add it. **Raised:** 2026-12-13 by Claude
 
 ### Q-026 · Discover chips
 - **Context:** A10 Guest › Discover (58:1012) shows chips Upcoming · Past · Availability (Calendar's) over Teams near you + Open to visitors; Discover · competitions (74:7107) shows Teams · Events · Competitions with Competitions picked.

@@ -7552,6 +7552,8 @@ def person_manage_groups(d, person, viewer, ck_date="", ev=""):
             rows.append(("Charges", "%s owed%s" % (pricing.money(owed["owed"]), (" · %s upcoming" % pricing.money(owed["upcoming"])) if owed["upcoming"] else ""),
                          "", "/members/%d/charges" % mid, "", True))
     groups.append(("Membership", rows))
+    if is_club_admin(viewer):
+        groups.append(("Roles", person_role_rows(d, person)))
     n = d.execute("SELECT COUNT(*) FROM checkins WHERE member_id=?", (mid,)).fetchone()[0]
     last = d.execute("SELECT MAX(practice_date) FROM checkins WHERE member_id=?", (mid,)).fetchone()[0]
     season = [("Attendance", " · ".join(x for x in ("%d practice%s" % (n, "" if n == 1 else "s"),
@@ -7565,6 +7567,74 @@ def person_manage_groups(d, person, viewer, ck_date="", ev=""):
         season.append(("Emergency contact", " · ".join(x for x in (person["emergency_name"] or "", person["emergency_phone"] or "") if x), "", "", "Admins"))
     groups.append(("Season", season))
     return groups
+def _club_sports(d):
+    """Every club sport, by name, with what sportroles needs."""
+    try:
+        return d.execute("SELECT id, slug, family_id, COALESCE(NULLIF(public_name,''), name) AS name FROM programs ORDER BY name").fetchall()
+    except sqlite3.OperationalError:
+        return []
+def person_role_rows(d, person):
+    """Person · Manage › Roles (D-127, App A9 · People over time 4): Club role, then each sport with the person's roles
+    there. A sport row pushes its roles view (/members/<id>/sports/<slug>)."""
+    import grouproles, sportroles
+    sportroles.ensure(d)
+    mid = person["id"]
+    coaching = {r[0] for r in d.execute("SELECT program_id FROM program_coaches WHERE member_id=?", (mid,))}
+    rows = [("Club role", "%s · what they can do in the club" % grouproles.name_of(d, person), "", "/profile/%d" % mid)]
+    for s in sportroles.for_member(d, person, _club_sports(d), coaching):
+        rows.append((s["name"], s["summary"], "", "/members/%d/sports/%s" % (mid, s["slug"]), "", True))
+    return rows
+@app.route("/members/<int:mid>/sports/<slug>", methods=["GET", "POST"])
+@login_required
+def person_sport_roles(mid, slug):
+    """A person's roles in one sport (D-127, App A9 · People over time 4c), pushed into the person sheet.
+    Player follows the club role; Coach is coach access plus coaching this sport; other roles are picked here."""
+    if not is_club_admin(): abort(403)
+    import grouproles, sportroles
+    d = db(); sportroles.ensure(d)
+    person = d.execute("SELECT * FROM members WHERE id=? AND COALESCE(role,'')!='system'", (mid,)).fetchone()
+    sport = next((p for p in _club_sports(d) if p["slug"] == slug), None)
+    if not person or not sport: abort(404)
+    is_coach = (person["role"] or "") == "coach"
+    word, names = sportroles.sport_roles(d, sport)
+    if request.method == "POST":
+        if is_coach:
+            on = request.form.get("coach") == "1"
+            had = bool(d.execute("SELECT 1 FROM program_coaches WHERE program_id=? AND member_id=?", (sport["id"], mid)).fetchone())
+            if on and not had:
+                d.execute("INSERT OR IGNORE INTO program_coaches(program_id, member_id) VALUES(?,?)", (sport["id"], mid))
+                sync_program_coaches(d, sport["id"])
+            elif had and not on:
+                d.execute("DELETE FROM program_coaches WHERE program_id=? AND member_id=?", (sport["id"], mid))
+                sync_program_coaches(d, sport["id"], removed=(mid,))
+        picked = set(request.form.getlist("role"))
+        have = sportroles.held(d, mid).get(sport["id"], set())
+        for name in names:
+            if (name in picked) != (name in have):
+                if sportroles.set_role(d, mid, sport, name, name in picked):
+                    add_referee(d, mid)  # same as adding them in Manage › Club › sport › Referees
+        d.commit()
+        flash("Saved %s's %s roles." % (display_first(person), sport["name"]), "toast")
+        back = request.form.get("back") or ""
+        return redirect(back if back.startswith("/") and not back.startswith("//") else "/members")
+    back = request.args.get("back") or (urllib.parse.urlparse(request.referrer or "").path if (request.referrer or "").startswith(request.host_url) else "/members")
+    coaches = is_coach and bool(d.execute("SELECT 1 FROM program_coaches WHERE program_id=? AND member_id=?", (sport["id"], mid)).fetchone())
+    have = sportroles.held(d, mid).get(sport["id"], set())
+    parts = []
+    if is_coach:
+        parts.append(str(components.choice("coach", "1", "Coach", "Coaches %s · off: they take part as %s" % (sport["name"], word), coaches, type="checkbox")))
+    else:
+        parts.append(str(components.person_rows([(word, "From their club role, %s" % grouproles.name_of(d, person)),
+                                                 ("Coach", "Needs coach access · change their club role", "", "/profile/%d" % mid)])))
+    for name in names:
+        parts.append(str(components.choice("role", name, name, "You pick who has it for %s" % sport["name"], name in have, type="checkbox")))
+    footer = components.sheet_footer("Save", cancel="", back=True)
+    body = components.person_group("Roles in %s" % sport["name"], Markup("".join(parts)))
+    view = str(components.pushed_view(sport["name"], body, footer, eyebrow="%s %s" % (display_first(person), person["last"] or ""),
+                                      form_action="/members/%d/sports/%s" % (mid, sport["slug"]),
+                                      hidden='%s<input type=hidden name=back value="%s">' % (csrf_field(), escape(back))))
+    if request.args.get("sheet"): return view
+    return page(components.screen("rg-meset", view), tab="admin")
 @app.route("/chat/person/<int:mid>")
 @login_required
 def chat_person(mid):
