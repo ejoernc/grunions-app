@@ -173,7 +173,7 @@ def audit(d, member_id, actor, action, detail):
 
 def _actor_name(actor):
     if not actor:
-        return "Grunions"
+        return "Regulars"  # the app itself, in every group
     first = actor["preferred_first"] or actor["first"] or ""
     last = actor["last"] or ""
     return ("%s %s" % (first, last)).strip() or "Admin"
@@ -425,7 +425,7 @@ def participate_page(decision, practice_title, when):
     for plan in decision["plans"]:
         if plan["kind"] == "drop_in":
             found_drop = True
-        blurb = "Get access to eligible Grunions practices with a monthly membership." if plan["kind"] == "monthly" else "Pay for this practice only."
+        blurb = "Get access to eligible practices with a monthly membership." if plan["kind"] == "monthly" else "Pay for this practice only."
         action = "Become a Member" if plan["kind"] == "monthly" else "Pay Drop-In"
         bits.append("""<div class=card><h2>%s</h2><p>%s</p><p class=t3>%s</p>%s</div>""" % (
             escape(plan["name"]), blurb, escape(plan["external_url"]),

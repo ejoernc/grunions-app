@@ -255,7 +255,7 @@ def test_coaches_thread_mutes_from_the_name_not_a_week_chip():
     page = member.get("/chat?c=team").get_data(as_text=True)
     assert "Mute for a week" not in page and "value=week" not in page
     assert ">1 hour<" in page and ">8 hours<" in page and ">Until tomorrow<" in page and ">Until I turn it back on<" in page
-    assert 'id=threadName' in page and 'id=threadMore' in page and "Grunions Aquatics" in page and "Grunion Aquatics" not in page
+    assert 'id=threadName' in page and 'id=threadMore' in page and "· Grunions" in page and "Aquatics" not in page
     assert 'class=cheadback' in page and 'cheadmark lime' in page and "<a class=brand" not in page.split("<main>", 1)[0]
     assert "daydiv" in page
     # Chat composer (D-047): + , the field, mic and Send all sit inside one field.
