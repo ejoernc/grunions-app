@@ -2605,7 +2605,8 @@ dialog.memberedit .help a{color:var(--t1)}
 <input type=hidden name=needs_membership_shown value=1>{{ rg_toggle('needs_membership', 'Needs sport insurance', 'Like a USA Water Polo membership. Tournaments and competitions usually do; Who’s going then shows who’s cleared.', needs if needs is not none else false, attrs='data-needs-membership' ~ (' data-set' if needs is not none else '')) }}
 <script>(function(){var t=document.querySelector('[data-needs-membership]');if(!t||t.hasAttribute('data-set'))return;var by=['Tournament','Competition'];
 function sync(){if(t.dataset.touched)return;var s=document.querySelector('[name=event_type]');if(s)t.checked=by.indexOf(s.value)>=0;}
-t.addEventListener('change',function(){t.dataset.touched=1;});document.addEventListener('change',function(e){if(e.target.name==='event_type')sync();});document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('#typeChips'))setTimeout(sync,0);});sync();})();</script>
+t.addEventListener('change',function(){t.dataset.touched=1;});document.addEventListener('change',function(e){if(e.target.name==='event_type')sync();});(function(){var t=null;document.addEventListener('input',function(e){var ci=e.target.closest&&e.target.closest('[data-city-search]'); if(!ci) return; var f=ci.closest('form'); f.querySelector('[name=region]').value=''; f.querySelector('[name=country]').value=''; var box=f.querySelector('[data-city-results]'); clearTimeout(t); var q=ci.value.trim(); if(q.length<2){box.innerHTML='';return;} t=setTimeout(function(){fetch(ci.getAttribute('data-city-search')+'?q='+encodeURIComponent(q),{credentials:'same-origin'}).then(function(r){return r.ok?r.text():''}).then(function(h){if(ci.value.trim()===q) box.innerHTML=h;}).catch(function(){});},350);});})();
+document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('#typeChips'))setTimeout(sync,0);});sync();})();</script>
 {% endmacro %}
 {% macro lineup_card(e, back='/lineup', mode='compact', past=false) %}
 {%- set title = e.title -%}
@@ -3293,6 +3294,8 @@ if(!window.grunionsCharts){window.grunionsCharts=1;
 document.addEventListener('click',function(e){
  var dot=e.target.closest&&e.target.closest('.rg-ccdot');
  if(dot){var card=dot.closest('[data-chartcard]'), key=dot.getAttribute('data-cc'); grunionsChartShow(card,key); try{localStorage.setItem('grunionsChart:'+card.id,key)}catch(err){} return;}
+ var cpick=e.target.closest&&e.target.closest('[data-city-results] [data-city]');
+ if(cpick){var cf=cpick.closest('form'); var ci=cf.querySelector('[data-city-search]'); ci.value=cpick.getAttribute('data-city'); cf.querySelector('[name=region]').value=cpick.getAttribute('data-region'); cf.querySelector('[name=country]').value=cpick.getAttribute('data-country'); cf.querySelector('[data-city-results]').innerHTML=''; ci.dispatchEvent(new Event('change',{bubbles:true})); return;}
  var ccol=e.target.closest&&e.target.closest('.rg-chartcol');
  if(ccol){var chart=ccol.closest('.rg-chart'); var was=ccol.getAttribute('aria-pressed')==='true'; chart.querySelectorAll('.rg-chartcol[aria-pressed]').forEach(function(c){c.removeAttribute('aria-pressed')});
   var ctip=chart.querySelector('.rg-charttip'); if(was){if(ctip) ctip.textContent='';} else {ccol.setAttribute('aria-pressed','true'); if(ctip) ctip.textContent=ccol.getAttribute('data-tip');} return;}

@@ -32,6 +32,11 @@ def connect(path):
     if "banner" not in [r[1] for r in d.execute("PRAGMA table_info(groups)")]:
         d.execute("ALTER TABLE groups ADD COLUMN banner TEXT")  # D-117: the Group profile banner (a file on the uploads disk)
         d.commit()
+    cols = [r[1] for r in d.execute("PRAGMA table_info(groups)")]
+    for col in ("logo", "region", "country"):  # D-128: the group's logo (uploads disk) and where its city is
+        if col not in cols:
+            d.execute("ALTER TABLE groups ADD COLUMN %s TEXT" % col)
+            d.commit()
     return d
 
 

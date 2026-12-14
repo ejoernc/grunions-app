@@ -3590,6 +3590,19 @@ def sync_sport_line(xp, slug, d):
     return line
 
 
+def group_logo_src(row):
+    """The group's logo (D-128) as a URL, or "" when it has none."""
+    b = row["logo"] if "logo" in row.keys() else ""
+    return "/group-logo/%s?v=%s" % (row["slug"], (b or "")[:8]) if b and _stored_file(b) else ""
+@app.route("/group-logo/<slug>")
+def group_logo(slug):
+    """Logos show on Join and Discover before someone is a member, so this is public, like the banner."""
+    row = platform_groups.get(pf(), slug)
+    fn = _stored_file((row["logo"] if row and "logo" in row.keys() else "") or "") if row else None
+    if not fn: abort(404)
+    resp = send_from_directory(UPLOADS, fn, max_age=86400)
+    resp.headers["Cache-Control"] = "public, max-age=86400"
+    return resp
 @app.route("/group-banner/<slug>")
 def group_banner(slug):
     """Group banners show on Join and Discover too, before someone is a member, so this is public."""
@@ -3818,7 +3831,7 @@ def group_join_signed_in(slug):
         "You’ll see their schedule and chats and can say Going to practices. Your profile and records come with you."),
         components.sheet_footer("Join", value="join", cancel="Cancel"), eyebrow=_group_detail(row) or "Group",
         form_action="/groups/%s" % slug, hidden=str(csrf_field()))
-    body = components.group_body(components.group_card(name, _group_detail(row), platform_groups.initials(name), row["tone"], not row["listed"], group_banner_src(row)),
+    body = components.group_body(components.group_card(name, _group_detail(row), platform_groups.initials(name), row["tone"], not row["listed"], group_banner_src(row), group_logo_src(row)),
                                  row["description"] or "", [])
     return page(components.screen("rg-ck", str(body)) + str(sheet) + "<script>document.getElementById('joinGroup').showModal()</script>",
                 tab="admin", bar_self=True)
@@ -3955,7 +3968,7 @@ def _group_sheet_body(row):
         conn.close()
     sports = [components.row(p["public_name"] or p["name"], "") for p in progs]
     return components.group_body(
-        components.group_card(row["name"], row["city"] or "", platform_groups.initials(row["name"]), row["tone"], not row["listed"], group_banner_src(row)),
+        components.group_card(row["name"], row["city"] or "", platform_groups.initials(row["name"]), row["tone"], not row["listed"], group_banner_src(row), group_logo_src(row)),
         row["description"] or "", sports)
 def join_pick_post():
     picked = [sl for sl in request.form.getlist("groups") if platform_groups.get(pf(), sl)]
@@ -5749,6 +5762,26 @@ def chat_thumb_size(filename):
         except Exception:
             continue
     return None, None
+def save_logo(f):
+    """Group logo (D-128): center-crop to a square, 512 at most, transparency kept, stored on the uploads disk."""
+    from PIL import Image, ImageOps
+    try:
+        import pillow_heif; pillow_heif.register_heif_opener()
+    except ImportError: pass
+    data = f.read(MAX_UPLOAD + 1)
+    if len(data) > MAX_UPLOAD: raise ValueError("Image is larger than 8 MB.")
+    try:
+        im = Image.open(io.BytesIO(data)); fmt = (im.format or "").upper(); im.load()
+    except Exception: raise ValueError("That file isn't a supported image.")
+    if fmt not in ("JPEG", "PNG", "GIF", "WEBP", "HEIF", "HEIC"): raise ValueError("Use JPG, PNG, GIF, WEBP or HEIC.")
+    im = ImageOps.exif_transpose(im).convert("RGBA")
+    w, h = im.size
+    if w < 1 or h < 1: raise ValueError("That file isn't a supported image.")
+    side = min(w, h); im = im.crop(((w - side) // 2, (h - side) // 2, (w - side) // 2 + side, (h - side) // 2 + side))
+    im.thumbnail((512, 512))
+    os.makedirs(UPLOADS, exist_ok=True); name = secrets.token_hex(12)
+    im.save(os.path.join(UPLOADS, name + ".webp"), "WEBP", quality=90)
+    return name + ".webp"
 def save_banner(f):
     """Event banner: center-crop to 3:2, longest edge 1600, stored on the uploads disk."""
     from PIL import Image, ImageOps
@@ -14064,9 +14097,10 @@ def manage_insights_html(d, sport=""):
 @app.route("/manage/club/profile", methods=["GET", "POST"])
 @admin_required
 def club_profile():
-    """Club settings › General › Group profile (D-088, D-117, Figma 276:30519): the Group card as a live preview, the
-    banner (Body / Upload), the sports that are on, then Name, City, Color and About. Saved on the platform, so Join,
-    Discover and the join code check show it."""
+    """Club settings › General › Group profile (D-088, D-117, D-128, Figma 369:29975): the Group card as the live
+    preview (logo in the crest, banner behind), Logo and Banner as two rows that open their upload sheets, the sports
+    that are on, then Name, City (searched: city, state and country), Color and About. Saved on the platform, so
+    Join, Discover and the join code check show it."""
     xp = pf(); slug = current_group_slug(); d = db()
     row = platform_groups.get(xp, slug)
     if request.method == "POST":
@@ -14074,35 +14108,114 @@ def club_profile():
         if len(name) < 2:
             flash("Add a name.", "toast"); return redirect(request.path)
         tone = request.form.get("tone") if request.form.get("tone") in platform_groups.TONES else row["tone"]
-        banner = row["banner"] if "banner" in row.keys() else None
-        f = request.files.get("banner")
-        try:
-            if f and f.filename: banner = save_banner(f)
-            elif request.form.get("banner_clear") == "1": banner = None
-        except ValueError as exc:
-            flash(str(exc), "toast"); return redirect(request.path)
-        xp.execute("UPDATE groups SET name=?, city=?, tone=?, description=?, banner=? WHERE slug=?",
-                   (name, " ".join((request.form.get("city") or "").split())[:60], tone,
-                    " ".join((request.form.get("description") or "").split())[:240], banner, slug))
+        city = " ".join((request.form.get("city") or "").split())[:60]
+        region = " ".join((request.form.get("region") or "").split())[:60]
+        country = " ".join((request.form.get("country") or "").split())[:60]
+        if city != (row["city"] or "") and not country:  # typed but not picked: keep the words, the place is unknown
+            region = ""
+        xp.execute("UPDATE groups SET name=?, city=?, region=?, country=?, tone=?, description=? WHERE slug=?",
+                   (name, city, region, country, tone, " ".join((request.form.get("description") or "").split())[:240], slug))
         xp.commit()
         flash("Saved", "toast")
         return redirect(request.path)
     line = sync_sport_line(xp, slug, d); row = platform_groups.get(xp, slug)
     n_on = len([x for x in line.split(" · ") if x])
+    logo, banner = group_logo_src(row), group_banner_src(row)
     card = components.group_card(row["name"], " · ".join(x for x in (line, row["city"]) if x), platform_groups.initials(row["name"]),
-                                 row["tone"] or "sun", private=not row["listed"], banner_src=group_banner_src(row))
+                                 row["tone"] or "sun", private=not row["listed"], banner_src=banner, logo_src=logo)
+    crest = Markup('<img src="%s" alt="">' % logo) if logo else platform_groups.initials(row["name"])
+    looks = components.row_stack([
+        components.row("Logo", "In the crest on your Group card, Join and Discover" if logo else "Add your logo · PNG or JPG, square works best",
+                       lead=crest, lead_tone="avatar", extra="data-open-dialog=logoSheet"),
+        components.row("Banner", "Behind the name on your Group card" if banner else "Add a photo · PNG or JPG",
+                       extra="data-open-dialog=bannerSheet")])
     sports = components.row_stack([components.row("Sports", ((line.replace(" · ", ", ") + " · ") if line else "") + "turn sports on in Sports & venues",
                                                   "/manage/club/programs", trail=("%d on" % n_on) if n_on else "")])
+    city = components.place_field("city", "City", row["city"] or "", "Search a city", "Pick from the list. Discover finds you by it, and it sets your country.",
+                                  "/manage/club/city-search", (("region", row["region"] or ""), ("country", row["country"] or "")))
     rest = [components.text_field("name", "Name", row["name"], "", "text", "", "maxlength=60 required"),
-            components.text_field("city", "City", row["city"] or "", "Huntington Beach", "text", "Shown on your Group card in Join and Discover", "maxlength=60"),
+            city,
             components.team_color("tone", row["tone"] or "sun", "Color", row["name"]),
-            components.text_field("description", "About", row["description"] or "", "Adult water polo in Huntington Beach. All levels.", "text",
+            components.text_field("description", "About", row["description"] or "", "One or two sentences about your group", "text",
                                   "One or two sentences. Shown when someone checks your join code.", "maxlength=240"),
             components.button("Save", "primary full")]
-    tpl = ('<form method=post enctype=multipart/form-data class=mesform>{{ csrf_field() }}{{ gp_card|safe }}'
-           '{{ upload_field("banner", hint="Banner · PNG or JPG", src=gp_banner, clear_name="banner_clear") }}{{ gp_sports|safe }}{{ gp_rest|safe }}</form>')
-    return page(components.screen("rg-meset", tpl), gp_card=str(card), gp_banner=group_banner_src(row), gp_sports=str(sports),
+    def image_sheet(kind, title, src, hint):
+        body = '{{ upload_field("%s", hint="%s", src=%s, clear_name="%s_clear") }}' % (kind, hint, "gp_%s" % kind, kind)
+        foot = components.sheet_actions(components.button("Cancel", "secondary", submit=False, attrs='onclick="grunionsCloseSheet(this.closest(\'dialog\'))"'),
+                                        components.button("Save", "primary"))
+        return components.sheet("%sSheet" % kind, title, body, foot, form_action="/manage/club/profile/image", upload=True,
+                                hidden='{{ csrf_field() }}<input type=hidden name=kind value=%s>' % kind)
+    tpl = ('<form method=post class=mesform>{{ csrf_field() }}{{ gp_card|safe }}{{ gp_looks|safe }}{{ gp_sports|safe }}{{ gp_rest|safe }}</form>'
+           + str(image_sheet("logo", "Logo", logo, "Logo · PNG or JPG")) + str(image_sheet("banner", "Banner", banner, "Banner · PNG or JPG")))
+    return page(components.screen("rg-meset", tpl), gp_card=str(card), gp_looks=str(looks), gp_sports=str(sports), gp_logo=logo, gp_banner=banner,
                 gp_rest="".join(str(x) for x in rest), tab="admin", bar_self=True, bar_title="Group profile")
+@app.route("/manage/club/profile/image", methods=["POST"])
+@admin_required
+def club_profile_image():
+    """Group profile › Logo or Banner sheet (D-128): save the picked image, or remove it."""
+    xp = pf(); slug = current_group_slug()
+    kind = request.form.get("kind")
+    if kind not in ("logo", "banner"): abort(400)
+    f = request.files.get(kind)
+    try:
+        if f and f.filename:
+            xp.execute("UPDATE groups SET %s=? WHERE slug=?" % kind, ((save_logo if kind == "logo" else save_banner)(f), slug))
+        elif request.form.get("%s_clear" % kind) == "1":
+            xp.execute("UPDATE groups SET %s=NULL WHERE slug=?" % kind, (slug,))
+        else:
+            return redirect("/manage/club/profile")
+    except ValueError as exc:
+        flash(str(exc), "toast"); return redirect("/manage/club/profile")
+    xp.commit()
+    flash("Saved", "toast")
+    return redirect("/manage/club/profile")
+_CITY_CACHE = {}
+def city_search(q):
+    """Places for Group profile › City (D-128): [{"city", "region", "country", "label", "detail"}], at most 6.
+    Mapbox's place search when a token is set (Nominatim refuses some cloud hosts), else Nominatim cities.
+    label is what the Group card shows: "Long Beach, CA" in the US, "Toronto, Canada" elsewhere."""
+    q = " ".join(str(q or "").split())[:80]
+    if len(q) < 2: return []
+    if q.lower() in _CITY_CACHE: return _CITY_CACHE[q.lower()]
+    out = []
+    def add(city, region, region_code, country, country_code):
+        if not city or not country: return
+        us = (country_code or "").lower() == "us"
+        label = "%s, %s" % (city, region_code) if us and region_code else "%s, %s" % (city, country)
+        detail = ", ".join(x for x in (region, country) if x)
+        if not any(o["label"] == label and o["detail"] == detail for o in out):
+            out.append({"city": city, "region": region, "country": country, "label": label, "detail": detail})
+    if MAPBOX_TOKEN:
+        url = "https://api.mapbox.com/geocoding/v5/mapbox.places/%s.json?%s" % (urllib.parse.quote(q), urllib.parse.urlencode(
+            {"access_token": MAPBOX_TOKEN, "types": "place", "limit": "6", "language": "en", "autocomplete": "true"}))
+        for ft in ((_mapbox_json(url) or {}).get("features") or []):
+            ctx = {c.get("id", "").split(".")[0]: c for c in ft.get("context") or []}
+            reg, cty = ctx.get("region") or {}, ctx.get("country") or {}
+            code = str(reg.get("short_code") or "")
+            add(ft.get("text") or "", reg.get("text") or "", code.split("-")[-1] if "-" in code else "", cty.get("text") or "", cty.get("short_code") or "")
+    if not out:
+        url = "https://nominatim.openstreetmap.org/search?" + urllib.parse.urlencode(
+            {"q": q, "format": "jsonv2", "addressdetails": "1", "limit": "6", "featureType": "city", "accept-language": "en"})
+        req = urllib.request.Request(url, headers={"User-Agent": "Regulars/1.0 (club city search)", "Accept": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=3) as resp:
+                rows = json.loads(resp.read().decode() or "[]")
+        except Exception as e:
+            app.logger.info("city search failed: %s", e); rows = []
+        for r in rows:
+            a = r.get("address") or {}
+            iso = str(a.get("ISO3166-2-lvl4") or "")
+            add(a.get("city") or a.get("town") or a.get("village") or "", a.get("state") or "", iso.split("-")[-1] if "-" in iso else "",
+                a.get("country") or "", a.get("country_code") or "")
+    _CITY_CACHE[q.lower()] = out[:6]
+    return out[:6]
+@app.route("/manage/club/city-search")
+@admin_required
+def club_city_search():
+    """City results as List rows for the Group profile's City field (D-128). The script fills the field from them."""
+    rows = [components.place_row(p["city"], p["detail"], 'data-city="%s" data-region="%s" data-country="%s"' % (
+        Markup.escape(p["label"]), Markup.escape(p["region"]), Markup.escape(p["country"]))) for p in city_search(request.args.get("q"))]
+    return Markup("".join(str(r) for r in rows))
 @app.route("/manage")
 @login_required
 def manage_home():

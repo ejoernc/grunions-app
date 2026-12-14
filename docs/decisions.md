@@ -20,6 +20,11 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ---
 
+### D-128 · Group profile: logo, banner rows, searched city (Dec 13)
+- **Decision:** The Group card stays on top as the live preview; its crest shows the group's logo (center-cropped square, 512 max, public at /group-logo/<slug>) or the initials. Logo and Banner are two List rows that open their upload sheets (Body / Upload, Replace · Remove); the second big banner preview is gone. City is searched (Mapbox places, else Nominatim cities) and picked from List rows; it saves the label ("Long Beach, CA"; "Toronto, Canada" outside the US) plus region and country (additive columns) for Discover and the requirement catalog's country. Figma 369:29974.
+- **Eli:** "Fix this please.. I want to be able to add the logo in there too" · "And the location should be searchable too" · "Approved" · **Decided:** 2026-12-13
+- **Not yet:** the logo in emails (they still use the Regulars mark).
+
 ### D-127 · Sport roles tie to club roles (Dec 13)
 - **Decision:** Each sport has roles: Regulars sets the defaults per sport on Platform › Sports (volleyball: Players · Coaches · Referees), and a club can add its own just for itself (Open Water: Kayak escorts); clubs' additions show on Platform where Eli can make one a default. They map to club roles (D-078), not a second system: Coaches = members with coach access; Athletes/Players = everyone else; any other role is given to a person per sport in People. Requirements' "Who needs it" lists the sport's roles, and coach requirements keep working as the code checks them today. Referee is the existing per-sport referee (program_referees + the club referee list), not a copy.
 - **Built (Dec 13):** People › person sheet › Manage › Roles (admins): Club role, then each sport with the person's roles; a sport pushes its roles view (`/members/<id>/sports/<slug>`): Player from the club role, Coach = coach access plus coaching that sport, other roles as checkboxes. `sportroles.py` holds the per-sport defaults (Platform editing comes later), `club_sport_roles` (a club's own; no Add a role screen yet) and `member_sport_roles`.

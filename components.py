@@ -448,6 +448,21 @@ def pick_row(title, sub="", name="", value="", selected=False):
         _e(name), _e(value), "true" if selected else "false", _e(title), ('<small>%s</small>' % _e(sub)) if sub else "", side))
 
 
+def place_field(name, label, value="", placeholder="", helper="", search_url="", hidden=()):
+    """Input with the search icon that looks places up as you type (Group profile › City, D-128): the results show
+    below as place_row()s; picking one fills the field and the hidden fields (region, country)."""
+    hid = "".join('<input type=hidden name="%s" value="%s">' % (_e(k), _e(v)) for k, v in hidden)
+    return Markup('%s%s<div class=rg-gcity data-city-results></div>' % (
+        text_field(name, label, value, placeholder, "text", helper, 'maxlength=60 autocomplete=off data-city-search="%s"' % _e(search_url), lead_icon="search"), hid))
+
+
+def place_row(title, sub="", attrs=""):
+    """List row as a button with no trailing slot: one result in a search list that fills a field (Group profile ›
+    City, D-128). attrs carry the data the script copies into the form."""
+    return Markup('<button type=button class="rg-row rg-settings" %s><span class=rg-txt><b>%s</b>%s</span></button>' % (
+        attrs, _e(title), ('<small>%s</small>' % _e(sub)) if sub else ""))
+
+
 CHEVRON = '<svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 5L13 10L8 15" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 
 
@@ -531,11 +546,12 @@ def avatar(initials, size="xs", photo=""):
 _CLOSE_SHEET = "var d=this.closest('dialog'); if(window.grunionsCloseSheet) grunionsCloseSheet(d); else d.close()"
 
 
-def sheet(dialog_id, title, body, footer="", eyebrow="", form_action="", hidden="", method="post", sub="", form_id="", views=""):
+def sheet(dialog_id, title, body, footer="", eyebrow="", form_action="", hidden="", method="post", sub="", form_id="", views="", upload=False):
     """Sheet (library 13:284): the shell for sheets — _Handle · _Header (caps eyebrow, Heading/M title that wraps,
     Close) · Body · _Footer. Compact = bottom sheet (top radius xl). body/footer/hidden are safe HTML.
     With form_action the whole shell is one form, so the footer's Primary submits it. views: sheet_view()s that push
-    over the first view inside the same form (the form gets class pushed while one shows), so their fields submit too."""
+    over the first view inside the same form (the form gets class pushed while one shows), so their fields submit too.
+    upload: the form sends files (Group profile › Logo and Banner)."""
     head = ('<div class=rg-shhandle aria-hidden=true></div><div class=rg-shhead><div class=rg-shtitles>%s<h2>%s</h2>%s</div>'
             '<button type=button class=rg-shclose aria-label="Close" onclick="%s">%s</button></div>') % (
         ('<p>%s</p>' % _e(eyebrow)) if eyebrow else "", _e(title), ('<small>%s</small>' % _e(sub)) if sub else "", _CLOSE_SHEET, icon("close"))
@@ -543,7 +559,8 @@ def sheet(dialog_id, title, body, footer="", eyebrow="", form_action="", hidden=
     # Focus goes to a field that asks for it (Body / Field); otherwise to the sheet itself, never to Close.
     focus = "" if "autofocus" in str(body) else " tabindex=-1 autofocus"
     if form_action:
-        inner = '<form method=%s action="%s" class=sheet%s%s>%s%s</form>' % ("get" if method == "get" else "post", _e(form_action),
+        inner = '<form method=%s action="%s" class=sheet%s%s%s>%s%s</form>' % ("get" if method == "get" else "post", _e(form_action),
+                                                                         " enctype=multipart/form-data" if upload else "",
                                                                          (' id="%s"' % _e(form_id)) if form_id else "", focus, hidden, inner)
     else:
         inner = '<div class=sheet%s>%s</div>' % (focus, inner)
@@ -1278,14 +1295,17 @@ def icon_button(icon_name, label, type="primary", name="", value="", disabled=Fa
         _e(type), _e(label), nv, " disabled" if disabled else "", (" " + attrs) if attrs else "", icon(icon_name)))
 
 
-def group_card(name, detail, initials_, tone="sun", private=False, banner_src=""):
+def group_card(name, detail, initials_, tone="sun", private=False, banner_src="", logo_src=""):
     """Group card (library set 420:1509). Banner=Tone (393:1531): the group's tone, ink type. Banner=Image (420:1498,
     D-117): the group's banner covers the card; crest, Private pill and the name/detail panel sit on glass in
-    text/primary, like Event card Banner=Image. Detail (Small): the sports that are on · city."""
+    text/primary, like Event card Banner=Image. Detail (Small): the sports that are on · city. The crest shows the
+    group's logo when it has one (D-128), else its initials."""
     pill = '<span class=rg-gcpriv>Private</span>' if private else ""
     img = (' img" style="background-image:url(%s)' % _e(banner_src)) if banner_src else ""
-    return Markup('<div class="rg-gcard tone-%s%s"><div class=rg-gctop><span class=rg-gccrest aria-hidden=true>%s</span>%s</div>'
-                  '<span class=rg-gcinfo><b class=rg-gcname>%s</b><small>%s</small></span></div>' % (_tone(tone, "sun"), img, _e(initials_), pill, _e(name), _e(detail)))
+    return Markup('<div class="rg-gcard tone-%s%s"><div class=rg-gctop><span class="rg-gccrest%s" aria-hidden=true>%s</span>%s</div>'
+                  '<span class=rg-gcinfo><b class=rg-gcname>%s</b><small>%s</small></span></div>' % (
+                      _tone(tone, "sun"), img, " logo" if logo_src else "",
+                      ('<img src="%s" alt="">' % _e(logo_src)) if logo_src else _e(initials_), pill, _e(name), _e(detail)))
 
 
 def question(label, choices_html, error=""):
