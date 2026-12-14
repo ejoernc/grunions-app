@@ -141,22 +141,22 @@ Figma files: library `UawfbpdpVhsGuLY9yUlVsg` · app `1EEHL6aiLXSrCofvBryMqm` ·
 
 ## Chat, channels, requests, polls, networks
 
-- **Decisions:** none yet
+- **Decisions:** D-158
 - **Skills:** none
 - **Library (Figma):** 06 · Chat message, Chat row, Chat composer, Poll card, Poll bar, Reaction chip; 07 · Recipe / Chat actions, Message actions *, New chat/channel/request, Assign request, Seen by, Mute
 - **App file (Figma):** A5 Cleared member, Admin, Board (networks)
-- **Data:** messages; channels; chat requests; polls
+- **Data:** messages; channels; chat requests; polls; club_flags lead_chat/lead_asked/lead_requests
 - **Routes:** `/t/<slug>/message`, `/messages`, `/messages/<int:rid>`, `/messages/<int:rid>/resolve`, `/api/messages/<int:mid>/react`, `/api/messages/<int:mid>/reactors`, `/api/messages/<int:mid>`, `/chat`, `/chat/follow`, `/chat/mute`, `/chat/pin`, `/chat/read`, `/chat/leave`, `/chat/rejoin`, `/chat/hide`, `/chat/block`, `/chat/person/<int:mid>`, `/chat/info`, `/chat/channel-delete`, `/admin/email-test`, `/chat/requests`, `/chat/requests/<int:rid>/resolve`, `/chat/requests/<int:rid>/reopen`, `/chat/requests/<int:rid>/assign`, `/chat/dm`, `/chat/channels`, `/api/messages`, `/admin/approvals`, `/manage/join-requests`, `/manage/join-requests/<int:mid>`, `/manage/requests`, `/manage/requests/<int:eid>`, `/admin/member/<int:mid>`, `/plan-requests/<int:aid>`, `/admin`, `/admins`, `/chat-emails/off/<token>`, `/polls/new`, `/polls/<int:pid>`, `/polls/<int:pid>/edit`
 - **Templates:** `T["admin"]`, `T["chat"]`, `T["chat_polls"]`, `T["manage_request"]`, `T["manage_requests"]`, `T["poll_edit"]`, `T["poll_new"]`, `T["poll_page"]`
 - **Sheets:** `#actSheet`, `#attachSheet`, `#msgSheet`
 - **Components:** `chat_bar`, `poll_bar`, `poll_card`, `poll_kicker`
-- **Functions:** `access:has_admin_lite`, `app:migrate_verify_requests`, `app:migrate_messages`, `app:admin_required`, `app:is_club_admin`, `app:_can_read_coach_chat`, `app:chat_enabled`, `app:coach_channel`, `app:_in_coach_chat`, `app:can_make_channel`, `app:admin_notices`, `app:_xb_request_push`, `app:team_message`, `app:visitor_messages`, `app:regulars_admin`, `app:notify_join_request`, `app:seed_chat_reads`, `app:mark_chat_read`, `app:chat_unread_n`, `app:practice_chat_unread`, `app:load_message`, `app:parse_channel`, `app:_channel_row`, `app:_channel_audience`, `app:in_channel`, `app:can_read_channel`, `app:channel_staff_posts`, `app:chat_post_block`, `app:channel_member_ids`, `app:can_read_message`
+- **Functions:** `access:has_admin_lite`, `app:migrate_verify_requests`, `app:migrate_messages`, `app:admin_required`, `app:is_club_admin`, `app:_can_read_coach_chat`, `app:chat_enabled`, `app:coach_channel`, `app:can_read_leads`, `app:_in_coach_chat`, `app:can_make_channel`, `app:admin_notices`, `app:_xb_request_push`, `app:team_message`, `app:visitor_messages`, `app:regulars_admin`, `app:notify_join_request`, `app:seed_chat_reads`, `app:mark_chat_read`, `app:chat_unread_n`, `app:practice_chat_unread`, `app:load_message`, `app:parse_channel`, `app:_channel_row`, `app:_channel_audience`, `app:in_channel`, `app:can_read_channel`, `app:channel_staff_posts`, `app:chat_post_block`, `app:channel_member_ids`
 - **Emails:** `email_request_resolved`, `send_chat_email`, `send_poll_emails`
-- **Watch:** Board chat is private; networks never include board chats. A custom channel (ch:) is for the people in its Who's in (in_channel); admins read every channel. Check can_read on every route and filter lists, unread counts, pushes and emails by membership. Who can post · Coaches and admins only is enforced by chat_post_block (messages, replies, photos, polls); members still read, react and vote.
+- **Watch:** Board chat is private; networks never include board chats. A custom channel (ch:) is for the people in its Who's in (in_channel); admins read every channel. Check can_read on every route and filter lists, unread counts, pushes and emails by membership. Who can post · Coaches and admins only is enforced by chat_post_block (messages, replies, photos, polls); members still read, react and vote. A sport's leads chat (lead:<slug>, leads.py) is for holders of its ticked leadership roles; admins read it (can_read_leads).
 
 ## Roles, permissions and leadership
 
-- **Decisions:** D-025, D-157
+- **Decisions:** D-025, D-157, D-158
 - **Skills:** none
 - **Library (Figma):** 07 · Recipe / Change role; 07 · Recipe / Person · *
 - **App file (Figma):** 01 Roles & permissions (matrix); A9 Club › Staff, Permissions; every page’s role rows
