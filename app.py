@@ -5255,6 +5255,19 @@ def in_channel(d, m, ch):
 def can_read_channel(d, m, ch):
     """Members of a custom channel read it. Admins read every channel too: they edit and delete them (D-053)."""
     return bool(m) and (is_club_admin(m) or in_channel(d, m, ch))
+def channel_staff_posts(d, ch):
+    """A custom channel set to Who can post · Coaches and admins only."""
+    if not (ch or "").startswith("ch:"):
+        return False
+    return _channel_audience(_channel_row(d, ch[3:])).get("who_posts") == "staff"
+def chat_post_block(d, m, ch):
+    """Why this person can't post (a message, reply, photo or poll) in this chat, or "" when they can. Reading,
+    reacting and voting stay open."""
+    if practice_chat_locked(d, ch):
+        return "This practice chat is read-only. It closed 7 days after the practice."
+    if channel_staff_posts(d, ch) and not (can_make_channel(m) or is_club_admin(m)):
+        return "Only coaches and admins post in this channel."
+    return ""
 def channel_member_ids(d, ch):
     return {m["id"] for m in d.execute("""SELECT * FROM members WHERE COALESCE(role,'')!='system'
         AND COALESCE(joined,0)=1 AND removed_at IS NULL""") if in_channel(d, m, ch)}
@@ -6926,7 +6939,8 @@ def chat():
             + _new_chat_sheet(d, me(), True) + _pick_people(d, me(), ask=True)
             + (_channel_sheet(d) if can_make_channel() else "")
             + ("" if "id=requestSheet" in head + extra or 'id="requestSheet"' in head + extra else _request_dialog(d)) + _CHAT_PLUS_JS)
-    return page(pane + head + extra + T["chat"], tab="chat", ch=ch, chat_label=label, chat_placeholder=prompt, chat_locked=practice_chat_locked(d, ch), chat_seed=chat_page_messages(d, ch, 50))
+    return page(pane + head + extra + T["chat"], tab="chat", ch=ch, chat_label=label, chat_placeholder=prompt, chat_locked=bool(chat_post_block(d, me(), ch)),
+                chat_lock_note="" if practice_chat_locked(d, ch) else "Only coaches and admins post here.", chat_seed=chat_page_messages(d, ch, 50))
 @app.route("/chat/follow", methods=["POST"])
 @login_required
 def chat_follow_leave():
@@ -8491,8 +8505,8 @@ def api_messages():
         return xb_api(d, ch)
     if request.method == "GET" and request.args.get("v") == "1":
         mark_chat_present(d, me()["id"], ch)
-    if request.method == "POST" and practice_chat_locked(d, ch):
-        return jsonify(error="This practice chat is read-only. It closed 7 days after the practice."), 403
+    if request.method == "POST" and chat_post_block(d, me(), ch):
+        return jsonify(error=chat_post_block(d, me(), ch)), 403
     if request.method == "POST":
         image = None
         if request.files.get("image"):
@@ -20466,7 +20480,7 @@ def poll_new():
     d = db(); polls.ensure(d)
     ch = parse_channel(request.values.get("c", ""))
     if not polls.enabled(ch) or not can_read(ch): abort(404)
-    if practice_chat_locked(d, ch): abort(403)
+    if chat_post_block(d, me(), ch): abort(403)
     error = ""
     if request.method == "POST":
         try:

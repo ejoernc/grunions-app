@@ -115,7 +115,7 @@
       "library": ["06 · Chat message, Chat row, Chat composer, Poll card, Poll bar, Reaction chip", "07 · Recipe / Chat actions, Message actions *, New chat/channel/request, Assign request, Seen by, Mute"],
       "app": ["A5 Cleared member, Admin, Board (networks)"],
       "data": ["messages", "channels", "chat requests", "polls"],
-      "watch": "Board chat is private; networks never include board chats. A custom channel (ch:) is for the people in its Who's in (in_channel); admins read every channel. Check can_read on every route and filter lists, unread counts, pushes and emails by membership."
+      "watch": "Board chat is private; networks never include board chats. A custom channel (ch:) is for the people in its Who's in (in_channel); admins read every channel. Check can_read on every route and filter lists, unread counts, pushes and emails by membership. Who can post · Coaches and admins only is enforced by chat_post_block (messages, replies, photos, polls); members still read, react and vote."
     },
     {
       "id": "roles",
