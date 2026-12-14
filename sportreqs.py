@@ -50,7 +50,7 @@ def _group_tables(conn):
         required INTEGER NOT NULL DEFAULT 1, expires INTEGER NOT NULL DEFAULT 0, sort INTEGER NOT NULL DEFAULT 0,
         PRIMARY KEY(requirement_id, key))""")
     conn.execute("""CREATE TABLE member_req_values(member_id INTEGER NOT NULL, requirement_id INTEGER NOT NULL,
-        field TEXT NOT NULL, value TEXT NOT NULL DEFAULT '', by TEXT NOT NULL DEFAULT '', at TEXT NOT NULL DEFAULT '',
+        field TEXT NOT NULL, value TEXT NOT NULL DEFAULT '', entered_by TEXT NOT NULL DEFAULT '', entered_at TEXT NOT NULL DEFAULT '',
         PRIMARY KEY(member_id, requirement_id, field))""")
     conn.execute("CREATE TABLE rule_competitions(rule_id INTEGER PRIMARY KEY)")
 
