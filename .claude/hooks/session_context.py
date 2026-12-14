@@ -12,7 +12,7 @@ parts = [
     "REGULARS. Before any change: read docs/system-map.md for the concept, follow .cursor/skills/regulars-change-propagation "
     "(find every place in the library, the app file, code, emails and docs; change all; end with a 'Spread to:' block) and "
     ".cursor/skills/regulars-definition-of-done (proof after the last write; never claim a check you didn't run).",
-    "Figma: library %s = components only; Regulars · App %s = screens and flows by area page and role row. "
+    "Figma: library %s = components only; Regulars · Main %s = screens and flows by area page and role row (never build from a 99 Archive page). "
     "Library changes reach the app only after Eli publishes." % (LIBRARY, APP),
     "Words: docs/glossary.json (approved and banned). Answers are only Going · Interested · Pass.",
 ]

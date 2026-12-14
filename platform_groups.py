@@ -10,6 +10,8 @@ import re
 import secrets
 import sqlite3
 
+import migrations
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS groups(
   slug TEXT PRIMARY KEY, name TEXT NOT NULL, sport_line TEXT, city TEXT, tone TEXT DEFAULT 'sun',
@@ -37,6 +39,7 @@ def connect(path):
         if col not in cols:
             d.execute("ALTER TABLE groups ADD COLUMN %s TEXT" % col)
             d.commit()
+    migrations.run(d, migrations.PLATFORM)  # Slice 0: new schema changes run once per file, after a backup
     return d
 
 
