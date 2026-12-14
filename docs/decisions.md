@@ -117,6 +117,13 @@ size, 168 css px), crest menu and Everything nav (R at 50% of the coin, as Figma
 
 ## Open
 
+### Q-063 · Who is in a By sport channel
+- **Context:** Custom channels now only open for the people in their Who's in (Dec 14 fix: any member could read any channel). Everyone, By role and Pick people are exact. By sport has no roster to check, so it uses the test Me › Profile uses for a sport (D-054): someone who coaches the sport, or has said Going to or checked in at one of its practices. A new member who hasn't been to that sport yet isn't in it. Admins read every channel (they edit and delete them, D-053), and the person who made a channel is always in it.
+- **Options:** A) keep the Profile test; B) everyone in the group counts for every sport, as sport roles (D-127) say "everyone else takes part"; C) a sport roster people join.
+- **Recommendation:** A until a roster exists, since a wrong yes shows a private channel and a wrong no only hides one.
+- **Blocks:** nothing; By sport channels work with A.
+- **Raised:** 2026-12-14 by Claude (channel access fix)
+
 ### Q-058 · The after-practice social's note
 - **Context:** Admins and coaches can type a Note on a social ("Grab a table on the patio"), but the v3 Social card (library 30:261 / 30:263) has no slot for it, so members never see it. Found while updating the old tests (Dec 11).
 - **Options:** A) add a one-line note under the place on the open card; B) drop the Note field from the editor.

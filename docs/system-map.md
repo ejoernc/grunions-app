@@ -90,7 +90,7 @@ Figma files: library `UawfbpdpVhsGuLY9yUlVsg` · app `0SoNyF1LIJdCmYOVA58T2N` ·
 - **Templates:** `T["approvals"]`
 - **Sheets:** none found
 - **Components:** none found
-- **Functions:** `app:approval_count`, `app:waiting_approval`, `app:_email_audiences`, `app:approvals`, `clubemail:audiences`
+- **Functions:** `app:approval_count`, `app:waiting_approval`, `app:_channel_audience`, `app:_email_audiences`, `app:approvals`, `clubemail:audiences`
 - **Emails:** none found
 - **Watch:** Only approvers see answers. No plain decline.
 
@@ -150,9 +150,9 @@ Figma files: library `UawfbpdpVhsGuLY9yUlVsg` · app `0SoNyF1LIJdCmYOVA58T2N` ·
 - **Templates:** `T["admin"]`, `T["chat"]`, `T["chat_polls"]`, `T["manage_request"]`, `T["manage_requests"]`, `T["poll_edit"]`, `T["poll_new"]`, `T["poll_page"]`
 - **Sheets:** `#actSheet`, `#attachSheet`, `#msgSheet`
 - **Components:** `chat_bar`, `poll_bar`, `poll_card`, `poll_kicker`
-- **Functions:** `app:migrate_verify_requests`, `app:migrate_messages`, `app:admin_required`, `app:is_club_admin`, `app:_can_read_coach_chat`, `app:chat_enabled`, `app:coach_channel`, `app:_in_coach_chat`, `app:can_make_channel`, `app:admin_notices`, `app:_xb_request_push`, `app:team_message`, `app:visitor_messages`, `app:regulars_admin`, `app:notify_join_request`, `app:seed_chat_reads`, `app:mark_chat_read`, `app:chat_unread_n`, `app:practice_chat_unread`, `app:load_message`, `app:parse_channel`, `app:migrate_chat_extras`, `app:practice_chat_locked`, `app:dm_channel`, `app:messages_json`, `app:chat_thumb_size`, `app:api_message_one`, `app:chat_page_messages`, `app:chat_clock`, `app:channel_preview`
+- **Functions:** `app:migrate_verify_requests`, `app:migrate_messages`, `app:admin_required`, `app:is_club_admin`, `app:_can_read_coach_chat`, `app:chat_enabled`, `app:coach_channel`, `app:_in_coach_chat`, `app:can_make_channel`, `app:admin_notices`, `app:_xb_request_push`, `app:team_message`, `app:visitor_messages`, `app:regulars_admin`, `app:notify_join_request`, `app:seed_chat_reads`, `app:mark_chat_read`, `app:chat_unread_n`, `app:practice_chat_unread`, `app:load_message`, `app:parse_channel`, `app:_channel_row`, `app:_channel_audience`, `app:in_channel`, `app:can_read_channel`, `app:channel_member_ids`, `app:can_read_message`, `app:migrate_chat_extras`, `app:practice_chat_locked`, `app:dm_channel`
 - **Emails:** `email_request_resolved`, `send_chat_email`, `send_poll_emails`
-- **Watch:** Board chat is private; networks never include board chats.
+- **Watch:** Board chat is private; networks never include board chats. A custom channel (ch:) is for the people in its Who's in (in_channel); admins read every channel. Check can_read on every route and filter lists, unread counts, pushes and emails by membership.
 
 ## Roles, permissions and leadership
 
