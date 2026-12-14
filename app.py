@@ -1288,6 +1288,17 @@ def can_host_practice(m=None):
         return clubadmin.member_has_permission(db(), m["id"], "admin_lite")
     except Exception:
         return False
+PRACTICE_EDIT_ACTIONS = ("when", "edit", "levels", "divisions", "cancel", "restore")  # can_edit_practice; the rest are admin only
+def can_edit_practice(pid, m=None):
+    """Decision 2 (Dec 14, 2026): the host and admins edit any event; a coach edits only the practices they coach.
+    Delete, duplicate and assigning coaches stay with admins."""
+    m = m or me()
+    if not m or not pid:
+        return False
+    if is_club_admin(m):
+        return True
+    return can_host_practice(m) and bool(db().execute(
+        "SELECT 1 FROM practice_coaches WHERE practice_id=? AND member_id=?", (pid, m["id"])).fetchone())
 def lineup_organizer_required(f):
     """Create, edit, and delete Lineup events. Members can still view and RSVP."""
     @functools.wraps(f)
@@ -10585,7 +10596,8 @@ def handle_practice_post(d):
             if not apply_practice_image(d, pid): flash("Choose a picture.")
         except ValueError as e:
             flash(str(e))
-    elif not is_club_admin(): abort(403)
+    elif a in PRACTICE_EDIT_ACTIONS and not can_edit_practice(pid): abort(403)
+    elif a not in PRACTICE_EDIT_ACTIONS and not is_club_admin(): abort(403)
     elif a == "when" and pid:
         # Figma Q · When & where sheet: just date, time and venue for this practice.
         old = d.execute("SELECT * FROM practices WHERE id=?", (pid,)).fetchone()
@@ -11290,8 +11302,9 @@ def practice_page(pid):
     if not g.get("public_view"): mark_practice_seen(d, me()["id"], pid); d.commit()
     g._unread_mid = None
     host = can_host_practice()
-    editing = request.args.get("edit") == "1" and bool(me()["is_admin"])
-    plan_editing = request.args.get("edit") == "1" and host and not me()["is_admin"]
+    editor = can_edit_practice(pid)
+    editing = request.args.get("edit") == "1" and editor
+    plan_editing = request.args.get("edit") == "1" and host and not editor
     bundle = practice_bundle(d, p)
     if g.get("public_view"):
         for key in ("going", "notgoing", "checked"): bundle[key] = _anon_people(bundle[key])
@@ -11322,7 +11335,7 @@ def practice_page(pid):
     level_opts = [(pid_, name, short, pid_ in lv) for pid_, name, short, _f in level_catalog(p["sport"], p["skill_levels"] or "")] if host else []
     div_opts = [(k, name, k in dv) for k, name in sports.DIVISIONS] if host else []
     sports_now = {"levels": sports.levels_label(p["skill_levels"] or "", level_catalog(p["sport"], p["skill_levels"] or "")), "division": sports.divisions_label(p["divisions"] or "", p["division_custom"] or "")}
-    return page(T["practice"], tab="practice", fx=practice_flows(d, p), x=bundle, to_play=to_play, holds=holds, coin=coin, pq_tab=tab, board=board, my_rides=my_rides, chat_rows=chat_rows, chat_locked=practice_chat_locked(d, 'practice:%d' % pid), level_opts=level_opts, div_opts=div_opts, sports_now=sports_now, editing=editing, plan_editing=plan_editing, pins=map_pins(p), coach_choices=coach_candidates(d) if host else [], from_admin=request.args.get("from") == "admin", social_cards=_practice_social_cards(p))
+    return page(T["practice"], tab="practice", fx=practice_flows(d, p), x=bundle, to_play=to_play, holds=holds, coin=coin, pq_tab=tab, board=board, my_rides=my_rides, chat_rows=chat_rows, chat_locked=practice_chat_locked(d, 'practice:%d' % pid), level_opts=level_opts, div_opts=div_opts, sports_now=sports_now, editing=editing, editor=editor, plan_editing=plan_editing, pins=map_pins(p), coach_choices=coach_candidates(d) if host else [], from_admin=request.args.get("from") == "admin", social_cards=_practice_social_cards(p))
 @app.route("/practices/series/new", methods=["GET", "POST"])
 @admin_required
 def series_new():

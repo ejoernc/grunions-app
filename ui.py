@@ -8122,7 +8122,7 @@ T["practice"] = """{% set p = x.p %}
 {% set in_ids = x.checked|map(attribute='id')|list %}
 <div class=rg-plist id=pqGoing>{% for r in x.going %}{% set why = holds.get(r.id, '') if host else '' %}{{ rg_person(display_first(r) ~ ' ' ~ r.last, why or ('Head coach' if r.id == x.lead_id else ('Coach' if r.id in x.coach_ids else 'Member')), initials(r), 'In' if r.id in in_ids else '', 'going', ('/chat/person/' ~ r.id ~ '?ck=' ~ p.date ~ '&ev=p-' ~ p.id) if host else '', 'data-push' if host else '', 'sun', ('/avatar/' ~ r.id ~ '?v=' ~ r.photo) if r.photo else '', [(sport_short(p.sport), coin[r.id])] if host and r.id in coin else []) }}{% else %}<p class=rg-note>No one yet.</p>{% endfor %}</div>{# D-112: hosts tap a name for the same check-in sheet as Check-in #}
 {% if x.notgoing %}<h2 class=pqh>Pass · {{ x.notgoing|length }}</h2><p class="pqtext smoke">{% for r in x.notgoing %}{{ display_first(r) }} {{ r.last }}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
-{# D-105: Details live on Info, under who's going #}{% if admin %}{{ rg_section('Details') }}
+{# D-105: Details live on Info, under who's going #}{% if editor %}{{ rg_section('Details') }}
 <div class=rg-stack8>
 {{ rg_settings_row('Skill level', sports_now.levels or 'Not set', '#', 'data-open-dialog=pqLevels') }}
 {{ rg_settings_row('Division', sports_now.division or 'Not set', '#', 'data-open-dialog=pqDivs') }}
@@ -8147,14 +8147,14 @@ T["practice"] = """{% set p = x.p %}
 {% endif %}</div>{% endif %}
 </div>
 {% if host %}
-{% set mi = [rg_menu_item('Edit practice', 'edit', '/practices/' ~ p.id ~ '?edit=1') if admin else rg_menu_item('Ask an admin to change it', 'chat', '', 'data-open-dialog=pqAsk'),
+{% set mi = [rg_menu_item('Edit practice', 'edit', '/practices/' ~ p.id ~ '?edit=1') if editor else rg_menu_item('Ask an admin to change it', 'chat', '', 'data-open-dialog=pqAsk'),
   rg_menu_item('Start check-in', 'check', check_href), rg_menu_item('Copy link', 'arrow_up_right', '', 'data-copy="' ~ app_base() ~ '/practices/' ~ p.id ~ '"')] %}
 {% if admin %}{% set _ = mi.insert(2, rg_menu_item('Duplicate', 'plus', '/events/new?lane=schedule&copy=' ~ p.id)) %}{% endif %}
-{% set dz %}{% if admin and not practice_ended(p) %}{% if not p.cancelled %}{{ rg_menu_item('Cancel practice', 'close', '', 'data-open-dialog="cancel' ~ p.id ~ '"', true) }}{% else %}<form method=post action="/practices/{{ p.id }}">{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page><button class=rg-mitem name=action value=restore>{{ rg_icon('arrow_right') }}<span class=rg-mlabel>Undo cancel</span></button></form>{% endif %}
-{{ rg_menu_item('Delete practice', 'close', '', 'data-open-dialog="delete' ~ p.id ~ '"', true) }}{% endif %}{% endset %}
+{% set dz %}{% if editor and not practice_ended(p) %}{% if not p.cancelled %}{{ rg_menu_item('Cancel practice', 'close', '', 'data-open-dialog="cancel' ~ p.id ~ '"', true) }}{% else %}<form method=post action="/practices/{{ p.id }}">{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page><button class=rg-mitem name=action value=restore>{{ rg_icon('arrow_right') }}<span class=rg-mlabel>Undo cancel</span></button></form>{% endif %}
+{% if admin %}{{ rg_menu_item('Delete practice', 'close', '', 'data-open-dialog="delete' ~ p.id ~ '"', true) }}{% endif %}{% endif %}{% endset %}
 {{ rg_menu('pqMore', mi, dz|trim) }}
 {% set pq_hidden %}{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page>{% endset %}
-{% if not admin %}{% set ask_body %}{{ rg_text_area('message', 'What should change?', '', practice_title(p) ~ ' · ' ~ fmt_card_date(p.date) ~ ' is attached.', 'Move it to 7:30 — lanes open late', 2000) }}{% endset %}
+{% if not editor %}{% set ask_body %}{{ rg_text_area('message', 'What should change?', '', practice_title(p) ~ ' · ' ~ fmt_card_date(p.date) ~ ' is attached.', 'Move it to 7:30 — lanes open late', 2000) }}{% endset %}
 {{ rg_sheet('pqAsk', 'Ask an admin', ask_body, rg_sheet_footer('Send to the admins', 'ask_admin'), practice_title(p), '/practices/' ~ p.id, pq_hidden) }}{% endif %}
 {% set coach_body %}<p class=rg-shlabel>WHO'S COACHING</p>
 {% for c in coach_choices %}{{ rg_choice('coach', c.id|string, display_first(c) ~ ' ' ~ c.last, ('Head coach' if c.id == x.lead_id else ('Coach' if c.role == 'coach' or c.id in x.coach_ids else 'Player')) ~ ((' · ' ~ p.sport) if p.sport else ''), c.id in x.coach_ids, 'checkbox', 'data-coachpick') }}{% else %}<p class=rg-note>No one is on the coaching list yet. Add coaches on People.</p>{% endfor %}
@@ -8172,7 +8172,7 @@ T["practice"] = """{% set p = x.p %}
 <script>(function(){var f=document.querySelector('[data-pqcompose]'); if(!f) return; f.addEventListener('submit',function(e){ e.preventDefault(); var i=f.querySelector('input[name=body]'), v=(i.value||'').trim(); if(!v) return;
  fetch('/api/messages?c='+encodeURIComponent(f.getAttribute('data-pqcompose')),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF':(window.PUSH_CSRF||'')},body:JSON.stringify({body:v})}).then(function(r){ if(r.ok) location.reload(); }); });})();</script>
 <script>document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-seeall]'); if(!b) return; e.preventDefault(); var l=document.getElementById(b.getAttribute('data-seeall')); if(!l) return; l.querySelectorAll('[data-more]').forEach(function(r){ r.hidden=false; }); document.querySelectorAll('button[data-seeall="'+b.getAttribute('data-seeall')+'"]').forEach(function(x){ x.hidden=true; });});</script>
-{% if admin %}
+{% if editor %}
 {# A1 · when & where (80:12415): Date · Start · End · Venue, then Apply to (This event · Following · All) on a series. #}
 {% set when_body %}{{ rg_text_field('date', 'Date', p.date, '', 'date', '', 'required', trail_icon='chevron_right') }}
 <div class=cmp-two>{{ rg_text_field('start', 'Start', p.start, '', 'time', '', 'required', trail_icon='chevron_right') }}{{ rg_text_field('end', 'End', p.end, '', 'time', '', 'required', trail_icon='chevron_right') }}</div>
@@ -8222,7 +8222,8 @@ d.querySelectorAll('[data-coachrow]').forEach(function(r){var on=r.querySelector
 var sub=r.querySelector('.rg-txt small');if(sub&&on)sub.textContent=(h&&h.checked)?'Head coach':(sub.textContent==='Head coach'?'Coach':sub.textContent)})}
 d.addEventListener('change',paint);var q=d.querySelector('[data-coachsearch]');
 if(q)q.addEventListener('input',function(){var v=q.value.trim().toLowerCase();d.querySelectorAll('[data-coachrow]').forEach(function(r){r.hidden=!!v&&r.getAttribute('data-name').indexOf(v)<0})})})();</script>
-{% if not practice_ended(p) %}
+{% endif %}
+{% if editor and not practice_ended(p) %}
 <dialog class="botsheet modal pqsheet pqcancel" id=cancel{{ p.id }}><form method=post action="/practices/{{ p.id }}" class=sheet tabindex=-1 autofocus>{{ csrf_field() }}<div class=grab aria-hidden=true></div><input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page>
 <h2>Cancel {{ weekday_name(p.date) }}'s practice?</h2>
 {% set ng = x.going|length %}<p class=pqlead>{{ ng }} {{ 'person' if ng == 1 else 'people' }} going {{ 'gets' if ng == 1 else 'get' }} a push and an email.{% for card in social_cards %} The {{ 'before' if card.when == 'before' else 'after' }}-practice {{ (card.kind or 'social')|lower }} is cancelled too.{% endfor %}</p>
@@ -8231,9 +8232,8 @@ if(q)q.addEventListener('input',function(){var v=q.value.trim().toLowerCase();d.
 <div class=pqpair><button type=button class="rg-btn ghost" data-sheetdone>Keep it</button><button class="rg-btn danger" name=action value=cancel>Cancel practice</button></div></form></dialog>
 {# Confirm (library 109:2198): the question, what goes away, This event · Following · All on a series #}
 {% set del_body %}<p>{% if practice_is_month(p) %}{{ practice_when(p) }} at {{ p.location }}.{% else %}{{ fmt_d(p.date) }}, {{ fmt_t(p.start) }}–{{ fmt_t(p.end) }} at {{ p.location }}.{% endif %}</p>{% if p.series_id %}{{ rg_seg_choice('series_scope', [('once', 'This event'), ('following', 'Following'), ('all', 'All')], 'once') }}{% endif %}{% endset %}
-{% set del_hidden %}{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}>{% endset %}
-{{ rg_confirm('delete' ~ p.id, 'Delete this practice?', del_body, 'Delete practice', form_action='/practices/' ~ p.id, hidden=del_hidden, cancel='Keep it', value='delete') }}
-{% endif %}
+{% if me().is_admin %}{% set del_hidden %}{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}>{% endset %}
+{{ rg_confirm('delete' ~ p.id, 'Delete this practice?', del_body, 'Delete practice', form_action='/practices/' ~ p.id, hidden=del_hidden, cancel='Keep it', value='delete') }}{% endif %}
 {% endif %}""" + _PRACTICE_JS
 
 _CHEV_L = '<svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M165.66,202.34a8,8,0,0,1-11.32,11.32l-80-80a8,8,0,0,1,0-11.32l80-80a8,8,0,0,1,11.32,11.32L91.31,128Z"/></svg>'
