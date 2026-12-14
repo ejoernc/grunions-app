@@ -12164,19 +12164,15 @@ def manage_pay_membership():
         checks.append('<form method=post class=card><input type=hidden name=action value=verify_check><input type=hidden name=check_id value="%d">{{ csrf_field() }}<p>%s · %s</p><button class="rg-btn primary" type=submit>Verify payment</button></form>' % (row["id"], escape(who), escape(row["plan_name"] or "Plan")))
     body = sportspay.membership_page(sportspay.membership_rows(d)) + "".join(checks)
     return _pay_page(body, "membership")
-@app.route("/practices/<int:pid>/participate", methods=["GET", "POST"])
+@app.route("/practices/<int:pid>/participate", methods=["GET"])
 @login_required
 def participate(pid):
-    """Payment choices for one practice. Nothing is charged and no RSVP is written here."""
+    """Payment choices for one practice. Nothing is charged and no RSVP is written here. A member can't report their
+    own payment (D-021): the board records it."""
     d = db()
     practice = d.execute("SELECT * FROM practices WHERE id=?", (pid,)).fetchone()
     if not practice:
         abort(404)
-    if request.method == "POST" and request.form.get("action") == "paid":
-        sportspay.record_check(d, me()["id"], pid, request.form.get("plan_id", type=int), "Athlete reported payment")
-        d.commit()
-        flash("Payment verification needed. Once your payment is confirmed, you can complete your registration.")
-        return redirect("/practices/%d/participate" % pid)
     choice = sportspay.decide(d, me(), practice, today_pt().isoformat())
     if choice["allow"]:
         return redirect("/practices/%d" % pid)
@@ -20633,7 +20629,7 @@ def _membership_plan(d, practice):
     return None
 def membership_prompt_for(d, m, practice, force=False):
     """What the Going drawer shows, or None. Skips anyone with a membership (or a pass that applies on its own)
-    and anyone who already enabled it or said they're registered."""
+    and anyone who already answered it (enabled it, or said they were registered before D-021 removed that choice)."""
     import clubadmin
     if not m or not practice or (m["role"] or "") == "system": return None
     _ensure_membership_ack(d)
@@ -20667,7 +20663,7 @@ def membership_drawer_context():
         return {"membership_maybe": g._mem_maybe}
     except Exception:
         return {"membership_maybe": False}
-_MEMBERSHIP_DRAWER = '<dialog id=goingMemSheet class="botsheet modal"><div class=sheet><div class=grab aria-hidden=true></div>\n<p class="ty-caps rg-memkick">MEMBERSHIP</p>\n<h2 class=rg-memtitle>Membership fees are due <span data-mem-start>December 1, 2026</span>.</h2>\n<p class=rg-memcopy>Please enroll in the <b data-mem-price>$45/mo</b> membership now. <span data-mem-when></span></p>\n<p class=rg-memcopy>Club Assistant is only used for membership fees. You\'ll be marked Going either way.</p>\n<a class="rg-btn primary rg-wide" data-mem-enable href="#" target=_blank rel=noopener><span>Enroll in membership</span></a>\n<button type=button class="rg-btn secondary rg-wide" data-mem-registered>I\'ve already registered</button>\n<button type=button class="rg-btn ghost rg-wide" data-mem-later>Not now</button>\n</div></dialog>'
+_MEMBERSHIP_DRAWER = '<dialog id=goingMemSheet class="botsheet modal"><div class=sheet><div class=grab aria-hidden=true></div>\n<p class="ty-caps rg-memkick">MEMBERSHIP</p>\n<h2 class=rg-memtitle>Membership fees are due <span data-mem-start>December 1, 2026</span>.</h2>\n<p class=rg-memcopy>Please enroll in the <b data-mem-price>$45/mo</b> membership now. <span data-mem-when></span></p>\n<p class=rg-memcopy>Club Assistant is only used for membership fees. You\'ll be marked Going either way.</p>\n<a class="rg-btn primary rg-wide" data-mem-enable href="#" target=_blank rel=noopener><span>Enroll in membership</span></a>\n<button type=button class="rg-btn ghost rg-wide" data-mem-later>Not now</button>\n</div></dialog>'
 @app.route("/api/membership/prompt")
 @login_required
 def membership_prompt():
@@ -20683,20 +20679,20 @@ def membership_prompt():
 @app.route("/membership/ack", methods=["POST"])
 @login_required
 def membership_ack():
-    """Enable the membership (they're sent to Club Assistant) or say they're already registered. Either way they're
-    marked Going by the normal Going save, and the drawer doesn't come back. Admins see it in pending payment checks."""
+    """Enable the membership (they're sent to Club Assistant). They're marked Going by the normal Going save, and the
+    drawer doesn't come back. Admins see it in pending payment checks. There is no "I've already registered" (D-021):
+    the board records payment."""
     import sportspay
     d = db(); _ensure_membership_ack(d)
     action = request.form.get("action") or ""
-    if action not in ("enabled", "registered"): abort(400)
+    if action != "enabled": abort(400)
     pid = request.form.get("pid", type=int)
     practice = d.execute("SELECT * FROM practices WHERE id=?", (pid,)).fetchone() if pid else None
     plan = _membership_plan(d, practice) if practice else None
     d.execute("UPDATE members SET membership_ack=?, membership_ack_at=? WHERE id=?", (action, stamp_pt(), me()["id"]))
     if plan:
         try:
-            sportspay.record_check(d, me()["id"], pid, plan["id"],
-                                   "Enabled monthly on Club Assistant from Going" if action == "enabled" else "Says already registered on Club Assistant")
+            sportspay.record_check(d, me()["id"], pid, plan["id"], "Enabled monthly on Club Assistant from Going")
         except Exception as exc:
             app.logger.warning("membership check not recorded: %s", exc)
     d.commit()

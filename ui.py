@@ -2832,7 +2832,6 @@ window.grunionsDuesGate=function(pid, proceed){
    return fetch('/membership/ack',{method:'POST',body:fd,credentials:'same-origin'}).catch(function(){})}
   function done(action){if(j.preview){try{dlg.close()}catch(_){}return}window.GRUNIONS_MEMBERSHIP=false;ack(action);try{dlg.close()}catch(_){}proceed()}
   go.onclick=function(){done('enabled')};  /* the link opens Club Assistant in a new tab; Going saves here */
-  dlg.querySelector('[data-mem-registered]').onclick=function(){done('registered')};
   dlg.querySelector('[data-mem-later]').onclick=function(){try{dlg.close()}catch(_){}};
   if(window.grunionsOpenSheet)grunionsOpenSheet(dlg);else dlg.showModal();
  }

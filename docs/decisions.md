@@ -311,7 +311,7 @@ Eli asked for a componentized overlay system ("bones") where content plugs into 
 - **Selection rule:** rows select with a lime ring; pills and day cells with a lime fill; today is an outline.
 
 ### D-021 · Going payment sheet (Dec 5, 2026)
-Shown only to people not marked paid. Choices: **Become a member** ($45/mo, finish on Club Assistant) or **Drop-in** (the club's drop-in fee via its payment link). No "I've already registered" option: paid members never see the sheet. The pick is recorded; the board tracks payment. The primary button follows the choice. (Eli, Dec 5; supersedes "drop-in hidden for now".)
+Shown only to people not marked paid. Choices: **Become a member** ($45/mo, finish on Club Assistant) or **Drop-in** (the club's drop-in fee via its payment link). No "I've already registered" option: paid members never see the sheet. The pick is recorded; the board tracks payment. The primary button follows the choice. (Eli, Dec 5; supersedes "drop-in hidden for now".) **Dec 14, 2026:** the code's "I've already registered" (Going drawer) and "I've completed payment" (participate page) are removed; neither lets a member pass on their own word. People who already answered "registered" keep their answer (stored rows unchanged).
 
 ### D-022 · Sheet states and completed body blocks (Dec 5, 2026)
 Every sheet can show Loading, Empty, Error, Success, Keyboard-open and Typed confirm (overlay-map.md). Built bodies: Form (picker fields push), Stepper row (wraps the one Stepper control), Upload, Place (club pools first, verified ✓), Map, Team color (graphite excluded), Code, Calendar Range (away dates) and Multi (skip dates). Coaches and head coach are one list. One Toast (05) and one Stepper control (04): duplicates removed.

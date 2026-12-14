@@ -484,12 +484,12 @@ Audit date 2026-12-14. Code: the repo, branch main, read only.
 | First Going · typed full-name signature | `typed_name`, `flows2.typed_name_ok`; error "Check each box and type your full name, including your last name, to sign." | Same | error | Not checked | Recipe text not readable (Figma limit) |
 | Auto-start free trial at first Going (D-114) | `auto_start_trial`; toast "Going · 2-week free trial started, through Dec 26" | New member, nothing covers the practice | started, not eligible | Partial | "8e · free week only" shows the trial as a pass to pick ("Free trial / First 2 weeks…"). D-114 says no plan list, just the toast. The Trial note says "free week", which D-026 bans. |
 | Trial over → insurance → pass | `gate_needs` asks the number again once `trial_active` is false; then `/participate` | Trial ended | — | Present | "8f trial over · insurance", "8g trial over · pass" |
-| Participate · pick a plan | `/participate` → `sportspay.participate_page`: "Choose How to Participate", plan cards (Become a Member / Pay Drop-In external link), "I've completed payment" | Not covered (scenario B) | — | Partial | "8b · First Going · 2 pass" covers the pick. Code's self-report "I've completed payment" is not drawn. |
+| Participate · pick a plan | `/participate` → `sportspay.participate_page`: "Choose How to Participate", plan cards (Become a Member / Pay Drop-In external link) | Not covered (scenario B) | — | Partial | "8b · First Going · 2 pass" covers the pick. The self-report "I've completed payment" was removed Dec 14 (D-021). |
 | Participate · payment verification needed | `payment_checks` pending; "Payment Verification Needed · Once your payment is confirmed, you can complete your registration." | After self-report | pending | Missing | No frame or state |
 | Participate · Verification required (scenario C) | "Verification required · {sport} needs a verified {body}… Open membership" | Sport program's clearance not met | — | Missing | No frame. The Uncleared note calls clearance gaps "gates", but this hard block isn't drawn. |
 | Participate · expired paid membership (scenario E) | "Your paid membership is not active. Renew it or use another option." | Expired | — | Partial | The Expired note says Going shows the plan choice again. There's no expired-copy frame. |
 | Participate · no drop-in configured | "Single Practice · A Water Polo drop-in is not configured. Contact the organizer." | Edge | — | Missing | Edge state; aquatic copy |
-| Membership drawer on Going | `#goingMemSheet` via `/api/membership/prompt`: "Membership fees are due {Dec 1, 2026}… Enroll in membership / I've already registered / Not now"; `/membership/ack` records a payment check; admin preview `?try=membership` | Anyone without a monthly membership who hasn't answered | before or after the start date, preview | Partial | The plan choice is drawn in 8b. Code's "I've already registered" contradicts D-021 ("No 'I've already registered' option"). "Not now" and the due-date copy are not drawn. |
+| Membership drawer on Going | `#goingMemSheet` via `/api/membership/prompt`: "Membership fees are due {Dec 1, 2026}… Enroll in membership / Not now"; `/membership/ack` records a payment check; admin preview `?try=membership` | Anyone without a monthly membership who hasn't answered | before or after the start date, preview | Partial | The plan choice is drawn in 8b. "I've already registered" was removed Dec 14 (D-021). "Not now" and the due-date copy are not drawn. |
 | Paying by billing rule | `price_session` at Going and check-in, `pricing.void_session` on Pass/clear; silent ledger (Track charges) | Everyone when Track charges is on | covered, discounted, past the included limit, free, custom | Partial | Figma note: covered no step, end-of-period toast, at Going "pay for this practice". Code shows no step or toast at Going; charges appear only in Me › What you owe. |
 | You're going toast | "You're going. Saved to your profile, so next time Going is one tap." | — | — | Present | "9 · 05.17 · You're going" toast |
 | Post-Going journey (rides, matched, leave-by, Go now, practice chat, Me) | `/practices/<pid>/rides`, `/leave-by`, practice chat | Going members | — | Present | Frames 10–15 (owned by A1/A5/A6) |
@@ -501,10 +501,10 @@ Audit date 2026-12-14. Code: the repo, branch main, read only.
 1. **Plans with approval: members can't apply in code.** Figma has it ("Going · Plans with approval", "Apply · Financial aid / Military"), so it is New in Figma, not a merged-file gap. No route creates a `plan_applications` row (only `scripts/render_screens.py` seeds one). The review side (A7/A9 `/plan-requests/<id>`) is live, so its queue can only fill from seeds. Build this, not just draw it.
 2. **Waiting for approval (D-075) read-only state** is missing on A2 and Refusals. A pending member gets a toast on every Going or chat attempt, plus a Home notice. Affects every group that turns on approval. Code: app.py:3695–3713, app.py:32.
 3. **Several club documents in the first-Going sheet** are Missing. Only one sport waiver is drawn, and members sign every pending club document in that sheet. Code: `flows2.SIGNUP`, `clubdocs.pending`.
-4. **Membership drawer (`#goingMemSheet`)** is Partial, and the code contradicts D-021 ("I've already registered"). It is the most-seen payment prompt for non-members. Code: app.py:20511–20580, ui.py:2822–2826.
+4. **Membership drawer (`#goingMemSheet`)** is Partial ("I've already registered" removed Dec 14, D-021). It is the most-seen payment prompt for non-members. Code: app.py:20511–20580, ui.py:2822–2826.
 5. **Participate states missing:**
    - Verification required (scenario C): a hard block that stops Going.
-   - Payment verification needed: shown after "I've completed payment".
+   - Payment verification needed: shown while a payment check is pending.
    - Expired copy.
    - Code: `sportspay.participate_page`, app.py:12051.
 6. **D-114 auto-trial drawn wrong.** 8e shows a plan list and says "free week". It should show no plan list, the "2-week free trial started" toast, and no insurance until the trial ends.
@@ -705,7 +705,7 @@ Audit date 2026-12-14. Code: the repo, branch main, read only.
   - Payment received, Bill coming, Club fee due, Request approved, Plan changed. Code sends the approver's note as a chat DM, not an email.
 
 #### Possible drops to confirm
-- `#goingMemSheet` "I've already registered" is still live, although D-021 removed it. Either code should drop it or the decision should be revisited.
+- `#goingMemSheet` "I've already registered" was removed from code Dec 14 (D-021).
 - The Trial note on merged A2 says "free week"; D-026 says always "2-week free trial".
 
 ### G3 · Chat and Me
