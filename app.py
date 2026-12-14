@@ -5167,8 +5167,9 @@ def valid_emoji(e):
 def reply_target(d, ch, raw):
     try: rid = int(raw)
     except (TypeError, ValueError): return None
-    src = d.execute("SELECT id, channel, deleted FROM messages WHERE id=?", (rid,)).fetchone()
+    src = d.execute("SELECT id, channel, deleted, member_id FROM messages WHERE id=?", (rid,)).fetchone()
     if not src or src["deleted"] or (src["channel"] or "team") != ch: return None
+    if ch.startswith("ask:") and not _ask_staff(ch) and src["member_id"] != me()["id"]: return None
     return src["id"]
 _CHANNEL_SLUG = re.compile(r"^[a-z0-9-]{1,40}$")
 def parse_channel(ch):
@@ -5201,6 +5202,76 @@ def parse_channel(ch):
         if ch.startswith(prefix) and _CHANNEL_SLUG.match(ch[len(prefix):]):
             return ch
     return ""
+def _channel_row(d, slug):
+    """An official (custom) channel's row, or None for an old ch: room that only has messages (open to the team, as before)."""
+    try:
+        return d.execute("SELECT slug, created_by, rules FROM chat_channels WHERE slug=? AND kind='official'", (slug,)).fetchone()
+    except sqlite3.OperationalError:
+        return None
+def _channel_audience(row):
+    try:
+        rules = json.loads((row["rules"] if row else "") or "{}")
+    except (TypeError, ValueError):
+        rules = {}
+    return rules if isinstance(rules, dict) else {}
+def _in_sport(d, m, slug):
+    """In a sport for a By sport channel: coaches that sport, or has said Going to or checked in at one of its
+    practices (the same test Me › Profile uses for a sport, D-054). The club keeps no other sport roster."""
+    import clubadmin
+    try:
+        if slug in clubadmin.coached_slugs(d, m["id"]):
+            return True
+    except Exception:
+        pass
+    for r in d.execute("""SELECT DISTINCT p.sport FROM practices p
+            WHERE p.id IN (SELECT practice_id FROM rsvps WHERE member_id=? AND going=1)
+               OR p.date IN (SELECT practice_date FROM checkins WHERE member_id=?)""", (m["id"], m["id"])):
+        for label in (r[0] or "").split(","):
+            program = clubadmin.program_for_label(d, label)
+            if program and program["slug"] == slug:
+                return True
+    return False
+def in_channel(d, m, ch):
+    """A member of a custom channel (ch:<slug>), by its Who's in rule: Everyone on the team, By sport, By role
+    (Athlete or Coach), or Pick people. The person who made it is always in it. A channel with no saved rule is the
+    whole team. Being in it is what reading, pushes, emails and unread counts follow."""
+    if not m or not (ch or "").startswith("ch:"):
+        return False
+    row = _channel_row(d, ch[3:])
+    if row is None:
+        return True
+    if row["created_by"] and row["created_by"] == m["id"]:
+        return True
+    rules = _channel_audience(row)
+    aud = rules.get("audience") or "everyone"
+    if aud == "people":
+        return str(m["id"]) in {str(x) for x in rules.get("people") or []}
+    if aud == "role":
+        is_coach = (m["role"] or "") == "coach"
+        return is_coach if (rules.get("role") or "athlete") == "coach" else not is_coach
+    if aud == "sport":
+        return _in_sport(d, m, rules.get("sport") or "")
+    return True
+def can_read_channel(d, m, ch):
+    """Members of a custom channel read it. Admins read every channel too: they edit and delete them (D-053)."""
+    return bool(m) and (is_club_admin(m) or in_channel(d, m, ch))
+def channel_member_ids(d, ch):
+    return {m["id"] for m in d.execute("""SELECT * FROM members WHERE COALESCE(role,'')!='system'
+        AND COALESCE(joined,0)=1 AND removed_at IS NULL""") if in_channel(d, m, ch)}
+def _ask_staff(ch, m=None, d=None):
+    """Old ask:<slug> rooms (Message the coaches / the board, before Requests): staff read every note there."""
+    m = m or me()
+    if not m:
+        return False
+    return is_board(m, d) if ch == "ask:board" else (is_club_admin(m) or is_active_coach(m))
+def can_read_message(row):
+    """One message: its chat must be readable, and in an old ask: room a member sees only their own notes."""
+    ch = (row["channel"] if row else "") or "team"
+    if not can_read(ch):
+        return False
+    if ch.startswith("ask:") and not _ask_staff(ch):
+        return row["member_id"] == me()["id"]
+    return True
 def can_read(ch):
     ch = parse_channel(ch)
     if not ch or not me():
@@ -5219,7 +5290,9 @@ def can_read(ch):
         return _can_read_coach_chat(ch)
     if ch.startswith("grp:"):
         return me()["id"] in group_member_ids(db(), ch)
-    if ch in ("team",) or ch.startswith(("ch:", "ask:")):
+    if ch.startswith("ch:"):
+        return can_read_channel(db(), me(), ch)
+    if ch in ("team",) or ch.startswith("ask:"):
         return True
     if ch.startswith("req:"):
         row = db().execute("SELECT * FROM club_requests WHERE id=?", (int(ch.split(":", 1)[1]),)).fetchone()
@@ -5836,9 +5909,9 @@ def email_image(name):
 @app.route("/media/<int:mid>/<kind>")
 @login_required
 def media(mid, kind):
-    r = db().execute("SELECT channel, image, deleted FROM messages WHERE id=?", (mid,)).fetchone()
+    r = db().execute("SELECT channel, image, deleted, member_id FROM messages WHERE id=?", (mid,)).fetchone()
     if not r or not r["image"] or r["deleted"] or kind not in ("thumb", "full"): abort(404)
-    if not can_read(r["channel"]): abort(403)
+    if not can_read_message(r): abort(403)
     from flask import send_from_directory
     fn = r["image"].rsplit(".", 1)[0] + "_t.webp" if kind == "thumb" else r["image"]
     resp = send_from_directory(UPLOADS, fn, max_age=86400); resp.headers["Cache-Control"] = "private, max-age=86400"; return resp
@@ -5879,10 +5952,10 @@ def too_big(e): return jsonify(error="Image is larger than 8 MB."), 413
 @app.route("/api/messages/<int:mid>/react", methods=["POST"])
 @login_required
 def react(mid):
-    d = db(); r = d.execute("SELECT channel, deleted FROM messages WHERE id=?", (mid,)).fetchone()
+    d = db(); r = d.execute("SELECT channel, deleted, member_id FROM messages WHERE id=?", (mid,)).fetchone()
     if not r: abort(404)
     ch = r["channel"] or "team"
-    if not can_read(ch): abort(403)
+    if not can_read_message(r): abort(403)
     if r["deleted"]: return jsonify(error="This message was deleted"), 400
     e = (request.get_json(silent=True) or {}).get("emoji")
     if not valid_emoji(e): return jsonify(error="unsupported emoji"), 400
@@ -5894,10 +5967,10 @@ def react(mid):
 @app.route("/api/messages/<int:mid>/reactors")
 @login_required
 def reactors(mid):
-    d = db(); r = d.execute("SELECT channel FROM messages WHERE id=?", (mid,)).fetchone()
+    d = db(); r = d.execute("SELECT channel, member_id FROM messages WHERE id=?", (mid,)).fetchone()
     if not r: abort(404)
     ch = r["channel"] or "team"
-    if not can_read(ch): abort(403)
+    if not can_read_message(r): abort(403)
     e = request.args.get("emoji") or ""
     # Who reacted (A5 · 28): every reaction on the message, in the order people reacted, each with its emoji.
     # ?emoji= narrows to one.
@@ -5952,7 +6025,7 @@ def chat_page_messages(d, ch, limit=50):
       rp.first AS rfirst, rp.last AS rlast, rp.preferred_first AS rpref """ + MSG_FROM + """
       WHERE m.id>? AND COALESCE(NULLIF(m.channel,''),'team')=? AND """ + FRESH_DELETE + """ ORDER BY m.id DESC LIMIT ?""",
       (0, ch, deleted_cutoff(), limit)).fetchall()
-    return with_seen(d, ch, list(reversed(rows)), info)
+    return with_seen(d, ch, _own_board(list(reversed(rows)), ch), info)
 def chat_clock(at):
     """A short Pacific stamp for a chat row: 4:02p, or a weekday, or Mon 2."""
     if not at:
@@ -6026,7 +6099,10 @@ def _unread_bits(d, mid):
             except ValueError:
                 pass
         bits.append(label)
+    person = d.execute("SELECT * FROM members WHERE id=?", (mid,)).fetchone()
     for row in d.execute("SELECT DISTINCT channel FROM messages WHERE channel LIKE 'ch:%'"):
+        if not in_channel(d, person, row["channel"]):
+            continue
         n = chat_unread_n(d, mid, row["channel"])
         if not n:
             continue
@@ -6099,6 +6175,10 @@ def chat_tab_unread(d, mid, staff):
         if channel in seen or chat_muted(d, mid, channel):
             continue
         seen.add(channel)
+        if channel.startswith("ch:") and not in_channel(d, person, channel):
+            continue  # a custom channel counts only for the people in it
+        if channel.startswith("ask:") and not (person and _ask_staff(channel, person, d)):
+            continue  # someone else's note in an old ask: room isn't unread for a member
         total += chat_unread_n(d, mid, channel)
     if person:  # D-093: visitor messages you answer, and replies to your messages to other clubs
         total += _vreq_unread_club(d, person) + _vreq_unread_mine(person["email"] or "")
@@ -6659,12 +6739,14 @@ def team_chat_html(d, m, sheets=True):
     for row in d.execute("SELECT slug, title FROM chat_channels WHERE kind='official' ORDER BY title"):
         ch = "ch:" + row["slug"]
         shown.add(ch)
+        if not can_read_channel(d, m, ch):
+            continue
         preview, when = channel_preview(d, ch)
         label = escape(row["title"] or row["slug"])
         channels.append(_chat_row("/chat?c=%s" % escape(ch), "G", "#" + str(label), preview or CHAT_NOT_STARTED, when, chat_unread_n(d, mid, ch), "sun", chat_muted(d, mid, ch)))
     for row in d.execute("SELECT DISTINCT channel FROM messages WHERE channel LIKE 'ch:%' ORDER BY channel"):
         ch = row["channel"]
-        if ch in shown:
+        if ch in shown or not can_read_channel(d, m, ch):
             continue
         slug = ch.split(":", 1)[1]
         preview, when = channel_preview(d, ch)
@@ -7212,6 +7294,8 @@ def _thread_people(d, ch):
         return len(coach_room_members(d, legacy_coach_slug(d)))
     if ch.startswith("coach:"):
         return len(coach_room_members(d, ch.split(":", 1)[1]))
+    if ch.startswith("ch:"):
+        return len(channel_member_ids(d, ch))
     return _joined_count(d)
 def _thread_subtitle(d, ch):
     if ch.startswith("dm:"):
@@ -8348,7 +8432,8 @@ def channels_html(d):
     mid = me()["id"]
     rows = []
     for ch, title in [("team", "everyone")] + [("ch:%s" % r["slug"], (r["title"] or r["slug"]).lstrip("#"))
-                                              for r in d.execute("SELECT title, slug FROM chat_channels WHERE kind='official' ORDER BY title")]:
+                                              for r in d.execute("SELECT title, slug FROM chat_channels WHERE kind='official' ORDER BY title")
+                                              if can_read_channel(d, me(), "ch:%s" % r["slug"])]:
         preview, when = channel_preview(d, ch)
         rows.append(_chat_row("/chat?c=%s" % escape(ch), "G", "#" + str(escape(title)), preview or CHAT_NOT_STARTED, when,
                               chat_unread_n(d, mid, ch), "sun", chat_muted(d, mid, ch)))
@@ -8356,8 +8441,8 @@ def channels_html(d):
               'members can\u2019t create them.</p>%s%s</div>' % ("".join(rows), str(components.button(
                   "Create channel", "primary", icon_name="plus", submit=False, attrs="data-open-channel"))))
 def _own_board(rows, ch):
-    """A member's note to the board stays private. The board still sees every note."""
-    if ch != "ask:board" or is_board():
+    """A member's note in an old ask: room (the board or the coaches) stays private. Staff still see every note."""
+    if not ch.startswith("ask:") or _ask_staff(ch):
         return rows
     mid = me()["id"]
     return [r for r in rows if r["member_id"] == mid]
@@ -19290,11 +19375,13 @@ def group_member_ids(d, ch):
     return ids
 def chat_push_recipients(d, channel, sender_id):
     """Who gets a push for a new message: only people who can read that chat. Never the whole club
-    unless it is #everyone (team) or an official club channel."""
+    unless it is #everyone (team) or a custom channel whose Who's in is the whole team."""
     ch = channel or "team"
     base = "SELECT * FROM members WHERE COALESCE(role,'')!='system' AND id!=?"
-    if ch == "team" or ch.startswith("ch:"):
+    if ch == "team":
         return d.execute(base, (sender_id,)).fetchall()
+    if ch.startswith("ch:"):
+        return [m for m in d.execute(base, (sender_id,)) if in_channel(d, m, ch)]
     if ch == "coaches" or ch.startswith("coach:"):
         slug = legacy_coach_slug(d) if ch == "coaches" else ch.split(":", 1)[1]
         return [m for m in coach_room_members(d, slug) if m["id"] != sender_id]
@@ -19465,7 +19552,8 @@ def weather_post_channels(d):
     """Team channels a coach can post the heads-up in: #everyone plus the club's official channels."""
     out = [("team", "everyone")]
     try:
-        out += [("ch:%s" % r["slug"], r["title"]) for r in d.execute("SELECT slug, title FROM chat_channels WHERE kind='official' ORDER BY title")]
+        out += [("ch:%s" % r["slug"], r["title"]) for r in d.execute("SELECT slug, title FROM chat_channels WHERE kind='official' ORDER BY title")
+                if can_read_channel(d, me(), "ch:%s" % r["slug"])]
     except Exception:
         pass
     return out
