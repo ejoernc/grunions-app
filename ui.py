@@ -4163,7 +4163,7 @@ document.addEventListener('change',function(e){var t=e.target; if(t&&t.matches&&
    }
    dateDlg.close();
   };
-  dateDlg.addEventListener('click', function(e){ if(e.target===dateDlg) dateDlg.close(); });
+  dateDlg.addEventListener('click', function(e){ if(e.target===dateDlg && !grunionsJustOpened(dateDlg)) dateDlg.close(); });
   return dateDlg;
  }
  function fillDateMonths(sel, iso){
@@ -4276,7 +4276,7 @@ document.addEventListener('change',function(e){var t=e.target; if(t&&t.matches&&
    if(timeSt&&timeSt.input){ var h=timeSt.h%12; if(timeSt.pm) h+=12; timeSt.input.value=pad(h)+':'+pad(timeSt.m); timeSt.input.dispatchEvent(new Event('input',{bubbles:true})); timeSt.input.dispatchEvent(new Event('change',{bubbles:true})); }
    timeDlg.close();
   };
-  timeDlg.addEventListener('click', function(e){ if(e.target===timeDlg){ if(timeSt&&timeSt.input) timeSt.input.value=timeSt.prev; timeDlg.close(); } });
+  timeDlg.addEventListener('click', function(e){ if(e.target===timeDlg && !grunionsJustOpened(timeDlg)){ if(timeSt&&timeSt.input) timeSt.input.value=timeSt.prev; timeDlg.close(); } });
   return timeDlg;
  }
  function paintTime(){
@@ -4303,9 +4303,14 @@ document.addEventListener('change',function(e){var t=e.target; if(t&&t.matches&&
    clock.appendChild(b);
   });
  }
+ // The tap that opens a picker on a phone also fires a click where the field was; if the sheet doesn't cover that
+ // spot, it lands on the backdrop and closed the picker at once (Eli, Dec 14: "flashes, then opens after several tries").
+ window.grunionsJustOpened=function(dlg){ return Date.now()-(+dlg.dataset.openedAt||0)<450; };
  window.grunionsOpenDate=function(input){
   if(!input) return;
   makeDate();
+  var pd=input.getAttribute('data-practicedays')||(input.form&&input.form.getAttribute('data-practicedays'));
+  if(pd){ window.grunionsPracticeDays={}; try{ JSON.parse(pd).forEach(function(x){ window.grunionsPracticeDays[x]=1; }); }catch(err){} }
   var raw=input.value||'';
   var iso=(input.type==='month' && /^\\d{4}-\\d{2}$/.test(raw))?raw+'-01':raw;
   if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(iso)) iso='';
@@ -4324,7 +4329,7 @@ document.addEventListener('change',function(e){var t=e.target; if(t&&t.matches&&
   dateDlg.querySelectorAll('input[name=mat_part]').forEach(function(r){ r.checked=r.value===part; });
   fillDateMonths(dateDlg.querySelector('#matMonth'), iso||view);
   paintDate(dateSt.ym);
-  if(!dateDlg.open){ dateDlg.showModal(); if(document.activeElement&&dateDlg.contains(document.activeElement)) document.activeElement.blur(); }
+  if(!dateDlg.open){ dateDlg.showModal(); dateDlg.dataset.openedAt=Date.now(); if(document.activeElement&&dateDlg.contains(document.activeElement)) document.activeElement.blur(); }
  };
  window.grunionsOpenTime=function(input){
   if(!input) return;
@@ -4333,7 +4338,7 @@ document.addEventListener('change',function(e){var t=e.target; if(t&&t.matches&&
   var h12=hh%12; if(!h12) h12=12;
   timeSt={input:input, prev:input.value, h:h12, m:mm, pm:hh>=12, mode:'h'};
   paintTime();
-  if(!timeDlg.open) timeDlg.showModal();
+  if(!timeDlg.open){ timeDlg.showModal(); timeDlg.dataset.openedAt=Date.now(); }
  };
  window.grunionsBindPickers=function(){
   document.querySelectorAll('input[type=date],input[type=time],input[type=month]').forEach(function(input){
@@ -4357,7 +4362,7 @@ document.addEventListener('change',function(e){var t=e.target; if(t&&t.matches&&
   if(input.type==='time') grunionsOpenTime(input); else grunionsOpenDate(input);
  });
  document.addEventListener('click', function(e){
-  var d=e.target; if(d&&d.matches&&d.matches('dialog.matpick')&&e.target===d) d.close();
+  var d=e.target; if(d&&d.matches&&d.matches('dialog.matpick')&&e.target===d&&!grunionsJustOpened(d)) d.close();
  });
  grunionsBindPickers();
 })();

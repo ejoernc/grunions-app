@@ -18136,7 +18136,7 @@ def checkin_html(d, date, days, events, selected, filt, q, going, here, passed, 
     chips = [("d:" + today, "Today", admin_href(today))]
     if nxt: chips.append(("d:" + nxt, _ck_date_label(nxt), admin_href(nxt)))
     if date not in (today, nxt): chips.append(("d:" + date, _ck_date_label(date), admin_href(date, evkey)))
-    out = [components.filters(chips + [("pick", "Pick a date", "dialog:ckDate")], "d:" + date, label="Day")]
+    out = [components.filters(chips + [("pick", "Pick a date", "picker:ckDateInput")], "d:" + date, label="Day")]
     if len(events) > 1:
         out.append(components.filters([(e["key"], "%s · %s" % (e["pill"], e["title"]), admin_href(date, e["key"])) for e in events], evkey, label="Event"))
     keep = '%s<input type=hidden name=date value="%s">%s%s%s' % (
@@ -18194,8 +18194,10 @@ def checkin_html(d, date, days, events, selected, filt, q, going, here, passed, 
             keep,
             components.button("Not today", "secondary", submit=False, attrs="onclick=\"this.closest('dialog').close()\""),
             components.button("Check in", "primary", attrs="id=ckGo")), eyebrow="Check-in")
-    pick = components.sheet("ckDate", "Pick a date", components.text_field("date", "Date", date, type="date"),
-                            components.sheet_footer("Show", cancel="Cancel"), eyebrow="Check-in", form_action="/admin", method="get")
+    # Pick a date (Eli, Dec 14): the chip opens the calendar on the day shown, dots on days with a session; Done shows that day
+    days_json = json.dumps(sorted(set(schedule_days(d))))
+    pick = ('<form method=get action="/admin" id=ckDateForm hidden><input class=pickhold type=date name=date id=ckDateInput value="%s" '
+            "data-practicedays='%s' onchange=\"this.form.submit()\"></form>" % (Markup.escape(date), days_json))
     return "%s%s%s%s" % (components.screen("rg-ck", "".join(str(x) for x in out)), ck, pick, CHECKIN_JS)
 CHECKIN_JS = """<script>
 (function(){
