@@ -383,9 +383,10 @@ def test_group_profile_saves_to_the_group_card():
     from PIL import Image
     buf = io.BytesIO(); Image.new("RGB", (900, 600), (30, 120, 200)).save(buf, "PNG"); buf.seek(0)
     page = c.get("/manage/club/profile").get_data(as_text=True)
-    assert 'name=banner' in page and "enctype=multipart/form-data" in page and "<b>Sports</b>" in page
-    c.post("/manage/club/profile", data={"csrf": csrf(c, "/manage/club/profile"), "name": "Grunions Water Polo", "city": "Huntington Beach",
-                                         "tone": "sky", "description": "Adult water polo. All levels.", "banner": (buf, "banner.png")},
+    # D-128: Logo and Banner are rows that open their upload sheets (one multipart form each); no second big preview
+    assert 'name=banner' in page and 'name=logo' in page and "enctype=multipart/form-data" in page and "<b>Sports</b>" in page
+    assert "data-open-dialog=logoSheet" in page and "data-open-dialog=bannerSheet" in page and "<b>Logo</b>" in page
+    c.post("/manage/club/profile/image", data={"csrf": csrf(c, "/manage/club/profile"), "kind": "banner", "banner": (buf, "banner.png")},
            content_type="multipart/form-data")
     page = c.get("/manage/club/profile").get_data(as_text=True)
     assert 'class="rg-gcard tone-sky img"' in page and "/group-banner/grunions?v=" in page
@@ -393,10 +394,32 @@ def test_group_profile_saves_to_the_group_card():
     with A.app.app_context():
         line = A.on_sport_line(A.db())
     assert line and (line + " · Huntington Beach") in page
-    c.post("/manage/club/profile", data={"csrf": csrf(c, "/manage/club/profile"), "name": "Grunions Water Polo", "city": "Huntington Beach",
-                                         "tone": "sky", "description": "Adult water polo. All levels.", "banner_clear": "1"}, content_type="multipart/form-data")
+    # D-128: a logo fills the crest everywhere the Group card shows, and is public like the banner
+    logo = io.BytesIO(); Image.new("RGBA", (300, 200), (200, 255, 60, 255)).save(logo, "PNG"); logo.seek(0)
+    c.post("/manage/club/profile/image", data={"csrf": csrf(c, "/manage/club/profile"), "kind": "logo", "logo": (logo, "logo.png")},
+           content_type="multipart/form-data")
     page = c.get("/manage/club/profile").get_data(as_text=True)
-    assert 'tone-sky img"' not in page and A.app.test_client().get("/group-banner/grunions").status_code == 404
+    assert 'class="rg-gccrest logo"' in page and "/group-logo/grunions?v=" in page
+    got = A.app.test_client().get("/group-logo/grunions")
+    assert got.status_code == 200
+    with Image.open(io.BytesIO(got.data)) as im:
+        assert im.size[0] == im.size[1] == 200  # center-cropped square
+    c.post("/manage/club/profile/image", data={"csrf": csrf(c, "/manage/club/profile"), "kind": "logo", "logo_clear": "1"}, content_type="multipart/form-data")
+    c.post("/manage/club/profile/image", data={"csrf": csrf(c, "/manage/club/profile"), "kind": "banner", "banner_clear": "1"}, content_type="multipart/form-data")
+    page = c.get("/manage/club/profile").get_data(as_text=True)
+    assert 'tone-sky img"' not in page and 'rg-gccrest logo' not in page and A.app.test_client().get("/group-banner/grunions").status_code == 404
+    # D-128: City is searched; picking a place saves its region and country; the results are List rows
+    A._CITY_CACHE["long b"] = [{"city": "Long Beach", "region": "California", "country": "United States", "label": "Long Beach, CA", "detail": "California, United States"}]
+    rows = c.get("/manage/club/city-search?q=long b").get_data(as_text=True)
+    assert 'data-city="Long Beach, CA"' in rows and "<b>Long Beach</b>" in rows and "California, United States" in rows
+    assert 'data-city-search="/manage/club/city-search"' in page
+    c.post("/manage/club/profile", data={"csrf": csrf(c, "/manage/club/profile"), "name": "Grunions Water Polo", "city": "Long Beach, CA",
+                                         "region": "California", "country": "United States", "tone": "sky", "description": "Adult water polo. All levels."})
+    with A.app.app_context():
+        row = A.platform_groups.get(A.platform_groups.connect(A.PLATFORM_DB), "grunions")
+    assert (row["city"], row["region"], row["country"]) == ("Long Beach, CA", "California", "United States")
+    c.post("/manage/club/profile", data={"csrf": csrf(c, "/manage/club/profile"), "name": "Grunions Water Polo", "city": "Huntington Beach",
+                                         "tone": "sky", "description": "Adult water polo. All levels."})
 
 
 def test_public_team_page_turns_on_per_group():

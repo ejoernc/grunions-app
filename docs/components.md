@@ -31,3 +31,7 @@ Not migrated yet (still screen-specific markup): Lineup cards (`lineup_card`), H
 - `components.insights(header, chips, views)` — Manage › Insights (D-120): Section header with Filter, active filter chips, chart cards.
 - `components.stat_tile(..., tone="neutral")` — Stat tile Size=Square, Tone=Neutral (Check-in per sport). Every Stat tile label wraps to 2 lines, then ends in "…" (library Label: max 2 lines).
 - `components.group_card(..., banner_src="")` — Group card set (library 420:1509): Banner=Tone as before; with `banner_src`, Banner=Image (420:1498): the banner covers the card, crest / Private pill / name panel on glass.
+
+- `components.group_card(..., logo_src="")` — the crest shows the group's logo when there is one (D-128).
+- `components.place_field(name, label, value, placeholder, helper, search_url, hidden)` / `place_row(title, sub, attrs)` — a search Input whose results are List rows that fill the field (Group profile › City, D-128).
+- `components.sheet(..., upload=True)` — the sheet's form sends files.
