@@ -75,6 +75,27 @@ A9.2 not drawn yet: Lift the ban on a banned person's Edit; the pick-the-other-a
 | Activities list (Email out per D-118; Competitions in per D-130); Schedule; Weekly schedule (+ sport, day); Requests (+ detail); Events to approve (+ event) | `/manage/area/activities`, `/manage/schedule`, `/manage/usual-schedule…`, `/manage/requests…`, `/approvals` | staff per role | 169:524, 581, 753, 760, 974, 591, 767, 989, 997; coach 169:279 | ✅ Dec 13 (Competitions list comes with A11) |
 | Tools; QR codes; Data transfer; Import → Preview → Imported · invite now or later; Usage; Weather tracking | `/manage/tools/…` | Admin, Board, Owner, Admin lite | 169:573, 720, 726; 34 · 29:180, 29:196, 29:215; 169:741, 748 | ✅ Dec 13 |
 
+## Main-file rework · other areas (Dec 13, 2026)
+
+Main Figma file `1EEHL6aiLXSrCofvBryMqm`. Every page: one SECTION per role (roles with identical screens share one row named for all of them), frames copied from approved sources and reworked, audited (no local components, tokens bound, styled text, sport-neutral copy, no overlaps).
+
+| Page | Rows | Sources | Merged in | Not drawn / later |
+|---|---|---|---|---|
+| A12 · Start a group | Signed in · New group's owner · Regulars admin | 31, 39, A10, Onboarding | D-134 one flow; Send invites, Decline group | tablet |
+| A13 · Invitations & claims | Owner/Admin/Board · Coach · Signed out · Group that listed · Host claiming · Host that runs it · Group someone named | 32, 33, 39 | D-142, D-143 (auto checks, claim from Discover, merge) | Regulars review of a claim; claim emails |
+| A9 · Manage | Manage home · People · Person · Duplicates · Charges · Group settings (General, Sports & venues, Membership & payments, Roles & staff, Communication) · Activities · Tools | 28 A9 and its approved proposals, 31, 34, 35, 60·08 | D-136, D-144, D-145, D-146 | Joining, Contact permissions, some sharing sheets, Lift the ban, tablet/desktop |
+| A3 · Schedule | Cleared/Trial/Practice coach · Pending · Uncleared · Expired · Staff | 22 A3, 32·3.6, 39·10.9 | competition games, changed after publishing | — |
+| A4 · Lineup | Every member · Organizers | 23 A4, 40, 36·7.4, 37·8.2–8.3 | D-128 what you're posting, competition/league basics, interest by group, Share with groups (replaces Share to teams) | Set up now or later (superseded by D-128) |
+| A11 · Competitions | Player · Captain · Spectator | 99 A11, 50, 47·10.3, 42·5.4, 53·16.1, 52·15.5 | D-129, D-140 Results | — |
+| A11.1 · Setup & leagues | Director · Leagues · Hosts and co-host staff | 99 A11, 41, 42, 44, 46, 43·6.5, 52 | D-128 readiness overview | — |
+| A11.2 · Registration & teams | Player · Captain · Director | 43, 44, 45, 53 | charges ledger (D-132) | online payment (LATER) |
+| A11.3 · Schedule & game day | Director · Director and Staff | 99 A11, 47, 48, 53·16.6 | library Venue grid, Score pad | — |
+| A11.4 · Results & standings | Director and Staff · Close-out · Everyone | 99 A11, 49, 54, 56 | library Bracket, Heat sheet, Result label | flights, judged panels, refunds, reconciliation (LATER, D-132); 55, 57, 58 not carried |
+| A14 · Discover & networks | Everyone · Visitor with a Regulars account · Signed out and Board | 60·04, A10 | D-122, D-135 | 51 Discover variants superseded by D-122 |
+| W3 · Event & competition pages | Signed out · Spec | 99 A11 Signed out, 51·14.2, 60·07 tables | D-140 tabs | public event page, register for one session (spec only) |
+
+Copy rework on the competition pages: water polo → volleyball (pools → groups, goalies → setters, pool venues → courts or a gym), swim meet → track meet (heats, lanes and relays kept as track terms, layers marked sport-specific), USA Water Polo → USA Volleyball.
+
 ## Inventory · Manage (Dec 6, 2026)
 
 Top bar rule for Regulars · App screens (Dec 8): the compact bar names the page itself (‹ Staff), with no large heading in the body; `page(..., bar_self=True)`, ⋯ menus via `bar_action=components.more_button(...)` and `components.menu(...)`.
