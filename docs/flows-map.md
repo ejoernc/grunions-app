@@ -83,7 +83,7 @@ Main Figma file `1EEHL6aiLXSrCofvBryMqm`. Every page: one SECTION per role (role
 |---|---|---|---|---|
 | A12 · Start a group | Signed in · New group's owner · Regulars admin | 31, 39, A10, Onboarding | D-134 one flow; Send invites, Decline group | tablet |
 | A13 · Invitations & claims | Owner/Admin/Board · Coach · Signed out · Group that listed · Host claiming · Host that runs it · Group someone named | 32, 33, 39 | D-142, D-143 (auto checks, claim from Discover, merge) | Regulars review of a claim; claim emails |
-| A9 · Manage | Manage home · People · Person · Duplicates · Charges · Group settings (General, Sports & venues, Membership & payments, Roles & staff, Communication) · Activities · Tools | 28 A9 and its approved proposals, 31, 34, 35, 60·08 | D-136, D-144, D-145, D-146 | Joining, Contact permissions, some sharing sheets, Lift the ban, tablet/desktop |
+| A9 · Manage | Manage home · People · Person · Duplicates · Charges · Group settings (General, Sports & venues, Membership & payments, Roles & staff, Communication) · Activities · Tools | 28 A9 and its approved proposals, 31, 34, 35, 60·08, A10 (Intake questions, Discover listing) | D-136, D-144, D-145, D-146; Lift the ban (Q-318) and the merge pick step (Q-319) built with the recommended answer | Contact permissions (D-119), some sharing sheets, tablet/desktop beyond the three existing desktop frames (Q-317) |
 | A3 · Schedule | Cleared/Trial/Practice coach · Pending · Uncleared · Expired · Staff | 22 A3, 32·3.6, 39·10.9 | competition games, changed after publishing | — |
 | A4 · Lineup | Every member · Organizers | 23 A4, 40, 36·7.4, 37·8.2–8.3 | D-128 what you're posting, competition/league basics, interest by group, Share with groups (replaces Share to teams) | Set up now or later (superseded by D-128) |
 | A11 · Competitions | Player · Captain · Spectator | 99 A11, 50, 47·10.3, 42·5.4, 53·16.1, 52·15.5 | D-129, D-140 Results | — |
@@ -92,7 +92,16 @@ Main Figma file `1EEHL6aiLXSrCofvBryMqm`. Every page: one SECTION per role (role
 | A11.3 · Schedule & game day | Director · Director and Staff | 99 A11, 47, 48, 53·16.6 | library Venue grid, Score pad | — |
 | A11.4 · Results & standings | Director and Staff · Close-out · Everyone | 99 A11, 49, 54, 56 | library Bracket, Heat sheet, Result label | flights, judged panels, refunds, reconciliation (LATER, D-132); 55, 57, 58 not carried |
 | A14 · Discover & networks | Everyone · Visitor with a Regulars account · Signed out and Board | 60·04, A10 | D-122, D-135 | 51 Discover variants superseded by D-122 |
-| W3 · Event & competition pages | Signed out · Spec | 99 A11 Signed out, 51·14.2, 60·07 tables | D-140 tabs | public event page, register for one session (spec only) |
+| W3 · Event & competition pages | Public competition · Signed out · Public event · Signed out · Spec | 99 A11 Signed out, 51·14.2, 60·07 tables, A1 event page | D-140 tabs; public event page and Register for one session from the 60·07 spec (Q-320) | drop-in price on Register (Q-320); signed-out competition nav (Q-321) |
+| A1 · Event page | Members (Pending … Cleared) · Practice coach · Coach and Admin lite · Admin, Board and Owner | 20 A1 | — | — |
+| A2 · Member flow | Pending · Uncleared · Trial · Expired and Cleared member | 21 A2 | — | — |
+| A5 · Chat | Members and Practice coach · Coach and Admin lite · Admin, Board and Owner · Board (Networks, LATER) | 24 A5 | — | — |
+| A6 · Me | one row per role (identity, Calendar and Profile differ) | 25 A6 | Profile proposal declined (D-115) | — |
+| A7 · Check-in, A8 · Create, A10 · Access, Refusals, Email | per role as in the sources | 26, 27, 29, 29.1, 29.2 | A10's Discover, visitor messages and network pages → A14; group pages → W2 | — |
+| W1 · Marketing site | Home · For athletes · For organizers · Features · Pricing · Compare costs · Organization websites · Competitions · Resources · About · Help | 60·03, 38 | D-133 Start a group; D-138 Pricing links to Compare costs | — |
+| W2 · Team page | Established group · New group · States · In the app (Visiting) · Rules | 60·05, 60·06, 60·10, A10 group pages | D-121, D-123, D-096 | — |
+
+One sample world on every page: Eastside Rec Club (volleyball · kickball · running, Huntington Beach, Bixby Park, Tue/Thu 6:30 PM), Northgate Rec Club (new group), Harbor Rec Club, Bay Club Volleyball (Oakland), Surf City Volleyball, the SoCal Volleyball network; crests show each group's initials.
 
 Copy rework on the competition pages: water polo → volleyball (pools → groups, goalies → setters, pool venues → courts or a gym), swim meet → track meet (heats, lanes and relays kept as track terms, layers marked sport-specific), USA Water Polo → USA Volleyball.
 

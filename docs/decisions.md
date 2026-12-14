@@ -188,6 +188,31 @@ size, 168 css px), crest menu and Everything nav (R at 50% of the coin, as Figma
 
 ## Open
 
+### Q-321 · No app nav on the signed-out competition page
+- **Context:** W3's signed-out competition pages (main file) carry the player's Competition nav bar with an avatar, as in the source.
+- **Recommendation:** signed out shows no app nav; About · Schedule · Results become a segmented control under the title, as the desktop page's tabs already are. Not changed yet.
+- **Raised:** 2026-12-13 by Claude (main-file rework, product map Q-321)
+
+### Q-320 · Public event page and Register for one session
+- **Context:** The 60·07 spec defines /e/p-<id>, /e/e-<id> and /register but charges nothing. Built in the main file's W3 from that spec (counts only, coaches by name; Going → Register: name, email, the club's waiver → You're on the list).
+- **Recommendation:** when the group has a Drop-in plan, Register shows its price and adds it to What you owe, like Going · Member price. That price step isn't drawn.
+- **Raised:** 2026-12-13 by Claude (product map Q-320)
+
+### Q-319 · Merging from a person's Edit
+- **Context:** D-145 merges from Needs you, where the pair is known. From Edit › Merge duplicate there's no second account yet.
+- **Recommendation (built):** a sheet asks which account is also them (likely matches first, search for anyone), then the same Merge screen. Main file A9 › Duplicates.
+- **Raised:** 2026-12-13 by Claude (product map Q-319)
+
+### Q-318 · Lifting a ban
+- **Context:** D-144 has Banned; the Banned callout says "Lift the ban from Edit".
+- **Recommendation (built):** a banned person's Edit shows Lift the ban instead of Remove and Ban; a dialog confirms; they become Removed (can ask to join again, an admin approves). Main file A9 › Person.
+- **Raised:** 2026-12-13 by Claude (product map Q-318)
+
+### Q-317 · How much tablet and desktop to draw in the main file
+- **Context:** D-090 sets the size classes, side panels and list-detail. The main file carries only the desktop frames that already existed.
+- **Recommendation:** one Expanded frame per area home plus the list-detail screens D-090 names; other states follow the rules. Not drawn; waits for Eli.
+- **Raised:** 2026-12-13 by Claude (product map Q-317)
+
 ### Q-058 · The after-practice social's note
 - **Context:** Admins and coaches can type a Note on a social ("Grab a table on the patio"), but the v3 Social card (library 30:261 / 30:263) has no slot for it, so members never see it. Found while updating the old tests (Dec 11).
 - **Options:** A) add a one-line note under the place on the open card; B) drop the Note field from the editor.
@@ -216,14 +241,14 @@ size, 168 css px), crest menu and Everything nav (R at 50% of the coin, as Figma
 - **Blocks:** the fourth tab of the Competition nav.
 - **Raised:** 2026-12-07 by Claude (A11 build)
 
-### Q-021 · Where My competitions opens from
+### Q-021 · Where My competitions opens from → answered by D-130
 - **Context:** A11 70:2 "My competitions" has the eyebrow ME, but Me has no Competitions tab or row, and the crest menu doesn't list competitions. Built at `/competitions` with no link in from the app yet.
 - **Options:** A) a "Competitions" row on Me › Profile; B) competitions you play in or run listed in the crest menu as places (the Nav bar description calls Competition a place); C) both.
 - **Recommendation:** C: B for the places you're in, A for the list and New competition.
 - **Blocks:** reaching A11 without a link.
 - **Raised:** 2026-12-07 by Claude (A11 build)
 
-### Q-022 · Who sees + on My competitions
+### Q-022 · Who sees + on My competitions → answered by D-128 (one way in: + on Lineup)
 - **Context:** 01 Roles & permissions says every signed-in role can organize a competition; A11 › Participant › My competitions · playing hides the +.
 - **Options:** A) everyone signed in (the matrix); B) only people already organizing one.
 - **Recommendation:** A (built), and show + on the Participant frame.
@@ -250,12 +275,12 @@ size, 168 css px), crest menu and Everything nav (R at 50% of the coin, as Figma
 - **Options:** A) `site_photos`, `site_sponsors`, `site_links` per group (additive); B) one JSON blob in publicfeed settings.
 - **Recommendation:** A (queryable, ordered, per-row images). **Raised:** 2026-12-13 by Claude
 
-### Q-PW3 · Group search moves into Website & sharing
+### Q-PW3 · Group search moves into Website & sharing → answered by D-137
 - **Context:** The public-web design puts listed/private, join code, embed, QR and the team page switch in one Website & sharing list.
 - **Options:** A) merge Group search into Website & sharing; B) keep two screens.
 - **Recommendation:** A. **Raised:** 2026-12-13 by Claude
 
-### Q-PW4 · Setup step 4 gets "Turn on your team page"
+### Q-PW4 · Setup step 4 gets "Turn on your team page" → answered by D-134
 - **Context:** Start a team · 3 invite gains one row, on by default when "Use Regulars for our website" was checked (D-030).
 - **Recommendation:** add it. **Raised:** 2026-12-13 by Claude
 
