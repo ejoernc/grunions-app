@@ -20,6 +20,82 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ---
 
+### D-146 · The settings area is Group settings (Dec 13)
+- **Decision:** Manage's fourth tile and area is **Group settings**, with D-118's groups: General · Sports & venues · Membership & payments · Roles & staff · Communication. It replaces "Club settings" (D-118, the code's `_AREA_COPY`) and "Group" on the Manage tile. Figma: Main file `1EEHL6aiLXSrCofvBryMqm` product map Q-316; A9 · Manage page.
+- **Eli:** "I think it should be called group settings" · **Decided:** 2026-12-13 · main-file product map Q-316
+
+### D-145 · Likely duplicate people show in Needs you (Dec 13)
+- **Decision:** Regulars spots likely duplicate people (same email or phone, or the same name) and lists them in Manage › Needs you › Possible duplicates. Merging keeps the name, email and photo picked and moves everything else to one person; Not the same dismisses the pair. Admins can still merge from a person's Edit page (library Recipe / Merge duplicate). Figma: A9 · Manage › Duplicates.
+- **Eli:** picked "Also flag them in Needs you" · **Decided:** 2026-12-13 · main-file product map Q-315
+
+### D-144 · A person is Active, Inactive, Removed or Banned (Dec 13)
+- **Decision:** Inactive and Removed follow People over time (D-116): inactive people don't count in Needs you or the stats; removed people come off chats and rosters, keep their history and payments, and can rejoin. Banned is set by an admin: the person is removed and their email and phone can't join the group again until the ban is lifted. People › Filter › Status lists each (library Body / Filters Status group; Recipe / Remove person, Recipe / Ban person). Figma: A9 · Manage › People, Person.
+- **Eli:** "Add active, inactive, banned, and" · then "Removed" · **Decided:** 2026-12-13 · main-file product map Q-314
+
+### D-143 · Claims check Regulars' own data, and duplicate events merge (Dec 13)
+- **Decision:** Anyone can claim an unofficial event, from its page in Discover ("Is this your event?") or from a claim link. Regulars verifies on the spot when the person's account email or a group they run uses the event website's domain, and picks that group; shared domains like gmail.com never count. Otherwise they confirm an email at that domain or ask Regulars to review. No governing-body or directory lookups (D-098). If the host already runs the event on Regulars, the listing merges into it: entries and counts move, answers, notes and chat stay with each group, and the host's details win; likely duplicates also show in Manage › Needs you. Figma: A13 · Invitations & claims.
+- **Eli:** "I'd love to have automatic lookups if possible and I think people should be able to claim if an event is theirs.. and say for an event to be merged into theirs if it's duplicative.." · **Decided:** 2026-12-13 · main-file product map Q-203
+
+### D-142 · An invited group that's new is still reviewed (Dec 13)
+- **Decision:** A group started from an invitation goes through the same Regulars review as any new group. Until it's approved, the host sees its answer as Interested; approval turns it into the answer the group gave. Figma: A12 · Start a group.
+- **Eli:** "Q201 yes" · **Decided:** 2026-12-13 · main-file product map Q-201
+
+### D-141 · Callout icons follow the tone (Dec 13)
+- **Decision:** Neutral and Brand callouts show Icon/Info and stay swappable for a context icon; Attention and Critical always show Icon/Alert. Set once in the library's Callout (published Dec 13). Answers Open Q-025 (1); the date-field parts of Q-025 stay open.
+- **Eli:** "okay to Q025" · **Decided:** 2026-12-13 · main-file product map Q-025
+
+### D-140 · The Standings tab is Results (Dec 13)
+- **Decision:** Results for players and staff, everywhere: it holds standings, brackets or heat results by format. Library Nav bar: Competition · Player (Schedule · Results · Chat · About) and Competition · Staff (Schedule · Results · Chat · Manage); bars measure 354–378 on a 390 phone. Staff Manage's last item on desktop is Scoring, so Results isn't listed twice.
+- **Eli:** "Q313 okay" · **Decided:** 2026-12-13 · main-file product map Q-313
+
+### D-139 · Role rows for the new areas (Dec 13)
+- **Decision:** Every area gets role rows, with each role's differences applied. Roles that see the same screens share one row named for all of them; no row is a note alone (lessons 2026-12-06).
+- **Eli:** "go with your recommended" (Dec 13, on the main-file product map's decision list) · **Decided:** 2026-12-13 · main-file product map Q-312
+
+### D-138 · Compare costs (Dec 13)
+- **Decision:** One public page on the marketing site, linked from Pricing; prices checked and dated; Moving from another app opens Start a group with the import picked.
+- **Eli:** "go with your recommended" (Dec 13, on the main-file product map's decision list) · **Decided:** 2026-12-13 · main-file product map Q-311
+
+### D-137 · Where Website & sharing lives (Dec 13)
+- **Decision:** Group settings › General › Website & sharing: listed or private and the join code, team page and its sections, photos, sponsors, embed, QR (with D-121). Figma: A9 · Manage › Group settings · General.
+- **Eli:** "go with your recommended" (Dec 13, on the main-file product map's decision list) · **Decided:** 2026-12-13 · main-file product map Q-310
+
+### D-136 · Manage › Needs you (Dec 13)
+- **Decision:** One block at the top of Manage, one row per kind of thing waiting on you: join requests, not cleared per sport, invitations, possible duplicates (D-145), merging a duplicate listing (D-143), events to approve, and Finish setup for a new group. Hidden when nothing waits. Replaces Reviews needed (D-120 keeps its order below). Regulars' new-group review stays in Regulars admin. Figma: A9 · Manage › Manage home.
+- **Eli:** "go with your recommended" (Dec 13, on the main-file product map's decision list) · A9.1 "Looks good" · **Decided:** 2026-12-13 · main-file product map Q-309
+
+### D-135 · Explore's tabs (Dec 13)
+- **Decision:** Discover (List | Map inside) · Chat. The Map tab goes (library Nav bar and Sidebar).
+- **Eli:** "go with your recommended" (Dec 13, on the main-file product map's decision list) · **Decided:** 2026-12-13 · main-file product map Q-308
+
+### D-134 · One Start a group flow (Dec 13)
+- **Decision:** The rebuild's flow plus Team Onboarding's Moving from another app, Match columns, Invite people, Needs fixing and desktop, the website's Bringing an existing website, and Turn on your team page at invite. Ends at Manage › Needs you with Finish setup. Figma: A12 · Start a group.
+- **Eli:** "go with your recommended" (Dec 13, on the main-file product map's decision list) · **Decided:** 2026-12-13 · main-file product map Q-307
+
+### D-133 · Start a group (Dec 13)
+- **Decision:** "Start a group" everywhere: app, Discover, marketing site (library Site header).
+- **Eli:** "go with your recommended" (Dec 13, on the main-file product map's decision list) · **Decided:** 2026-12-13 · main-file product map Q-306
+
+### D-132 · How much of competitions to build now (Dec 13)
+- **Decision:** One or a few sports, divisions, group play then a bracket, heats for timed sports, simple scoring, registration through the charges ledger. Large-event parts and online payment states are LATER.
+- **Eli:** "go with your recommended" (Dec 13, on the main-file product map's decision list) · **Decided:** 2026-12-13 · main-file product map Q-305
+
+### D-131 · One set of competition roles (Dec 13)
+- **Decision:** Groups: Host · Co-host · Supporting. People: Director, Staff (officials, scorekeepers, volunteers, scoped), Captain, Player, Spectator. A11 rows: Director · Staff · Captain · Player · Signed out.
+- **Eli:** "go with your recommended" (Dec 13, on the main-file product map's decision list) · **Decided:** 2026-12-13 · main-file product map Q-304
+
+### D-130 · Where your competitions are listed (Dec 13)
+- **Decision:** The crest menu lists the ones you play in or run; Manage › Activities › Competitions lists your group's hosted ones and its teams elsewhere; games land on Schedule and Calendar. Profile stays as it is (D-115).
+- **Eli:** "go with your recommended" (Dec 13, on the main-file product map's decision list) · **Decided:** 2026-12-13 · main-file product map Q-303
+
+### D-129 · The Competition place's tabs (Dec 13)
+- **Decision:** Players: Schedule · Results · Chat · About. Staff (director, co-host staff): Schedule · Results · Chat · Manage, where Manage is the workspace and About opens from it, because the phone bar fits four tabs. Answers Open Q-020 (A: a channel per competition) and Q-024 (A).
+- **Eli:** "go with your recommended" (Dec 13, on the main-file product map's decision list) · **Decided:** 2026-12-13 · main-file product map Q-302
+
+### D-128 · How a competition or league starts (Dec 13)
+- **Decision:** One way in: + on Lineup › Competition or League. It starts as an interest check; Set it up asks only the basics, and the rest is finished from the workspace's readiness overview. A11's five steps become those sections.
+- **Eli:** "go with your recommended" (Dec 13, on the main-file product map's decision list) · **Decided:** 2026-12-13 · main-file product map Q-301
+
 ### D-127 · Sport roles tie to club roles (Dec 13)
 - **Decision:** Each sport has roles: Regulars sets the defaults per sport on Platform › Sports (volleyball: Players · Coaches · Referees), and a club can add its own just for itself (Open Water: Kayak escorts); clubs' additions show on Platform where Eli can make one a default. They map to club roles (D-078), not a second system: Coaches = members with coach access; Athletes/Players = everyone else; any other role is given to a person per sport in People. Requirements' "Who needs it" lists the sport's roles, and coach requirements keep working as the code checks them today. Referee is the existing per-sport referee (program_referees + the club referee list), not a copy.
 - **Built (Dec 13):** People › person sheet › Manage › Roles (admins): Club role, then each sport with the person's roles; a sport pushes its roles view (`/members/<id>/sports/<slug>`): Player from the club role, Coach = coach access plus coaching that sport, other roles as checkboxes. `sportroles.py` holds the per-sport defaults (Platform editing comes later), `club_sport_roles` (a club's own; no Add a role screen yet) and `member_sport_roles`.
@@ -133,7 +209,7 @@ size, 168 css px), crest menu and Everything nav (R at 50% of the coin, as Figma
 - **Blocks:** nothing urgent; the two views disagree only for role-only coaches.
 - **Raised:** 2026-12-11 by Claude (live-data test)
 
-### Q-020 · Chat in the Competition nav bar
+### Q-020 · Chat in the Competition nav bar → answered by D-129
 - **Context:** A11 · library Nav bar Place=Competition is Schedule · Standings · Chat · About. There's no competition chat yet (no Figma frame, no channel), and Chat is being rebuilt in parallel.
 - **Options:** A) a channel per competition (`comp:<id>`: organizer + captains + players) opened by the Chat tab; B) leave Chat out of the Competition place.
 - **Recommendation:** A, built with the Chat rebuild. Until then the tab is left out rather than pointing at a screen that does nothing.
@@ -153,13 +229,13 @@ size, 168 css px), crest menu and Everything nav (R at 50% of the coin, as Figma
 - **Recommendation:** A (built), and show + on the Participant frame.
 - **Raised:** 2026-12-07 by Claude (A11 build)
 
-### Q-024 · Players' way to Schedule and Standings
+### Q-024 · Players' way to Schedule and Standings → answered by D-129
 - **Context:** A11 Join · already registered and Join · open have no nav bar, but Workspace · not for players says players see games, results and standings "on the competition page". Today a registered player reaches the schedule through their game row only.
 - **Options:** A) registered players get the Competition nav bar (Schedule · Standings · About) on these screens; B) keep the frames as drawn.
 - **Recommendation:** A.
 - **Raised:** 2026-12-07 by Claude (A11 build)
 
-### Q-025 · Callout icons and date fields in A11
+### Q-025 · Callout icons and date fields in A11 → answered by D-141 (icons only)
 - **Context:** (1) every A11 Callout shows the component default Icon/Calendar, including "2 things to fix" and "Same charges as club pricing"; built as drawn. (2) Date fields show "Sat, Mar 14" in Figma; the code's date inputs show the browser's date format (mm/dd/yyyy), like every other form in the app. (3) Join's "Every player cleared…" box is drawn checked; built unchecked and required, since it's the captain's statement.
 - **Recommendation:** (1) a per-tone icon (alert for Critical, info for Neutral); (2) one Date field component that shows the formatted date app-wide; (3) keep it unchecked.
 - **Raised:** 2026-12-07 by Claude (A11 build)
