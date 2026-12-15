@@ -726,7 +726,12 @@ def sheet_footer(primary, value="", name="action", cancel="Cancel", tone="primar
     if back: sec = '<button type=button class="rg-btn secondary" data-sheet-back>Back</button>'
     sec = str(swap) + sec  # swap: a hidden secondary (e.g. Remove when editing) the page shows in Cancel's place
     return Markup('%s<div class=rg-shacts>%s<button class="rg-btn %s" name="%s" value="%s">%s</button></div>' % (
-        ('<p class=rg-shnote>%s</p>' % _e(note)) if note else "", sec, "danger" if tone == "danger" else "primary", _e(name), _e(value), _e(primary)))
+        sheet_note(note) if note else "", sec, "danger" if tone == "danger" else "primary", _e(name), _e(value), _e(primary)))
+
+
+def sheet_note(text, note_id=""):
+    """_Footer Helper: a centered Small line over a sheet's buttons. note_id lets a script show or hide it."""
+    return Markup('<p class=rg-shnote%s>%s</p>' % ((' id="%s"' % _e(note_id)) if note_id else "", _e(text)))
 
 
 def segment_meter(done, total, label=""):
@@ -737,9 +742,10 @@ def segment_meter(done, total, label=""):
     return Markup('<div class=rg-meter role=img aria-label="%s">%s</div>' % (_e(label or "%d of %d" % (done, total)), segs))
 
 
-def sheet_intro(text):
-    """Body / Intro: the line that opens a sheet's body (First Going · 1 Insurance, Add your number): Body, text/secondary."""
-    return Markup('<p class=rg-shintro>%s</p>' % _e(text))
+def sheet_intro(text, intro_id=""):
+    """Body / Intro: the line that opens a sheet's body (First Going · 1 Insurance, Add your number): Body, text/secondary.
+    intro_id lets a script fill it (the check-in sheet)."""
+    return Markup('<p class=rg-shintro%s>%s</p>' % ((' id="%s"' % _e(intro_id)) if intro_id else "", _e(text)))
 
 
 def field_status(label, status, text):
@@ -1095,8 +1101,8 @@ def checkin_row(name, sub, open_href, meta, fields="", attrs="", checked=False):
     secondary line, Small secondary meta, chevron. checked = surface/raised with a border/control edge. The row opens
     the person sheet (open_href, pushed with data-push); the meta is the action: "Check in" and "Undo" post the
     form (fields = its hidden inputs; Undo posts action=undo), "Fix" opens the person sheet too. attrs go on the
-    Check in button (data-ckflag opens the check-in sheet first)."""
-    if meta == "Fix" or not fields:
+    Check in button (data-ckflag opens the check-in sheet first; with it, Fix opens the sheet too)."""
+    if not fields or (meta == "Fix" and not attrs):
         act = '<span class=rg-trail>%s</span>' % _e(meta)
     else:
         nv = ' name=action value=undo' if meta == "Undo" else ""
@@ -1316,6 +1322,11 @@ def choice(name, value, title, sub="", checked=False, type="radio", attrs="", le
     return Markup('<label class="rg-choice %s"%s><input type=%s name="%s" value="%s"%s%s>%s<span class=rg-txt><b>%s</b>%s</span><i aria-hidden=true></i></label>' % (
         _e(type), (" " + label_attrs) if label_attrs else "", "checkbox" if type == "checkbox" else "radio", _e(name), _e(value),
         " checked" if checked else "", (" " + attrs) if attrs else "", lead_html, _e(title), ('<small>%s</small>' % _e(sub)) if sub else ""))
+
+
+def choices(rows, attrs=""):
+    """Option rows stacked 8 apart (a sheet's one-of list: Drop-in or Guest)."""
+    return Markup('<div class=rg-choices%s>%s</div>' % ((" " + attrs) if attrs else "", "".join(str(r) for r in rows)))
 
 
 def info_block(label, value, icon_name="pin", href=""):

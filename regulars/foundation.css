@@ -2942,8 +2942,6 @@ html body .rg-psrow .rg-chev{display:flex;flex:none;color:var(--icon-primary)}
 html body .rg-psrow .rg-psform{display:flex;flex:none;margin:0}
 html body dialog .rg-psrow .rg-psform .rg-btn,html body dialog .rg-psrow>.rg-btn.secondary{flex:none;width:auto;min-width:88px;min-height:40px;padding:8px 16px;font:var(--style-small-strong)}
 /* the check-in sheet footer: Not today hugs, Check in fills */
-html body .ckfoot{display:flex;gap:8px}
-html body .ckfoot .rg-btn.primary{flex:1 1 0}
 html body .rg-pushform{display:contents}
 /* caps group labels inside a pushed view (Answers, Owed, Paid), same as the person sheet's */
 html body .rg-pushform .rg-day{margin:0;color:var(--text-secondary);font:var(--style-caps);letter-spacing:var(--style-caps-tracking);text-transform:var(--style-caps-case)}
