@@ -1595,7 +1595,54 @@ def test_people_rows_say_why_and_edits_return_to_the_person_sheet():
     assert "Not cleared · " in row and (" missing" in row or " expired" in row), row
     sheet = admin.get("/chat/person/%d?sheet=1" % mid).get_data(as_text=True)
     assert "/admin/member/%d?edit=1" % mid in sheet
-    r = admin.post("/admin/member/%d" % mid, data={"csrf": csrf(admin, "/admin/member/%d?edit=1" % mid), "action": "preferred", "preferred_first": "Nor"})
-    assert r.status_code == 302 and r.headers["Location"].endswith("/members?person=%d" % mid)
-    back = admin.get("/members?person=%d" % mid).get_data(as_text=True)
-    assert 'href="/chat/person/%d" data-push data-autopush' % mid in back
+    # the edit form remembers it was opened from People (Eli, Dec 15: a save keeps you where you started)
+    edit = admin.get("/admin/member/%d?edit=1" % mid, headers={"Referer": "http://localhost/members?q=Nora"}).get_data(as_text=True)
+    back = re.search(r'name=back value="([^"]+)"', edit).group(1).replace("&amp;", "&")
+    assert back == "/members?q=Nora&person=%d" % mid
+    r = admin.post("/admin/member/%d" % mid, data={"csrf": csrf(admin, "/admin/member/%d?edit=1" % mid), "action": "preferred", "preferred_first": "Nor", "back": back})
+    assert r.status_code == 302 and r.headers["Location"].endswith("/members?q=Nora&person=%d" % mid)
+    people = admin.get("/members?person=%d" % mid).get_data(as_text=True)
+    assert 'href="/chat/person/%d" data-push data-autopush' % mid in people
+
+
+def test_a_save_on_a_members_page_keeps_you_where_you_started():
+    """Eli, Dec 15: saving on a member's page returns to where it was opened from. Check-in's Record comes back to
+    Check-in with their sheet ready to reopen; opened directly, the page stays; a failed save stays to be fixed; only
+    same-site paths are followed."""
+    admin = client(); join(admin, "Sam", "Saver", "sam.saver@example.com")
+    member = client(); join(member, "Rita", "Return", "rita.return@example.com")
+    with A.app.app_context():
+        d = A.db(); d.execute("UPDATE members SET is_admin=1 WHERE email='sam.saver@example.com'"); d.commit()
+        mid = d.execute("SELECT id FROM members WHERE email='rita.return@example.com'").fetchone()["id"]
+        plan = d.execute("SELECT id FROM payment_plans ORDER BY id LIMIT 1").fetchone()
+    url = "/admin/member/%d" % mid
+    def back_on(ref):
+        page = admin.get(url, headers={"Referer": ref} if ref else {}).get_data(as_text=True)
+        found = re.findall(r'name=back value="([^"]*)"', page)
+        return found[0].replace("&amp;", "&") if found else ""
+    # from Check-in (the sheet's Record link): every form on the page carries it
+    ck = back_on("http://localhost/admin?date=2026-12-15&filt=going")
+    assert ck == "/admin?date=2026-12-15&filt=going&person=%d" % mid
+    page = admin.get(url, headers={"Referer": "http://localhost/admin?date=2026-12-15"}).get_data(as_text=True)
+    assert page.count('name=back value=') >= 2  # the edit form and New paid membership
+    tok = csrf(admin, url)
+    if plan:
+        r = admin.post(url, data={"csrf": tok, "action": "paid", "paid_action": "active", "plan_id": plan["id"], "back": ck})
+        assert r.status_code == 302 and r.headers["Location"].endswith(ck), r.headers["Location"]
+    r = admin.post(url, data={"csrf": tok, "action": "preferred", "preferred_first": "Ri", "back": ck})
+    assert r.headers["Location"].endswith(ck)
+    reopen = admin.get(ck).get_data(as_text=True)
+    assert "get('person')" in reopen  # Check-in reopens their sheet when something is still left
+    # a payment that can't be saved stays on the page to fix, still knowing where to go back to
+    r = admin.post(url, data={"csrf": tok, "action": "paid", "paid_action": "active", "plan_id": 999999, "back": ck})  # no such plan
+    loc = r.headers["Location"]
+    assert "/admin/member/%d?back=" % mid in loc and loc.endswith("#paid"), loc
+    # opened directly: the page stays, as before
+    assert back_on("") == ""
+    r = admin.post(url, data={"csrf": tok, "action": "preferred", "preferred_first": "Rita"})
+    assert r.headers["Location"].endswith(url)
+    # only same-site paths: another site, a protocol-relative or backslash path, or this page itself are ignored
+    assert back_on("https://evil.example/admin") == ""
+    for bad in ("//evil.example/x", "https://evil.example/x", "/\\evil.example", url + "?edit=1"):
+        r = admin.post(url, data={"csrf": tok, "action": "preferred", "preferred_first": "Rita", "back": bad})
+        assert r.headers["Location"].endswith(url), (bad, r.headers["Location"])

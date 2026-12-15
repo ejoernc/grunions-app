@@ -18181,6 +18181,27 @@ def save_legal_name(d, mid):
     d.execute("INSERT INTO name_audits(member_id, actor_id, actor, old_name, new_name, at) VALUES(?,?,?,?,?,?)",
               (mid, me()["id"], actor, old_name, new_name, stamp_pt("minutes")))
     return True
+def member_back(mid):
+    """Where an admin opened this member's page from, so a save keeps them where they started (Eli, Dec 15): the
+    form's or link's back, else the same-site page that linked here. People and Check-in reopen this person's sheet
+    (person=<id>). '' when they started on this page, or the place isn't a path on this site."""
+    raw = request.values.get("back") or ""
+    if not raw and request.method == "GET" and (request.referrer or "").startswith(request.host_url):
+        ref = urllib.parse.urlparse(request.referrer)
+        raw = ref.path + ("?" + ref.query if ref.query else "")
+    raw = raw.strip()
+    if not raw.startswith("/") or raw.startswith("//") or "\\" in raw or "://" in raw or "\n" in raw or len(raw) > 300:
+        return ""
+    url = urllib.parse.urlparse(raw)
+    if url.path.rstrip("/") == "/admin/member/%d" % mid:
+        return ""
+    if url.path in ("/members", "/admin"):
+        args = [(k, v) for k, v in urllib.parse.parse_qsl(url.query) if k != "person"] + [("person", str(mid))]
+        return "%s?%s" % (url.path, urllib.parse.urlencode(args))
+    return url.path + ("?" + url.query if url.query else "")
+def member_url(mid, back, anchor=""):
+    """This member's page, carrying where they started so the next save still returns there."""
+    return url_for("member_page", mid=mid, **({"back": back} if back else {})) + anchor
 @app.route("/admin/member/<int:mid>", methods=["GET", "POST"])
 @login_required
 def member_page(mid):
@@ -18190,6 +18211,7 @@ def member_page(mid):
     d = db()
     exists = d.execute("SELECT id FROM members WHERE id=? AND COALESCE(role,'')!='system'", (mid,)).fetchone()
     if not exists: abort(404)
+    back = member_back(mid)
     if request.method == "POST" and request.form.get("action") == "paid":
         if not is_club_admin():
             abort(403)
@@ -18216,15 +18238,15 @@ def member_page(mid):
             flash("Saved", "toast")
         except ValueError as exc:
             flash(str(exc))
-        return redirect(url_for("member_page", mid=mid) + "#paid")
+            return redirect(member_url(mid, back, "#paid"))  # stay to fix it
+        return redirect(back or member_url(mid, "", "#paid"))  # a save keeps you where you started (Eli, Dec 15)
     if request.method == "POST":
         detail = handle_member_detail(d, mid)
         if detail == "ok":
             d.commit()
             if request.form.get("action") in ("verify", "req", "background", "preferred", "role", "recheck", "edit"): sync_practice_sheets(d)
-        if is_club_admin():  # Eli, Dec 14: saving returns to the person sheet on People, not this older page
-            return redirect("/members?person=%d" % mid)
-        return redirect(url_for("member_page", mid=mid))
+            if back: return redirect(back)
+        return redirect(member_url(mid, back))
     m = d.execute("""SELECT m.*,
       (SELECT status FROM verify_requests WHERE member_id=m.id ORDER BY id DESC LIMIT 1) AS vr_status,
       (SELECT note FROM verify_requests WHERE member_id=m.id ORDER BY id DESC LIMIT 1) AS vr_note
@@ -18234,7 +18256,7 @@ def member_page(mid):
     editing = request.args.get("edit") == "1" and bool(me()["is_admin"])
     audits = d.execute("SELECT actor, old_name, new_name, at FROM name_audits WHERE member_id=? ORDER BY id DESC LIMIT 8", (mid,)).fetchall()
     on_referees = bool(d.execute("SELECT 1 FROM referee_list WHERE member_id=?", (mid,)).fetchone())
-    return page(T["member"], tab="member", m=m, hist=hist, nmonth=sum(1 for h in hist if (h["practice_date"] or "").startswith(month)), editing=editing, audits=audits, on_referees=on_referees,
+    return page(T["member"], tab="member", back=back, m=m, hist=hist, nmonth=sum(1 for h in hist if (h["practice_date"] or "").startswith(month)), editing=editing, audits=audits, on_referees=on_referees,
         paid_plans=sportspay.plans(d) if me()["is_admin"] else [], paid_ents=sportspay.entitlements(d, mid) if me()["is_admin"] else [],
         paid_details=clubadmin.entitlement_details(d, mid) if me()["is_admin"] else [],
         program_eligibility=clubadmin.program_eligibility_html(d, m, today_pt().isoformat()) if me()["is_admin"] else "",
@@ -18852,6 +18874,12 @@ CHECKIN_JS = """<script>
   document.getElementById('ckNote').hidden=!n;
   dlg.querySelector('#ckGo span').textContent=n?'Check in anyway':'Check in';
   if(window.grunionsOpenSheet) grunionsOpenSheet(dlg); else dlg.showModal();
+ });
+ // Back from fixing something on their page (person=<id>): their sheet opens again if anything is still left
+ var again=new URLSearchParams(location.search).get('person');
+ if(again) [].some.call(document.querySelectorAll('[data-ckflag]'), function(b){
+  try{ if(String(JSON.parse(b.getAttribute('data-ckflag')).id)===again){ setTimeout(function(){ b.click(); },0); return true; } }catch(err){}
+  return false;
  });
 })();
 </script>"""
