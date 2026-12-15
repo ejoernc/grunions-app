@@ -26,6 +26,7 @@ SWITCHES = {
     "show_home_sport_chips": ("SHOW_HOME_SPORT_CHIPS", "All and sport chips on Home and Schedule"),
     "show_interest_check": ("SHOW_INTEREST_CHECK", "Check interest first on Lineup events"),
     "hand_check_records": ("HAND_CHECK_RECORDS", "Insurance in typed fields: Check <association> on a person, Add your number on Profile"),
+    "sport_requirements": ("SPORT_REQUIREMENTS", "Sport insurance from the association list, typed requirements, the First Going insurance step for every sport"),
 }
 GROUP_TABLE, PLATFORM_TABLE = "group_flags", "platform_flags"
 
