@@ -1518,6 +1518,20 @@ def list_status(d, member, view):
     tone = "warn" if it["state"] == "expiring" else "ok"
     word = "Expiring soon" if tone == "warn" else "Cleared"
     return {"tone": tone, "word": word, "rest": " · %s thru %s" % (it["name"], fmt_long(it["date"])), "ok": True, "item": it["name"], "date": it["date"]}
+def _sport_block_reason(d, member, sp, today):
+    """First thing keeping someone out of one sport, worded like list_status ('SafeSport missing',
+    'Membership expired Nov 30, 2026'). The sport's own association membership reads as Membership."""
+    names = list(sp.get("missing") or [])
+    if not names: return ""
+    q = d.execute("""SELECT * FROM requirements WHERE name=? AND active=1 AND COALESCE(kind,'')!='membership'
+        ORDER BY id LIMIT 1""", (names[0],)).fetchone()
+    if not q:
+        until = str(sp.get("until") or "")[:10]
+        return ("Membership expired %s" % fmt_long(until)) if until and until < today else "Membership missing"
+    mr = d.execute("SELECT expires_on FROM member_reqs WHERE member_id=? AND req_id=?", (member["id"], q["id"])).fetchone()
+    day = str(mr["expires_on"] or "")[:10] if mr else ""
+    label = _req_label(q, _req_kind(q))
+    return ("%s expired %s" % (label, fmt_long(day))) if day and day < today else "%s missing" % label
 def view_list_status(member, view):
     if not can_see_member_status(member): return {"tone": "ok", "word": "", "rest": "", "ok": True, "hidden": True}
     st = list_status(db(), member, view)
@@ -19348,13 +19362,18 @@ def people_html(d, rows, q, args):
             sp_row = next((sp for sp in profile_sports(d, r) if sp["program"]["slug"] == pick["sport"]), None)
             if sp_row and sp_row["asked"]:
                 clear = "notcleared" if sp_row["status"] == "not cleared" else ("expiring" if (sp_row["line"] or "").startswith("Expires") else "cleared")
+                # the row's word follows the same sport, so it never reads Cleared under a Not cleared filter
+                word = "Not cleared" if clear == "notcleared" else ("Cleared" if sp_row["status"] == "cleared" else (sp_row["line"] or word))
         if pick["clear"] and pick["clear"] != clear: continue
         if pick["plan"] == "none" and pay.get("paying"): continue
         if pick["plan"] == "any" and not pay.get("paying"): continue
         if pick["plan"].isdigit() and not d.execute("SELECT 1 FROM access_entitlements WHERE member_id=? AND plan_id=? AND status='active'", (r["id"], int(pick["plan"]))).fetchone(): continue
         if pick["sport"] and not (sp_row and sp_row["asked"]) and pick["sport"] not in (
                 {pr["slug"] for pr in progs if r["id"] in {x[0] for x in d.execute("SELECT member_id FROM program_coaches WHERE program_id=?", (pr["id"],))}}): continue
-        people.append((r, " · ".join(x for x in (word, plan_word, role) if x)))
+        reason = ""
+        if clear == "notcleared":  # name what blocks them, so the cause is on the row
+            reason = _sport_block_reason(d, r, sp_row, today) if (sp_row and sp_row["asked"]) else (st.get("rest") or "").lstrip(" ·")
+        people.append((r, " · ".join(x for x in (word, reason, plan_word, role) if x)))
     n_on = sum(1 for v in pick.values() if v)
     def without(key):
         keep = [(k, v) for k, v in pick.items() if v and k != key] + ([("q", q)] if q else [])
