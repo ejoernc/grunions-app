@@ -8184,7 +8184,7 @@ def chat_person(mid):
             if drives and drives["area"]:
                 acts = str(acts) + str(components.button("Ask for a ride", "secondary", href="/rides"))
             if is_club_admin(viewer):
-                action = ("Edit", "/admin/member/%d" % mid)
+                action = ("Edit", "/admin/member/%d?edit=1" % mid)
             manage = person_manage_groups(d, person, viewer, request.args.get("ck") or "", request.args.get("ev") or "")
         return str(components.person_sheet(
             role, name, initials(person), ("/avatar/%d?v=%s" % (mid, person["photo"])) if person["photo"] else "",
@@ -18204,6 +18204,8 @@ def member_page(mid):
         if detail == "ok":
             d.commit()
             if request.form.get("action") in ("verify", "req", "background", "preferred", "role", "recheck", "edit"): sync_practice_sheets(d)
+        if is_club_admin():  # Eli, Dec 14: saving returns to the person sheet on People, not this older page
+            return redirect("/members?person=%d" % mid)
         return redirect(url_for("member_page", mid=mid))
     m = d.execute("""SELECT m.*,
       (SELECT status FROM verify_requests WHERE member_id=m.id ORDER BY id DESC LIMIT 1) AS vr_status,
@@ -19389,6 +19391,9 @@ def people_html(d, rows, q, args):
     body = [search, components.live_results_open(), components.section_count("%d %s" % (n, "person" if n == 1 else "people"), action_label="Filter · %d" % n_on if n_on else "Filter",
                                               action_attrs="data-open-dialog=peopleFilter")]
     if chips: body.append(components.filters(chips, "", label="Filters"))
+    reopen = request.args.get("person") or ""
+    if reopen.isdigit():  # back from an edit: the person sheet opens again (Manage tab)
+        body.append(components.auto_push("/chat/person/%d" % int(reopen)))
     body.append(components.row_stack(rows_html, "No one matches." if (q or n_on) else "No one has joined yet."))
     ids = ",".join(str(r["id"]) for r, _ in people)
     if n: body.append(components.button("Export these %d" % n if (q or n_on) else "Export CSV", "secondary", href="/members.csv" + (("?ids=" + ids) if (q or n_on) and ids else "")))

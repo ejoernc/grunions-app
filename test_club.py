@@ -1580,3 +1580,22 @@ def test_weekly_schedule_opens_for_a_sport_that_is_off():
     assert admin.get("/manage/usual-schedule/%s" % off["slug"]).status_code == 200
     assert admin.get("/manage/usual-schedule/%s/day" % off["slug"]).status_code in (200, 302)
     assert admin.get("/manage/usual-schedule/no-such-sport").status_code == 404
+
+
+def test_people_rows_say_why_and_edits_return_to_the_person_sheet():
+    """Eli, Dec 14: a Not cleared row says what's missing; saving an edit returns to the person sheet on People
+    (not the older member page); the sheet's Edit opens the edit form directly."""
+    admin = client(); join(admin, "Ed", "Itor", "ed.itor@example.com")
+    member = client(); join(member, "Nora", "Ready", "nora.ready@example.com")
+    with A.app.app_context():
+        d = A.db(); d.execute("UPDATE members SET is_admin=1 WHERE email='ed.itor@example.com'"); d.commit()
+        mid = d.execute("SELECT id FROM members WHERE email='nora.ready@example.com'").fetchone()["id"]
+    page = admin.get("/members?q=Nora").get_data(as_text=True)
+    row = page.split("Nora Ready", 1)[1].split("</a>", 1)[0]
+    assert "Not cleared · " in row and (" missing" in row or " expired" in row), row
+    sheet = admin.get("/chat/person/%d?sheet=1" % mid).get_data(as_text=True)
+    assert "/admin/member/%d?edit=1" % mid in sheet
+    r = admin.post("/admin/member/%d" % mid, data={"csrf": csrf(admin, "/admin/member/%d?edit=1" % mid), "action": "preferred", "preferred_first": "Nor"})
+    assert r.status_code == 302 and r.headers["Location"].endswith("/members?person=%d" % mid)
+    back = admin.get("/members?person=%d" % mid).get_data(as_text=True)
+    assert 'href="/chat/person/%d" data-push data-autopush' % mid in back
