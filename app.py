@@ -19222,6 +19222,8 @@ def people_html(d, rows, q, args):
             sp_row = next((sp for sp in profile_sports(d, r) if sp["program"]["slug"] == pick["sport"]), None)
             if sp_row and sp_row["asked"]:
                 clear = "notcleared" if sp_row["status"] == "not cleared" else ("expiring" if (sp_row["line"] or "").startswith("Expires") else "cleared")
+                # the row's word follows the same sport, so it never reads Cleared under a Not cleared filter
+                word = "Not cleared" if clear == "notcleared" else ("Cleared" if sp_row["status"] == "cleared" else (sp_row["line"] or word))
         if pick["clear"] and pick["clear"] != clear: continue
         if pick["plan"] == "none" and pay.get("paying"): continue
         if pick["plan"] == "any" and not pay.get("paying"): continue
