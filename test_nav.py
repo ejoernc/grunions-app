@@ -124,3 +124,27 @@ def test_tools_pages_render_real_data():
     names = zipfile.ZipFile(io.BytesIO(z.data)).namelist()
     assert z.status_code == 200 and set(names) == {"members.csv", "practices.csv", "attendance.csv", "payments.csv"}
     assert c.get("/export/payments.csv").data.startswith("\ufeffDate,Member".encode())
+
+
+def test_manage_pill_is_placed_again_after_a_page_that_hides_the_bar():
+    """Eli, Dec 14: after viewing someone's profile, Manage was still the lit tab but lost its orange pill. Edit member
+    (/admin/member/<id>?edit=1, the person sheet's association row) loads in full with the bar hidden (profile-edit),
+    so the pill can't be measured on load; People and Manage keep Manage lit, so nothing placed it again."""
+    c = A.app.test_client()
+    tok = re.search(r'name=csrf value="([^"]+)"', c.get("/join").get_data(as_text=True)).group(1)
+    c.post("/join", data=dict(birth_date="1990-03-04", csrf=tok, first="Pill", last="Admin", email="pilladmin@example.com", phone="1"))
+    import sqlite3
+    con = sqlite3.connect(A.DB); con.execute("UPDATE members SET is_admin=1 WHERE email='pilladmin@example.com'"); con.commit()
+    mid = con.execute("SELECT id FROM members WHERE email='pilladmin@example.com'").fetchone()[0]; con.close()
+
+    def bar(html):
+        return html.split('class="nav3', 1)[1].split("</nav>", 1)[0]
+
+    edit = c.get("/admin/member/%d?edit=1" % mid).get_data(as_text=True)
+    assert "profile-edit" in edit.split("<body", 1)[1].split(">", 1)[0]  # the bar is hidden on load
+    for html in (edit, c.get("/members").get_data(as_text=True), c.get("/manage").get_data(as_text=True)):
+        assert 'data-tab="manage" class=on aria-current=page' in bar(html)  # Manage stays the lit tab throughout
+    # The script places the pill again the moment the bar shows, whatever hid it.
+    js = A.ui.TABS
+    assert "new ResizeObserver(function(){ var now=navTabs.offsetWidth>0; if(now&&!navShown) nav3Place(false); navShown=now; }).observe(navTabs);" in js
+    assert "slide.classList.toggle('manage', on.getAttribute('data-tab')==='manage');" in js  # placing gives it the orange
