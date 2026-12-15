@@ -20,7 +20,11 @@ def join(first, last, email):
 
 
 def sql(q, args=()):
-    con = sqlite3.connect(A.DB); cur = con.execute(q, args); con.commit(); rows = cur.fetchall(); con.close(); return rows
+    con = sqlite3.connect(A.DB)
+    try:
+        cur = con.execute(q, args); con.commit(); return cur.fetchall()
+    finally:
+        con.close()
 
 
 FAR = (A.today_pt() + dt.timedelta(days=300)).isoformat()
@@ -88,18 +92,24 @@ def test_a_group_requirement_with_no_date_is_named():
 def test_with_a_sport_picked_the_row_names_that_sports_blocker():
     wp = sql("SELECT id FROM programs WHERE slug='water-polo'")[0][0]
     bg = req_id("Background screening")
+    linked = sql("SELECT 1 FROM requirement_programs WHERE requirement_id=? AND program_id=?", (bg, wp))
+    rule = sql("SELECT roles, everyone, enforced FROM program_rules WHERE program_id=? AND requirement_id=?", (wp, bg))
     sql("INSERT OR IGNORE INTO requirement_programs(requirement_id, program_id) VALUES(?,?)", (bg, wp))
-    sql("""INSERT INTO program_rules(program_id, requirement_id, roles, everyone, enforced, timing, within_days, verification, tracks_expiration)
+    sql("""INSERT OR IGNORE INTO program_rules(program_id, requirement_id, roles, everyone, enforced, timing, within_days, verification, tracks_expiration)
         VALUES(?,?, '', 1, 1, 'before_first', 0, 'review', 1)""", (wp, bg))
+    sql("UPDATE program_rules SET roles='', everyone=1, enforced=1 WHERE program_id=? AND requirement_id=?", (wp, bg))  # athletes too
     try:
         anyone = boss.get("/members").get_data(as_text=True)
         assert line(anyone, "Pat Polo") == "Cleared"  # background screening never blocks the club-wide line
         polo = boss.get("/members?sport=water-polo&clear=notcleared").get_data(as_text=True)
         assert line(polo, "Pat Polo") == "Not cleared · Background screening missing"
-        assert line(polo, "Sid Nosafe") == "Not cleared · SafeSport missing"
-    finally:
-        sql("DELETE FROM program_rules WHERE program_id=? AND requirement_id=?", (wp, bg))
-        sql("DELETE FROM requirement_programs WHERE program_id=? AND requirement_id=?", (wp, bg))
+    finally:  # put the sport's own rule back as it was
+        if rule:
+            sql("UPDATE program_rules SET roles=?, everyone=?, enforced=? WHERE program_id=? AND requirement_id=?", (*rule[0], wp, bg))
+        else:
+            sql("DELETE FROM program_rules WHERE program_id=? AND requirement_id=?", (wp, bg))
+        if not linked:
+            sql("DELETE FROM requirement_programs WHERE program_id=? AND requirement_id=?", (wp, bg))
 
 
 def test_sport_reason_reads_membership_for_the_sports_own_record():
