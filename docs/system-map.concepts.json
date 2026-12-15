@@ -2,7 +2,8 @@
   "_about": "Source for docs/system-map.md. One entry per concept. 'keywords' find code (routes, templates, dialogs, functions, emails) automatically via scripts/build_system_map.py; everything else is written by hand and kept current when a change lands. Add a concept the first time a change touches something not listed here.",
   "files": {
     "library": "UawfbpdpVhsGuLY9yUlVsg",
-    "app": "0SoNyF1LIJdCmYOVA58T2N",
+    "app": "1EEHL6aiLXSrCofvBryMqm",
+    "app_before_merge": "0SoNyF1LIJdCmYOVA58T2N",
     "reference_2_0": "X1hA7Tpq3qoRN9fKMPEw3R",
     "workflows_captures": "za2gIOHLfOZyYCWqp6rc4Z"
   },
@@ -109,23 +110,23 @@
     {
       "id": "chat",
       "name": "Chat, channels, requests, polls, networks",
-      "keywords": ["chat", "message", "channel", "poll", "request", "dm", "attachSheet", "actSheet", "msgSheet"],
-      "decisions": [],
+      "keywords": ["chat", "message", "channel", "poll", "request", "dm", "attachSheet", "actSheet", "msgSheet", "leads"],
+      "decisions": ["D-159"],
       "skills": [],
       "library": ["06 · Chat message, Chat row, Chat composer, Poll card, Poll bar, Reaction chip", "07 · Recipe / Chat actions, Message actions *, New chat/channel/request, Assign request, Seen by, Mute"],
       "app": ["A5 Cleared member, Admin, Board (networks)"],
-      "data": ["messages", "channels", "chat requests", "polls"],
-      "watch": "Board chat is private; networks never include board chats."
+      "data": ["messages", "channels", "chat requests", "polls", "club_flags lead_chat/lead_asked/lead_requests"],
+      "watch": "Board chat is private; networks never include board chats. A custom channel (ch:) is for the people in its Who's in (in_channel); admins read every channel. Check can_read on every route and filter lists, unread counts, pushes and emails by membership. Who can post · Coaches and admins only is enforced by chat_post_block (messages, replies, photos, polls); members still read, react and vote. A sport's leads chat (lead:<slug>, leads.py) is for holders of its ticked leadership roles; admins read it (can_read_leads)."
     },
     {
       "id": "roles",
       "name": "Roles, permissions and leadership",
-      "keywords": ["role", "is_admin", "coach", "board", "permission", "leadership", "admin_lite", "roleSheet", "seatSheet", "boardSheet"],
-      "decisions": ["D-025"],
+      "keywords": ["role", "is_admin", "coach", "board", "permission", "leadership", "admin_lite", "owner", "area_required", "roleSheet", "seatSheet", "boardSheet"],
+      "decisions": ["D-025", "D-157", "D-159"],
       "skills": [],
       "library": ["07 · Recipe / Change role", "07 · Recipe / Person · *"],
       "app": ["01 Roles & permissions (matrix)", "A9 Club › Staff, Permissions", "every page’s role rows"],
-      "data": ["members.role/is_admin/board_member", "leadership_roles", "leadership_members"],
+      "data": ["members.role/is_admin/board_member", "leadership_roles", "leadership_members", "group_owner", "club_flags admin_lite_off:<id>"],
       "watch": "Roles are per team. Update the matrix on 01 whenever access changes."
     },
     {

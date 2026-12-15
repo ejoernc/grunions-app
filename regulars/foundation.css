@@ -2466,6 +2466,7 @@ html body .rg-topbar.rg-tbtask{padding:env(safe-area-inset-top) 12px 0 8px}
 .rg-input .rg-field input{padding-right:44px}
 .rg-input select{display:block;box-sizing:border-box;width:100%;height:48px;margin:0;padding:0 44px 0 var(--inset-default);border:0;border-radius:var(--radius-md);background:var(--surface-raised);box-shadow:inset 0 0 0 1px var(--border-control);color:var(--text-primary);font:var(--style-body);background-image:none;-webkit-appearance:none;appearance:none}
 .rg-input select:focus{outline:none;box-shadow:inset 0 0 0 2px var(--border-focus,var(--action-primary))}
+.rg-input input[type=date],.rg-input input[type=month]{-webkit-appearance:none;appearance:none}
 .rg-input input[type=date]::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:auto;height:auto;opacity:0;cursor:pointer}
 .rg-input input[type=time]::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:auto;height:auto;opacity:0;cursor:pointer}
 .rg-input.error input,.rg-input.error select{box-shadow:inset 0 0 0 2px var(--status-not-cleared-text)}
@@ -2886,8 +2887,6 @@ html body .rg-mesettings{display:flex;flex-direction:column;gap:24px;padding-top
 html body .rg-mesettings>*{margin:0}
 html body .rg-mesettings>.rg-btn{width:100%}
 html body .rg-mesettings>.rg-btn+.rg-btn{margin-top:-16px}
-html body .medelete{display:flex;flex-direction:column;gap:16px}
-html body .medelete p{margin:0;color:var(--text-secondary);font:var(--style-body)}
 .rg-credhead .rg-txt{gap:0}
 .rg-credhead .rg-txt small{display:block}
 .rg-clrline .rg-coin{font:var(--style-caption-strong);letter-spacing:0;box-shadow:none}
@@ -3153,3 +3152,12 @@ header.profilebar .profileact.profilex{width:44px;min-width:44px;padding:0;justi
 /* List row with Slot/Check (pick lists): the chosen row shows a check */
 .rg-row .rg-pick{display:flex;color:var(--lime)}
 .rg-row .rg-pick svg{width:20px;height:20px}
+/* Slice 1 · Check insurance and Add your number (Regulars · Main 315:38692, 315:39270) */
+.rg-meter{display:flex;gap:4px;width:100%}
+.rg-meter i{flex:1 1 0;min-width:0;height:8px;border-radius:var(--radius-full);background:var(--surface-raised)}
+.rg-meter i.on{background:var(--action-primary)}
+.rg-shintro{margin:0;color:var(--text-secondary);font:var(--style-body)}
+.rg-shnote{margin:0;color:var(--text-secondary);font:var(--style-small);text-align:center}
+.rg-fieldgroup{display:flex;flex-direction:column;gap:var(--gap-related)}
+.rg-fieldstatus{display:flex;align-items:center;gap:var(--gap-related)}
+.rg-fieldstatus small{color:var(--text-secondary);font:var(--style-small)}

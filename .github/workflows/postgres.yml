@@ -1,0 +1,30 @@
+name: Postgres backend
+# store.py on Postgres (D-156) and the move to it (datacopy_pg.py), against a real Postgres 16.
+# Production still runs SQLite; this keeps the Postgres side honest while the move is built.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  store:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      REGULARS_TEST_PG: postgresql://postgres:postgres@localhost:5432/postgres
+      REGULARS_REQUIRE_PG: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt pytest
+      - run: python -m pytest -q test_store_pg.py
+      - run: python -m pytest -q test_datacopy_pg.py

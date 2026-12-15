@@ -522,8 +522,7 @@ def _default_roles(kind):
 
 
 def _verify_from_scope(value):
-    if value == "external":
-        return "auto"
+    """D-098: nothing is checked automatically. An outside membership is checked by an admin by hand."""
     return "review"
 
 
@@ -612,7 +611,7 @@ def _migrate_compliance_venues(d):
         if polo:
             d.execute("INSERT OR IGNORE INTO requirement_programs(requirement_id, program_id) VALUES(?,?)", (req_id, polo["id"]))
             d.execute("""INSERT OR IGNORE INTO program_rules(program_id, requirement_id, roles, everyone, enforced, timing, within_days, verification, tracks_expiration)
-                VALUES(?,?, 'athlete', 0, 1, 'before_first', 0, 'auto', 1)""", (polo["id"], req_id))
+                VALUES(?,?, 'athlete', 0, 1, 'before_first', 0, 'review', 1)""", (polo["id"], req_id))
     _seed_venues(d)
     _set_meta(d, "compliance_venues_v1", "1")
 
@@ -1164,7 +1163,14 @@ KIND_LABELS = (
     ("waiver", "Waiver"),
     ("custom", "Custom"),
 )
-VERIFY_RULE = (("auto", "Automatic check"), ("review", "Admin review"), ("attest", "Self-attestation"))
+VERIFY_RULE = (("review", "Admin review"), ("attest", "Self-attestation"))  # D-098: never automatic
+
+
+def rule_verification(rule):
+    """A rule's verification for its form. Rules saved before D-098 may say 'auto', which never checked anything:
+    they show as admin review, and saving the form stores that. Stored rows are not rewritten."""
+    value = rule["verification"] if rule else "review"
+    return value if value in dict(VERIFY_RULE) else "review"
 TIMING_RULE = (("before_first", "Before the first session"), ("within_days", "Within a number of days"))
 
 
@@ -1603,7 +1609,7 @@ def rule_edit_html(d, program, rule, csrf, preset_role=""):
     role_bits = "".join('<label class=checkline><input type=checkbox name="role_%s" value=1%s> %s</label>' % (
         code, " checked" if code in roles else "", label) for code, label in REQ_GROUPS)
     timing = rule["timing"] if rule else "before_first"
-    verify = rule["verification"] if rule else "review"
+    verify = rule_verification(rule)
     kind = "custom"
     if rule:
         current = d.execute("SELECT kind FROM requirements WHERE id=?", (rule["requirement_id"],)).fetchone()

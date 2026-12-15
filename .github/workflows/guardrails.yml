@@ -27,6 +27,8 @@ jobs:
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
+      - name: Fetch main for the upgrade tests (they build main's code from origin/main)
+        run: git fetch --depth=1 origin +refs/heads/main:refs/remotes/origin/main
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

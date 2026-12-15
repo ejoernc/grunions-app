@@ -255,7 +255,7 @@ def test_coaches_thread_mutes_from_the_name_not_a_week_chip():
     page = member.get("/chat?c=team").get_data(as_text=True)
     assert "Mute for a week" not in page and "value=week" not in page
     assert ">1 hour<" in page and ">8 hours<" in page and ">Until tomorrow<" in page and ">Until I turn it back on<" in page
-    assert 'id=threadName' in page and 'id=threadMore' in page and "Grunions Aquatics" in page and "Grunion Aquatics" not in page
+    assert 'id=threadName' in page and 'id=threadMore' in page and "· Grunions" in page and "Aquatics" not in page
     assert 'class=cheadback' in page and 'cheadmark lime' in page and "<a class=brand" not in page.split("<main>", 1)[0]
     assert "daydiv" in page
     # Chat composer (D-047): + , the field, mic and Send all sit inside one field.
@@ -345,10 +345,10 @@ def test_schedule_is_not_the_old_home_and_profile_sheets_open():
     for href in re.findall(r'class="[^"]*(?:evcard2|evrow2|evcancel)[^"]*" href="([^"]+)"', schedule):
         assert href.startswith("/practices/")
     own = member.get("/profile").get_data(as_text=True)
-    # A6 · 4–6, 12: Profile links Edit profile and Settings; Settings opens Delete your account? (type DELETE).
+    # A6 · 4–6, 12: Profile links Edit profile and Settings; Settings opens Leave <group>? (Dec 14, 2026: it was Delete account).
     assert 'href="/profile/edit"' in own and 'href="/settings"' in own and "Legal name" in member.get("/profile/edit").get_data(as_text=True)
     settings = member.get("/settings").get_data(as_text=True)
-    assert "Delete your account?" in settings and "Type DELETE to confirm" in settings and "Keep my account" in settings and 'action="/profile/delete"' in settings
+    assert "Leave Grunions?" in settings and "Stay" in settings and 'action="/profile/leave"' in settings and "Delete account" not in settings
     staff = admin.get("/profile/%d" % sam).get_data(as_text=True)
     assert "Merge duplicate</h2>" in staff and "Remove Sam from Grunions?" in staff and "Edit Sam's details" in staff and "Keep which details?" in staff and "Send request" in staff
 

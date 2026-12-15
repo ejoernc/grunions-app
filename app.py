@@ -14,6 +14,11 @@ import publicfeed
 import sportspay
 import pricing
 import platform_groups
+import migrations
+import store
+import records  # Slice 1: associations and insurance records in typed fields (registers its migrations)
+import sportreqs  # Slice 2: sport requirements with typed fields (registers its migrations)
+import flags
 import flows2
 import clubdocs
 import leaders
@@ -226,7 +231,7 @@ def current_group():
     return platform_groups.get(pf(), current_group_slug())
 def open_group_db(slug):
     """A connection to any group's database, set up exactly like db() (schema and additive migrations)."""
-    conn = sqlite3.connect(group_db_path(slug), timeout=10)
+    conn = store.connect(group_db_path(slug), timeout=10)
     return init_db(conn, bootstrap_admins=(slug or DEFAULT_GROUP) == DEFAULT_GROUP)
 def use_group(slug):
     """Make slug the current group for this request and the session; the next db() opens its file."""
@@ -236,12 +241,12 @@ def use_group(slug):
 def db():
     if "db" not in g:
         slug = current_group_slug()
-        g.db = init_db(sqlite3.connect(group_db_path(slug)), bootstrap_admins=slug == DEFAULT_GROUP)
+        g.db = init_db(store.connect(group_db_path(slug)), bootstrap_admins=slug == DEFAULT_GROUP)
     return g.db
 def init_db(conn, bootstrap_admins=True):
     """Schema and additive migrations for one group's database (Grunions or any other group). ADMIN_EMAIL is
     Grunions' bootstrap admin only, so other groups pass bootstrap_admins=False."""
-    conn.row_factory = sqlite3.Row; conn.executescript(SCHEMA)
+    conn.row_factory = store.Row; conn.executescript(SCHEMA)
     migrate_members(conn)
     import people_time; people_time.ensure(conn); conn.commit()  # D-116: members.removed_at (additive)
     migrate_practice_coaches(conn)
@@ -279,6 +284,7 @@ def init_db(conn, bootstrap_admins=True):
     if bootstrap_admins:
         for e in ADMIN_EMAILS: conn.execute("UPDATE members SET is_admin=1 WHERE email=?", (e,))
     conn.commit()
+    migrations.run(conn, migrations.GROUP)  # Slice 0: new schema changes run once per file, after a backup
     return conn
 def migrate_intake(d):
     """A group's intake questions (D-071) and each member's answers. Additive."""
@@ -477,7 +483,7 @@ def migrate_notices(d):
     ):
         if col in cols: continue
         try: d.execute(sql)
-        except sqlite3.OperationalError: pass
+        except store.OperationalError: pass
 def migrate_seasons(d):
     """D-058: optional seasons a practice, scrimmage or game can join (leagues use them too). Additive."""
     d.execute("CREATE TABLE IF NOT EXISTS seasons(id INTEGER PRIMARY KEY, name TEXT NOT NULL, start_date TEXT NOT NULL DEFAULT '', end_date TEXT NOT NULL DEFAULT '', program_id INTEGER)")
@@ -542,6 +548,15 @@ def fmt_phone(raw):
 SHOW_DISCOVER = False      # Dec 11 (Eli): off on live for now — "not correct"
 SHOW_FIND_TEAM = False     # Nov 13 live: hidden for now
 SHOW_EVERYTHING = False    # Dec 11 (Eli): off on live for now — "not correct"
+# The SHOW_* constants are each switch's value in code. A group's own setting, then the platform default, wins (flags.py).
+def feature_on(key):
+    """A feature switch for the current group (Slice 0). Read once per request."""
+    cache = g.setdefault("switches", {})
+    k = (current_group_slug(), key)
+    if k not in cache:
+        cache[k] = flags.value(key, db(), pf(), globals()[flags.SWITCHES[key][0]])
+    return cache[k]
+app.jinja_env.globals["feature_on"] = feature_on
 def _route_area():
     """Nav 3.0 lights the tab of the area the route belongs to (route tree), not where the user came from."""
     ep = request.endpoint or ""
@@ -562,7 +577,7 @@ def _crest_competitions(m):
             out.append({"id": c["id"], "name": c["name"], "crest": "".join(w[0] for w in words[:2]).upper(), "tone": c["tone"] or "mango",
                         "sub": sub, "chip": chip})
         return out[:6]
-    except sqlite3.Error:
+    except store.Error:
         return []
 def _competition_nav(m, c):
     """Nav bar · Place=Competition (library 121:17947): crest = the competition's tone + initials, then
@@ -579,8 +594,8 @@ def _competition_nav(m, c):
     return {"show": True, "place": "competition", "tabs": tabs, "crest": crest, "crest_tone": c["tone"], "name": name, "role": role,
             "competitions": _crest_competitions(m) if m else [],
             "team": "", "switch_title": c["name"], "switch_sub": "Competition", "chat_unread": 0,
-            "everything_href": "/discover" if SHOW_DISCOVER else "/home", "everything_sub": "Discover · map · chat" if SHOW_DISCOVER else "Map · chat",
-            "show_find": SHOW_FIND_TEAM and bool(m), "show_everything": SHOW_EVERYTHING and bool(m)}
+            "everything_href": "/discover" if feature_on("show_discover") else "/home", "everything_sub": "Discover · map · chat" if feature_on("show_discover") else "Map · chat",
+            "show_find": feature_on("show_find_team") and bool(m), "show_everything": feature_on("show_everything") and bool(m)}
 def _account_nav():
     """Nav bar · Place=Me for a Regulars account with no club (D-093): your crest and Chat (your messages to clubs)."""
     a = visitors.account(pf(), session.get("acct"))
@@ -588,7 +603,7 @@ def _account_nav():
     letters = "".join(w[:1] for w in name.split()[:2]).upper() or "?"
     return {"show": True, "place": "me", "tabs": [("chat", "Chat", "/messages", True)], "crest": letters, "name": name, "role": "",
             "competitions": [], "team": "", "switch_title": name, "switch_sub": "Chat", "chat_unread": 0,
-            "everything_href": "/discover" if SHOW_DISCOVER else "/home", "everything_sub": "", "show_find": False, "show_everything": False}
+            "everything_href": "/discover" if feature_on("show_discover") else "/home", "everything_sub": "", "show_find": False, "show_everything": False}
 def _visiting_nav(m, v):
     """Nav bar · Place=Visiting (library 121:17947): crest = the group's tone + initials with a dashed ring, then
     About · Schedule · Lineup · Join (no Chat). The public team page (D-091); shown signed out too."""
@@ -599,17 +614,17 @@ def _visiting_nav(m, v):
     return {"show": True, "place": "visiting", "tabs": tabs, "crest": v["crest"], "crest_tone": v["tone"], "name": name, "role": "",
             "competitions": _crest_competitions(m) if m else [],
             "team": "", "switch_title": v["name"], "switch_sub": "Visiting", "chat_unread": 0,
-            "everything_href": "/discover" if SHOW_DISCOVER else "/home", "everything_sub": "Discover · map · chat" if SHOW_DISCOVER else "Map · chat",
-            "show_find": SHOW_FIND_TEAM and bool(m), "show_everything": SHOW_EVERYTHING and bool(m)}
+            "everything_href": "/discover" if feature_on("show_discover") else "/home", "everything_sub": "Discover · map · chat" if feature_on("show_discover") else "Map · chat",
+            "show_find": feature_on("show_find_team") and bool(m), "show_everything": feature_on("show_everything") and bool(m)}
 def _role_in(path, email):
     """Member · Coach · Admin · Board in another group's database, read without migrating it."""
     try:
-        con = sqlite3.connect("file:%s?mode=ro" % urllib.parse.quote(os.path.abspath(path), safe="/:"), uri=True); con.row_factory = sqlite3.Row
+        con = store.connect_readonly(path)
         try:
             r = con.execute("SELECT * FROM members WHERE email=?", (email,)).fetchone()
         finally:
             con.close()
-    except sqlite3.Error:
+    except store.Error:
         return "Member"
     if not r: return "Member"
     keys = r.keys()
@@ -625,11 +640,11 @@ def my_groups(m, role):
         here = r["slug"] == cur
         out.append({"slug": r["slug"], "name": org_short() if r["slug"] == DEFAULT_GROUP else r["name"],
                     "initials": org_short()[:1] if r["slug"] == DEFAULT_GROUP else platform_groups.initials(r["name"]),
-                    "tone": r["tone"] or "sun", "sub": _group_detail(r) or "Your group", "here": here,
+                    "tone": r["tone"] or "sun", "logo": group_logo_src(r), "sub": _group_detail(r) or "Your group", "here": here,
                     "role": role if here else _role_in(group_db_path(r["slug"]), m["email"])})
     if not any(x["here"] for x in out):  # signed in before the platform knew them: the current group still shows
         cg = current_group()
-        out.insert(0, {"slug": cg["slug"], "name": org_short(), "initials": org_short()[:1], "tone": cg["tone"] or "sun",
+        out.insert(0, {"slug": cg["slug"], "name": org_short(), "initials": org_short()[:1], "tone": cg["tone"] or "sun", "logo": group_logo_src(cg),
                        "sub": _group_detail(cg) or "Your group", "here": True, "role": role})
     return out
 def nav_context():
@@ -649,9 +664,9 @@ def nav_context():
         return {"show": False}
     path = request.path or "/"
     forced = (request.args.get("place") or "").strip()
-    if forced in ("everything", "me", "team") and (SHOW_EVERYTHING or forced != "everything"):
+    if forced in ("everything", "me", "team") and (feature_on("show_everything") or forced != "everything"):
         place = forced
-    elif path == "/home" and not SHOW_EVERYTHING:
+    elif path == "/home" and not feature_on("show_everything"):
         place = "team"
     elif path in ("/discover", "/find", "/home") or path.startswith("/inbox") or path.startswith("/n/"):
         place = "everything"
@@ -679,14 +694,14 @@ def nav_context():
     if place == "everything":
         on_personal = path.startswith("/inbox") or (path.startswith("/chat") and forced == "everything")
         tabs = []
-        if SHOW_DISCOVER:
+        if feature_on("show_discover"):
             tabs.append(("search", "Discover", "/discover", path == "/discover"))
         tabs.extend([
             ("pin", "Map", "/home", path == "/home"),
             ("chat", "Chat", "/inbox", on_personal),
         ])
         crest = ""
-        switch = ("Everything", "Discover · map · chat" if SHOW_DISCOVER else "Map · chat")
+        switch = ("Everything", "Discover · map · chat" if feature_on("show_discover") else "Map · chat")
     elif place == "me":
         # Calendar, Chat, Profile. Calendar is the first tab and the default.
         on_personal = (path.startswith("/inbox") and forced == "me") or (path.startswith("/chat") and forced == "me") or path.startswith("/messages")
@@ -707,18 +722,21 @@ def nav_context():
             tabs.append(("manage", "Manage", "/manage", _route_area() == "manage"))
         cur = current_group()
         crest = org_short()[:1] if cur["slug"] == DEFAULT_GROUP else platform_groups.initials(cur["name"])
+        crest_tone, crest_logo = cur["tone"] or "sun", group_logo_src(cur)  # the group's own crest, as in Your groups
         switch = (org_short() if cur["slug"] == DEFAULT_GROUP else cur["name"], role)
     staff = bool(m["is_admin"] or (m["role"] or "") == "coach")
     try:
         unread = chat_tab_unread(db(), m["id"], staff)
     except Exception:
         unread = 0
-    return {"show": True, "place": place, "tabs": tabs, "crest": crest, "competitions": _crest_competitions(m),
+    if place != "team":
+        crest_tone = crest_logo = ""
+    return {"show": True, "place": place, "tabs": tabs, "crest": crest, "crest_tone": crest_tone, "crest_logo": crest_logo, "competitions": _crest_competitions(m),
             "name": ("%s %s" % (display_first(m), m["last"] or "")).strip(), "role": role,
             "team": org_short(), "groups": my_groups(m, role), "switch_title": switch[0], "switch_sub": switch[1], "chat_unread": unread,
-            "everything_href": "/discover" if SHOW_DISCOVER else "/home",
-            "everything_sub": "Discover · map · chat" if SHOW_DISCOVER else "Map · chat",
-            "show_find": SHOW_FIND_TEAM, "show_everything": SHOW_EVERYTHING}
+            "everything_href": "/discover" if feature_on("show_discover") else "/home",
+            "everything_sub": "Discover · map · chat" if feature_on("show_discover") else "Map · chat",
+            "show_find": feature_on("show_find_team"), "show_everything": feature_on("show_everything")}
 app.jinja_env.globals.update(components.jinja_globals())
 def membership_sexes():
     """[(slug, label)] for the sex on a governing-body membership, defined on the sport (Club › Sports)."""
@@ -999,12 +1017,12 @@ def relative_day(iso):
     if left == 1: return "TOMORROW"
     if 2 <= left <= 6: return day.strftime("%A").upper()
     return day.strftime("%b ") + str(day.day)
-def remind(d, mid, by="Grunions"):
+def remind(d, mid, by=None):
     r = d.execute("SELECT first, preferred_first, usawp_valid_until FROM members WHERE id=?", (mid,)).fetchone()
     if not r: return
     n = days_left(r["usawp_valid_until"])
     when = "has expired" if n is not None and n < 0 else (f"expires in {n} days ({r['usawp_valid_until']})" if n is not None else "needs to be confirmed")
-    d.execute("INSERT INTO notices(member_id, body) VALUES(?,?)", (mid, f"Hi {display_first(r)}, your USA Water Polo membership {when}. Renew at usawp.sport80.com with Grunions as your club so you can keep playing. ({by})"))
+    d.execute("INSERT INTO notices(member_id, body) VALUES(?,?)", (mid, f"Hi {display_first(r)}, your USA Water Polo membership {when}. Renew at usawp.sport80.com with {org_short()} as your club so you can keep playing. ({by or org_short()})"))
 app.jinja_env.globals.update(days_left=days_left, EXPIRING_DAYS=EXPIRING_DAYS, trial_window=trial_window, trial_badge=trial_badge, trial_left_phrase=trial_left_phrase, TRIAL_JOIN_URL=TRIAL_JOIN_URL, relative_day=relative_day)
 @app.teardown_appcontext
 def _close(e):
@@ -1037,9 +1055,52 @@ def admin_required(f):
     @functools.wraps(f)
     def w(*a, **k):
         if not me(): return redirect(url_for("login", next=request.path))
-        if not is_club_admin(): abort(403)
+        if not is_club_admin():
+            if request.path.startswith(_PEOPLE_PATHS) and access_level() == "admin_lite":
+                return refusal_page("people")
+            abort(403)
         return f(*a, **k)
     return w
+def area_required(area):
+    """Slice 3: a Manage area (access.AREAS). Admins, Board and the owner open every area; Admin lite opens
+    activities, group settings and tools (Read me pick 1, Dec 14, 2026)."""
+    def deco(f):
+        @functools.wraps(f)
+        def w(*a, **k):
+            if not me(): return redirect(url_for("login", next=request.path))
+            if not can(area):
+                if area in ("people", "staff_chats") and access_level() == "admin_lite":
+                    return refusal_page(area)
+                abort(403)
+            return f(*a, **k)
+        return w
+    return deco
+def access_level(m=None):
+    """owner · admin · board · admin_lite · coach · member (access.level)."""
+    import access
+    m = m or me()
+    return access.level(db(), m) if m else "member"
+def can(action, m=None):
+    """One check for Manage areas and the owner's actions (access.can)."""
+    import access
+    m = m or me()
+    return bool(m) and access.can(db(), m, action)
+# Manage pages that are People (the roster, roles and who holds them): Admin lite gets Refusals · Admin lite (247:190604).
+_PEOPLE_PATHS = ("/members", "/manage/area/people", "/manage/club/roles", "/manage/club/permissions", "/manage/club/leaders",
+                 "/manage/club/leadership", "/manage/club/people-over-time", "/manage/club/intake")
+def refusal_page(area, bar=""):
+    """Refusals · Admin lite (Figma 247:190601): what Admin lite runs, and the way back."""
+    if area == "staff_chats":
+        empty = components.empty("Staff only", "This chat is for %s coaches and the board. Admin lite runs settings and tools, not staff chats." % org_short())
+        back = components.button("Back to chats", "primary full", href="/chat?view=list")
+        tab = "chat"
+    else:
+        empty = components.empty("People is for admins", "Admin lite runs activities, group settings and tools. Admins manage the roster, pricing and charges.")
+        back = components.button("Back to Manage", "primary full", href="/manage")
+        tab = "admin"
+    if bar:
+        return page(bar + components.screen("rg-ck", "%s%s" % (empty, back)), tab=tab), 403
+    return page(components.screen("rg-ck", "%s%s" % (empty, back)), tab=tab, bar_self=True), 403
 def is_active_coach(m=None):
     """Coach access from Make active coach. Being an admin does not count."""
     m = m or me()
@@ -1064,7 +1125,7 @@ def is_board(m=None, d=None):
     import grouproles
     try:
         return grouproles.in_thread(d if d is not None else db(), m, "board", "chat")
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         return is_board_member(m)
 def my_threads(d, m, kind="chat"):
     """New threads (D-081) a member is in, or asked in: [(th:<slug>, title)], then, for the club's board chat, the
@@ -1072,7 +1133,7 @@ def my_threads(d, m, kind="chat"):
     import grouproles
     try:
         out = grouproles.my_threads(d, m, kind) if m else []
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         out = []
     if m and kind == "chat":
         out += xb_threads(d, m)
@@ -1115,7 +1176,7 @@ def my_thread_people(d, ch):
     import grouproles
     try:
         return grouproles.people_in(d, ch)
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         return []
 def thread_name(d, ch):
     import grouproles
@@ -1124,7 +1185,7 @@ def asked_as_board(d, m):
     import grouproles
     try:
         return grouproles.in_thread(d, m, "board", "asked")
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         return is_board_member(m)
 def is_club_admin(m=None):
     """Full Manage. Board members are admins. Not every admin is on the board."""
@@ -1174,11 +1235,12 @@ def legacy_coach_slug(d):
     slugs = [s["slug"] for s in club_sports(d)]
     return "water-polo" if "water-polo" in slugs or not slugs else slugs[0]
 def chat_enabled(d, ch):
-    """Board chat and coaches chats can be turned off in Staff. Off: hidden and unreadable; messages kept."""
+    """Board chat and coaches chats can be turned off in Staff. Off: hidden and unreadable; messages kept. The board
+    chat is also off while nobody is on the board."""
     try:
         import leaders
-        if ch == "board":
-            return leaders.chat_on(d, "board")
+        if ch == "board":  # no board yet = no board chat (D-159); its messages are kept
+            return leaders.chat_on(d, "board") and bool(leaders.board_people(d))
         if ch == "coaches":
             return leaders.chat_on(d, "coach:" + legacy_coach_slug(d))
         if ch.startswith("coach:"):
@@ -1188,6 +1250,10 @@ def chat_enabled(d, ch):
     return True
 def coach_channel(d, slug):
     return "coaches" if slug == legacy_coach_slug(d) else "coach:" + slug
+def can_read_leads(d, m, ch):
+    """A sport's leads chat (D-159): the people holding a role ticked for it. Admins read it too, without being in it."""
+    import leads
+    return bool(m) and (is_club_admin(m) or leads.is_in(d, m, leads.slug_of(ch)))
 def coach_room_members(d, slug, include_readers=False):
     """The coaches in a sport's coaches chat: active coaches of that sport (program, series, or practice).
     The original room also keeps coaches who have no sport assigned yet, as before 2.0.
@@ -1228,6 +1294,17 @@ def can_host_practice(m=None):
         return clubadmin.member_has_permission(db(), m["id"], "admin_lite")
     except Exception:
         return False
+PRACTICE_EDIT_ACTIONS = ("when", "edit", "levels", "divisions", "cancel", "restore")  # can_edit_practice; the rest are admin only
+def can_edit_practice(pid, m=None):
+    """Decision 2 (Dec 14, 2026): the host and admins edit any event; a coach edits only the practices they coach.
+    Delete, duplicate and assigning coaches stay with admins."""
+    m = m or me()
+    if not m or not pid:
+        return False
+    if is_club_admin(m):
+        return True
+    return can_host_practice(m) and bool(db().execute(
+        "SELECT 1 FROM practice_coaches WHERE practice_id=? AND member_id=?", (pid, m["id"])).fetchone())
 def lineup_organizer_required(f):
     """Create, edit, and delete Lineup events. Members can still view and RSVP."""
     @functools.wraps(f)
@@ -1241,7 +1318,7 @@ def role_name(m):
     import grouproles
     try:
         return grouproles.name_of(db(), m)
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         return grouproles.ACCESS_WORDS[grouproles.access_of(m)]
 def club_roles_for_sheet(m):
     """Change role sheet rows: every role the group has, with the one this person holds."""
@@ -1355,7 +1432,7 @@ def _people_req_index(d):
                                     JOIN programs p ON p.id=rp.program_id"""):
             links.setdefault(rid, []).append(bool(on))
         reqs = [q for q in reqs if q["id"] not in links or any(links[q["id"]])]
-    except sqlite3.Error:
+    except store.Error:
         pass
     dates = {}
     for mid, rid, exp in d.execute("SELECT member_id, req_id, expires_on FROM member_reqs"):
@@ -1441,6 +1518,20 @@ def list_status(d, member, view):
     tone = "warn" if it["state"] == "expiring" else "ok"
     word = "Expiring soon" if tone == "warn" else "Cleared"
     return {"tone": tone, "word": word, "rest": " · %s thru %s" % (it["name"], fmt_long(it["date"])), "ok": True, "item": it["name"], "date": it["date"]}
+def _sport_block_reason(d, member, sp, today):
+    """First thing keeping someone out of one sport, worded like list_status ('SafeSport missing',
+    'Membership expired Nov 30, 2026'). The sport's own association membership reads as Membership."""
+    names = list(sp.get("missing") or [])
+    if not names: return ""
+    q = d.execute("""SELECT * FROM requirements WHERE name=? AND active=1 AND COALESCE(kind,'')!='membership'
+        ORDER BY id LIMIT 1""", (names[0],)).fetchone()
+    if not q:
+        until = str(sp.get("until") or "")[:10]
+        return ("Membership expired %s" % fmt_long(until)) if until and until < today else "Membership missing"
+    mr = d.execute("SELECT expires_on FROM member_reqs WHERE member_id=? AND req_id=?", (member["id"], q["id"])).fetchone()
+    day = str(mr["expires_on"] or "")[:10] if mr else ""
+    label = _req_label(q, _req_kind(q))
+    return ("%s expired %s" % (label, fmt_long(day))) if day and day < today else "%s missing" % label
 def view_list_status(member, view):
     if not can_see_member_status(member): return {"tone": "ok", "word": "", "rest": "", "ok": True, "hidden": True}
     st = list_status(db(), member, view)
@@ -1544,7 +1635,7 @@ def approval_count():
     m = me()
     if not m or not can_host_practice(m): return 0
     try: return db().execute("SELECT COUNT(*) FROM lineup_events WHERE status='pending'").fetchone()[0]
-    except sqlite3.OperationalError: return 0
+    except store.OperationalError: return 0
 def on_coaching_list(member):
     try: mid = member["id"]
     except (TypeError, KeyError, IndexError): return False
@@ -1816,7 +1907,7 @@ def discover():
             xthreads.ensure(pf())
             nets = pf().execute("""SELECT t.*, (SELECT COUNT(*) FROM xthread_groups y WHERE y.thread_id=t.id AND y.status='joined') AS n
                 FROM xthreads t WHERE t.deleted=0 AND t.public=1 ORDER BY t.title""").fetchall()
-        except sqlite3.OperationalError:
+        except store.OperationalError:
             nets = []
         if nets:  # D-095: public networks, each opening its page of clubs
             out += [components.section("Networks"), '<div class=cmp-list>%s</div>' % "".join(
@@ -1832,7 +1923,7 @@ def discover():
         try:
             evs = d.execute("""SELECT e.*, (SELECT COUNT(*) FROM lineup_rsvps r WHERE r.event_id=e.id AND r.state='going') AS n FROM lineup_events e
                 WHERE COALESCE(e.status,'published')='published' AND e.date>=? ORDER BY e.date LIMIT 2""", (today.isoformat(),)).fetchall()
-        except sqlite3.OperationalError:
+        except store.OperationalError:
             evs = []
         for e in evs:
             when = " · ".join(x for x in (_cm.weekday_short(e["date"]), e["city"] or "") if x)
@@ -1928,7 +2019,7 @@ def _team_about(slug, row):
     try:  # D-095: public networks this club is in
         import xthreads
         nets = xthreads.public_for_group(pf(), slug)
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         nets = []
     if nets:
         body.append(_cmp_list([components.row("Part of %s" % n_["title"], "%d clubs · visit the others" % n_["n"], "/n/%d" % n_["id"]) for n_ in nets]))
@@ -2247,7 +2338,7 @@ def team_page_events(slug):
             try:
                 evs = d.execute("""SELECT e.*, (SELECT COUNT(*) FROM lineup_rsvps r WHERE r.event_id=e.id AND r.state IN ('going','registered')) AS n
                     FROM lineup_events e WHERE e.status='published' AND e.date>=? ORDER BY e.date, e.start LIMIT 12""", (today.isoformat(),)).fetchall()
-            except sqlite3.OperationalError:
+            except store.OperationalError:
                 evs = []
             for e in evs:
                 clk = fmt_clock(e["start"]).split(" ") if e["start"] else []
@@ -2363,6 +2454,8 @@ def _approve_team(row):
         mid = conn.execute("""INSERT INTO members(first, last, email, phone, is_admin, preferred_first, joined, birth_date)
             VALUES(?,?,?,?,1,?,1,?)""", (prof.get("first") or (who[0] if who else "Owner"), prof.get("last") or (" ".join(who[1:]) or "-"),
                                         row["email"], prof.get("phone") or "", prof.get("preferred_first"), prof.get("birth_date"))).lastrowid
+        import access
+        access.set_owner(conn, mid)  # Slice 3: whoever started the group owns it
         conn.commit()
     finally:
         conn.close()
@@ -2561,7 +2654,7 @@ def _me_week_items(d, m, first, last):
             (SELECT COUNT(*) FROM lineup_rsvps r WHERE r.event_id=e.id AND r.state IN ('going','registered')) AS n
             FROM lineup_events e WHERE COALESCE(e.status,'published')='published' AND e.date BETWEEN ? AND ?
             ORDER BY e.date, e.start""", (m["id"], first, last)).fetchall()
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         events = []
     for e in events:
         if (e["state"] or "") not in ("going", "registered", "interested"):
@@ -2582,7 +2675,7 @@ def _me_week_items(d, m, first, last):
             items.append((str(gm["day"])[:10], gm["start"] or "", "/competitions/%d/schedule" % gm["competition_id"], "GAME",
                           "%s vs. %s" % (tn.get(gm["home_id"], "TBD"), tn.get(gm["away_id"], "TBD")),
                           " · ".join(x for x in (fmt_clock(gm["start"]) if gm["start"] else "", gm["cname"]) if x), None, "game"))
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         pass
     items.sort(key=lambda item: (item[0], item[1]))
     return items
@@ -2714,7 +2807,10 @@ s.addEventListener("touchend",function(){if(x0===null)return;x0=null;var go=lock
 })();</script>"""
     return "%s%s" % (components.screen("rg-mecal", "".join(str(x) for x in out)), script)
 def org_short():
-    return (org_name() or "Team").split()[0]
+    """The group's name in copy every group sees. Grunions is "Grunions" (first word of ORG_NAME); any other group is
+    its own full name, as group lists, the crest menu and join pages show it."""
+    name = org_name() or "Team"
+    return name.split()[0] if name == org_name_default() else name
 app.jinja_env.globals.update(org_short=org_short)
 @app.before_request
 def _everything_off():
@@ -2723,16 +2819,16 @@ def _everything_off():
     if request.method != "GET" or not me():
         return None
     p, place = request.path, request.args.get("place") or ""
-    if p == "/discover" and not SHOW_DISCOVER:
+    if p == "/discover" and not feature_on("show_discover"):
         return redirect("/practices")
-    if not SHOW_EVERYTHING and place != "me" and p == "/inbox":
+    if not feature_on("show_everything") and place != "me" and p == "/inbox":
         return redirect("/chat?view=list")
     return None
 @app.route("/find")
 @login_required
 def find_team():
     """Find or join opens Everything. The live push sends this to Map with the button off."""
-    return redirect("/discover" if SHOW_FIND_TEAM else "/home")
+    return redirect("/discover" if feature_on("show_find_team") else "/home")
 
 # ---------- Competitions (Figma App A11 · Competitions; D-013) ----------
 # Organizer: My competitions → setup (5 steps) → workspace. Everyone else: the public page, Join, schedule, standings.
@@ -3853,7 +3949,7 @@ def sync_person(member_id):
     for r in platform_groups.groups_for(pf(), m["email"]):
         if r["slug"] == current_group_slug():
             continue
-        conn = sqlite3.connect(group_db_path(r["slug"]), timeout=10)
+        conn = store.connect(group_db_path(r["slug"]), timeout=10)
         try:
             have = {x[1] for x in conn.execute("PRAGMA table_info(members)")}
             use = [c for c in cols if c in have]
@@ -3872,7 +3968,7 @@ def rename_person_email(old, new):
         return
     for r in platform_groups.groups_for(pf(), old):
         if r["slug"] != current_group_slug():
-            conn = sqlite3.connect(group_db_path(r["slug"]), timeout=10)
+            conn = store.connect(group_db_path(r["slug"]), timeout=10)
             try:
                 if not conn.execute("SELECT 1 FROM members WHERE email=?", (new,)).fetchone():
                     conn.execute("UPDATE members SET email=? WHERE email=?", (new, old)); conn.commit()
@@ -4127,9 +4223,9 @@ def send_link(email):
             link += "?g=" + current_group_slug()  # the link may open in another browser: it names its group
         if smtp_ready():
             try:
-                plain = (f"Hi {display_first(m)},\n\nTap to sign in to the Grunions team app:\n{link}\n\n"
-                         f"This link works once and expires in {LINK_MINUTES} minutes. If you didn't ask for it, ignore this email.\n\nGrunions Water Polo")
-                send_email(email, "Your Grunions login link", plain, html=mailhtml.sign_in_html(PUBLIC_URL or request.host_url, display_first(m), link, LINK_MINUTES, org_name()))
+                plain = (f"Hi {display_first(m)},\n\nTap to sign in to {org_short()}:\n{link}\n\n"
+                         f"This link works once and expires in {LINK_MINUTES} minutes. If you didn't ask for it, ignore this email.\n\n{org_name()}")
+                send_email(email, "Your %s login link" % org_short(), plain, html=mailhtml.sign_in_html(PUBLIC_URL or request.host_url, display_first(m), link, LINK_MINUTES, org_name()))
             except Exception as e:
                 app.logger.error("login email failed at %s: %s", getattr(e, "stage", "send"), getattr(e, "cause", e).__class__.__name__)
         elif DEV_SHOW_LINKS: app.logger.warning("MAGIC LINK for %s: %s", email, link)
@@ -4273,7 +4369,7 @@ def auth_google_callback():
     if m and (m["role"] or "") != "system" and (m["joined"] or m["is_admin"]):
         return redirect(auth_destination(m["id"]))
     session.clear()
-    flash(Markup("We couldn't find a Grunions registration for ") + escape(email) + Markup(
+    flash(Markup("We couldn't find a %s registration for ") % org_short() + escape(email) + Markup(
         '. Sign up first at /join using this email, or sign in with the email you registered with.'
         '<a class="rg-btn secondary primary full" href="/join" style="margin-top:12px">Sign up</a>'))
     return redirect("/login")
@@ -4323,9 +4419,10 @@ def home():
         d.commit(); sync_practice_sheets(d); return redirect("/home")
     if request.method == "POST":
         msg = _submit_usawp(d, m, request.form)
-        flash(msg, "toast") if msg == "Sent to Grunions for verification" else flash(msg)
+        flash(msg, "toast") if msg == _SENT_FOR_CHECK % org_short() else flash(msg)
         return redirect("/home")
     return combined_view("home")
+_SENT_FOR_CHECK = "Sent to %s for verification"
 def _submit_usawp(d, m, form):
     """A member sends their USA Water Polo number for a check (Home, Profile › USA Water Polo). Returns the message."""
     until = m["usawp_valid_until"] or ""
@@ -4343,7 +4440,7 @@ def _submit_usawp(d, m, form):
     if bg_exp: save_background_expiry(d, m["id"], bg_exp, display_first(m) + " " + (m["last"] or ""))
     create_verify_request(d, m["id"], update_pending=True)
     sync_practice_sheets(d)
-    return "Sent to Grunions for verification"
+    return _SENT_FOR_CHECK % org_short()
 
 @app.route("/profile", methods=["GET", "POST"])
 @login_required
@@ -4397,9 +4494,14 @@ def profile():
         d.commit()
         flash("Saved", "toast")
         return redirect("/profile")
+    if request.method == "POST" and request.form.get("action") == "association" and feature_on("hand_check_records"):
+        msg = _submit_association(d, m, request.form)
+        d.commit()
+        flash(msg, "toast") if msg == _SENT_FOR_CHECK % org_short() else flash(msg)
+        return redirect("/profile")
     if request.method == "POST" and request.form.get("action") == "usawp":  # Profile › USA Water Polo sheet (D-057)
         msg = _submit_usawp(d, m, request.form)
-        flash(msg, "toast") if msg == "Sent to Grunions for verification" else flash(msg)
+        flash(msg, "toast") if msg == _SENT_FOR_CHECK % org_short() else flash(msg)
         return redirect("/profile")
     if request.method == "POST" and request.form.get("action") == "save":
         phone = normalize_phone(request.form.get("phone"))
@@ -4432,7 +4534,7 @@ def profile():
             d.commit(); sync_practice_sheets(d)
             if new_num:
                 create_verify_request(d, m["id"], update_pending=True)
-                flash("Sent to Grunions for verification", "toast")
+                flash(_SENT_FOR_CHECK % org_short(), "toast")
             else:
                 flash("Saved", "toast")
         except ValueError as e:
@@ -4472,7 +4574,8 @@ def profile_sports(d, m):
         names = {prog["name"].lower(), prog["public_name"].lower(), prog["slug"], (prog["legacy_slug"] or "").lower()}
         asked = bool(labels & names) or prog["slug"] in coached or bool(number)
         role = "coach" if prog["slug"] in coached else "athlete"
-        elig = clubadmin.eligibility(d, m, prog, "practice", role, today)
+        elig = sportreqs.eligibility(d, pf(), m, prog, "practice", role, today) if feature_on("sport_requirements") \
+            else clubadmin.eligibility(d, m, prog, "practice", role, today)  # Slice 2: same answer until a setting changes
         short = _SPORT_BODY_SHORT.get(body, clubadmin.body_label(d, body, ""))
         line, state = "", "none"
         tw = trial_window(m) if body == "usawp" else None
@@ -4496,7 +4599,9 @@ def profile_sports(d, m):
 def club_role_word(d, m):
     """Role at this club, as Profile and Settings say it (A6 rows: Owner · Admin · Admin lite · Board · Coach ·
     Practice coach · Member)."""
-    import clubadmin
+    import access, clubadmin
+    if access.is_owner(d, m):
+        return "Owner"
     if m["is_admin"]:
         return "Admin"
     if clubadmin.member_has_permission(d, m["id"], "admin_lite"):
@@ -4514,7 +4619,7 @@ def holds_club_membership(d, m):
         return d.execute("""SELECT 1 FROM access_entitlements e JOIN payment_plans p ON p.id=e.plan_id
             WHERE e.member_id=? AND e.status='active' AND p.kind NOT IN ('drop_in','pack','trial')
             AND (e.paid_through='' OR e.paid_through>=?) LIMIT 1""", (m["id"], today_pt().isoformat())).fetchone() is not None
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         return False
 def _long_day(iso):
     """May 29, 2027."""
@@ -4531,10 +4636,15 @@ def _sport_requirement_rows(d, m, sport):
     today = today_pt().isoformat()
     body, number, until = sport["body"], sport["number"], sport["until"]
     fix = 'data-open-dialog=usawpSheet' if body == "usawp" else ""
+    typed = feature_on("hand_check_records")
+    if typed:  # Slice 1: every association opens its own Add your number sheet
+        import records
+        slug = records.sport_association(d, body)
+        fix = ('data-open-dialog=record-%s' % slug) if slug and records.fields(pf(), slug) else ""
     if body not in ("none", "self", ""):
         name = clubadmin.body_label(d, body, "")
         if not number:
-            sub = "Missing · add it"
+            sub = "Missing · add your number" if typed and fix else "Missing · add it"
         elif until and until < today:
             sub = "Expired %s · renew" % _long_day(until)
         elif sport["record_status"] == "pending":
@@ -4561,6 +4671,56 @@ def _sport_requirement_rows(d, m, sport):
             sub = "Done %s" % _long_day(mr["completed_on"]) if mr["completed_on"] else "Done"
         rows.append(str(components.row(rule["name"], sub, "", chevron=bool(fix), extra=fix)))
     return rows
+def record_number_sheets(d, m, sports):
+    """Me · Profile · Add your number (Regulars · Main 315:39270, Slice 1): one sheet per association the member's
+    sports ask for. They type the number once; an admin checks it on the association's site by hand."""
+    import records
+    out, seen = [], set()
+    for sp in sports:
+        slug = records.sport_association(d, sp["body"])
+        fields = records.fields(pf(), slug) if slug else []
+        if not fields or slug in seen:
+            continue
+        seen.add(slug)
+        name = records.name(pf(), slug)
+        rec = records.record(d, m["id"], slug) or {"values": {}}
+        role = {f.get("role"): f for f in fields}
+        num = rec["values"].get(role["number"]["key"], "") if "number" in role else ""
+        pattern = " pattern=[0-9]{4,10}" if slug == records.USAWP else ""
+        body = [components.sheet_intro("Add your number once. An admin checks it on %s’s site, then you’re cleared." % name),
+                components.text_field("number", "%s member #" % name, num, "1002004", helper="On your card or the association’s site",
+                                      attrs="inputmode=numeric autocomplete=off required maxlength=20" + pattern)]
+        if "sex" in role:
+            body.append(components.select_field("legal_gender", "Legal sex", [("", "Choose")] + list(membership_sexes()), m["legal_gender"] or "",
+                                                helper="As %s’s records show it. Gender is separate." % name))
+        if slug == records.USAWP and is_role_coach(m):  # coaches keep sending their background screening date here
+            bg = background_view(d, m)
+            body.append(components.text_field("background_expires", "Background screening expires", (bg or {}).get("date", ""), type="date", trail_icon="calendar"))
+        out.append(str(components.sheet("record-%s" % slug, name, Markup("".join(str(x) for x in body)), components.sheet_footer("Save", value="association"),
+                                        eyebrow="Compliance", form_action="/profile",
+                                        hidden=Markup('%s<input type=hidden name=association value="%s">' % (csrf_field(), escape(slug))))))
+    return out
+def _submit_association(d, m, form):
+    """Profile › Add your number (Slice 1). USA Water Polo goes through its check request as before; any other
+    association stores the number as waiting for an admin's check. Returns the message."""
+    import records
+    slug = (form.get("association") or "").strip()
+    fields = records.fields(pf(), slug)
+    if not fields or slug not in dict(records.group_associations(d)):
+        return "That association isn't used here."
+    if "legal_gender" in form:
+        sex = flows2.clean_choice(form.get("legal_gender"), membership_sexes())
+        if sex: d.execute("UPDATE members SET legal_gender=? WHERE id=?", (sex, m["id"]))
+    num = (form.get("number") or "").strip()
+    if slug == records.USAWP:
+        return _submit_usawp(d, m, {"usawp_number": num, "background_expires": form.get("background_expires")})
+    if not re.fullmatch(r"[A-Za-z0-9-]{3,20}", num):
+        return "Enter the member number from your card."
+    rec = records.record(d, m["id"], slug)
+    if rec and rec["status"] == "verified" and rec["values"].get("number") == num:
+        return "Your %s number is already checked." % records.name(pf(), slug)
+    records.save_check(d, m["id"], slug, {"number": num}, "pending", "", "")
+    return _SENT_FOR_CHECK % org_short()
 def me_profile_html(d, m):
     """Me › Profile (A6 · 4, Figma 81:9620): Credential (role per club, Member badge for the club membership D-055,
     one Clearance line per sport D-028), Edit profile, This month (This season only while one runs, D-061; none can yet),
@@ -4598,6 +4758,9 @@ def me_profile_html(d, m):
                                            str(components.empty("Nothing to add", "This sport doesn't ask for anything yet.")))),
                                            eyebrow="Cleared sports")))
     usawp = next((sp for sp in sports if sp["body"] == "usawp"), None)
+    if feature_on("hand_check_records"):
+        sheets += record_number_sheets(d, m, asked)
+        usawp = None
     if usawp:
         coach = is_role_coach(m)
         bg = background_view(d, m) if coach else None
@@ -4661,8 +4824,9 @@ def profile_edit():
     return page(me_edit_profile_html(db(), me()), tab="me_screen")
 def me_settings_html(d, m):
     """Me › Settings (A6 · 6, Figma 81:9621): your club and role, Notifications · Privacy · Appearance · Your week ·
-    Rides · Leave-by alerts as List rows with their current value, Log out (Q-034), then Delete account, which opens
-    the Delete your account? dialog (A6 · 12): type DELETE, Keep my account · Delete account."""
+    Rides · Leave-by alerts as List rows with their current value, Log out (Q-034), then Leave <group>, which opens
+    the Leave <group>? dialog (A6 · 12). It says what leaving does today: off this group's roster, chats and schedule;
+    the account, history and other groups stay. A real account delete waits for decision 7 (Eli, Dec 14, 2026)."""
     keys = m.keys()
     push_on = bool(d.execute("SELECT 1 FROM push_subscriptions WHERE member_id=?", (m["id"],)).fetchone())
     theme = {"system": "System", "light": "Light", "dark": "Dark"}.get((m["appearance"] if "appearance" in keys else "") or "dark", "Dark")
@@ -4675,15 +4839,14 @@ def me_settings_html(d, m):
             components.row("Your week", "", "/calendar?when=availability", trail=days),
             components.row("Rides", "", "/rides/settings", trail="Offering" if m["ride_offer"] else "Off"),
             components.row("Leave-by alerts", "", "/settings/leave-by", trail=leave)]
-    word = components.text_field("confirm", "Type DELETE to confirm", "", "DELETE", attrs='autocomplete=off autocapitalize=characters data-delete-word')
-    dialog = components.confirm("deleteAccount", "Delete your account?", Markup(
-        '<div class=medelete><p>You’ll leave %s and every other club. Your RSVPs, messages and documents are deleted. This can’t be undone.</p>%s</div>' % (
-            escape(org_short()), word)), "Delete account", form_action="/profile/delete", hidden=Markup(str(csrf_field())), cancel="Keep my account")
-    script = ('<script>(function(){var w=document.querySelector("[data-delete-word]");if(!w)return;var b=w.form.querySelector(".rg-btn.danger");'
-              'function f(){b.disabled=w.value.trim()!=="DELETE"}w.addEventListener("input",f);f();})();</script>')
-    return "%s%s%s" % (components.screen("rg-mesettings", '<div class=mprows>%s</div>%s%s' % (
+    group = org_short()
+    dialog = components.confirm("leaveGroup", "Leave %s?" % group, Markup(
+        '<p>You’ll come off %s’s roster, chats and schedule. Your account, your history here and your other groups stay. '
+        'You can rejoin when you sign in again.</p>' % escape(group)),
+        "Leave %s" % group, form_action="/profile/leave", hidden=Markup(str(csrf_field())), cancel="Stay")
+    return "%s%s" % (components.screen("rg-mesettings", '<div class=mprows>%s</div>%s%s' % (
         "".join(str(r) for r in rows), components.button("Log out", "secondary", "/logout"),
-        components.button("Delete account", "danger", submit=False, attrs="data-open-dialog=deleteAccount"))), dialog, script)
+        components.button("Leave %s" % group, "danger", submit=False, attrs="data-open-dialog=leaveGroup"))), dialog)
 def _autosave_form(action, inner, hidden=""):
     """One form whose controls save as you change them (A6 settings pages: no Save button)."""
     return '<form method=post action="%s" class=mesform onchange="this.requestSubmit()">%s%s%s</form>' % (action, csrf_field(), hidden, inner)
@@ -4837,18 +5000,27 @@ def appearance():
             flash("Saved", "toast")
         return redirect("/appearance")
     return page(me_appearance_html(db(), m), tab="me_screen")
-@app.route("/profile/delete", methods=["POST"])
+@app.route("/profile/leave", methods=["POST"])
+@app.route("/profile/delete", methods=["POST"])  # pages opened before Dec 14, 2026
 @login_required
-def delete_own_account():
-    """Leaves this club. The row stays so history is not rewritten; the person is signed out."""
+def leave_group():
+    """Leave this group: off its roster, chats and schedule the way D-116 removes people (removed_at). Nothing is
+    deleted: history stays, other groups stay, and signing in again offers Rejoin. members.joined is not the switch:
+    migrate_members sets it back to 1 on every open for anyone with a phone. A group keeps at least one admin."""
+    import people_time
     d = db(); mid = me()["id"]
-    if (request.form.get("confirm") or "") != "DELETE":
-        flash("Type DELETE to confirm.", "toast")
+    if is_owner_id(d, mid):
+        flash("Transfer ownership before you leave.", "toast")
         return redirect("/settings")
-    d.execute("UPDATE members SET joined=0 WHERE id=?", (mid,))
+    if is_last_admin(d, mid):
+        flash("Make someone else an admin before you leave.", "toast")
+        return redirect("/settings")
+    people_time.leave(d, mid, today_pt())
     d.commit()
+    group = org_short()
     session.clear()
-    return redirect("/join")
+    flash("You left %s" % group, "toast")
+    return redirect("/login")
 @app.route("/profile/<int:mid>", methods=["GET"])
 @login_required
 def person_profile(mid):
@@ -4891,10 +5063,16 @@ def person_role(mid):
         import grouproles
         r = grouproles.get(d, int(role))
         if not r: abort(400)
+        if r["access"] != "admin" and r["builtin"] != "board" and is_owner_id(d, mid):
+            flash(OWNER_STAYS, "toast")
+            return redirect("/profile/%d" % mid)
         if r["access"] != "admin" and is_last_admin(d, mid):
             flash("Can't remove the last admin.", "toast")
             return redirect("/profile/%d" % mid)
         grouproles.assign(d, mid, r["id"])
+    elif role in ("coach", "coach_lite", "member") and is_owner_id(d, mid):
+        flash(OWNER_STAYS, "toast")
+        return redirect("/profile/%d" % mid)
     elif role in ("coach", "coach_lite"):
         d.execute("UPDATE members SET role='coach', coach_lite=?, is_admin=0, role_id=NULL WHERE id=?", (int(role == "coach_lite"), mid))
     elif role == "member":
@@ -4907,9 +5085,12 @@ def person_role(mid):
 @login_required
 def person_remove(mid):
     if not is_club_admin() or mid == me()["id"]: abort(403)
+    if is_owner_id(db(), mid):
+        flash("The owner can’t be removed. Transfer ownership first.", "toast")
+        return redirect("/profile/%d" % mid)
     db().execute("UPDATE members SET joined=0 WHERE id=?", (mid,))
     db().commit()
-    flash("Removed from Grunions. Their account stays.", "toast")
+    flash("Removed from %s. Their account stays." % org_short(), "toast")
     return redirect("/manage")
 @app.route("/profile/<int:mid>/report", methods=["POST"])
 @login_required
@@ -4923,7 +5104,7 @@ def person_report(mid):
     d.execute("""INSERT INTO club_requests(member_id, audience, topic, subject, status, created_at, updated_at, last_side, staff_replied)
         VALUES(?, 'board', 'other', ?, 'open', ?, ?, 'member', 0)""", (me()["id"], "Report %s" % name[:60], now, now))
     d.commit()
-    flash("Sent to the Grunions admins.", "toast")
+    flash("Sent to the %s admins." % org_short(), "toast")
     return redirect("/profile/%d" % mid)
 def _merge_people(d, person):
     phone = normalize_phone(person["phone"] or "")
@@ -5099,6 +5280,8 @@ def compute_unread(d, member):
         coaches += chat_unread_n(d, mid, "board")
     for key, _t in my_threads(d, member):
         coaches += chat_unread_n(d, mid, key)
+    for ch in _my_lead_channels(d, member):
+        coaches += chat_unread_n(d, mid, ch)
     rows = d.execute("""SELECT n.practice_id AS practice_id, COUNT(*) AS cnt FROM practice_notices n
         JOIN practices p ON p.id=n.practice_id
         WHERE n.member_id=? AND n.seen_at IS NULL AND """ + upcoming_where("p") + " GROUP BY n.practice_id", (mid, *upcoming_bounds())).fetchall()
@@ -5167,12 +5350,13 @@ def valid_emoji(e):
 def reply_target(d, ch, raw):
     try: rid = int(raw)
     except (TypeError, ValueError): return None
-    src = d.execute("SELECT id, channel, deleted FROM messages WHERE id=?", (rid,)).fetchone()
+    src = d.execute("SELECT id, channel, deleted, member_id FROM messages WHERE id=?", (rid,)).fetchone()
     if not src or src["deleted"] or (src["channel"] or "team") != ch: return None
+    if ch.startswith("ask:") and not _ask_staff(ch) and src["member_id"] != me()["id"]: return None
     return src["id"]
 _CHANNEL_SLUG = re.compile(r"^[a-z0-9-]{1,40}$")
 def parse_channel(ch):
-    """team, coaches, practice:<id>, dm:<lo>:<hi>, ch:<slug>, ask:<slug>, grp:<slug>, or req:<id>."""
+    """team, coaches, practice:<id>, dm:<lo>:<hi>, ch:<slug>, ask:<slug>, grp:<slug>, lead:<slug>, or req:<id>."""
     ch = (ch or "").strip()
     if ch in ("team", "coaches", "board"):
         return ch
@@ -5197,10 +5381,93 @@ def parse_channel(ch):
             return ch
     if ch.startswith("xb:") and ch[3:].isdigit():
         return ch
-    for prefix in ("ch:", "ask:", "grp:", "th:"):
+    for prefix in ("ch:", "ask:", "grp:", "th:", "lead:"):
         if ch.startswith(prefix) and _CHANNEL_SLUG.match(ch[len(prefix):]):
             return ch
     return ""
+def _channel_row(d, slug):
+    """An official (custom) channel's row, or None for an old ch: room that only has messages (open to the team, as before)."""
+    try:
+        return d.execute("SELECT slug, created_by, rules FROM chat_channels WHERE slug=? AND kind='official'", (slug,)).fetchone()
+    except store.OperationalError:
+        return None
+def _channel_audience(row):
+    try:
+        rules = json.loads((row["rules"] if row else "") or "{}")
+    except (TypeError, ValueError):
+        rules = {}
+    return rules if isinstance(rules, dict) else {}
+def _in_sport(d, m, slug):
+    """In a sport for a By sport channel: coaches that sport, or has said Going to or checked in at one of its
+    practices (the same test Me › Profile uses for a sport, D-054). The club keeps no other sport roster."""
+    import clubadmin
+    try:
+        if slug in clubadmin.coached_slugs(d, m["id"]):
+            return True
+    except Exception:
+        pass
+    for r in d.execute("""SELECT DISTINCT p.sport FROM practices p
+            WHERE p.id IN (SELECT practice_id FROM rsvps WHERE member_id=? AND going=1)
+               OR p.date IN (SELECT practice_date FROM checkins WHERE member_id=?)""", (m["id"], m["id"])):
+        for label in (r[0] or "").split(","):
+            program = clubadmin.program_for_label(d, label)
+            if program and program["slug"] == slug:
+                return True
+    return False
+def in_channel(d, m, ch):
+    """A member of a custom channel (ch:<slug>), by its Who's in rule: Everyone on the team, By sport, By role
+    (Athlete or Coach), or Pick people. The person who made it is always in it. A channel with no saved rule is the
+    whole team. Being in it is what reading, pushes, emails and unread counts follow."""
+    if not m or not (ch or "").startswith("ch:"):
+        return False
+    row = _channel_row(d, ch[3:])
+    if row is None:
+        return True
+    if row["created_by"] and row["created_by"] == m["id"]:
+        return True
+    rules = _channel_audience(row)
+    aud = rules.get("audience") or "everyone"
+    if aud == "people":
+        return str(m["id"]) in {str(x) for x in rules.get("people") or []}
+    if aud == "role":
+        is_coach = (m["role"] or "") == "coach"
+        return is_coach if (rules.get("role") or "athlete") == "coach" else not is_coach
+    if aud == "sport":
+        return _in_sport(d, m, rules.get("sport") or "")
+    return True
+def can_read_channel(d, m, ch):
+    """Members of a custom channel read it. Admins read every channel too: they edit and delete them (D-053)."""
+    return bool(m) and (is_club_admin(m) or in_channel(d, m, ch))
+def channel_staff_posts(d, ch):
+    """A custom channel set to Who can post · Coaches and admins only."""
+    if not (ch or "").startswith("ch:"):
+        return False
+    return _channel_audience(_channel_row(d, ch[3:])).get("who_posts") == "staff"
+def chat_post_block(d, m, ch):
+    """Why this person can't post (a message, reply, photo or poll) in this chat, or "" when they can. Reading,
+    reacting and voting stay open."""
+    if practice_chat_locked(d, ch):
+        return "This practice chat is read-only. It closed 7 days after the practice."
+    if channel_staff_posts(d, ch) and not (can_make_channel(m) or is_club_admin(m)):
+        return "Only coaches and admins post in this channel."
+    return ""
+def channel_member_ids(d, ch):
+    return {m["id"] for m in d.execute("""SELECT * FROM members WHERE COALESCE(role,'')!='system'
+        AND COALESCE(joined,0)=1 AND removed_at IS NULL""") if in_channel(d, m, ch)}
+def _ask_staff(ch, m=None, d=None):
+    """Old ask:<slug> rooms (Message the coaches / the board, before Requests): staff read every note there."""
+    m = m or me()
+    if not m:
+        return False
+    return is_board(m, d) if ch == "ask:board" else (is_club_admin(m) or is_active_coach(m))
+def can_read_message(row):
+    """One message: its chat must be readable, and in an old ask: room a member sees only their own notes."""
+    ch = (row["channel"] if row else "") or "team"
+    if not can_read(ch):
+        return False
+    if ch.startswith("ask:") and not _ask_staff(ch):
+        return row["member_id"] == me()["id"]
+    return True
 def can_read(ch):
     ch = parse_channel(ch)
     if not ch or not me():
@@ -5217,9 +5484,13 @@ def can_read(ch):
         return _xb_ok(ch)
     if ch.startswith("coach:"):
         return _can_read_coach_chat(ch)
+    if ch.startswith("lead:"):
+        return can_read_leads(db(), me(), ch)
     if ch.startswith("grp:"):
         return me()["id"] in group_member_ids(db(), ch)
-    if ch in ("team",) or ch.startswith(("ch:", "ask:")):
+    if ch.startswith("ch:"):
+        return can_read_channel(db(), me(), ch)
+    if ch in ("team",) or ch.startswith("ask:"):
         return True
     if ch.startswith("req:"):
         row = db().execute("SELECT * FROM club_requests WHERE id=?", (int(ch.split(":", 1)[1]),)).fetchone()
@@ -5337,7 +5608,7 @@ def seed_preview_club(d):
         pid = practice["id"]
         try:
             d.execute("UPDATE practices SET date=?, start='19:00', end='20:30', sport='Water Polo', title='Preview practice' WHERE id=?", (when, pid))
-        except sqlite3.IntegrityError:
+        except store.IntegrityError:
             pass
     else:
         pid = d.execute("""INSERT INTO practices(date,start,end,location,address,note,sport,title)
@@ -5501,7 +5772,7 @@ def seed_preview_club(d):
             harbor_id = harbor["id"]
         try:
             d.execute("INSERT OR IGNORE INTO lineup_rsvps(event_id, member_id, going, state) VALUES(?,?,1,'going')", (harbor_id, eli["id"]))
-        except sqlite3.OperationalError:
+        except store.OperationalError:
             pass
         channel = dm_channel(eli["id"], ids["adele.voss@preview.regulars.invalid"])
         if not d.execute("SELECT 1 FROM messages WHERE COALESCE(NULLIF(channel,''),'team')=? AND body LIKE 'Preview: Eli,%'", (channel,)).fetchone():
@@ -5836,9 +6107,9 @@ def email_image(name):
 @app.route("/media/<int:mid>/<kind>")
 @login_required
 def media(mid, kind):
-    r = db().execute("SELECT channel, image, deleted FROM messages WHERE id=?", (mid,)).fetchone()
+    r = db().execute("SELECT channel, image, deleted, member_id FROM messages WHERE id=?", (mid,)).fetchone()
     if not r or not r["image"] or r["deleted"] or kind not in ("thumb", "full"): abort(404)
-    if not can_read(r["channel"]): abort(403)
+    if not can_read_message(r): abort(403)
     from flask import send_from_directory
     fn = r["image"].rsplit(".", 1)[0] + "_t.webp" if kind == "thumb" else r["image"]
     resp = send_from_directory(UPLOADS, fn, max_age=86400); resp.headers["Cache-Control"] = "private, max-age=86400"; return resp
@@ -5879,10 +6150,10 @@ def too_big(e): return jsonify(error="Image is larger than 8 MB."), 413
 @app.route("/api/messages/<int:mid>/react", methods=["POST"])
 @login_required
 def react(mid):
-    d = db(); r = d.execute("SELECT channel, deleted FROM messages WHERE id=?", (mid,)).fetchone()
+    d = db(); r = d.execute("SELECT channel, deleted, member_id FROM messages WHERE id=?", (mid,)).fetchone()
     if not r: abort(404)
     ch = r["channel"] or "team"
-    if not can_read(ch): abort(403)
+    if not can_read_message(r): abort(403)
     if r["deleted"]: return jsonify(error="This message was deleted"), 400
     e = (request.get_json(silent=True) or {}).get("emoji")
     if not valid_emoji(e): return jsonify(error="unsupported emoji"), 400
@@ -5894,10 +6165,10 @@ def react(mid):
 @app.route("/api/messages/<int:mid>/reactors")
 @login_required
 def reactors(mid):
-    d = db(); r = d.execute("SELECT channel FROM messages WHERE id=?", (mid,)).fetchone()
+    d = db(); r = d.execute("SELECT channel, member_id FROM messages WHERE id=?", (mid,)).fetchone()
     if not r: abort(404)
     ch = r["channel"] or "team"
-    if not can_read(ch): abort(403)
+    if not can_read_message(r): abort(403)
     e = request.args.get("emoji") or ""
     # Who reacted (A5 · 28): every reaction on the message, in the order people reacted, each with its emoji.
     # ?emoji= narrows to one.
@@ -5952,7 +6223,7 @@ def chat_page_messages(d, ch, limit=50):
       rp.first AS rfirst, rp.last AS rlast, rp.preferred_first AS rpref """ + MSG_FROM + """
       WHERE m.id>? AND COALESCE(NULLIF(m.channel,''),'team')=? AND """ + FRESH_DELETE + """ ORDER BY m.id DESC LIMIT ?""",
       (0, ch, deleted_cutoff(), limit)).fetchall()
-    return with_seen(d, ch, list(reversed(rows)), info)
+    return with_seen(d, ch, _own_board(list(reversed(rows)), ch), info)
 def chat_clock(at):
     """A short Pacific stamp for a chat row: 4:02p, or a weekday, or Mon 2."""
     if not at:
@@ -6005,7 +6276,7 @@ def _active_polls(d, channel):
     except Exception:
         return 0
 def _unread_bits(d, mid):
-    """Short line for the Grunions row: name the chats that still have unread messages."""
+    """Short line for the group's row: name the chats that still have unread messages."""
     bits = []
     total = 0
     n_team = chat_unread_n(d, mid, "team")
@@ -6026,7 +6297,10 @@ def _unread_bits(d, mid):
             except ValueError:
                 pass
         bits.append(label)
+    person = d.execute("SELECT * FROM members WHERE id=?", (mid,)).fetchone()
     for row in d.execute("SELECT DISTINCT channel FROM messages WHERE channel LIKE 'ch:%'"):
+        if not in_channel(d, person, row["channel"]):
+            continue
         n = chat_unread_n(d, mid, row["channel"])
         if not n:
             continue
@@ -6080,6 +6354,13 @@ def chat_muted(d, mid, channel):
     except ValueError:
         return True
     return when > dt.datetime.now(dt.timezone.utc)
+def _my_lead_channels(d, m):
+    """The sport leads chats someone is in (D-159)."""
+    import leads
+    try:
+        return [leads.key(p["slug"]) for p in leads.sports_of(d, m)]
+    except store.OperationalError:
+        return []
 def chat_tab_unread(d, mid, staff):
     """Unread across chats the person can see, skipping muted ones."""
     channels = ["team"]
@@ -6087,7 +6368,7 @@ def chat_tab_unread(d, mid, staff):
     if person and is_board(person, d) and chat_enabled(d, "board"):
         channels.append("board")
     if person:
-        channels += [key for key, _t in my_threads(d, person)]
+        channels += [key for key, _t in my_threads(d, person)] + _my_lead_channels(d, person)
     if person:
         channels.extend(c for c in (coach_channel(d, sport["slug"]) for sport in coach_sports(d, person)) if c not in channels and chat_enabled(d, c))
     channels.extend(row["channel"] for row in d.execute("""SELECT DISTINCT channel FROM messages
@@ -6099,6 +6380,10 @@ def chat_tab_unread(d, mid, staff):
         if channel in seen or chat_muted(d, mid, channel):
             continue
         seen.add(channel)
+        if channel.startswith("ch:") and not in_channel(d, person, channel):
+            continue  # a custom channel counts only for the people in it
+        if channel.startswith("ask:") and not (person and _ask_staff(channel, person, d)):
+            continue  # someone else's note in an old ask: room isn't unread for a member
         total += chat_unread_n(d, mid, channel)
     if person:  # D-093: visitor messages you answer, and replies to your messages to other clubs
         total += _vreq_unread_club(d, person) + _vreq_unread_mine(person["email"] or "")
@@ -6139,7 +6424,7 @@ def _action_meta(channel):
         return "channel", 1, 0, "", "coaches"
     if channel == "board":
         return "channel", 1, 0, "", "board"
-    if channel.startswith(("th:", "xb:")):
+    if channel.startswith(("th:", "xb:", "lead:")):
         return "channel", 1, 0, "", channel
     if channel.startswith("dm:"):
         parts = channel.split(":")
@@ -6163,7 +6448,7 @@ def _action_meta(channel):
                 rules = json.loads(row["rules"])
                 if rules.get("can_leave") is False:
                     required = 1
-        except (sqlite3.OperationalError, TypeError, ValueError):
+        except (store.OperationalError, TypeError, ValueError):
             pass
         return "channel", required, 1 if is_club_admin() else 0, "", ""
     return "", 0, 0, "", ""
@@ -6185,7 +6470,7 @@ def _action_attrs(channel, title):
         mute_label = _mute_status(db(), me()["id"], channel)
         try:
             pinned = 1 if db().execute("SELECT 1 FROM chat_pins WHERE member_id=? AND channel=?", (me()["id"], channel)).fetchone() else 0
-        except sqlite3.OperationalError:
+        except store.OperationalError:
             pinned = 0
     admin = 1 if (me() and is_club_admin()) else 0
     return ('data-ch="%s" data-kind="%s" data-required="%d" data-manage="%d" data-title="%s" data-profile="%s" data-permanent="%s" data-people="%d" data-muted="%d" data-mute="%s" data-pinned="%d" data-admin="%d" data-channels="%d"'
@@ -6231,7 +6516,7 @@ def _joined_people(d, mid):
 def _chat_title(mode, eye="", plus=True):
     # Nov 13: everyone gets the +. Members: message someone on their teams, ask the coaches, ask the board.
     # Top bar · Large (Figma A5 · 1, 23): caps eyebrow = the place (team / ME / EVERYTHING), Display/M "Chat", primary +.
-    eye = eye or ("Me" if mode == "direct" else "Grunions")
+    eye = eye or ("Me" if mode == "direct" else org_short())
     return ('<div class="chathead rg-tbl"><span class=rg-tbltitles><span class=rg-tbleye>%s</span><h1 class=chatdisplay>Chat</h1></span>'
             '%s</div>') % (escape(eye), ('<button type=button class="chatplus rg-plus rg-tblplus" data-scope="%s" aria-label="New chat">%s</button>'
                                          % (mode, components.icon("plus"))) if plus else "")
@@ -6256,17 +6541,29 @@ def _ask_rows(d, m):
         name = p["public_name"] or p["name"]
         rows.append(str(components.row("%s coaches" % name.capitalize(), "Practices, gear, teams", "", lead=name[:1].upper(), lead_tone="avatar", kind="chat",
                     extra=' data-open-request data-to=coaches data-lock=sport data-sport="%s" data-about=other' % escape(p["slug"]))))
+    rows += _lead_ask_rows(d, m)
     mine = {k for k, _t in my_threads(d, m, "asked")}
     for key, title, _ask in _askable(d):  # D-081: a new thread with someone to ask
         if key not in mine:
             rows.append(str(components.row(title, "Ask the people in it", "", lead=title[:1].upper(), lead_tone="avatar", kind="chat",
                         extra=' data-open-request data-to="%s" data-lock=thread data-about=other' % escape(key))))
     return rows
+def _lead_ask_rows(d, m):
+    """Ask the club · <Sport> leads (D-159): each sport whose leads take requests, unless you're in its leads chat."""
+    import leads
+    rows = []
+    for p in leads.askable(d):
+        if leads.is_in(d, m, p["slug"]):
+            continue
+        name = leads.name(p)
+        rows.append(str(components.row("%s leads" % name.capitalize(), "Teams, the season, anything else", "", lead=name[:1].upper(), lead_tone="avatar",
+                    kind="chat", extra=' data-open-request data-to=leads data-lock=leads data-sport="%s" data-about=other' % escape(p["slug"]))))
+    return rows
 def _askable(d):
     import grouproles
     try:
         return grouproles.askable_threads(d)
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         return []
 def _pick_people(d, m, ask=False):
     import leaders
@@ -6324,7 +6621,7 @@ def _channel_sheet(d, current=None):
     the sheet (D-052, library Recipe / New channel · By sport / By role / Pick people); the row's subtitle shows it."""
     try:
         sports = d.execute("SELECT slug, public_name, name FROM programs WHERE COALESCE(active,0)=1 ORDER BY name").fetchall()
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         sports = []
     if not sports:
         sports = [{"slug": "water-polo", "public_name": "Water polo", "name": "Water polo"},
@@ -6378,7 +6675,7 @@ def _channel_sheet(d, current=None):
                                                                     checked=rules.get("auto_remove", False)))), list_class=""))
     foot = components.sheet_footer("Save" if current else "Create channel", value="save")
     hidden = str(csrf_field()) + (('<input type=hidden name=edit value="%s">' % escape(current["slug"])) if current else "")
-    eyebrow = ("#" + current["title"].lstrip("#")) if current else "Grunions · official team chat"
+    eyebrow = ("#" + current["title"].lstrip("#")) if current else "%s · official team chat" % org_short()
     sid, fid = ("channelEditSheet", "channelEditForm") if current else ("channelSheet", "channelForm")
     return (str(components.sheet(sid, title, Markup(body), Markup(foot), eyebrow=eyebrow, form_action="/chat/channels",
                                  hidden=Markup(hidden), form_id=fid, views=Markup(views)))
@@ -6502,7 +6799,7 @@ def _personal_requests(d, m):
     rows = []
     try:
         mine = d.execute("SELECT * FROM club_requests WHERE member_id=? ORDER BY updated_at DESC LIMIT 20", (m["id"],)).fetchall()
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         mine = []
     for r in mine:
         ch = "req:%d" % r["id"]
@@ -6518,13 +6815,13 @@ def _personal_requests(d, m):
     rows.sort(key=lambda x: x[0], reverse=True)
     return "".join(html for _k, html in rows)
 def personal_chat_html(d, m):
-    """YOUR TEAMS, then DIRECT. Grunions is the only live team."""
+    """YOUR TEAMS (this group), then DIRECT."""
     mid = m["id"]
     place = "me" if (request.args.get("place") or "") == "me" else "everything"
     total, blurb = _unread_bits(d, mid)
     _preview, when = channel_preview(d, "team")
     roster = d.execute("SELECT COUNT(*) FROM members WHERE COALESCE(role,'')!='system' AND COALESCE(joined,0)=1 AND removed_at IS NULL").fetchone()[0]
-    teams = _chat_row("/chat?view=list", "G", "Grunions <span class=count>%d</span>" % roster, blurb, when, total, "lime")
+    teams = _chat_row("/chat?view=list", org_short()[:1].upper(), "%s <span class=count>%d</span>" % (escape(org_short()), roster), blurb, when, total, "lime")
     directs = []
     board = ""
     if is_board(None, d) and chat_enabled(d, "board"):
@@ -6550,7 +6847,7 @@ def personal_chat_html(d, m):
         for row in d.execute("SELECT slug, title FROM chat_channels WHERE kind='group'"):
             seen.add("grp:" + row["slug"])
             titles["grp:" + row["slug"]] = row["title"]
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         pass
     for channel in seen:
         if _hidden_row(d, mid, channel):
@@ -6659,12 +6956,14 @@ def team_chat_html(d, m, sheets=True):
     for row in d.execute("SELECT slug, title FROM chat_channels WHERE kind='official' ORDER BY title"):
         ch = "ch:" + row["slug"]
         shown.add(ch)
+        if not can_read_channel(d, m, ch):
+            continue
         preview, when = channel_preview(d, ch)
         label = escape(row["title"] or row["slug"])
         channels.append(_chat_row("/chat?c=%s" % escape(ch), "G", "#" + str(label), preview or CHAT_NOT_STARTED, when, chat_unread_n(d, mid, ch), "sun", chat_muted(d, mid, ch)))
     for row in d.execute("SELECT DISTINCT channel FROM messages WHERE channel LIKE 'ch:%' ORDER BY channel"):
         ch = row["channel"]
-        if ch in shown:
+        if ch in shown or not can_read_channel(d, m, ch):
             continue
         slug = ch.split(":", 1)[1]
         preview, when = channel_preview(d, ch)
@@ -6675,7 +6974,7 @@ def team_chat_html(d, m, sheets=True):
         html + _rejoin_form(ch) for html in left for ch in [_row_channel(html)])) if left else ""
     return (_chat_title("team") + '<div class=chatlistpage><div class=chatlist>%s</div>%s'
             '%s%s%s</div>%s') % (
-                personal, practice, components.group("Grunions · team", Markup("".join(channels))), _inbox_role_sections(d, m), left_html,
+                personal, practice, components.group("%s · team" % org_short(), Markup("".join(channels))), _inbox_role_sections(d, m), left_html,
                 chat_sheets(d, m, "team") if sheets else "")
 def join_practice_chat(d, pid, mid):
     """Going, or opening that practice's Chat, keeps the session on My practices."""
@@ -6730,7 +7029,7 @@ def practice_picker_html(d, m, query="", sheet=False):
         lineup = d.execute("""SELECT e.id, e.date, e.start, e.kind, e.title, e.venue, e.city, e.description FROM lineup_events e
             JOIN lineup_rsvps r ON r.event_id=e.id AND r.member_id=? AND (r.going=1 OR r.state='going')
             ORDER BY e.date DESC LIMIT 16""", (m["id"],)).fetchall()
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         lineup = []
     q = (query or "").strip().lower()
     def keep_practice(row):
@@ -6789,6 +7088,9 @@ def chat():
         return page(requests_list_html(d, me()) + _request_dialog(d) + _actions_bundle(), tab="chat")
     ch = parse_channel(raw)
     if not can_read(ch):
+        if (ch in ("coaches", "board") or ch.startswith(("coach:", "lead:"))) and access_level() == "admin_lite":
+            bar = _thread_bar(db(), me(), ch).replace('id=threadMore', 'id=threadMore hidden', 1)
+            return refusal_page("staff_chats", bar)  # Refusals · Admin lite, Coaches chat (310:401)
         if ch == "coaches" or ch.startswith("coach:"):
             # Coaches room · not for you (A5 · 27): say whose room it is and where to ask instead, not a bare 403.
             d = db()
@@ -6824,6 +7126,8 @@ def chat():
         prompt = "Message the board"
     elif ch.startswith("th:"):
         prompt = "Message %s" % thread_name(d, ch)
+    elif ch.startswith("lead:"):
+        prompt = "Message the %s" % _thread_title(d, me(), ch).lower()
     elif ch.startswith("xb:"):
         prompt = "Message the boards"
     elif ch.startswith("practice:"):
@@ -6844,7 +7148,8 @@ def chat():
             + _new_chat_sheet(d, me(), True) + _pick_people(d, me(), ask=True)
             + (_channel_sheet(d) if can_make_channel() else "")
             + ("" if "id=requestSheet" in head + extra or 'id="requestSheet"' in head + extra else _request_dialog(d)) + _CHAT_PLUS_JS)
-    return page(pane + head + extra + T["chat"], tab="chat", ch=ch, chat_label=label, chat_placeholder=prompt, chat_locked=practice_chat_locked(d, ch), chat_seed=chat_page_messages(d, ch, 50))
+    return page(pane + head + extra + T["chat"], tab="chat", ch=ch, chat_label=label, chat_placeholder=prompt, chat_locked=bool(chat_post_block(d, me(), ch)),
+                chat_lock_note="" if practice_chat_locked(d, ch) else "Only coaches and admins post here.", chat_seed=chat_page_messages(d, ch, 50))
 @app.route("/chat/follow", methods=["POST"])
 @login_required
 def chat_follow_leave():
@@ -6871,7 +7176,7 @@ def _hidden_row(d, mid, channel):
         return False
     try:
         row = d.execute("SELECT at_id, reason FROM chat_hidden WHERE member_id=? AND channel=?", (mid, channel)).fetchone()
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         return False
     if not row:
         return False
@@ -6892,7 +7197,7 @@ def _dm_blocked(d, mid, channel):
     other = hi if lo == mid else lo
     try:
         return d.execute("SELECT 1 FROM chat_blocks WHERE member_id=? AND other_id=?", (mid, other)).fetchone() is not None
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         return False
 def _without_hidden(d, mid, rows):
     kept, left = [], []
@@ -6911,7 +7216,7 @@ def _pins_first(d, mid, rows):
         if ch:
             try:
                 hit = d.execute("SELECT 1 FROM chat_pins WHERE member_id=? AND channel=?", (mid, ch)).fetchone()
-            except sqlite3.OperationalError:
+            except store.OperationalError:
                 hit = None
         (pinned if hit else rest).append(html)
     return pinned + rest
@@ -6943,12 +7248,19 @@ def _request_visible(row, m):
         return asked_as_board(db(), m)
     if (row["audience"] or "").startswith("th:"):
         return any(k == row["audience"] for k, _t in my_threads(db(), m, "asked"))
+    if (row["audience"] or "").startswith("lead:"):
+        import leads
+        return leads.is_in(db(), m, leads.slug_of(row["audience"]), "asked")
     return False
 def request_dest(d, row, the=True):
-    """Who a request went to, in words: the board, (the) coaches, or a thread's name (D-081)."""
+    """Who a request went to, in words: the board, (the) coaches, (the) <sport> leads (D-159), or a thread's name (D-081)."""
     aud = row["audience"] or ""
     if aud == "board": return "the board"
     if aud.startswith("th:"): return thread_name(d, aud)
+    if aud.startswith("lead:"):
+        import leads
+        words = "%s leads" % (leads.name(leads.program(d, leads.slug_of(aud))) or "sport").lower()
+        return ("the " + words) if the else words
     return "the coaches" if the else "coaches"
 def _staff_view(row, m):
     """Staff tools are for someone else looking at a request they can answer."""
@@ -7052,7 +7364,7 @@ def _request_status(row, viewer):
 def _requests_for(d, m):
     try:
         rows = d.execute("SELECT * FROM club_requests ORDER BY updated_at DESC").fetchall()
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         return []
     return [row for row in rows if _request_visible(row, m)]
 def _requests_inbox_meta(d, m):
@@ -7102,6 +7414,32 @@ def _section(label, rows):
     if not rows:
         return ""
     return str(components.group(label, Markup("".join(rows))))
+def _leadership_rows(d, m):
+    """Chat › Leadership (A5 · 1b, D-159): each sport's leads chat you're in, and its requests when you answer them.
+    Admins see every sport's leads chat too, with its unread badge, as they do the coaches chats."""
+    import leads
+    rows, shown = [], set()
+    for p in leads.sports_of(d, m):
+        ch = leads.key(p["slug"])
+        shown.add(ch)
+        name = leads.name(p).capitalize()
+        preview, when = channel_preview(d, ch)
+        rows.append(_chat_row("/chat?c=%s" % ch, escape(name[:1]), "%s leads" % escape(name), preview or "Sport leads · can't be deleted", when,
+                              chat_unread_n(d, m["id"], ch), "avatar", chat_muted(d, m["id"], ch)))
+        if leads.requests_on(d, p["slug"]) and leads.is_in(d, m, p["slug"], "asked"):
+            n = _open_scoped(d, m, ch)
+            rows.append(_chat_row("/chat?c=requests&audience=%s" % ch, "R", "%s requests" % escape(name),
+                                  "%d open" % n if n else "No open requests — nice.", "", n, "avatar", False))
+    if is_club_admin(m):
+        for p in leads.sports(d):
+            ch = leads.key(p["slug"])
+            if ch in shown:
+                continue
+            name = leads.name(p).capitalize()
+            preview, when = channel_preview(d, ch)
+            rows.append(_chat_row("/chat?c=%s" % ch, escape(name[:1]), "%s leads" % escape(name), preview or "Leads chat · you can view it", when,
+                                  chat_unread_n(d, m["id"], ch), "avatar", chat_muted(d, m["id"], ch)))
+    return rows
 def _inbox_role_sections(d, m):
     """Coaches and Admin hold the staff inboxes. Ask the club is only for people who can still file one."""
     parts = []
@@ -7137,6 +7475,7 @@ def _inbox_role_sections(d, m):
             coach_rows.append(_chat_row("/chat?c=%s" % ch, "C", "%s coaches" % sport["name"], preview or "Coaches chat · you can view it", when,
                                         chat_unread_n(d, m["id"], ch), "sky", chat_muted(d, m["id"], ch)))
     parts.append(_section("Coaches", coach_rows))
+    parts.append(_section("Leadership", _leadership_rows(d, m)))
     admin_rows = []
     if is_board(m, d) and chat_enabled(d, "board"):
         preview, when = channel_preview(d, "board")
@@ -7162,6 +7501,7 @@ def _inbox_role_sections(d, m):
             if leaders.board_requests_on(d) and leaders.board_people(d):  # board chat off (no board yet) = requests off
                 ask.append(str(components.row("Request the board", "Private to board members", "/chat?view=list", lead="B", lead_tone="grape",
                                               kind="chat", extra=" data-open-request data-to=board data-lock=board data-about=other")))
+            ask += _lead_ask_rows(d, m)
         else:
             ask += _ask_rows(d, m)
             _n, sub, badge = _requests_inbox_meta(d, m)
@@ -7183,6 +7523,9 @@ def _thread_title(d, m, ch):
         return _coach_chat_title(d, "coach:" + legacy_coach_slug(d))
     if ch.startswith("coach:"):
         return _coach_chat_title(d, ch)
+    if ch.startswith("lead:"):
+        import leads
+        return "%s leads" % (leads.name(leads.program(d, leads.slug_of(ch))) or "Sport").capitalize()
     if ch.startswith("ch:"):
         return "#" + ch.split(":", 1)[1]
     if ch.startswith("grp:"):
@@ -7212,6 +7555,12 @@ def _thread_people(d, ch):
         return len(coach_room_members(d, legacy_coach_slug(d)))
     if ch.startswith("coach:"):
         return len(coach_room_members(d, ch.split(":", 1)[1]))
+    if ch.startswith("lead:"):
+        import leads
+        p = leads.program(d, leads.slug_of(ch))
+        return len(leads.people(d, p["id"])) if p else 0
+    if ch.startswith("ch:"):
+        return len(channel_member_ids(d, ch))
     return _joined_count(d)
 def _thread_subtitle(d, ch):
     if ch.startswith("dm:"):
@@ -7251,10 +7600,13 @@ def _thread_subtitle(d, ch):
     if ch == "coaches" or ch.startswith("coach:"):
         n = _thread_people(d, ch)
         return "%d %s · Admins & Board can view" % (n, "coach" if n == 1 else "coaches")
+    if ch.startswith("lead:"):
+        n = _thread_people(d, ch)
+        return "%d %s · Admins can view" % (n, "lead" if n == 1 else "leads")
     if ch.startswith("grp:"):
-        return "Group · Grunions Aquatics"
+        return "Group · %s" % org_short()
     n = _thread_people(d, ch)
-    return "%d %s · Grunions Aquatics" % (n, "person" if n == 1 else "people")
+    return "%d %s · %s" % (n, "person" if n == 1 else "people", org_short())
 def _thread_mark(d, m, ch):
     """40×40 rounded-square mark. Channels use # on the inbox color. A 1:1 uses a photo or initials."""
     if ch.startswith("dm:"):
@@ -7271,7 +7623,7 @@ def _thread_mark(d, m, ch):
         letters = ("".join(part[:1] for part in title.split()[:2]) or "G").upper()
         return '<span class="cheadmark sky">%s</span>' % escape(letters)
     tone = "lime"
-    if ch == "board" or ch.startswith(("th:", "xb:")):
+    if ch == "board" or ch.startswith(("th:", "xb:", "lead:")):
         tone = "grape"
     elif ch == "coaches" or ch.startswith("coach:"):
         tone = "sky"
@@ -7364,7 +7716,7 @@ def _actions_bundle():
         'if(kind==="everyone") sub.textContent=people+" people · the whole team";'
         'else if(kind==="direct") sub.textContent="Direct chat · Me › Chat";'
         'else if(src.getAttribute("data-permanent")==="coaches") sub.textContent=people+(people==="1"?" coach":" coaches")+" · Admins & Board can view";'
-        'else sub.textContent=people+" people · Grunions Aquatics";'
+        'else sub.textContent=people+' + json.dumps(" people · " + org_short()).replace("<", "\\u003c") + ';'
         'var mark=document.getElementById("actMark");'
         'mark.textContent=kind==="direct"?((title.match(/[A-Za-z]/g)||["?"]).slice(0,2).join("").toUpperCase()):"#";'
         'document.getElementById("actMutes").hidden=true;document.getElementById("actMain").hidden=false;document.getElementById("actDeleteForm").hidden=true;'
@@ -7407,9 +7759,10 @@ def _actions_bundle():
         'if(t&&(t.id==="threadName"||t.id==="threadMore")){e.preventDefault();openActions(t);return;}'
         'if(t&&t.hasAttribute("data-open-request")){e.preventDefault();var form=document.getElementById("requestForm");'
         'if(!form)return;var to=t.getAttribute("data-to"),about=t.getAttribute("data-about"),subject=t.getAttribute("data-subject"),practice=t.getAttribute("data-practice");'
-        'var sp=t.getAttribute("data-sport");if(sp&&form.sport)form.sport.value=sp;if(to)form.audience.value=to;if(about)form.topic.value=about;if(subject)form.subject.value=subject;if(form.practice)form.practice.value=practice||"";'
+        'var sp=t.getAttribute("data-sport");if(sp&&form.sport)form.sport.value=sp;if(sp&&form.lead_sport)form.lead_sport.value=sp;if(to)form.audience.value=to;if(about)form.topic.value=about;if(subject)form.subject.value=subject;if(form.practice)form.practice.value=practice||"";'
         'form.dataset.lock=t.getAttribute("data-lock")||"";'
         'if(form.dataset.lock==="board"){form.audience.value="board";form.dataset.kept="1";}if(form.dataset.lock==="sport"){form.audience.value="coaches";form.dataset.kept="1";}'
+        'if(form.dataset.lock==="leads"){form.audience.value="leads";form.dataset.kept="1";}'
         'var pk=document.getElementById("pickPeople");if(pk&&pk.open){if(window.grunionsCloseSheet)grunionsCloseSheet(pk);else pk.close();}'
         'if(window.grunionsPaintRequest)grunionsPaintRequest();openBox(document.getElementById("requestSheet"), t);}});'
         'var hold,held=false;document.addEventListener("pointerdown",function(e){var row=e.target.closest&&e.target.closest("a.chatrow[data-ch],a.rg-row[data-ch],a.practcard[data-ch]");if(!row)return;'
@@ -7531,7 +7884,7 @@ def can_settle(m=None):
     try:
         return bool(db().execute("""SELECT 1 FROM leadership_members lm JOIN leadership_roles r ON r.id=lm.role_id
             WHERE lm.member_id=? AND r.permission='admin'""", (m["id"],)).fetchone())
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         return False
 def person_manage_groups(d, person, viewer, ck_date="", ev=""):
     """Body / Person · Manage (library 161:7462), for coaches and admins: the event in view (check-in), Membership
@@ -7555,11 +7908,14 @@ def person_manage_groups(d, person, viewer, ck_date="", ev=""):
             else:
                 form = components.row_form("/admin", keep, components.button("Check in", "primary"))
                 groups.append((event["title"], [("Not checked in", event["when"], form)]))
-    num = (person["usawp_number"] or "").strip()
-    until = str(person["usawp_valid_until"] or "")[:10]
-    who = "Coach" if (person["role"] or "") == "coach" else "Athlete"
-    usawp = " · ".join(x for x in (("#" + num) if num else "Not entered", who if num else "", ("valid until %s" % fmt_long(until)) if until else "") if x)
-    rows = [("USA Water Polo", usawp, "", "/admin/member/%d?edit=1" % mid)]
+    if feature_on("hand_check_records"):
+        rows = person_record_rows(d, person, viewer)
+    else:
+        num = (person["usawp_number"] or "").strip()
+        until = str(person["usawp_valid_until"] or "")[:10]
+        who = "Coach" if (person["role"] or "") == "coach" else "Athlete"
+        usawp = " · ".join(x for x in (("#" + num) if num else "Not entered", who if num else "", ("valid until %s" % fmt_long(until)) if until else "") if x)
+        rows = [("USA Water Polo", usawp, "", "/admin/member/%d?edit=1" % mid)]
     try:
         acc = flows2.accepted_waiver(d, mid)
         if acc is not None and not (acc["version"] if "version" in acc.keys() else 1) == 0:
@@ -7604,8 +7960,122 @@ def _club_sports(d):
     """Every club sport, by name, with what sportroles needs."""
     try:
         return d.execute("SELECT id, slug, family_id, COALESCE(NULLIF(public_name,''), name) AS name FROM programs ORDER BY name").fetchall()
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         return []
+def record_line(rec, fields):
+    """One line for an association record: "#1234567 · Athlete · valid until Aug 31, 2027", or Not entered."""
+    vals = (rec or {}).get("values") or {}
+    role = {f.get("role"): f["key"] for f in fields}
+    num, typ, until = vals.get(role.get("number", ""), ""), vals.get(role.get("type", ""), ""), str(vals.get(role.get("expires", ""), "") or "")[:10]
+    if not num:
+        return "Not entered"
+    return " · ".join(x for x in ("#" + num, typ, ("valid until %s" % fmt_long(until)) if until else "") if x)
+def person_record_rows(d, person, viewer):
+    """Person · Manage › Membership (Slice 1): one row per association the group's sports are insured through. Admins
+    open Check <association> (pushed); everyone else reads the line."""
+    import records
+    mid = person["id"]; rows = []
+    for slug, _sports in records.group_associations(d):
+        fields = records.fields(pf(), slug)
+        line = record_line(records.record(d, mid, slug), fields)
+        if is_club_admin(viewer):
+            rows.append((records.name(pf(), slug), line, "", "/members/%d/records/%s" % (mid, slug), "", True))
+        else:
+            rows.append((records.name(pf(), slug), line))
+    return rows
+def _pick_choice(value, choices):
+    """The choice an older free-text value means ("Coach Membership" -> Coach), so the form opens on it."""
+    v = str(value or "").strip()
+    if not v or v in choices:
+        return v
+    for c in choices:
+        if re.search(r"\b%s\b" % re.escape(c), v, re.IGNORECASE):
+            return c
+    return ""
+@app.route("/members/<int:mid>/records/<slug>", methods=["GET", "POST"])
+@login_required
+def person_record_check(mid, slug):
+    """Person · Check insurance (Regulars · Main 315:38692, Slice 1), pushed into the person sheet. An admin looks the
+    number up on the association's own site and records what it shows in the association's typed fields. Nothing here
+    looks anything up (D-098): Save check marks it checked by this admin today."""
+    if not is_club_admin(): abort(403)
+    if not feature_on("hand_check_records"): abort(404)
+    import records
+    d = db()
+    person = d.execute("SELECT * FROM members WHERE id=? AND COALESCE(role,'')!='system'", (mid,)).fetchone()
+    groups = dict(records.group_associations(d))
+    fields = records.fields(pf(), slug)
+    if not person or not fields or (slug not in groups and not records.record(d, mid, slug)): abort(404)
+    name = records.name(pf(), slug)
+    rec = records.record(d, mid, slug) or {"values": {}}
+    today = today_pt().isoformat()
+    sexes = membership_sexes()
+    ss_req = safesport_req(d)
+    role = {f.get("role"): f["key"] for f in fields}
+    if request.method == "POST":
+        values = {}
+        for f in fields:
+            key = f["key"]
+            if f["kind"] == "multi":
+                raw = "\n".join(x for x in request.form.getlist("f_" + key) if x in f["choices"])
+            else:
+                raw = " ".join((request.form.get("f_" + key) or "").split())[:120]
+            if f["kind"] == "date":
+                day = parse_date(raw); raw = day.isoformat() if day else ""
+            elif f.get("role") == "sex":
+                raw = flows2.clean_choice(raw, sexes) or "" if not f["choices"] else (raw if raw in f["choices"] else "")
+            elif f["kind"] == "choice" and f["choices"] and raw not in f["choices"]:
+                raw = ""
+            if raw:  # a blank field keeps what is on file; nothing is lost by saving
+                values[key] = raw
+        merged = dict(rec["values"], **values)
+        num, exp = merged.get(role.get("number", ""), ""), str(merged.get(role.get("expires", ""), "") or "")[:10]
+        status = "unknown" if not num else ("expired" if exp and exp < today else "verified")
+        who = "%s %s" % (me()["first"], me()["last"]); now = stamp_pt("minutes")
+        records.save_check(d, mid, slug, values, status, who, now)
+        if slug == records.USAWP:  # USA Water Polo still drives the coaching list and the member's check request
+            if values.get("type"): apply_membership_type(d, mid, values["type"], status == "verified")
+            if status != "verified": drop_usawp_coaching(d, mid)
+            pending = d.execute("SELECT id FROM verify_requests WHERE member_id=? AND status='pending' ORDER BY id DESC LIMIT 1", (mid,)).fetchone()
+            if pending:
+                d.execute("UPDATE verify_requests SET status='done', answered=?, result=?, note=? WHERE id=?",
+                          (now, json.dumps({"verified": status == "verified", "membership_type": merged.get("type", ""), "membership_expires_on": exp}),
+                           "Checked by hand", pending["id"]))
+                try: notify_verification_result(d, mid, status == "verified", parse_date(exp))
+                except Exception as e: app.logger.warning("verification push failed: %s", e)
+        if ss_req:
+            save_req_expiry(d, mid, ss_req, parse_date(request.form.get("safesport_expires")), who)
+        if not save_legal_name(d, mid):
+            d.rollback(); flash("Enter a legal first and last name."); return redirect(request.full_path)
+        d.commit()
+        flash("Saved the check for %s." % display_first(person), "toast")
+        back = request.form.get("back") or ""
+        return redirect(back if back.startswith("/") and not back.startswith("//") else "/members")
+    back = request.args.get("back") or (urllib.parse.urlparse(request.referrer or "").path if (request.referrer or "").startswith(request.host_url) else "/members")
+    vals = dict(rec["values"])
+    for f in fields:
+        if f["kind"] == "choice" and f["choices"]:
+            vals[f["key"]] = _pick_choice(vals.get(f["key"]), f["choices"])
+    exp = str(vals.get(role.get("expires", ""), "") or "")[:10]
+    status = None
+    if exp:
+        status = ("Cleared", "cleared", "Current through %s" % fmt_long(exp)) if exp >= today else ("Expired", "not-cleared", "Expired %s" % fmt_long(exp))
+    parts = components.record_check_fields(fields, vals, sexes, name, status)
+    extra = []
+    if ss_req:
+        extra.append(components.text_field("safesport_expires", "SafeSport valid until", screening_dates(d, mid).get("safesport", ""), type="date",
+                                           trail_icon="calendar", helper="Blank = no current SafeSport training."))
+    extra += [components.text_field("first", "Legal first name", person["first"] or "", attrs="required autocomplete=off"),
+              components.text_field("last", "Legal last name", person["last"] or "", attrs="required autocomplete=off")]
+    at = next((i for i, f in enumerate(fields) if f.get("role") == "sex"), len(parts))
+    parts[at:at] = extra
+    footer = components.sheet_footer("Save check", value="check", cancel="", back=True, note="Saving marks it checked by you today")
+    eyebrow = " · ".join(x for x in ("%s %s" % (display_first(person), person["last"] or ""), ", ".join(groups.get(slug, []))) if x.strip())
+    view = str(components.pushed_view("Check %s" % name, "".join(str(x) for x in parts), footer, eyebrow=eyebrow,
+                                      form_action="/members/%d/records/%s" % (mid, slug),
+                                      hidden='%s<input type=hidden name=back value="%s">' % (csrf_field(), escape(back))))
+    if request.args.get("sheet"): return view
+    return page(components.screen("rg-meset", view), tab="admin")
 def person_role_rows(d, person):
     """Person · Manage › Roles (D-127, App A9 · People over time 4): Club role, then each sport with the person's roles
     there. A sport row pushes its roles view (/members/<id>/sports/<slug>)."""
@@ -7686,7 +8156,7 @@ def chat_person(mid):
     month = d.execute("SELECT COUNT(*) FROM checkins WHERE member_id=? AND substr(practice_date,1,7)=?", (mid, today.isoformat()[:7])).fetchone()[0]
     try:
         events = d.execute("SELECT COUNT(*) FROM lineup_rsvps WHERE member_id=? AND going=1", (mid,)).fetchone()[0]
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         events = 0
     show_stats = person["show_attendance"] != 0 or can_host_practice()
     together = [r["t"] for r in d.execute("""SELECT COALESCE(NULLIF(p.title,''), 'Practice') AS t FROM practices p
@@ -7785,14 +8255,24 @@ def chat_channel_delete():
     flash("Deleted #%s." % slug)
     return redirect("/chat?view=list")
 def _request_dialog(d):
-    """Ask the club (A5 · 25): Sheet — To (Coaches · The board), Which coaches, Subject (optional), Message;
-    Cancel · Send. Rows and buttons that open it can lock the audience (data-lock) or pick the sport (data-sport)."""
+    """Ask the club (A5 · 25, 25b): Sheet — To (Coaches · The board · Sport leads), Which coaches or Which sport,
+    Subject (optional), Message; Cancel · Send. The board is offered only once someone is on it and it takes requests;
+    Sport leads only when a sport's leads take requests (D-159). Rows and buttons that open it can lock the audience
+    (data-lock) or pick the sport (data-sport)."""
+    import leaders, leads
     sports = [(sport["slug"], "%s coaches" % sport["name"].capitalize()) for sport in club_sports(d)]
+    lead_sports = [(p["slug"], "%s leads" % leads.name(p).capitalize()) for p in leads.askable(d)]
+    to = [("coaches", "Coaches")]
+    if leaders.board_requests_on(d) and leaders.board_people(d):
+        to.append(("board", "The board"))
+    if lead_sports:
+        to.append(("leads", "Sport leads"))
     body = ('<div id=toField class=rg-fieldset><p class=rg-fieldlabel>To</p>%s</div>'
-            '<div id=sportField>%s</div>%s%s'
+            '<div id=sportField>%s</div><div id=leadsField hidden>%s</div>%s%s'
             ) % (
-        components.seg_choice("audience", [("coaches", "Coaches"), ("board", "The board")] + [(k, t) for k, t, _a in _askable(d)], "coaches"),
+        components.seg_choice("audience", to + [(k, t) for k, t, _a in _askable(d)], "coaches"),
         components.select_field("sport", "Which coaches", sports, sports[0][0] if sports else ""),
+        components.select_field("lead_sport", "Which sport", lead_sports, lead_sports[0][0] if lead_sports else "") if lead_sports else "",
         components.text_field("subject", "Subject", "", "", "text", "Optional", "maxlength=80"),
         str(components.text_area("message", "Message", "", "", "What do you need?", 2000, autofocus=False)).replace("<textarea ", "<textarea required ", 1))
     foot = ('<div class=rg-shacts><button type=button class="rg-btn secondary" onclick="grunionsCloseSheet(this.closest(\'dialog\'))">Cancel</button>'
@@ -7801,7 +8281,8 @@ def _request_dialog(d):
     return (str(components.sheet("requestSheet", "Ask the club", body, foot, form_action="/chat/requests", hidden=hidden, form_id="requestForm")) +
             '<script>window.grunionsPaintRequest=function(){var form=document.getElementById("requestForm");if(!form)return;'
             'var sportField=document.getElementById("sportField");if(sportField)sportField.hidden=form.audience.value!=="coaches"||form.dataset.lock==="sport";'
-            'var toField=document.getElementById("toField");if(toField)toField.hidden=form.dataset.lock==="board"||form.dataset.lock==="sport"||form.dataset.lock==="thread";};'
+            'var leadsField=document.getElementById("leadsField");if(leadsField)leadsField.hidden=form.audience.value!=="leads"||form.dataset.lock==="leads";'
+            'var toField=document.getElementById("toField");if(toField)toField.hidden=form.dataset.lock==="board"||form.dataset.lock==="sport"||form.dataset.lock==="thread"||form.dataset.lock==="leads";};'
             'var form=document.getElementById("requestForm");if(form){form.addEventListener("change",function(e){if(e.target.name==="audience"){form.dataset.kept="1";window.grunionsPaintRequest()}});window.grunionsPaintRequest();}</script>'
             )
 def _request_scope():
@@ -7829,16 +8310,17 @@ def requests_list_html(d, m):
     if sport:
         rows = [row for row in rows if row["audience"] == "coaches" and (row["sport"] or "") == sport and row["member_id"] != m["id"]]
         staff_list = True
-    elif audience == "board" or audience.startswith("th:"):
+    elif audience == "board" or audience.startswith(("th:", "lead:")):
         rows = [row for row in rows if row["audience"] == audience and row["member_id"] != m["id"]]
         staff_list = True
     elif m["is_admin"]:
         pass
     elif (m["role"] or "") == "coach":
         mine = {item["slug"] for item in _assigned_sports(d, m)}
-        rows = [row for row in rows if row["member_id"] == m["id"] or (row["audience"] == "coaches" and ((row["sport"] or "") in mine or not (row["sport"] or "")))]
+        rows = [row for row in rows if row["member_id"] == m["id"] or (row["audience"] == "coaches" and ((row["sport"] or "") in mine or not (row["sport"] or "")))
+                or (row["audience"] or "").startswith("lead:")]
     elif is_board(m, d):
-        rows = [row for row in rows if row["member_id"] == m["id"] or row["audience"] == "board"]
+        rows = [row for row in rows if row["member_id"] == m["id"] or row["audience"] == "board" or (row["audience"] or "").startswith("lead:")]
     else:
         rows = [row for row in rows if row["member_id"] == m["id"] or _request_visible(row, m)]
     if q:
@@ -7917,8 +8399,8 @@ def requests_list_html(d, m):
 def _request_list_href(row):
     if not row:
         return "/chat?c=requests"
-    if row["audience"] == "board":
-        return "/chat?c=requests&audience=board"
+    if row["audience"] == "board" or (row["audience"] or "").startswith("lead:"):
+        return "/chat?c=requests&audience=%s" % row["audience"]
     if row["sport"]:
         return "/chat?c=requests&sport=%s" % row["sport"]
     return "/chat?c=requests"
@@ -8096,7 +8578,14 @@ def _load_request(d, rid):
 @login_required
 def chat_request_create():
     audience = request.form.get("audience") or "coaches"
-    if audience not in ("coaches", "board") and not (audience.startswith("th:") and audience in {k for k, _t, _a in _askable(db())}):
+    if audience == "leads":  # Ask the club · Sport leads (D-159): the sport picked under Which sport
+        import leads
+        slug = (request.form.get("lead_sport") or "").strip()
+        if slug not in {p["slug"] for p in leads.askable(db())}:
+            flash("That sport's leads aren't taking requests in the app right now.")
+            return redirect("/chat?view=list")
+        audience = leads.key(slug)
+    elif audience not in ("coaches", "board") and not (audience.startswith("th:") and audience in {k for k, _t, _a in _askable(db())}):
         abort(400)
     topic = request.form.get("topic") or "other"
     if topic not in dict(REQUEST_TOPICS):
@@ -8125,7 +8614,7 @@ def chat_request_create():
             return redirect("/chat?view=list")
     elif audience == "board":
         sport = ""
-        if not leaders.board_requests_on(d):
+        if not leaders.board_requests_on(d) or not leaders.board_people(d):
             flash("The board isn't taking requests in the app right now.")
             return redirect("/chat?view=list")
     else:
@@ -8145,6 +8634,10 @@ def _nudge_staff(d, rid, text):
     elif (row["audience"] or "").startswith("th:"):
         import grouproles
         people = [p for p in grouproles.people_in(d, row["audience"], "asked") if p["id"] != row["member_id"]]
+    elif (row["audience"] or "").startswith("lead:"):
+        import leads
+        prog = leads.program(d, leads.slug_of(row["audience"]))
+        people = [p for p in leads.people(d, prog["id"], "asked") if p["id"] != row["member_id"]] if prog else []
     else:
         sport = ""
         try:
@@ -8248,7 +8741,7 @@ def auto_on(d, key):
     """An automatic message's club switch (Communication › Automated communications). On unless an admin turned it off."""
     try:
         row = d.execute("SELECT value FROM club_meta WHERE key=?", ("auto_" + key,)).fetchone()
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         return True
     return not row or row[0] != "0"
 
@@ -8258,7 +8751,7 @@ def nudge_stale_requests(d):
     if not auto_on(d, "nudges"): return
     try:
         rows = d.execute("SELECT * FROM club_requests WHERE status='open' AND COALESCE(staff_replied,0)=0 AND COALESCE(nudged_at,'')=''").fetchall()
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         return
     cutoff = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=48)
     for row in rows:
@@ -8348,7 +8841,8 @@ def channels_html(d):
     mid = me()["id"]
     rows = []
     for ch, title in [("team", "everyone")] + [("ch:%s" % r["slug"], (r["title"] or r["slug"]).lstrip("#"))
-                                              for r in d.execute("SELECT title, slug FROM chat_channels WHERE kind='official' ORDER BY title")]:
+                                              for r in d.execute("SELECT title, slug FROM chat_channels WHERE kind='official' ORDER BY title")
+                                              if can_read_channel(d, me(), "ch:%s" % r["slug"])]:
         preview, when = channel_preview(d, ch)
         rows.append(_chat_row("/chat?c=%s" % escape(ch), "G", "#" + str(escape(title)), preview or CHAT_NOT_STARTED, when,
                               chat_unread_n(d, mid, ch), "sun", chat_muted(d, mid, ch)))
@@ -8356,8 +8850,8 @@ def channels_html(d):
               'members can\u2019t create them.</p>%s%s</div>' % ("".join(rows), str(components.button(
                   "Create channel", "primary", icon_name="plus", submit=False, attrs="data-open-channel"))))
 def _own_board(rows, ch):
-    """A member's note to the board stays private. The board still sees every note."""
-    if ch != "ask:board" or is_board():
+    """A member's note in an old ask: room (the board or the coaches) stays private. Staff still see every note."""
+    if not ch.startswith("ask:") or _ask_staff(ch):
         return rows
     mid = me()["id"]
     return [r for r in rows if r["member_id"] == mid]
@@ -8389,13 +8883,13 @@ def mark_chat_present(d, member_id, ch):
         d.execute("CREATE TABLE IF NOT EXISTS chat_presence(member_id INTEGER NOT NULL, channel TEXT NOT NULL, at REAL NOT NULL, PRIMARY KEY(member_id, channel))")
         d.execute("INSERT INTO chat_presence(member_id, channel, at) VALUES(?,?,?) ON CONFLICT(member_id, channel) DO UPDATE SET at=excluded.at", (member_id, ch, now))
         d.commit()
-    except sqlite3.Error:
+    except store.Error:
         pass
 def chat_viewers(d, ch, within=15):
     import time
     try:
         return {r[0] for r in d.execute("SELECT member_id FROM chat_presence WHERE channel=? AND at>=?", (ch, time.time() - within))}
-    except sqlite3.Error:
+    except store.Error:
         return set()
 @app.route("/api/messages", methods=["GET", "POST"])
 @login_required
@@ -8406,8 +8900,8 @@ def api_messages():
         return xb_api(d, ch)
     if request.method == "GET" and request.args.get("v") == "1":
         mark_chat_present(d, me()["id"], ch)
-    if request.method == "POST" and practice_chat_locked(d, ch):
-        return jsonify(error="This practice chat is read-only. It closed 7 days after the practice."), 403
+    if request.method == "POST" and chat_post_block(d, me(), ch):
+        return jsonify(error=chat_post_block(d, me(), ch)), 403
     if request.method == "POST":
         image = None
         if request.files.get("image"):
@@ -8811,7 +9305,7 @@ def sync_series(d, sid, today=None):
             d.execute("""UPDATE practices SET start=?, end=?, location=?, activity_type=?, sport=?, title=?, skill_levels=?,
                 divisions=?, division_custom=?, opponent=?, home_away=?, gameplay_notes=?, segments=?, comp_format=? WHERE id=?""",
                 (row["start"], row["end"], row["location"], *sports.sports_tuple(sp), p["id"]))
-        except sqlite3.IntegrityError:
+        except store.IntegrityError:
             pass
     for day in series_dates(row, today):
         iso = day.isoformat()
@@ -8822,7 +9316,7 @@ def sync_series(d, sid, today=None):
             sp = sports.sports_from_row(row)
             cur = d.execute("""INSERT INTO practices(date,start,end,location,series_id,activity_type,sport,title,skill_levels,divisions,division_custom,opponent,home_away,gameplay_notes,segments,comp_format)
                 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (iso, row["start"], row["end"], row["location"], sid, *sports.sports_tuple(sp)))
-        except sqlite3.IntegrityError:
+        except store.IntegrityError:
             continue
         clear_schedule_gap(d, iso, row["location"])
         copy_series_coaches(d, sid, cur.lastrowid)
@@ -8839,7 +9333,7 @@ def restore_series_date(d, sid, iso):
         sp = sports.sports_from_row(row)
         cur = d.execute("""INSERT INTO practices(date,start,end,location,series_id,activity_type,sport,title,skill_levels,divisions,division_custom,opponent,home_away,gameplay_notes,segments,comp_format)
             VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (iso, row["start"], row["end"], row["location"], sid, *sports.sports_tuple(sp)))
-    except sqlite3.IntegrityError:
+    except store.IntegrityError:
         return
     clear_schedule_gap(d, iso, row["location"])
     copy_series_coaches(d, sid, cur.lastrowid)
@@ -8944,7 +9438,7 @@ def _apply_series_rows(d, rows, start, end, loc, coach_ids, lead, sp):
                     (start, end, loc, *sports.sports_tuple(sp), p["id"]))
             else:
                 d.execute("UPDATE practices SET start=?, end=?, location=?, series_detached=0 WHERE id=?", (start, end, loc, p["id"]))
-        except sqlite3.IntegrityError:
+        except store.IntegrityError:
             continue
         prev = {r["member_id"]: (r["focus"] or "") for r in d.execute("SELECT member_id, focus FROM practice_coaches WHERE practice_id=?", (p["id"],))}
         save_practice_coaches(d, p["id"], coach_ids, lead=lead, focuses={i: prev.get(int(i), "") for i in coach_ids if str(i).isdigit()})
@@ -9515,7 +10009,7 @@ class SqliteRouteCap:
             try:
                 d.execute("""INSERT INTO route_usage(day, purpose, calls) VALUES(?,?,1)
                     ON CONFLICT(day, purpose) DO UPDATE SET calls=calls+1""", (day, _route_purpose.get()))
-            except sqlite3.OperationalError:
+            except store.OperationalError:
                 pass
         d.commit()
         return cur.rowcount == 1
@@ -9905,7 +10399,7 @@ def price_session(d, mid, pid, moment, by_id=None):
         prog = clubadmin.program_for_label(d, p["sport"] or "")
         return pricing.charge_session(d, mid, p, prog["slug"] if prog else "", p["activity_type"] or "practice",
                                       member_plans(d, mid, p["date"]), moment, by_id)
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         return None
 def backfill_program_coaches_once(d):
     """Once per database: put every sport's coaches on that sport's upcoming practices and series (coaches added
@@ -9916,7 +10410,7 @@ def backfill_program_coaches_once(d):
             sync_program_coaches(d, pid)
         d.execute("INSERT OR IGNORE INTO club_meta(key, value) VALUES('coach_sync_v1', ?)", (today_pt().isoformat(),))
         d.commit()
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         d.rollback()
 def sync_program_coaches(d, program_id, removed=()):
     """Coaches follow their sport onto the schedule: every coach of a sport is on each upcoming practice (today on,
@@ -10054,7 +10548,7 @@ SHOW_MANAGE_QUICK = False  # Practice / Event / Bulletin tiles on Manage. The he
 SHOW_HOME_SPORT_CHIPS = False  # Home and Schedule share this row. Set True to show All / sport chips again.
 def sport_filter_names():
     """Sport chips only when the org runs more than one active sport and the Home row is enabled."""
-    if not SHOW_HOME_SPORT_CHIPS:
+    if not feature_on("show_home_sport_chips"):
         return []
     try:
         rows = [row["name"] for row in sportspay.sports(db()) if row["active"] and not row["archived"]]
@@ -10217,7 +10711,8 @@ def handle_practice_post(d):
             if not apply_practice_image(d, pid): flash("Choose a picture.")
         except ValueError as e:
             flash(str(e))
-    elif not is_club_admin(): abort(403)
+    elif a in PRACTICE_EDIT_ACTIONS and not can_edit_practice(pid): abort(403)
+    elif a not in PRACTICE_EDIT_ACTIONS and not is_club_admin(): abort(403)
     elif a == "when" and pid:
         # Figma Q · When & where sheet: just date, time and venue for this practice.
         old = d.execute("SELECT * FROM practices WHERE id=?", (pid,)).fetchone()
@@ -10243,7 +10738,7 @@ def handle_practice_post(d):
                                       (start, end, loc, other["id"]))
                             flag_practice(d, other["id"], "change", me()["id"])
                     d.execute("UPDATE practice_series SET start=?, end=?, location=? WHERE id=?", (start, end, loc, old["series_id"]))
-            except sqlite3.IntegrityError:
+            except store.IntegrityError:
                 d.rollback(); flash("A practice already exists at that place on that date.")
     elif a in ("levels", "divisions") and pid:
         # Practice page sheets: skill levels and division, one at a time; the rest of the session details stay.
@@ -10263,7 +10758,7 @@ def handle_practice_post(d):
         if request.form.get("repeat"):
             try: save_series(d)
             except ValueError as e: flash(str(e))
-            except sqlite3.IntegrityError: flash("A practice already exists at that place on that date.")
+            except store.IntegrityError: flash("A practice already exists at that place on that date.")
         else:
             try:
                 sp = _sports_form()
@@ -10271,7 +10766,7 @@ def handle_practice_post(d):
                     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                     (request.form["date"], request.form.get("start") or "19:00", request.form.get("end") or "20:30", request.form.get("location") or "TBD", request.form.get("note"), *sports.sports_tuple(sp)))
                 clear_schedule_gap(d, request.form["date"], request.form.get("location") or "TBD")
-            except sqlite3.IntegrityError: flash("A practice already exists at that place on that date.")
+            except store.IntegrityError: flash("A practice already exists at that place on that date.")
     elif a == "edit" and pid:
         old = d.execute("SELECT date, start, end, location, note, series_id FROM practices WHERE id=?", (pid,)).fetchone()
         raw_date = request.form.get("date")
@@ -10292,7 +10787,7 @@ def handle_practice_post(d):
                     apply_series_all(d, old["series_id"], start, end, loc, request.form.getlist("coach"), request.form.get("lead"), sp)
                 else:
                     apply_series_following(d, old["series_id"], old["date"], start, end, loc, request.form.getlist("coach"), request.form.get("lead"), sp)
-            except sqlite3.IntegrityError:
+            except store.IntegrityError:
                 flash("A practice already exists at that place on that date.")
                 d.rollback()
                 return redirect("/practices/%s?edit=1" % pid if request.form.get("back") == "page" else "/practices#p%s" % pid)
@@ -10322,7 +10817,7 @@ def handle_practice_post(d):
                         apply_series_all(d, old["series_id"], start, end, loc, request.form.getlist("coach"), request.form.get("lead"), sp)
                     else:
                         d.execute("UPDATE practices SET series_detached=1 WHERE id=?", (pid,))
-            except sqlite3.IntegrityError:
+            except store.IntegrityError:
                 flash("A practice already exists at that place on that date.")
                 d.rollback()
                 return redirect("/practices/%s?edit=1" % pid if request.form.get("back") == "page" else "/practices#p%s" % pid)
@@ -10646,7 +11141,7 @@ def combined_view(entry):
         try:
             role = d.execute("""SELECT r.name FROM leadership_members lm JOIN leadership_roles r ON r.id=lm.role_id
                 WHERE lm.member_id=? ORDER BY (r.program_id IS NOT NULL), r.sort LIMIT 1""", (ann["member_id"],)).fetchone()
-        except sqlite3.OperationalError:
+        except store.OperationalError:
             role = None
         ann_author = ("%s %s" % (display_first(ann), ann["last"] or "")).strip() + ((" · " + role["name"]) if role else "")
     vr_pending = d.execute("SELECT 1 FROM verify_requests WHERE member_id=? AND status='pending'", (m["id"],)).fetchone() is not None
@@ -10922,8 +11417,9 @@ def practice_page(pid):
     if not g.get("public_view"): mark_practice_seen(d, me()["id"], pid); d.commit()
     g._unread_mid = None
     host = can_host_practice()
-    editing = request.args.get("edit") == "1" and bool(me()["is_admin"])
-    plan_editing = request.args.get("edit") == "1" and host and not me()["is_admin"]
+    editor = can_edit_practice(pid)
+    editing = request.args.get("edit") == "1" and editor
+    plan_editing = request.args.get("edit") == "1" and host and not editor
     bundle = practice_bundle(d, p)
     if g.get("public_view"):
         for key in ("going", "notgoing", "checked"): bundle[key] = _anon_people(bundle[key])
@@ -10954,7 +11450,7 @@ def practice_page(pid):
     level_opts = [(pid_, name, short, pid_ in lv) for pid_, name, short, _f in level_catalog(p["sport"], p["skill_levels"] or "")] if host else []
     div_opts = [(k, name, k in dv) for k, name in sports.DIVISIONS] if host else []
     sports_now = {"levels": sports.levels_label(p["skill_levels"] or "", level_catalog(p["sport"], p["skill_levels"] or "")), "division": sports.divisions_label(p["divisions"] or "", p["division_custom"] or "")}
-    return page(T["practice"], tab="practice", fx=practice_flows(d, p), x=bundle, to_play=to_play, holds=holds, coin=coin, pq_tab=tab, board=board, my_rides=my_rides, chat_rows=chat_rows, chat_locked=practice_chat_locked(d, 'practice:%d' % pid), level_opts=level_opts, div_opts=div_opts, sports_now=sports_now, editing=editing, plan_editing=plan_editing, pins=map_pins(p), coach_choices=coach_candidates(d) if host else [], from_admin=request.args.get("from") == "admin", social_cards=_practice_social_cards(p))
+    return page(T["practice"], tab="practice", fx=practice_flows(d, p), x=bundle, to_play=to_play, holds=holds, coin=coin, pq_tab=tab, board=board, my_rides=my_rides, chat_rows=chat_rows, chat_locked=practice_chat_locked(d, 'practice:%d' % pid), level_opts=level_opts, div_opts=div_opts, sports_now=sports_now, editing=editing, editor=editor, plan_editing=plan_editing, pins=map_pins(p), coach_choices=coach_candidates(d) if host else [], from_admin=request.args.get("from") == "admin", social_cards=_practice_social_cards(p))
 @app.route("/practices/series/new", methods=["GET", "POST"])
 @admin_required
 def series_new():
@@ -11003,7 +11499,7 @@ def series_page(sid):
             apply_series_selected(d, sid, action); d.commit(); flash("Saved", "toast")
         except ValueError as e:
             flash(str(e)); d.rollback()
-        except sqlite3.IntegrityError:
+        except store.IntegrityError:
             flash("A practice already exists at that place on that date."); d.rollback()
         return redirect("/practices/series/%d#manage" % sid)
     coaches = d.execute("SELECT member_id, is_lead FROM series_coaches WHERE series_id=?", (sid,)).fetchall()
@@ -11306,8 +11802,9 @@ app.jinja_env.globals.update(all_sport_names=all_sport_names)
 SHOW_SHIFTS = False
 app.jinja_env.globals["show_shifts"] = SHOW_SHIFTS
 # The "Check interest first" prompt on Lineup events is hidden for now; interest checks already sent still show.
-SHOW_INTEREST_CHECK = False
-app.jinja_env.globals["show_interest_check"] = SHOW_INTEREST_CHECK
+SHOW_INTEREST_CHECK = False  # templates read feature_on('show_interest_check')
+HAND_CHECK_RECORDS = False  # Slice 1: off until a group turns it on (flags.py set <group> hand_check_records on)
+SPORT_REQUIREMENTS = False  # Slice 2: off until a group turns it on (flags.py set <group> sport_requirements on)
 def lineup_pack(d, rows):
     mid = me()["id"] if me() else 0
     organizer = can_host_practice() if me() else False
@@ -11445,7 +11942,7 @@ def notify_lineup_review(d, event, kind):
         notify_lineup_people(d, admins, "Lineup suggestion", body.strip(), "/manage/requests")
         return
     elif kind == "official":
-        body = "%s is an official Grunions event. Your interest is saved." % title
+        body = "%s is an official %s event. Your interest is saved." % (title, org_short())
         notify_lineup_people(d, lineup_rsvp_members(d, event["id"], ("interested",)), "We're official", body, "/lineup/%d" % event["id"])
         return
     elif kind == "dated":
@@ -11904,7 +12401,7 @@ MAPBOX_FREE_MONTHLY = max(1, int(os.environ.get("MAPBOX_FREE_MONTHLY") or 100000
 @login_required
 def tools_usage():
     """Tools › Usage (Figma 61 · M4.4): calls today vs yesterday, last 7 days, this month vs the free tier, by use."""
-    if not is_club_admin(): abort(403)
+    if not can("tools"): abort(403)
     d = db(); today = today_pt()
     def day_calls(day):
         row = d.execute("SELECT calls FROM route_budget WHERE day=?", (day.isoformat(),)).fetchone()
@@ -12048,19 +12545,15 @@ def manage_pay_membership():
         checks.append('<form method=post class=card><input type=hidden name=action value=verify_check><input type=hidden name=check_id value="%d">{{ csrf_field() }}<p>%s · %s</p><button class="rg-btn primary" type=submit>Verify payment</button></form>' % (row["id"], escape(who), escape(row["plan_name"] or "Plan")))
     body = sportspay.membership_page(sportspay.membership_rows(d)) + "".join(checks)
     return _pay_page(body, "membership")
-@app.route("/practices/<int:pid>/participate", methods=["GET", "POST"])
+@app.route("/practices/<int:pid>/participate", methods=["GET"])
 @login_required
 def participate(pid):
-    """Payment choices for one practice. Nothing is charged and no RSVP is written here."""
+    """Payment choices for one practice. Nothing is charged and no RSVP is written here. A member can't report their
+    own payment (D-021): the board records it."""
     d = db()
     practice = d.execute("SELECT * FROM practices WHERE id=?", (pid,)).fetchone()
     if not practice:
         abort(404)
-    if request.method == "POST" and request.form.get("action") == "paid":
-        sportspay.record_check(d, me()["id"], pid, request.form.get("plan_id", type=int), "Athlete reported payment")
-        d.commit()
-        flash("Payment verification needed. Once your payment is confirmed, you can complete your registration.")
-        return redirect("/practices/%d/participate" % pid)
     choice = sportspay.decide(d, me(), practice, today_pt().isoformat())
     if choice["allow"]:
         return redirect("/practices/%d" % pid)
@@ -12293,7 +12786,7 @@ def _changed_label(d):
 
 
 @app.route("/manage/widget", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def manage_widget():
     d = db()
     if request.method == "POST":
@@ -12444,7 +12937,7 @@ def _email_live(d):
             try:
                 rows = d.execute("""SELECT * FROM lineup_events WHERE status='published' AND date>=? AND date<=? ORDER BY date LIMIT 12""",
                                  (today.isoformat(), (today + dt.timedelta(days=30)).isoformat())).fetchall()
-            except sqlite3.OperationalError:
+            except store.OperationalError:
                 return []
             return [(r["title"], " · ".join(x for x in (day_word(r["date"]), ", ".join(y for y in (r["venue"], r["city"]) if y)) if x)) for r in rows]
         return []
@@ -12544,7 +13037,7 @@ def _email_date(raw):
     except Exception:
         return "", ""
 @app.route("/manage/email", methods=["GET", "POST"])
-@admin_required
+@area_required("activities")
 def email_home():
     d = db(); clubemail.ensure(d)
     if request.method == "POST":
@@ -12577,7 +13070,7 @@ def email_home():
     return page(T["email_home"], tab="admin", bar_self=True, sections=[("Drafts", drafts), ("Sent", sent)],
                 start_from_rows=[components.choice("template", k, name, line, checked=(i == 0), type="radio") for i, (k, name, line) in enumerate(clubemail.START_FROM)])
 @app.route("/manage/email/<int:eid>", methods=["GET", "POST"])
-@admin_required
+@area_required("activities")
 def email_builder(eid):
     d = db(); clubemail.ensure(d)
     row = clubemail.get(d, eid)
@@ -12634,7 +13127,7 @@ def email_builder(eid):
     return page(T["email_builder"], tab="flow", row=row, auds=auds, blocks=blocks, repeat_line=_email_repeat_line(row), template_name=tname, templates=clubemail.TEMPLATES,
                 kinds=clubemail.BLOCK_KINDS, practices=_email_practices(d), tones=list(clubemail.TONES.keys()))
 @app.route("/manage/email/<int:eid>/repeat", methods=["GET", "POST"])
-@admin_required
+@area_required("activities")
 def email_repeat(eid):
     """Repeat (Figma Email · Repeat 229:26354): Send every week (off by default), Day, Time. A copy goes out each week;
     this email stays as the template (D-084)."""
@@ -12660,7 +13153,7 @@ def email_repeat(eid):
     form = '<form method=post class=mesform>%s%s</form>' % (csrf_field(), "".join(str(x) for x in body))
     return page(components.screen("rg-meset", form), tab="admin", bar_self=True, bar_title="Repeat")
 @app.route("/manage/email/<int:eid>/preview", methods=["GET", "POST"])
-@admin_required
+@area_required("activities")
 def email_preview(eid):
     d = db(); clubemail.ensure(d)
     row = clubemail.get(d, eid)
@@ -12701,7 +13194,7 @@ def email_preview(eid):
     html = _email_render(d, row, first=display_first(me()), dark=(mode != "light"))
     return page(T["email_preview"], tab="admin", row=row, n=len(people), audience=label, mode=mode, email_html=html, smtp=smtp_ready())
 @app.route("/manage/email/<int:eid>/report", methods=["GET", "POST"])
-@admin_required
+@area_required("activities")
 def email_report(eid):
     d = db(); clubemail.ensure(d)
     row = clubemail.get(d, eid)
@@ -13660,7 +14153,7 @@ def event_new():
             except ValueError as e:
                 flash(str(e))
                 return _event_draft_back("/events/new")
-            except sqlite3.IntegrityError:
+            except store.IntegrityError:
                 flash("A practice already exists at that place on that date.")
                 return _event_draft_back("/events/new")
         title = " ".join((request.form.get("line_title") or "").split())
@@ -13775,7 +14268,7 @@ def approvals():
                     (day.isoformat(), start, end, loc, "", *sports.sports_tuple(sp)))
                 clear_schedule_gap(d, day.isoformat(), loc)
                 d.commit(); flash("Created", "toast")
-            except sqlite3.IntegrityError:
+            except store.IntegrityError:
                 flash("A practice already exists at that place on that date.")
             return redirect("/admin/approvals")
         eid = request.form.get("event_id", type=int)
@@ -13847,7 +14340,7 @@ def first_seen_days(d):
     return {mid: day for mid, day in first.items() if day}
 def pending_requests_count(d):
     try: return d.execute("SELECT COUNT(*) FROM lineup_events WHERE status='pending'").fetchone()[0]
-    except sqlite3.OperationalError: return 0
+    except store.OperationalError: return 0
 def _reminders_meta(d):
     import clubadmin
     try: return "On" if clubadmin.reminder_settings(d)["enabled"] else "Off"
@@ -13856,48 +14349,67 @@ def _manage_catalog(d):
     """Destinations the signed-in person may open. Counts stay off when they are zero."""
     host, staff, admin = can_host_practice(), is_staff(), is_club_admin()
     board = is_board(None, d)
+    # Slice 3: each row belongs to one area of Manage (access.AREAS); Admin lite has activities, group settings, tools.
+    import access
+    reach = access.areas(d, me()) if me() else set()
+    activities, people, club, pricing, staff_chats, tools = (a in reach for a in ("activities", "people", "club", "pricing", "staff_chats", "tools"))
     rows = []
     def add(area, title, desc, href, icon, keywords, count=0, tone="info", meta="", group=""):
         rows.append({"area": area, "title": title, "desc": desc, "href": href, "icon": icon, "group": group,
                      "keywords": keywords, "count": count or 0, "tone": tone, "meta": meta or (str(count) if count else "")})
     if board:
         add("activities", "Board chat", "Private to the board", "/chat?c=board", "tray", "board chat room")
-    if staff or admin:
+    if staff or admin or activities:
         add("activities", "Schedule", "Practices, scrimmages and games", "/manage/schedule", "cal", "practice scrimmage game schedule")
-    if admin:
+    if activities:
         add("activities", "Weekly schedule", "Each sport’s regular times, for your website", "/manage/usual-schedule", "cal", "usual regular weekly hours times general schedule website embed")
     if host:
         add("activities", "Lineup", "Events, tournaments, camps and socials", "/manage/lineup", "people", "event tournament camp trip lineup")
         # Bulletin hidden for now (Nov 13).
         add("activities", "Requests", "Member-submitted events", "/manage/requests", "tray", "approval pending request", pending_requests_count(d))
-    if admin:
+    if people:
         add("people", "People", "Participants, members, coaches, admins, and referees", "/manage/area/people", "people", "participant member coach admin referee roster compliance membership certification expiring", expiring_people_count(d), "warn")
         # Nov 13: Compliance is covered per sport, so it's folded into Sports (its route stays for old links).
+    if club:
         add("club", "Sports", "Club sports, insurance and requirements", "/manage/club/programs", "cal",
             "sport program water polo swimming requirement safesport usawp usms eligibility division compliance insurance credentials background screening certification",
             d.execute("SELECT COUNT(*) FROM programs WHERE COALESCE(active,0)=1").fetchone()[0], group="sports")
         # Club list (Figma 61 · M3): Sports, Plans & payments, Venues, Documents, Roles & permissions, Website & sharing, Reminders.
+    if pricing:
         add("club", "Plans & payments", "Memberships, drop-ins, pricing and how members pay", "/manage/club/plans", "seal", "pricing payment trial free trial drop-in drop in plan pass integration club assistant provider payment link", group="membership")
+    if club:
         add("club", "Venues", "Locations, assigned to sports", "/manage/club/venues", "pin", "venue pool location address marina westminster", group="sports")
+    if people:
         add("club", "People over time", "Who's inactive, and when people come off the roster", "/manage/club/people-over-time", "people",
             "inactive active removed remove roster lapsed people over time", group="membership")
+    if club:
         add("club", "Documents", "Waiver and agreements, signed at first Going", "/manage/club/documents", "shield", "waiver liability agreement sign version document code of conduct", group="membership")
         add("club", "Group profile", "Name, city, color, banner and the line people see before they join", "/manage/club/profile", "people", "group profile name city color description about", group="general")
+    if people:
         add("club", "Roles & permissions", "Member, coach and admin roles, and what each can do", "/manage/club/roles", "key", "role roles part-time coach access member admin pass", group="roles")
+    if staff_chats:
         add("club", "Chat threads", "Which roles are in each chat, and who members can ask", "/manage/club/threads", "tray", "thread threads chat board chat coaches chat ask the board ask the coaches requests", group="communication")
+    if people:
         add("club", "Board & leadership", "President, treasurer, secretary and board titles", "/manage/club/leaders?view=board", "key", "staff coaches coach leaders leadership board president treasurer secretary sport leads head coach captain permission admin admin lite sport admin who can manage role", group="roles")
         add("club", "Sport leads", "Who leads each sport", "/manage/club/leaders?view=leads", "key", "staff coaches coach leaders leadership board president treasurer secretary sport leads head coach captain permission admin admin lite sport admin who can manage role", group="roles")
         add("club", "Coaches & referees", "By sport. Adding someone makes them active", "/manage/club/leaders?view=coaches", "key", "staff coaches coach leaders leadership board president treasurer secretary sport leads head coach captain permission admin admin lite sport admin who can manage role", group="roles")
+    if club:
         add("club", "Website & sharing", "Public schedule and the website widget", "/manage/widget", "widget", "embed website widget preview", group="general")
+    if people:
         add("club", "Joining", "Intake questions and approving new members", "/manage/club/intake", "tray", "intake join questions sign up new member",
             d.execute("SELECT COUNT(*) FROM intake_questions").fetchone()[0], group="membership")
+    if club:
         add("club", "Practice & event reminders", "Before a practice. Off until you turn them on.", "/manage/club/reminders", "tray", "practice reminder email hours before", meta=_reminders_meta(d), group="communication")
+    if staff_chats:
         add("club", "Contact permissions", "Who members can ask: the board and each sport's leads", "/manage/club/contact", "tray",
             "contact permissions ask the board ask leads requests questions allow requests", group="communication")
+    if club:
         add("club", "Automated communications", "What the club sends on its own", "/manage/club/automated", "tray",
             "automated automatic emails notices reminders digest nudges weather confirmation", group="communication",
             meta="%d on" % (sum(1 for k in AUTO_SWITCHES if auto_on(d, k)) + (1 if weather_tracking_on(d) else 0) + (1 if _reminders_meta(d) == "On" else 0)))
+    if activities:
         add("club", "Announcements", "Emails to members, templates and what went out", "/manage/email", "tray", "email newsletter news announcement send", group="communication")
+    if tools:
         add("tools", "QR codes", "Join the club", "/manage/tools/qr", "qr", "qr code join check-in")
         add("tools", "Data transfer", "Import and export", "/manage/tools/transfer", "swap", "csv import export export csv")
         add("tools", "Usage", "Mapbox calls today", "/manage/tools/usage", "rules", "mapbox usage", mapbox_calls_today())
@@ -13948,7 +14460,7 @@ def _manage_week(d, admin):
                                   "sort": (str(e["date"]), "", e["id"])})
                 except (TypeError, ValueError):
                     continue
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         pass
     items.sort(key=lambda item: item["sort"])
     return items
@@ -14095,7 +14607,7 @@ def manage_insights_html(d, sport=""):
         sheet = components.sheet("insightsFilter", "Filter", "".join(str(x) for x in body), foot, form_action="/manage#insights", method="get")
     return Markup("%s%s" % (components.insights(head, chips, data["charts"]), sheet))
 @app.route("/manage/club/profile", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def club_profile():
     """Club settings › General › Group profile (D-088, D-117, D-128, Figma 369:29975): the Group card as the live
     preview (logo in the crest, banner behind), Logo and Banner as two rows that open their upload sheets, the sports
@@ -14150,7 +14662,7 @@ def club_profile():
     return page(components.screen("rg-meset", tpl), gp_card=str(card), gp_looks=str(looks), gp_sports=str(sports), gp_logo=logo, gp_banner=banner,
                 gp_rest="".join(str(x) for x in rest), tab="admin", bar_self=True, bar_title="Group profile")
 @app.route("/manage/club/profile/image", methods=["POST"])
-@admin_required
+@area_required("club")
 def club_profile_image():
     """Group profile › Logo or Banner sheet (D-128): save the picked image, or remove it."""
     xp = pf(); slug = current_group_slug()
@@ -14614,7 +15126,7 @@ def _club_page(title, subtitle, body, back):
     return page(ui.ADMIN_NAV + "{{ admin_page(title, subtitle) }}<div class=pageactrow>{% if add_href %}<a class=\"btn btn-secondary\" href=\"{{ add_href }}\">{{ add_label }}</a>{% endif %}</div>{{ club_body|safe }}",
         tab="admin", admin_back=back, title=title, subtitle=subtitle, club_body=body, add_href="", add_label="")
 @app.route("/manage/club/programs/new", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def club_program_new():
     import clubadmin
     d = db()
@@ -14694,7 +15206,8 @@ def sport_hub_html(d, program):
     people = "%d coach%s · %s" % (len(coaches), "" if len(coaches) == 1 else "es",
                                   ("%d referee%s" % (len(refs), "" if len(refs) == 1 else "s")) if refs else "no referees yet")
     out = [components.section("Who can join"),
-           components.row_stack([components.row("Insurance", " · ".join(ins), "/manage/club/programs/%s/insurance" % slug),
+           components.row_stack([components.row("Insurance", " · ".join(ins), "/manage/club/programs/%s/insurance" % slug)]
+                                + ([components.row("Roles", " · ".join(_sport_role_names(d, program)), chevron=False)] if feature_on("sport_requirements") else []) + [
                                  components.row("Requirements", " · ".join(req_bits) or "None yet", "/manage/club/programs/%s/requirements" % slug,
                                                 trail=str(n_req) if n_req else "")]),
            components.section("Practices"),
@@ -14716,11 +15229,19 @@ def sport_insurance_html(d, program):
     import clubadmin
     slug, cur = program["slug"], program["governing_body"] or "none"
     real = cur not in ("none", "self")
-    bodies = [(cur, clubadmin.body_label(d, cur), "Association · members need a current membership number")] if real else \
-             [(c, n, "Association · " + g.lower()) for c, n, g in clubadmin.BUILTIN_BODIES] + \
-             [("gb%d" % r["id"], r["name"], "Association") for r in d.execute("SELECT id, name FROM governing_bodies ORDER BY name")]
+    listed = feature_on("sport_requirements")  # Slice 2: the platform's association list, approved by Regulars
+    if listed:
+        import records
+        label = records.name(pf(), cur) or clubadmin.body_label(d, cur)
+        bodies = [(cur, label, "Association · members need a current membership number")] if real else \
+                 [(r[0], r[1], "Association · members need a current membership number")
+                  for r in pf().execute("SELECT slug, name FROM associations WHERE status='approved' ORDER BY name")]
+    else:
+        bodies = [(cur, clubadmin.body_label(d, cur), "Association · members need a current membership number")] if real else \
+                 [(c, n, "Association · " + g.lower()) for c, n, g in clubadmin.BUILTIN_BODIES] + \
+                 [("gb%d" % r["id"], r["name"], "Association") for r in d.execute("SELECT id, name FROM governing_bodies ORDER BY name")]
     picks = [components.pick_row(n, sub, "governing_body", c, c == cur) for c, n, sub in bodies]
-    picks += [components.pick_row("Self-insured", "The club's own policy", "governing_body", "self", cur == "self"),
+    picks += [components.pick_row("Self-insured", "The group's own policy" if listed else "The club's own policy", "governing_body", "self", cur == "self"),
               components.pick_row("No insurance", "Nothing checked", "governing_body", "none", cur == "none")]
     form = '<form method=post action="/manage/club/programs/%s/insurance">%s<input type=hidden name=action value=body>%s</form>' % (
         slug, csrf_field(), components.row_stack(picks))
@@ -14728,7 +15249,7 @@ def sport_insurance_html(d, program):
     sexes = ""
     if real:
         trial = _sport_trial(d)
-        out += [components.section("What %s records" % clubadmin.body_label(d, cur)),
+        out += [components.section("What %s records" % (label if listed else clubadmin.body_label(d, cur))),
                 components.row_stack([components.row("Sex on a membership", ", ".join(lab for _k, lab in clubadmin.sex_options(program)), extra=" data-open-dialog=sexSheet"),
                                       components.row("Free trial", _trial_line(trial) + (" · offered at the insurance step" if trial else ""),
                                                      "/manage/club/plans/%d" % trial["id"] if trial else "/manage/club/plans/new?kind=trial")])]
@@ -14765,7 +15286,7 @@ def _has_table(d, name):
 def _has_col(d, table, col):
     return col in [r[1] for r in d.execute("PRAGMA table_info(%s)" % table)]
 @app.route("/manage/club/programs", methods=["GET"])
-@admin_required
+@area_required("club")
 def club_programs():
     import clubadmin
     d = db()
@@ -14779,7 +15300,7 @@ def club_programs():
     return page(ui.ADMIN_NAV + "{{ admin_page('Sports', 'Club supported sports, sports insurance and requirements.') }}{{ club_body|safe }}",
         tab="admin", club_body=body)
 @app.route("/manage/club/programs/<slug>", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def club_program(slug):
     import clubadmin
     d = db()
@@ -14830,7 +15351,7 @@ def club_program(slug):
     return page(ui.ADMIN_NAV + "{{ admin_page(title, 'Who needs what, and skill divisions.') }}{{ club_body|safe }}",
         tab="admin", admin_back="/manage/club/programs", title=program["name"], club_body=clubadmin.program_detail_html(d, program, csrf_field()))
 @app.route("/manage/club/programs/<slug>/insurance", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def sport_insurance(slug):
     """A sport › Insurance (D-118): governing body, then Sex on a membership and the free trial."""
     import clubadmin
@@ -14839,8 +15360,11 @@ def sport_insurance(slug):
     if not program: abort(404)
     if request.method == "POST":
         try:
+            pick = (request.form.get("governing_body") or "").strip()
             if request.form.get("action") == "sex_options":
                 clubadmin.save_sex_options(d, slug, request.form)
+            elif feature_on("sport_requirements") and pf().execute("SELECT 1 FROM associations WHERE slug=? AND status='approved'", (pick,)).fetchone():
+                d.execute("UPDATE programs SET governing_body=? WHERE id=?", (pick, program["id"]))  # Slice 2: any approved association
             else:
                 clubadmin.save_body(d, slug, request.form)
             d.commit(); flash("Saved", "toast")
@@ -14851,7 +15375,7 @@ def sport_insurance(slug):
 
 
 @app.route("/manage/club/programs/<slug>/venues", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def sport_venues(slug):
     """A sport › Venues (D-118): tap a club venue to add it to this sport or take it off (venue_programs)."""
     import clubadmin
@@ -14871,7 +15395,7 @@ def sport_venues(slug):
 
 
 @app.route("/manage/club/programs/<slug>/requirements/new", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def club_program_requirement_new(slug):
     import clubadmin
     d = db()
@@ -14893,7 +15417,7 @@ def club_program_requirement_new(slug):
     return page(ui.ADMIN_NAV + "{{ admin_page('Add requirement', subtitle) }}{{ club_body|safe }}",
         tab="admin", admin_back="/manage/club/programs/" + slug, subtitle="Starts checked for %s. Check another sport to share it." % program["name"],
         club_body=clubadmin.requirement_edit_html(d, None, None, csrf_field(), preset_ids=[program["id"]], sport=slug, preset_role=role))
-_REQ_VERIFY_WORDS = (("review", "An admin checks by hand"), ("auto", "Checked automatically"), ("attest", "They confirm it themselves"))
+_REQ_VERIFY_WORDS = (("review", "An admin checks by hand"), ("attest", "They confirm it themselves"))  # D-098: never automatic
 _REQ_WHEN_WORDS = (("going", "Before saying Going"), ("first", "Asked at first Going"), ("within", "Within the days below"))
 def _rule_line(rule, role="athlete"):
     """Sport · Requirements row line (Figma 81:33245): athletes "Required to say Going · expires" / "Asked at first
@@ -14902,7 +15426,7 @@ def _rule_line(rule, role="athlete"):
     when = "Within %d days" % rule["within_days"] if rule["timing"] == "within_days" else (req if rule["enforced"] else "Asked at first Going")
     return when + (" · expires" if rule["tracks_expiration"] else "")
 @app.route("/manage/club/programs/<slug>/requirements", methods=["GET"])
-@admin_required
+@area_required("club")
 def sport_requirements(slug):
     """Sport › Requirements (Figma A9 81:33245): one section per role (Athletes · Coaches · Referees), a row per
     requirement; ⋯ › Add requirement."""
@@ -14910,6 +15434,14 @@ def sport_requirements(slug):
     d = db(); clubadmin.ensure(d)
     program = clubadmin.program_by_slug(d, slug)
     if not program: abort(404)
+    if feature_on("sport_requirements"):  # Slice 2: the page follows the sport's insurance pick (245:264, 245:368, 245:424)
+        import sportreqs
+        title = "%s requirements" % (program["public_name"] or program["name"])
+        if sportreqs.insurance(d, program) == "none":  # nothing to add until the sport picks Self-insured or an association
+            return page(sport_requirements_v4_html(d, program), tab="admin", bar_self=True, bar_title=title)
+        menu = components.menu("reqMore", [components.menu_item("Add a requirement", "plus", href="/manage/club/programs/%s/rules/new" % slug)])
+        return page(sport_requirements_v4_html(d, program) + str(menu), tab="admin", bar_self=True, bar_title=title,
+                    bar_action=components.more_button("reqMore", "Requirements menu"))
     parts = []
     for code, label in clubadmin.REQ_GROUPS:
         rows = clubadmin.rules_for(d, program["id"], code)
@@ -14944,14 +15476,14 @@ def _rule_form_v3(d, program, row, role):
             components.select_field("when", "When", list(_REQ_WHEN_WORDS), when),
             components.text_field("within_days", "Days", str(row["within_days"] or 30) if row else "30", "", "number",
                                   "How soon after joining it’s needed", "min=1 max=365 inputmode=numeric"),
-            components.select_field("verification", "Verification", list(_REQ_VERIFY_WORDS), row["verification"] if row else "review"),
+            components.select_field("verification", "Verification", list(_REQ_VERIFY_WORDS), clubadmin.rule_verification(row)),
             components.toggle("tracks_expiration", "Tracks expiration", "Asks again before it expires", bool(row["tracks_expiration"]) if row else True),
             components.button("Save", "primary full")]
     form = '<form method=post class=mesform data-ruleform>%s%s</form>' % (csrf_field(), "".join(str(x) for x in body))
     remove = ('<form method=post>%s%s</form>' % (csrf_field(), components.button("Remove from this sport", "ghost destructive full", name="action", value="remove"))) if row else ""
     return components.screen("rg-meset", form + remove)
 @app.route("/manage/club/programs/<slug>/roles/<role>", methods=["GET"])
-@admin_required
+@area_required("club")
 def sport_role_rules(slug, role):
     import clubadmin
     d = db()
@@ -14965,11 +15497,11 @@ def sport_role_rules(slug, role):
         subtitle="Requirements for %s in %s." % (label.lower(), program["name"]),
         club_body=clubadmin.role_rules_html(d, program, role))
 @app.route("/manage/club/programs/<slug>/rules/new", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def sport_rule_new(slug):
     return _sport_rule_form(slug, None)
 @app.route("/manage/club/programs/<slug>/rules/<int:rule_id>", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def sport_rule_edit(slug, rule_id):
     return _sport_rule_form(slug, rule_id)
 def _sport_rule_form(slug, rule_id):
@@ -14988,6 +15520,8 @@ def _sport_rule_form(slug, rule_id):
     if role not in dict(clubadmin.REQ_GROUPS):
         role = "athlete"
     classic = request.args.get("classic") == "1"
+    if feature_on("sport_requirements") and not classic:  # Slice 2: Make your own (245:577) and its fields
+        return _sport_rule_v4(d, program, row, role)
     back = "/manage/club/programs/%s/roles/%s" % (slug, role) if classic else "/manage/club/programs/%s/requirements" % slug
     if request.method == "POST":
         action = request.form.get("action") or "save"
@@ -15020,8 +15554,355 @@ def _sport_rule_form(slug, rule_id):
         return page(_rule_form_v3(d, program, row, role), tab="admin", bar_self=True, bar_title=title)
     return page(ui.ADMIN_NAV + "{{ admin_page(title, 'This rule applies to this sport only.') }}{{ club_body|safe }}",
         tab="admin", admin_back=back, title=title, club_body=clubadmin.rule_edit_html(d, program, row, csrf_field(), preset_role=role))
-@app.route("/manage/club/programs/<slug>/divisions", methods=["GET"])
+# ---------- Slice 2: a sport's requirements follow its insurance pick (Regulars · Main, Group settings · Sports) ----------
+def _req_role_words(d, program):
+    """[(code, plural label)] for a sport's requirement sections: its participant word (Players, Runners), Coaches,
+    Referees. Codes stay athlete/coach/referee, as program_rules stores them."""
+    import sportroles
+    sportroles.ensure(d)
+    word, _extras = sportroles.sport_roles(d, program)
+    many = (word or "Player").strip()
+    many = many[:-1] + "ies" if many.endswith("y") and many[-2:-1] not in "aeiou" else many + ("es" if many.endswith(("s", "ch", "sh")) else "s")
+    return [("athlete", many), ("coach", "Coaches"), ("referee", "Referees")]
+
+
+def _sport_role_names(d, program):
+    """Players, Coaches, then the sport's other roles (Referees, Line judges), plural."""
+    import sportroles
+    sportroles.ensure(d)
+    _word, extras = sportroles.sport_roles(d, program)
+    return [_req_role_words(d, program)[0][1], "Coaches"] + [e if e.endswith("s") else e + "s" for e in extras]
+
+
+def _sport_roles_row(d, program):
+    """Roles row (245:264, 245:368): "Players · Coaches" or "4 roles" over the list. The sport Roles page isn't built
+    yet, so the row opens nothing."""
+    names = _sport_role_names(d, program)
+    name = program["public_name"] or program["name"]
+    if len(names) > 2:
+        return components.row("%d roles" % len(names), " · ".join(names), chevron=False)
+    return components.row(" · ".join(names), "Who takes part in %s" % name, chevron=False)
+
+
+def _insurance_row(d, program):
+    import sportreqs, records
+    ins = sportreqs.insurance(d, program)
+    href = "/manage/club/programs/%s/insurance" % program["slug"]
+    if ins == "none":
+        return components.row("No insurance", "Nothing checked · the group's choice", href)
+    if ins == "self":
+        return components.row("Self-insured", "Your group carries its own insurance", href)
+    return components.row(records.name(pf(), ins), "Association · membership + insurance", href)
+
+
+def _ask_line(asks, fields):
+    """"number + expiry": the association fields a sport asks for at events or competitions."""
+    words = {"number": "number", "expires": "expiry", "type": "type", "sex": "sex", "starts": "start date"}
+    asked = [words.get(f["key"], f["label"].lower()) for f in fields if asks.get(f["key"]) != "admin"]
+    return " + ".join(asked) or "admins fill it in"
+
+
+def sport_requirements_v4_html(d, program):
+    """Sport › Requirements (245:264 association, 245:368 self-insured, 245:424 no insurance): Insurance · Roles ·
+    a section per role with the association's membership first, then the group's own · Add a requirement."""
+    import clubadmin, sportreqs
+    slug, name = program["slug"], program["public_name"] or program["name"]
+    ins = sportreqs.insurance(d, program)
+    s = sportreqs.assoc_settings(d, pf(), program)
+    out = [components.section("Insurance"), components.row_stack([_insurance_row(d, program)]),
+           components.section("Roles"), components.row_stack([_sport_roles_row(d, program)])]
+    sections = []
+    for code, label in _req_role_words(d, program):
+        rows = []
+        if s and (not s["roles"] or code in s["roles"]):
+            rows.append(components.row("%s membership" % s["name"],
+                                       "Set by %s · %s" % (s["name"], _ask_line(s["asks"], s["fields"]) if s["on"] else "not asked"),
+                                       "/manage/club/programs/%s/requirements/association" % slug))
+        for r in clubadmin.rules_for(d, program["id"], code):
+            if (r["kind"] or "") == "membership" and s:
+                continue  # the association's own membership is the row above
+            rows.append(components.row(r["name"], "Your group · " + _due_line(d, r), "/manage/club/programs/%s/rules/%d" % (slug, r["id"])))
+        if rows:
+            sections += [components.section(label), components.row_stack(rows)]
+    add = components.row("Add a requirement", ("Just for your group, on top of %s" % s["name"]) if s else "Just for your group · no review",
+                         "/manage/club/programs/%s/rules/new" % slug, lead=components.icon("plus"), lead_tone="icon", chevron=False)
+    if sections:
+        out += sections
+    elif ins == "none":
+        out += [components.section("Requirements"),
+                components.empty("Nothing to ask", "No insurance, so %s asks members for nothing. Pick Self-insured or an association to add requirements." % name, icon_name="check")]
+    else:
+        out += [components.section("Requirements"),
+                components.empty("No requirements yet", "Add what your group asks of each role. They're just for your group.", icon_name="check")]
+    if ins != "none" or sections:
+        out.append(components.row_stack([add]))
+    return components.screen("rg-ck", "".join(str(x) for x in out))
+
+
+_DUE = (("both", "Scheduled events · Competitions"), ("events", "Scheduled events"), ("competitions", "Competitions"),
+        ("first", "Asked at first Going"))
+
+
+def _due_value(d, rule):
+    import sportreqs
+    comp = sportreqs.competitions(d, rule["id"])
+    if rule["timing"] == "within_days":
+        return "within"
+    if rule["enforced"]:
+        return "both" if comp else "events"
+    return "competitions" if comp else "first"
+
+
+def _due_line(d, rule):
+    v = _due_value(d, rule)
+    line = "Within %d days" % rule["within_days"] if v == "within" else dict(_DUE)[v]
+    return line + (" · expires" if rule["tracks_expiration"] else "")
+
+
+def sport_association_html(d, program):
+    """Association membership on a sport (245:1100): Who · Ask when missing (one row per association field, each
+    opens a pick of when it's asked) · How it works · Save · Remove from this sport."""
+    import sportreqs
+    s = sportreqs.assoc_settings(d, pf(), program)
+    slug = program["slug"]
+    action = "/manage/club/programs/%s/requirements/association" % slug
+    who = ",".join(s["roles"])
+    opts = [("", "Everyone")] + _req_role_words(d, program)
+    if who and who not in dict(opts):
+        opts.append((who, " · ".join(dict(_req_role_words(d, program)).get(c, c) for c in s["roles"])))
+    rows, sheets = [], []
+    for f in s["fields"]:
+        ask = s["asks"][f["key"]]
+        rows.append(components.row(f["label"], sportreqs.ASK_WORDS[ask], extra=" data-open-dialog=ask-%s" % f["key"]))
+        picks = components.row_stack([components.pick_row(w, "", "ask", a, a == ask) for a, w in sportreqs.ASK_WORDS.items()])
+        sheets.append(components.sheet("ask-%s" % f["key"], f["label"], str(picks), eyebrow="Ask when missing", form_action=action,
+                                       hidden=str(csrf_field()) + '<input type=hidden name=action value=ask><input type=hidden name=field value="%s">' % escape(f["key"])))
+    body = [components.select_field("who", "Who", opts, who),
+            components.section("Ask when missing"), components.row_stack(rows),
+            components.text_field("how", "How it works", "Once an admin verifies it, events stop asking", "", "text",
+                                  "Fields come from the association, %s. The group picks when each is asked; admins verify the answers." % s["name"],
+                                  "readonly tabindex=-1"),
+            components.button("Save", "primary full", name="action", value="save")]
+    form = '<form method=post action="%s" class=mesform>%s%s</form>' % (action, csrf_field(), "".join(str(x) for x in body))
+    remove = '<form method=post action="%s">%s%s</form>' % (action, csrf_field(), components.button(
+        "Add to this sport" if not s["on"] else "Remove from this sport", "ghost full" if not s["on"] else "ghost destructive full",
+        name="action", value="add" if not s["on"] else "remove"))
+    return components.screen("rg-meset", form + remove) + "".join(str(x) for x in sheets)
+
+
+def sport_own_requirement_html(d, program, rule, role):
+    """Make your own (245:577) and a group requirement's page: Name · Who needs it · What members fill in (its date,
+    then the fields the group added, then Add a field) · Due (an existing one) · Add for <who> / Save · Remove."""
+    import sportreqs
+    slug = program["slug"]
+    words = _req_role_words(d, program)
+    picked = [c for c in (rule["roles"].split(",") if rule and rule["roles"] else [role]) if c in dict(words)]
+    if rule and rule["everyone"]:
+        picked = [c for c, _w in words]
+    req = {"id": rule["requirement_id"], "expires": rule["tracks_expiration"]} if rule else {"id": 0, "expires": 1}
+    fields = sportreqs.req_fields(d, req) if rule else [dict(sportreqs.COMPLETED, expires=1)]
+    base = "/manage/club/programs/%s/rules/%s" % (slug, rule["id"] if rule else "new")
+    frows = []
+    for f in fields:
+        sub = dict(sportreqs.FIELD_KINDS)[f["kind"]]
+        if f["kind"] in ("choice", "multi") and f["choices"]:
+            sub = " or ".join(f["choices"][:2]) + ("…" if len(f["choices"]) > 2 else "")
+        if f["builtin"] and (rule["tracks_expiration"] if rule else 1):
+            sub += " · remind them before it lapses"
+        elif f.get("expires"):
+            sub += " · remind them before it lapses"
+        label = sportreqs.COMPLETED["label"] if f["builtin"] else f["label"]
+        frows.append(components.submit_row(label, sub, "open_field", f["key"]))
+    frows.append(components.submit_row("Add a field", "Date, number, text or a choice", "open_field", "new", plus=True))
+    names = [w for c, w in words if c in picked]
+    body = [components.text_field("name", "Name", (d.execute("SELECT name FROM requirements WHERE id=?", (rule["requirement_id"],)).fetchone()[0] if rule else ""),
+                                  "Season orientation", "text", "", "maxlength=80 autocomplete=off required"),
+            components.section("Who needs it"), components.chip_picks("who", words, picked),
+            components.section("What members fill in"), components.row_stack(frows)]
+    if rule:
+        body += [components.section("Due"), components.select_field("due", "When it's asked", list(_DUE) + (
+            [("within", "Within %d days" % rule["within_days"])] if rule["timing"] == "within_days" else []), _due_value(d, rule))]
+    label = ("Add for " + " and ".join(names)) if names and not rule else "Save"
+    body.append(components.button(label if not rule else "Save", "primary full", name="action", value="save"))
+    form = '<form method=post action="%s" class=mesform>%s%s</form>' % (base, csrf_field(), "".join(str(x) for x in body))
+    remove = ('<form method=post action="%s">%s%s</form>' % (base, csrf_field(), components.button("Remove from this sport", "ghost destructive full", name="action", value="remove"))) if rule else ""
+    return components.screen("rg-meset", form + remove)
+
+
+def sport_field_html(d, program, rule, field, form_url):
+    """Add a field (245:906): Question · Answer type · Choices (a choice type, once added) · Rules: Required, Expires ·
+    Add field / Save. The date every requirement has shows only its Expires rule."""
+    import sportreqs
+    f = field or {"key": "", "label": "", "kind": "date", "choices": [], "required": 1, "expires": 0, "builtin": False}
+    expires = rule["tracks_expiration"] if f["builtin"] else f["expires"]
+    body = []
+    if not f["builtin"]:
+        body += [components.text_field("label", "Question", f["label"], "Which skills does your card show?", "text", "", "maxlength=80 autocomplete=off"),
+                 components.section("Answer type"), components.chip_picks("kind", list(sportreqs.FIELD_KINDS), f["kind"], multi=False)]
+        if field and f["kind"] in ("choice", "multi"):
+            rows = [components.row(c, "", extra=" data-open-dialog=choice-%d" % i) for i, c in enumerate(f["choices"])]
+            rows.append(components.row("Add a choice", "", lead=components.icon("plus"), lead_tone="icon", chevron=False, extra=" data-open-dialog=choice-new"))
+            body += [components.section("Choices"), components.row_stack(rows)]
+    body += [components.section("Rules")]
+    rules = [] if f["builtin"] else [components.pick_row("Required", "They can't be cleared without an answer", "flip", "required", bool(f["required"]))]
+    if f["builtin"] or f["kind"] == "date":
+        rules.append(components.pick_row("Expires", "Date answers only: remind them before it lapses", "flip", "expires", bool(expires)))
+    body += [components.row_stack(rules),
+             components.button("Save" if field else "Add field", "primary full", name="action", value="save")]
+    form = '<form method=post action="%s" class=mesform>%s<input type=hidden name=required value="%d"><input type=hidden name=expires value="%d">%s</form>' % (
+        form_url, csrf_field(), 1 if f["required"] else 0, 1 if expires else 0, "".join(str(x) for x in body))
+    remove = ('<form method=post action="%s">%s%s</form>' % (form_url, csrf_field(), components.button("Remove field", "ghost destructive full", name="action", value="remove"))) \
+        if field and not f["builtin"] else ""
+    sheets = []
+    if field and f["kind"] in ("choice", "multi"):
+        for i, c in enumerate(f["choices"] + [""]):
+            sheets.append(components.sheet("choice-%d" % i if c else "choice-new", "Edit choice" if c else "Add a choice",
+                                           str(components.text_field("choice", "Choice", c, "Concussion response", "text",
+                                                                     "Leave it empty to remove it." if c else "", "maxlength=60 autocomplete=off autofocus")),
+                                           components.sheet_footer("Save" if c else "Add", value="choice"), form_action=form_url,
+                                           hidden=str(csrf_field()) + "<input type=hidden name=index value=%d>" % (i if c else -1)))
+    return components.screen("rg-meset", form + remove) + "".join(str(s) for s in sheets)
+
+
+@app.route("/manage/club/programs/<slug>/requirements/association", methods=["GET", "POST"])
 @admin_required
+def sport_association_requirement(slug):
+    """A sport's association membership (245:1100): who needs it and when each of its fields is asked."""
+    import clubadmin, sportreqs
+    if not feature_on("sport_requirements"): abort(404)
+    d = db(); clubadmin.ensure(d)
+    program = clubadmin.program_by_slug(d, slug)
+    if not program: abort(404)
+    s = sportreqs.assoc_settings(d, pf(), program)
+    back = "/manage/club/programs/%s/requirements" % slug
+    if not s: return redirect(back)
+    if request.method == "POST":
+        action = request.form.get("action") or "save"
+        roles, asks, on = s["roles"], dict(s["asks"]), s["on"]
+        if action == "ask" and request.form.get("field") in asks and request.form.get("ask") in sportreqs.ASKS:
+            asks[request.form["field"]] = request.form["ask"]
+        elif action == "save":
+            roles = [c for c in (request.form.get("who") or "").split(",") if c]
+        elif action in ("remove", "add"):
+            on = action == "add"
+        sportreqs.save_assoc_settings(d, pf(), program, roles, asks, on)
+        d.commit(); flash("Saved", "toast")
+        return redirect(back if action in ("save", "remove") else "/manage/club/programs/%s/requirements/association" % slug)
+    return page(sport_association_html(d, program), tab="admin", bar_self=True, bar_title="%s membership" % s["name"])
+
+
+def _own_rule_post(d, program, row):
+    """Make your own / a group requirement's page, saved: Name, Who needs it, Due onto program_rules."""
+    import clubadmin, sportreqs
+    if request.form.get("action") == "remove" and row:
+        clubadmin.remove_program_rule(d, program, row["id"])
+        return None
+    name = " ".join((request.form.get("name") or "").split())
+    if not name: raise ValueError("Give it a name.")
+    current = d.execute("SELECT name FROM requirements WHERE id=?", (row["requirement_id"],)).fetchone()[0] if row else ""
+    form = {"kind": "custom"} if not row else {}
+    if name != current: form["new_name"] = name
+    else: form["requirement"] = str(row["requirement_id"])
+    for code in request.form.getlist("who"):
+        form["role_%s" % code] = "1"
+    due = request.form.get("due") or (_due_value(d, row) if row else "both")
+    if due == "within" and row:
+        form["timing"], form["within_days"] = "within_days", str(row["within_days"])
+    if due in ("both", "events"): form["enforced"] = "1"
+    if (row["tracks_expiration"] if row else 1): form["tracks_expiration"] = "1"
+    form["verification"] = clubadmin.rule_verification(row) if row else "review"
+    rule_id = clubadmin.save_program_rule(d, program, row["id"] if row else None, form)
+    sportreqs.set_competitions(d, rule_id, due in ("both", "competitions"))
+    return rule_id
+
+
+def _sport_rule_v4(d, program, row, role):
+    slug = program["slug"]
+    back = "/manage/club/programs/%s/requirements" % slug
+    if request.method == "POST":
+        try:
+            before = d.execute("SELECT COUNT(*) FROM rsvps").fetchone()[0]
+            rule_id = _own_rule_post(d, program, row)
+            d.commit()
+            if d.execute("SELECT COUNT(*) FROM rsvps").fetchone()[0] != before:
+                raise RuntimeError("a requirement must not change RSVPs")
+            opened = request.form.get("open_field")
+            if rule_id and opened:
+                return redirect("/manage/club/programs/%s/rules/%d/fields/%s" % (slug, rule_id, opened))
+            flash("Saved", "toast")
+            return redirect(back)
+        except ValueError as exc:
+            flash(str(exc))
+            return redirect(request.path)
+    title = "Add a requirement"
+    if row:
+        named = d.execute("SELECT name FROM requirements WHERE id=?", (row["requirement_id"],)).fetchone()
+        title = named["name"] if named else "Requirement"
+    return page(sport_own_requirement_html(d, program, row, role), tab="admin", bar_self=True, bar_title=title)
+
+
+@app.route("/manage/club/programs/<slug>/rules/<int:rule_id>/fields/<key>", methods=["GET", "POST"])
+@admin_required
+def sport_rule_field(slug, rule_id, key):
+    """Add a field (245:906) to a group requirement, or change one: the date it has always had, or one the group added."""
+    import clubadmin, sportreqs
+    if not feature_on("sport_requirements"): abort(404)
+    d = db(); clubadmin.ensure(d)
+    program = clubadmin.program_by_slug(d, slug)
+    if not program: abort(404)
+    rule = d.execute("SELECT * FROM program_rules WHERE id=? AND program_id=?", (rule_id, program["id"])).fetchone()
+    if not rule: abort(404)
+    req = {"id": rule["requirement_id"], "expires": rule["tracks_expiration"]}
+    fields = sportreqs.req_fields(d, req)
+    field = next((f for f in fields if f["key"] == key), None)
+    if key != "new" and not field: abort(404)
+    here = "/manage/club/programs/%s/rules/%d/fields/%s" % (slug, rule_id, key)
+    back = "/manage/club/programs/%s/rules/%d" % (slug, rule_id)
+    if request.method == "POST":
+        action = request.form.get("action") or ""
+        flip = request.form.get("flip") or ""
+        kind = request.form.get("kind") or "date"
+        required = int(request.form.get("required") or 0) ^ (flip == "required")
+        expires = int(request.form.get("expires") or 0) ^ (flip == "expires")
+        try:
+            if field and field["builtin"]:
+                d.execute("UPDATE program_rules SET tracks_expiration=? WHERE id=?", (expires, rule_id))
+            elif action == "remove":
+                sportreqs.save_req_fields(d, rule["requirement_id"], [f for f in fields if f["key"] != key])
+            elif action == "choice":
+                choices = list(field["choices"])
+                text = " ".join((request.form.get("choice") or "").split())[:60]
+                i = request.form.get("index", type=int)
+                if i is not None and 0 <= i < len(choices):
+                    if text: choices[i] = text
+                    else: choices.pop(i)
+                elif text and text not in choices:
+                    choices.append(text)
+                field["choices"] = choices
+                sportreqs.save_req_fields(d, rule["requirement_id"], fields)
+            else:
+                label = " ".join((request.form.get("label") or "").split())
+                if not label: raise ValueError("Add the question.")
+                if field:
+                    field.update(label=label, kind=kind, required=required, expires=expires and kind == "date")
+                else:
+                    key = sportreqs.field_key(label, {f["key"] for f in fields})
+                    fields.append({"key": key, "label": label, "kind": kind, "choices": [], "required": required,
+                                   "expires": expires and kind == "date", "builtin": False})
+                sportreqs.save_req_fields(d, rule["requirement_id"], fields)
+            d.commit()
+        except ValueError as exc:
+            flash(str(exc))
+            return redirect(here)
+        stay = flip or action == "choice" or (action == "save" and not field and kind in ("choice", "multi"))
+        if stay and action != "remove":
+            return redirect("/manage/club/programs/%s/rules/%d/fields/%s" % (slug, rule_id, key))
+        flash("Saved", "toast")
+        return redirect(back)
+    title = "Date completed" if field and field["builtin"] else (field["label"] if field else "Add a field")
+    return page(sport_field_html(d, program, rule, field, here), tab="admin", bar_self=True, bar_title=title)
+@app.route("/manage/club/programs/<slug>/divisions", methods=["GET"])
+@area_required("club")
 def sport_divisions(slug):
     import clubadmin
     d = db()
@@ -15032,16 +15913,16 @@ def sport_divisions(slug):
     return page(ui.ADMIN_NAV + "{{ admin_page('Divisions', 'Skill levels for this sport. All levels stays available on each session.') }}{{ club_body|safe }}",
         tab="admin", admin_back="/manage/club/programs/" + slug, club_body=clubadmin.divisions_html(d, program))
 @app.route("/manage/club/compliance", methods=["GET"])
-@admin_required
+@area_required("club")
 def club_compliance():
     """Retired (Nov 13): covered by Sports. Shared definitions are listed on the Sports page."""
     return redirect("/manage/club/programs#requirements", 301)
 @app.route("/manage/club/compliance/new", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def club_compliance_new():
     return _definition_form(None)
 @app.route("/manage/club/compliance/<int:req_id>", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def club_compliance_edit(req_id):
     return _definition_form(req_id)
 def _definition_form(req_id):
@@ -15068,7 +15949,7 @@ def _definition_form(req_id):
     return page(ui.ADMIN_NAV + "{{ admin_page(title, 'Defined once. Each sport sets its own rule.') }}{{ club_body|safe }}",
         tab="admin", admin_back="/manage/club/compliance", title=title, club_body=clubadmin.definition_edit_html(d, req, csrf_field()))
 @app.route("/manage/club/venues", methods=["GET"])
-@admin_required
+@area_required("club")
 def club_venues():
     import clubadmin
     d = db()
@@ -15082,11 +15963,11 @@ def club_venues():
     return page(components.screen("rg-ck", str(components.row_stack(rows, "No venues yet."))) + str(menu), tab="admin", bar_self=True,
                 bar_action=components.more_button("venuesMore", "Venues menu"))
 @app.route("/manage/club/venues/new", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def club_venue_new():
     return _venue_form(None)
 @app.route("/manage/club/venues/<int:venue_id>", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def club_venue_edit(venue_id):
     return _venue_form(venue_id)
 def _venue_form(venue_id):
@@ -15136,7 +16017,7 @@ def _venue_form(venue_id):
     return page(ui.ADMIN_NAV + "{{ admin_page(title, 'Name, address, and which sports use it.') }}{{ club_body|safe }}",
         tab="admin", admin_back="/manage/club/venues", title=title, club_body=clubadmin.venue_edit_html(d, row, csrf_field()))
 @app.route("/manage/club/reminders", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def club_reminders():
     import clubadmin
     d = db()
@@ -15225,7 +16106,7 @@ def api_practice_reminder_tonight():
         "location": practice["location"], "sport": practice["sport"] if "sport" in practice.keys() else "",
     }, result=result, recorded={"email": email_n, "inapp": push_n})
 @app.route("/manage/club/reminders/send/<int:pid>", methods=["POST"])
-@admin_required
+@area_required("club")
 def club_reminder_send(pid):
     """One session, even while automatic reminders are off. Does not change RSVPs."""
     d = db()
@@ -15305,6 +16186,10 @@ def staff_html(d, progs, view=""):
             rows.append(components.row("Referees", ", ".join(r["name"] for r in refs[:3]), "/manage/club/coaches/%s?tab=refs" % p["slug"], trail=str(len(refs))))
         body += [components.section_count(p["public_name"] or p["name"], action_label="Add", action_href="/manage/club/programs/%s/leadership/new" % p["slug"]),
                  components.row_stack(rows)]
+    if view in ("", "board") and not leaders.board_people(d):
+        # Board & leadership · No board yet (Figma 328:24966, D-159): nobody on the board turns its chat and Ask the board off.
+        body.append(components.notice("No board yet", "The board chat and Ask the board stay off until someone holds a board title. Add one to turn them on.",
+                                      tone="neutral", icon_name="info", dismiss=False))
     body.append(components.notice("A title alone doesn’t give access", "Access is what someone can change in Manage. Set it in Permissions.",
                                   tone="neutral", icon_name="calendar", href="/manage/club/permissions"))
     return components.screen("rg-ck", "".join(str(x) for x in body))
@@ -15556,6 +16441,8 @@ def club_threads():
         who = "Everyone in the club" if grouproles.key_is_open(d, key) else (", ".join(inn) or "No roles yet")
         sub = who + ((" · asked: " + ", ".join(asked)) if asked else "")
         rows.append(components.row(title, sub, "/manage/club/threads/" + key))
+        if key == "board":
+            rows += _lead_thread_rows(d)
     import xthreads
     xp = _xpf()
     for t in xthreads.for_group(xp, current_group_slug()):
@@ -15565,6 +16452,39 @@ def club_threads():
     menu = components.menu("threadsMore", [components.menu_item("New thread", "plus", href="/manage/club/threads/new")])
     return page(components.screen("rg-ck", str(components.row_stack(rows))) + str(menu), tab="admin", bar_self=True,
                 bar_action=components.more_button("threadsMore", "Threads menu"))
+def _lead_thread_rows(d):
+    """Chat threads · Sport leads chats (Figma 328:24811, D-159): one row per sport with leadership roles."""
+    import clubadmin, leads
+    rows = []
+    for p in clubadmin.programs(d):
+        if leads.sport_roles(d, p["id"]):
+            rows.append(components.row("%s leads" % leads.name(p).capitalize(), leads.summary(d, p["id"]),
+                                       "/manage/club/threads/" + leads.key(p["slug"])))
+    return rows
+def _lead_thread_manage(key):
+    """Chat threads · <Sport> leads (Figma 328:24861, D-159): Roles in it (the sport's leadership roles), Allow requests,
+    Who answers, and the note that holding a role puts someone in it. It can't be deleted or renamed: it follows the sport."""
+    import leads
+    d = db()
+    p = leads.program(d, leads.slug_of(key))
+    roles = leads.sport_roles(d, p["id"]) if p else []
+    if not roles: abort(404)
+    name = leads.name(p).capitalize()
+    if request.method == "POST":
+        leads.save(d, p, request.form.getlist("chat"), request.form.getlist("asked"), request.form.get("requests") == "1")
+        d.commit(); flash("Saved", "toast")
+        return redirect("/manage/club/threads")
+    inn = components.field_group("Roles in it", [components.choice("chat", str(r["id"]), r["name"], "%s role" % name,
+                                                                   checked=leads.role_in(d, r), type="checkbox") for r in roles], attrs="data-rolesgroup")
+    req = Markup('<div data-reqtoggle>%s</div>' % components.toggle("requests", "Allow requests", "Shows “%s leads” in Ask the club" % name,
+                                                                     leads.requests_on(d, p["slug"])))
+    asked = components.field_group("Who answers", [components.choice("asked", str(r["id"]), r["name"], "Gets the requests", checked=leads.role_asked(d, r),
+                                                                      type="checkbox", label_attrs=' data-asked="%d"' % r["id"]) for r in roles], attrs="data-askgroup")
+    note = components.notice("Sport leads are in it", "Give someone a %s role in Sport leads and they join this chat. Admins can read it." % name,
+                             tone="neutral", icon_name="info", dismiss=False)
+    form = '<form method=post class=mesform data-threadform>%s%s</form>' % (csrf_field(), "".join(str(x) for x in (
+        inn, req, asked, Markup('<div data-rolesnote>%s</div>' % note), components.button("Save", "primary full"))))
+    return page(components.screen("rg-meset", form) + _THREAD_FORM_JS, tab="admin", bar_self=True, bar_title="%s leads" % name)
 _THREAD_NOTES = {"coaches": ("One chat per sport", "Coaches see the chat for each sport they coach."),
                  "board": ("Only the roles ticked here", "Admins aren’t in it unless you tick Admin.")}
 _XB_NOTE = "Any club in it can invite clubs and approve requests. Each club can leave; none can remove another."
@@ -15697,6 +16617,8 @@ def club_thread(key):
     d = db(); grouproles.ensure(d)
     if key.startswith("xb:"):
         return _xb_manage(key)
+    if key.startswith("lead:"):
+        return _lead_thread_manage(key)
     new = key == "new"
     found = None if new else next((t for t in grouproles.all_threads(d) if t[0] == key), None)
     if not new and not found: abort(404)
@@ -15771,23 +16693,24 @@ def club_thread(key):
         action = components.more_button("threadMore", "Thread menu")
     return page(components.screen("rg-meset", form) + extra + _THREAD_FORM_JS, tab="admin", bar_self=True, bar_title=title,
                 **({"bar_action": action} if action else {}))
-PERMISSION_WORDS = {"admin": ("Admin", "everything in Manage"), "admin_lite": ("Admin lite", "activities, club, tools"),
-                    "coach": ("Coach", "schedule and check-in")}
 def permissions_html_v3(d):
-    """A9 · Club · Permissions (Figma 81:33243): one row per person who can change something in Manage, with what
-    they can change: Admin · everything in Manage, Admin lite · activities, club, tools (never pricing or charges),
-    Sport admin · the sport, Coach · schedule and check-in. Each opens their access. A title alone gives none."""
-    import clubadmin
+    """A9 · Group settings · Permissions (Figma 310:26): one row per person who can change something in Manage, with
+    what they can change: Owner · everything, one per group; Admin · everything in Manage; Admin lite · settings and
+    tools, no money or staff chats; Coach · schedule and check-in. Each opens their access. Sport admin is a title for
+    one sport and adds no access, so it isn't listed here (Read me pick 1, Dec 14, 2026)."""
+    import access
     best = {}
-    order = {"admin": 0, "admin_lite": 1, "sport_admin": 2, "coach": 3}
-    for r in d.execute("""SELECT m.id, r.permission, p.name AS program_name FROM leadership_members lm
-            JOIN leadership_roles r ON r.id=lm.role_id JOIN members m ON m.id=lm.member_id LEFT JOIN programs p ON p.id=r.program_id
-            WHERE r.permission IN ('admin','admin_lite','sport_admin') AND COALESCE(m.role,'')!='system'""").fetchall():
+    order = {"owner": -1, "admin": 0, "admin_lite": 1, "coach": 3}
+    for r in d.execute("""SELECT m.id, r.permission FROM leadership_members lm
+            JOIN leadership_roles r ON r.id=lm.role_id JOIN members m ON m.id=lm.member_id
+            WHERE r.permission IN ('admin','admin_lite') AND COALESCE(m.role,'')!='system'""").fetchall():
         cur = best.get(r["id"])
         if cur is None or order[r["permission"]] < order[cur[0]]:
-            best[r["id"]] = (r["permission"], r["program_name"] or "")
+            best[r["id"]] = (r["permission"], "")
     for r in d.execute("SELECT id FROM members WHERE is_admin=1 AND COALESCE(role,'')!='system'").fetchall():
         best[r["id"]] = ("admin", "")
+    if access.owner_id(d) in best:
+        best[access.owner_id(d)] = ("owner", "")
     for r in d.execute("""SELECT id FROM members WHERE COALESCE(role,'')!='system' AND (role='coach' OR id IN (SELECT member_id FROM coaching_list))""").fetchall():
         best.setdefault(r["id"], ("coach", ""))
     people = {r["id"]: r for r in d.execute("SELECT * FROM members WHERE id IN (%s)" % ",".join(str(i) for i in best) or "0")} if best else {}
@@ -15795,7 +16718,7 @@ def permissions_html_v3(d):
     for mid, (level, sport) in sorted(best.items(), key=lambda kv: (order[kv[1][0]], display_first(people[kv[0]]).lower()) if kv[0] in people else (9, "")):
         m = people.get(mid)
         if not m: continue
-        word, what = PERMISSION_WORDS.get(level, ("Sport admin", sport or "one sport"))
+        word, what = access.LEVEL_WORDS[level]
         if level == "coach" and (m["role"] or "") == "coach":
             word = role_name(m)  # D-078: Manage names the group's role (Part-time coach)
             if "coach_lite" in m.keys() and m["coach_lite"]: what += ", pays like a member"
@@ -15819,6 +16742,16 @@ def _permission_form(member_id):
         member = d.execute("SELECT * FROM members WHERE id=? AND COALESCE(role,'')!='system'", (member_id,)).fetchone()
         if not member:
             abort(404)
+    import access
+    if member and request.args.get("roles") != "1":
+        lv = access.level(d, member)
+        if lv == "admin_lite" and request.method == "POST":
+            access.set_lite_areas(d, member["id"], request.form.getlist("area"))
+            d.commit()
+            flash("Saved", "toast")
+            return redirect("/manage/club/permissions/%d" % member["id"])
+        if lv in ("owner", "admin_lite") and request.method == "GET":
+            return permission_areas_page(d, member, lv)
     if request.method == "POST":
         try:
             before_admin = d.execute("SELECT id FROM members WHERE is_admin=1").fetchall()
@@ -15834,6 +16767,67 @@ def _permission_form(member_id):
     title = clubadmin._person_name(member) if member else "Assign"
     return page(ui.ADMIN_NAV + "{{ admin_page(title, 'Admin, Admin lite, or Sport admin.') }}{{ club_body|safe }}",
         tab="admin", admin_back="/manage/club/permissions", title=title, club_body=clubadmin.permission_edit_html(d, member, csrf_field()))
+def permission_areas_page(d, member, lv):
+    """Permissions · Owner (Figma 310:180) and Permissions · Admin lite (310:85): the six areas of Manage as Option rows.
+    The owner has all six. An admin can switch Activities, Group settings and Tools on or off for an Admin lite
+    person; People, Pricing & charges and Staff chats are Admin and Owner only. ⋯ › Change roles opens the role form."""
+    import access
+    owner = lv == "owner"
+    held = access.areas(d, member)
+    rows = []
+    for key, title, sub in access.AREAS:
+        locked = owner or key not in access.LITE_AREAS
+        if not owner and key in ("pricing", "staff_chats"):
+            sub += " · Admin and Owner only"
+        rows.append(components.choice("area", key, title, sub, checked=key in held, type="checkbox",
+                                      attrs="disabled" if locked else ""))
+    stack = str(components.choice_list(rows))
+    name = ("%s %s" % (display_first(member), member["last"] or "")).strip()
+    menu = components.menu("permPersonMore", [components.menu_item("Change roles", "key", href="/manage/club/permissions/%d?roles=1" % member["id"])])
+    if not owner:
+        form = '<form method=post class="rg-screen rg-ck">%s%s%s</form>' % (csrf_field(), stack, components.button("Save", "primary full"))
+        return page(form + str(menu), tab="admin", bar_self=True, bar_title=name, admin_back="/manage/club/permissions",
+                    bar_action=components.more_button("permPersonMore", "Permissions menu"))
+    mine = access.is_owner(d, me())
+    group = org_name()
+    notice = components.notice("You own %s" % group if mine else "%s owns %s" % (display_first(member), group),
+                               "The owner has every permission and can delete the group. There is one owner; hand it on before you leave.",
+                               tone="neutral", icon_name="info", dismiss=False)
+    parts, extra = [stack, notice], ""
+    choices = access.transfer_choices(d) if mine else []
+    if choices:
+        parts.append(components.button("Transfer ownership", "secondary full", submit=False, attrs='data-open-dialog="ownTransfer"'))
+        pick = []
+        for c in choices:
+            cname = ("%s %s" % (display_first(c), c["last"] or "")).strip()
+            pick.append(components.row(cname, "Admin", extra=' data-open-dialog="ownTo%d"' % c["id"]))
+            extra += str(components.confirm(
+                "ownTo%d" % c["id"], "Make %s the owner?" % cname,
+                "<p>%s gets every permission, including deleting %s. You stay on as an Admin.</p>" % (escape(display_first(c)), escape(group)),
+                "Make owner", form_action="/manage/club/permissions/transfer", hidden=str(csrf_field()), cancel="Cancel",
+                name="to", value=str(c["id"]), tone="primary"))
+        extra = str(components.sheet("ownTransfer", "Transfer ownership", str(components.row_stack(pick)),
+                                     sub="Choose an admin. You stay on as an Admin.")) + extra
+    return page(components.screen("rg-ck", "".join(str(x) for x in parts)) + extra + str(menu), tab="admin", bar_self=True,
+                bar_title=name, admin_back="/manage/club/permissions", bar_action=components.more_button("permPersonMore", "Permissions menu"))
+@app.route("/manage/club/permissions/transfer", methods=["POST"])
+@admin_required
+def club_transfer_ownership():
+    """Only the owner hands the group on, to another Admin (Figma 310:290). They stay on as an Admin."""
+    import access
+    d = db()
+    to = request.form.get("to") or ""
+    try:
+        access.transfer(d, me(), int(to) if to.isdigit() else 0)
+    except PermissionError:
+        abort(403)
+    except ValueError as exc:
+        flash(str(exc), "toast")
+        return redirect("/manage/club/permissions")
+    d.commit()
+    who = d.execute("SELECT * FROM members WHERE id=?", (int(to),)).fetchone()
+    flash("%s is the owner now" % display_first(who), "toast")
+    return redirect("/manage/club/permissions")
 @app.route("/manage/club/leadership", methods=["GET"])
 @admin_required
 def club_leadership():
@@ -15931,11 +16925,11 @@ def _leadership_form(role_id, slug):
     return page(ui.ADMIN_NAV + "{{ admin_page(title, 'A role is a title plus a permission. It does not change an RSVP.') }}{{ club_body|safe }}",
         tab="admin", admin_back=back, title=title, club_body=clubadmin.leadership_edit_html(d, role, csrf_field(), program))
 @app.route("/manage/club/programs/<slug>/schedule/new", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def sport_schedule_day_new(slug):
     return _schedule_day_form(slug, None)
 @app.route("/manage/club/programs/<slug>/schedule/<int:day_id>", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def sport_schedule_day_edit(slug, day_id):
     return _schedule_day_form(slug, day_id)
 def _schedule_day_form(slug, day_id):
@@ -15973,11 +16967,11 @@ def _schedule_day_form(slug, day_id):
     return page(ui.ADMIN_NAV + "{{ admin_page(title, 'One weekday and its times. Saving does not add a session.') }}{{ club_body|safe }}",
         tab="admin", admin_back=back, title=title, club_body=clubadmin.schedule_day_edit_html(program, row, csrf_field(), attempt))
 @app.route("/manage/club/programs/<slug>/divisions/new", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def sport_division_new(slug):
     return _division_form(slug, None)
 @app.route("/manage/club/programs/<slug>/divisions/<int:div_id>", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def sport_division_edit(slug, div_id):
     return _division_form(slug, div_id)
 def _division_form(slug, div_id):
@@ -16555,7 +17549,8 @@ def people_over_time():
 
 @app.route("/rejoin", methods=["GET", "POST"])
 def rejoin():
-    """A removed person (D-116) signs in: they're off the roster until they rejoin; rejoining brings everything back."""
+    """A removed person (D-116), or someone who left (Settings › Leave), signs in: they're off the roster until they
+    rejoin; rejoining brings everything back."""
     import people_time
     me()
     gone = g.get("removed")
@@ -16565,7 +17560,10 @@ def rejoin():
         g.pop("me", None)
         flash("Welcome back", "toast")
         return redirect("/practices")
-    body = (str(components.empty("You were away a while", "You were taken off %s's roster after a long break. Your history is still here." % org_short(),
+    left = people_time.left_on_purpose(gone)
+    body = (str(components.empty("You left %s" % org_short() if left else "You were away a while",
+                                 ("Your history is still here. Rejoin to get its chats and schedule back." if left else
+                                  "You were taken off %s's roster after a long break. Your history is still here." % org_short()),
                                  icon_name="people"))
             + '<form method=post>%s%s</form>' % (csrf_field(), components.button("Rejoin %s" % org_short(), "primary full")))
     return page(components.screen("rg-ck", body), tab="flow")
@@ -16602,7 +17600,7 @@ def contact_permissions():
 
 
 @app.route("/manage/club/automated", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def automated_comms():
     """Club settings › Communication › Automated communications (D-118, Figma 276:30284): what the club sends on its own.
     Messages with their own page (practice reminders, the weekly roundup, weather) show On/Off and open it; the rest
@@ -16652,7 +17650,8 @@ def manage_area(area):
     if area not in _AREA_COPY: abort(404)
     if not can_host_practice(): abort(403)
     if area == "people":
-        if not is_club_admin(): abort(403)
+        if not is_club_admin():
+            return refusal_page("people") if access_level() == "admin_lite" else abort(403)
         return redirect("/members" + (("?" + request.query_string.decode()) if request.query_string else ""))  # A9: People is the list
         d = db()
         sets = roster_sets(d)
@@ -16680,7 +17679,7 @@ def manage_area(area):
     # A9 · Activities / Club / Tools (Figma 81:33203 · 81:33206 · 81:33207): List rows, a meta (count, On or Off) and a chevron
     return page(components.screen("rg-ck", components.row_stack([components.row(r["title"], r["desc"], r["href"], trail=r["meta"]) for r in rows])), tab="admin", bar_self=True)
 @app.route("/manage/usual-schedule")
-@admin_required
+@area_required("activities")
 def manage_usual_schedule():
     """General weekly times per sport for the website (not sessions). Sports that are on, each opens its own page."""
     d = db()
@@ -16695,7 +17694,7 @@ def manage_usual_schedule():
                               tone="neutral", icon_name="calendar", dismiss=False)]
     return page(components.screen("rg-ck", "".join(str(x) for x in body)), tab="admin", bar_self=True)
 @app.route("/manage/usual-schedule/<slug>", methods=["GET", "POST"])
-@admin_required
+@area_required("activities")
 def manage_usual_sport(slug):
     d = db()
     r = d.execute("SELECT slug, name, public_name FROM programs WHERE slug=?", (slug,)).fetchone()  # D-118: a sport that is off still has its settings
@@ -16732,7 +17731,7 @@ def _weekly_line(reg):
     if not reg["slots"]: return "Not set"
     return "; ".join("%s %s" % (" · ".join(publicfeed.DAY_SHORT[x] for x in sl["days"]), _weekly_time(sl)) for sl in reg["slots"])
 @app.route("/manage/usual-schedule/<slug>/day", methods=["GET", "POST"])
-@admin_required
+@area_required("activities")
 def manage_usual_day(slug):
     """Weekly schedule · day (Figma 151:25037): Day · Start · End, Save, Remove. One weekday of one slot; editing a
     day that shares a slot with others moves it to its own slot so the others stay put."""
@@ -16969,10 +17968,7 @@ def attendance_payload(d):
                        "attendees": attendees})
     return {"people": people, "events": events}
 def readonly_db():
-    path = os.path.abspath(DB)
-    d = sqlite3.connect("file:%s?mode=ro" % urllib.parse.quote(path, safe="/:"), uri=True)
-    d.row_factory = sqlite3.Row
-    return d
+    return store.connect_readonly(DB)
 @app.route("/api/attendance")
 def api_attendance():
     bot_auth()
@@ -17021,7 +18017,7 @@ def _public_group_links(resp):
     resp.set_data(html)
     return resp
 @app.route("/manage/tools/qr")
-@admin_required
+@area_required("tools")
 def tools_qr():
     """Tools › QR codes (Figma 61 · M4.2). Practice check-in isn't here: members can't check themselves in yet."""
     if request.args.get("classic") == "1":
@@ -17104,6 +18100,9 @@ def handle_member_detail(d, mid):
               f"{me()['first']} {me()['last']}", dt.datetime.now().isoformat(timespec="minutes")))
     elif act == "role":
         role = request.form.get("role")
+        if role != "admin" and is_owner_id(d, mid):
+            flash(OWNER_STAYS)
+            return "halt"
         if role != "admin" and is_last_admin(d, mid):
             flash("Can't remove the last admin.")
             return "halt"
@@ -17139,7 +18138,8 @@ def apply_member_roles(d, mid):
     want_coach = request.form.get("is_coach") == "1"
     want_ref = request.form.get("is_referee") == "1"
     if row["is_admin"] and not want_admin:
-        if is_last_admin(d, mid): flash("The last admin cannot be removed.", "toast")
+        if is_owner_id(d, mid): flash(OWNER_STAYS, "toast")
+        elif is_last_admin(d, mid): flash("The last admin cannot be removed.", "toast")
         elif (row["email"] or "") in ADMIN_EMAILS: flash("That admin is set by ADMIN_EMAIL.", "toast")
         else: d.execute("UPDATE members SET is_admin=0 WHERE id=?", (mid,))
     elif want_admin and not row["is_admin"]:
@@ -17662,7 +18662,7 @@ def checkin_html(d, date, days, events, selected, filt, q, going, here, passed, 
     chips = [("d:" + today, "Today", admin_href(today))]
     if nxt: chips.append(("d:" + nxt, _ck_date_label(nxt), admin_href(nxt)))
     if date not in (today, nxt): chips.append(("d:" + date, _ck_date_label(date), admin_href(date, evkey)))
-    out = [components.filters(chips + [("pick", "Pick a date", "dialog:ckDate")], "d:" + date, label="Day")]
+    out = [components.filters(chips + [("pick", "Pick a date", "picker:ckDateInput")], "d:" + date, label="Day")]
     if len(events) > 1:
         out.append(components.filters([(e["key"], "%s · %s" % (e["pill"], e["title"]), admin_href(date, e["key"])) for e in events], evkey, label="Event"))
     keep = '%s<input type=hidden name=date value="%s">%s%s%s' % (
@@ -17676,7 +18676,7 @@ def checkin_html(d, date, days, events, selected, filt, q, going, here, passed, 
                 WHERE a.status='pending'""").fetchall():
             if can_settle() or (a["approvers"] == "admins_coaches" and is_active_coach()):
                 pending.setdefault(a["member_id"], a)
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         pass
     def row(c):
         if c["id"] in pending and not c["checked"]:
@@ -17720,8 +18720,10 @@ def checkin_html(d, date, days, events, selected, filt, q, going, here, passed, 
             keep,
             components.button("Not today", "secondary", submit=False, attrs="onclick=\"this.closest('dialog').close()\""),
             components.button("Check in", "primary", attrs="id=ckGo")), eyebrow="Check-in")
-    pick = components.sheet("ckDate", "Pick a date", components.text_field("date", "Date", date, type="date"),
-                            components.sheet_footer("Show", cancel="Cancel"), eyebrow="Check-in", form_action="/admin", method="get")
+    # Pick a date (Eli, Dec 14): the chip opens the calendar on the day shown, dots on days with a session; Done shows that day
+    days_json = json.dumps(sorted(set(schedule_days(d))))
+    pick = ('<form method=get action="/admin" id=ckDateForm hidden><input class=pickhold type=date name=date id=ckDateInput value="%s" '
+            "data-practicedays='%s' onchange=\"this.form.submit()\"></form>" % (Markup.escape(date), days_json))
     return "%s%s%s%s" % (components.screen("rg-ck", "".join(str(x) for x in out)), ck, pick, CHECKIN_JS)
 CHECKIN_JS = """<script>
 (function(){
@@ -17824,6 +18826,11 @@ def api_expiring():
 def is_last_admin(d, mid):
     r = d.execute("SELECT is_admin FROM members WHERE id=?", (mid,)).fetchone()
     return bool(r and r["is_admin"]) and d.execute("SELECT COUNT(*) FROM members WHERE is_admin=1").fetchone()[0] <= 1
+OWNER_STAYS = "The owner stays an Admin. Transfer ownership first."
+def is_owner_id(d, mid):
+    """Slice 3: the group's owner (one per group) can't lose Admin or be removed until they hand it on."""
+    import access
+    return access.owner_id(d) == mid
 @app.route("/admins", methods=["GET", "POST"])
 @admin_required
 def admins():
@@ -17835,6 +18842,7 @@ def admins():
         if not m: abort(404)
         if act == "make_admin": d.execute("UPDATE members SET is_admin=1 WHERE id=?", (mid,))
         elif act == "remove_admin":
+            if is_owner_id(d, mid): flash(OWNER_STAYS); return redirect("/admins")
             if is_last_admin(d, mid): flash("Can't remove the last admin."); return redirect("/admins")
             if m["email"] in ADMIN_EMAILS: flash(f"{display_first(m)} is set as admin by the ADMIN_EMAIL setting; change it there."); return redirect("/admins")
             d.execute("UPDATE members SET is_admin=0 WHERE id=?", (mid,))
@@ -18126,7 +19134,8 @@ def members():
             d.commit(); sync_practice_sheets(d)
             flash("%s is now an admin." % name, "toast")
         elif act == "remove_admin":
-            if is_last_admin(d, mid): flash("The last admin cannot be removed.", "toast")
+            if is_owner_id(d, mid): flash(OWNER_STAYS, "toast")
+            elif is_last_admin(d, mid): flash("The last admin cannot be removed.", "toast")
             elif m["email"] in ADMIN_EMAILS: flash("%s is set as admin by ADMIN_EMAIL." % display_first(m), "toast")
             else:
                 d.execute("UPDATE members SET is_admin=0 WHERE id=?", (mid,))
@@ -18353,13 +19362,18 @@ def people_html(d, rows, q, args):
             sp_row = next((sp for sp in profile_sports(d, r) if sp["program"]["slug"] == pick["sport"]), None)
             if sp_row and sp_row["asked"]:
                 clear = "notcleared" if sp_row["status"] == "not cleared" else ("expiring" if (sp_row["line"] or "").startswith("Expires") else "cleared")
+                # the row's word follows the same sport, so it never reads Cleared under a Not cleared filter
+                word = "Not cleared" if clear == "notcleared" else ("Cleared" if sp_row["status"] == "cleared" else (sp_row["line"] or word))
         if pick["clear"] and pick["clear"] != clear: continue
         if pick["plan"] == "none" and pay.get("paying"): continue
         if pick["plan"] == "any" and not pay.get("paying"): continue
         if pick["plan"].isdigit() and not d.execute("SELECT 1 FROM access_entitlements WHERE member_id=? AND plan_id=? AND status='active'", (r["id"], int(pick["plan"]))).fetchone(): continue
         if pick["sport"] and not (sp_row and sp_row["asked"]) and pick["sport"] not in (
                 {pr["slug"] for pr in progs if r["id"] in {x[0] for x in d.execute("SELECT member_id FROM program_coaches WHERE program_id=?", (pr["id"],))}}): continue
-        people.append((r, " · ".join(x for x in (word, plan_word, role) if x)))
+        reason = ""
+        if clear == "notcleared":  # name what blocks them, so the cause is on the row
+            reason = _sport_block_reason(d, r, sp_row, today) if (sp_row and sp_row["asked"]) else (st.get("rest") or "").lstrip(" ·")
+        people.append((r, " · ".join(x for x in (word, reason, plan_word, role) if x)))
     n_on = sum(1 for v in pick.values() if v)
     def without(key):
         keep = [(k, v) for k, v in pick.items() if v and k != key] + ([("q", q)] if q else [])
@@ -18435,7 +19449,8 @@ def member_roles_save(mid):
             if request.form.get("on") == "1":
                 d.execute("UPDATE members SET is_admin=1 WHERE id=?", (mid,))
             elif m["is_admin"]:
-                if is_last_admin(d, mid): note = "The last admin can't be removed."
+                if is_owner_id(d, mid): note = OWNER_STAYS
+                elif is_last_admin(d, mid): note = "The last admin can't be removed."
                 elif (m["email"] or "") in ADMIN_EMAILS: note = "This admin is set by the ADMIN_EMAIL setting."
                 else: d.execute("UPDATE members SET is_admin=0 WHERE id=?", (mid,))
         elif act == "coach":
@@ -18474,7 +19489,7 @@ def _member_roles(d, m):
     sports = []
     try:
         progs = d.execute("SELECT id, slug, COALESCE(NULLIF(public_name,''), name) AS name FROM programs ORDER BY name").fetchall()
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         progs = []
     mine = {r[0] for r in d.execute("SELECT program_id FROM program_coaches WHERE member_id=?", (m["id"],))}
     for p in progs:
@@ -18562,7 +19577,7 @@ def _people_sheets(d):
         # Memberships the board marks by hand. Coaches passes aren't here: they follow the Coach switch.
         plans = d.execute("""SELECT id, name, kind FROM payment_plans WHERE active=1 AND kind IN ('monthly','annual')
             AND COALESCE(audience,'')!='coaches' AND COALESCE(archived,0)=0 ORDER BY kind DESC, name""").fetchall()
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         plans = []
     roles = d.execute("SELECT id, name, board FROM leadership_roles WHERE program_id IS NULL ORDER BY board DESC, sort, name").fetchall()
     board = {r[0] for r in d.execute("SELECT id FROM members WHERE COALESCE(board_member,0)=1")}
@@ -18757,7 +19772,7 @@ def _sheet_conn():
         if "db" in g: return g.db, False
     except RuntimeError:
         pass
-    d = sqlite3.connect(DB, timeout=5); d.row_factory = sqlite3.Row
+    d = store.connect(DB, timeout=5)
     return d, True
 def save_sheet_status(ok, detail):
     d, owned = _sheet_conn()
@@ -18872,7 +19887,7 @@ def transfer_page():
     if request.method == "GET": return redirect(url_for("tools_transfer"), 301)
     return render_transfer(take_import())
 @app.route("/manage/tools/transfer", methods=["GET", "POST"])
-@admin_required
+@area_required("tools")
 def tools_transfer():
     """Tools › Data transfer (Figma 61 · M4.3). Imports never delete; exports are read-only."""
     return render_transfer(take_import() if request.method == "POST" else None)
@@ -18911,7 +19926,7 @@ def payment_csv_rows(d):
     try:
         rows = d.execute("""SELECT r.at, m.first, m.preferred_first, m.last, m.email, p.name AS plan, r.amount_cents, r.status, r.note, r.actor
             FROM payment_records r LEFT JOIN members m ON m.id=r.member_id LEFT JOIN payment_plans p ON p.id=r.plan_id ORDER BY r.at, r.id""").fetchall()
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         return []
     out = []
     for r in rows:
@@ -19197,7 +20212,7 @@ def open_db(slug=None):
             slug = current_group_slug() if has_request_context() else DEFAULT_GROUP
         except RuntimeError:
             slug = DEFAULT_GROUP
-    d = sqlite3.connect(_group_path_offline(slug), timeout=30); d.row_factory = sqlite3.Row
+    d = store.connect(_group_path_offline(slug), timeout=30)
     d.executescript(SCHEMA); migrate_members(d); migrate_messages(d); migrate_notices(d); migrate_practices(d); migrate_lineup(d); migrate_series(d)
     seed_chat_reads(d); d.commit(); return d
 def claim_notice(d, member_id, kind):
@@ -19239,7 +20254,7 @@ def notice_failed(d, member_id, kind):
 def claim_job(d, name, ttl):
     now = dt.datetime.now()
     try: d.execute("BEGIN IMMEDIATE")
-    except sqlite3.OperationalError: return False
+    except store.OperationalError: return False
     row = d.execute("SELECT locked_at FROM job_locks WHERE name=?", (name,)).fetchone()
     if row:
         try: locked = dt.datetime.fromisoformat(row["locked_at"])
@@ -19290,11 +20305,13 @@ def group_member_ids(d, ch):
     return ids
 def chat_push_recipients(d, channel, sender_id):
     """Who gets a push for a new message: only people who can read that chat. Never the whole club
-    unless it is #everyone (team) or an official club channel."""
+    unless it is #everyone (team) or a custom channel whose Who's in is the whole team."""
     ch = channel or "team"
     base = "SELECT * FROM members WHERE COALESCE(role,'')!='system' AND id!=?"
-    if ch == "team" or ch.startswith("ch:"):
+    if ch == "team":
         return d.execute(base, (sender_id,)).fetchall()
+    if ch.startswith("ch:"):
+        return [m for m in d.execute(base, (sender_id,)) if in_channel(d, m, ch)]
     if ch == "coaches" or ch.startswith("coach:"):
         slug = legacy_coach_slug(d) if ch == "coaches" else ch.split(":", 1)[1]
         return [m for m in coach_room_members(d, slug) if m["id"] != sender_id]
@@ -19315,6 +20332,10 @@ def chat_push_recipients(d, channel, sender_id):
         return [m for m in d.execute(base, (sender_id,)) if is_board(m, d)]
     if ch.startswith("th:"):
         return [m for m in my_thread_people(d, ch) if m["id"] != sender_id]
+    if ch.startswith("lead:"):
+        import leads
+        p = leads.program(d, leads.slug_of(ch))
+        return [m for m in leads.people(d, p["id"]) if m["id"] != sender_id] if p else []
     if ch.startswith("req:"):
         try: row = d.execute("SELECT * FROM club_requests WHERE id=?", (int(ch.split(":", 1)[1]),)).fetchone()
         except ValueError: row = None
@@ -19465,7 +20486,8 @@ def weather_post_channels(d):
     """Team channels a coach can post the heads-up in: #everyone plus the club's official channels."""
     out = [("team", "everyone")]
     try:
-        out += [("ch:%s" % r["slug"], r["title"]) for r in d.execute("SELECT slug, title FROM chat_channels WHERE kind='official' ORDER BY title")]
+        out += [("ch:%s" % r["slug"], r["title"]) for r in d.execute("SELECT slug, title FROM chat_channels WHERE kind='official' ORDER BY title")
+                if can_read_channel(d, me(), "ch:%s" % r["slug"])]
     except Exception:
         pass
     return out
@@ -19571,7 +20593,7 @@ def weather_home_request(d, m):
     if not m or not can_host_practice(): return None
     try:
         rows = d.execute("SELECT * FROM club_requests WHERE topic='weather' AND status='open' ORDER BY id DESC LIMIT 10").fetchall()
-    except sqlite3.OperationalError:
+    except store.OperationalError:
         return None
     for row in rows:
         if not _staff_view(row, m): continue
@@ -19611,7 +20633,7 @@ def weather_close_for_cancelled(d, p, who):
 @app.route("/manage/tools/weather", methods=["GET", "POST"])
 @login_required
 def tools_weather():
-    if not is_club_admin(): abort(403)
+    if not can("tools"): abort(403)
     import clubadmin
     d = db(); clubadmin.ensure(d)
     if request.method == "POST":
@@ -19639,8 +20661,8 @@ CHAT_EMAIL_AFTER_MIN = 30     # nobody has seen the newest messages for this lon
 CHAT_EMAIL_LOOKBACK_H = 3     # only messages this recent, so a deploy or a long-idle chat never sends a backlog
 CHAT_EMAIL_SHOW = 6           # most messages shown in one email; older ones collapse to "+N earlier"
 def chat_email_channel(ch):
-    """Team chats only: #everyone and club channels, coaches, board, and practice chats. Not DMs, groups or requests."""
-    return ch == "team" or ch == "coaches" or ch == "board" or ch.startswith(("ch:", "coach:", "practice:"))
+    """Team chats only: #everyone and club channels, coaches, sport leads, board, and practice chats. Not DMs, groups or requests."""
+    return ch == "team" or ch == "coaches" or ch == "board" or ch.startswith(("ch:", "coach:", "practice:", "lead:"))
 def wants_chat_email(m):
     try: return not ("chat_email" in m.keys() and m["chat_email"] == 0)
     except (AttributeError, TypeError): return True
@@ -19766,7 +20788,7 @@ def notify_practice_cancelled(d, p):
             else:
                 text = "Hi %s,\n\nPractice is cancelled.\n\n%s\n%s\n" % (display_first(m), when, loc)
                 if reason: text += "\n%s\n" % reason
-                text += "\nGrunions Water Polo\n"
+                text += "\n%s\n" % org_name()
                 try: send_email(m["email"], subject, text, html=mailhtml.practice_cancelled_html(app_base(), display_first(m), when, loc, reason, app_base() + url, org_name(), p["date"]))
                 except Exception as e:
                     app.logger.error("cancel email to %s failed: %s", m["email"], e); release_notice(d, m["id"], ek)
@@ -19816,8 +20838,8 @@ def deliver_expiry(d, m, kind, date_iso, left):
             if not smtp_ready(): notice_failed(d, m["id"], ek)
             else:
                 text = ("Hi %s,\n\n%s\n\nReverify in the app: %s/home\nGet a USAWP membership: %s\n\n"
-                        "You can turn off these reminder emails in Notification settings. Practice cancellation emails still send.\n\nGrunions Water Polo\n") % (
-                        display_first(m), sentence, app_base(), TRIAL_JOIN_URL)
+                        "You can turn off these reminder emails in Notification settings. Practice cancellation emails still send.\n\n%s\n") % (
+                        display_first(m), sentence, app_base(), TRIAL_JOIN_URL, org_name())
                 try:
                     send_email(m["email"], title, text, html=mailhtml.expiry_html(app_base(), display_first(m), title, sentence, app_base() + "/home", org_name(), mailhtml.expiry_eyebrow(kind), left)); notice_sent(d, m["id"], ek)
                 except Exception as e:
@@ -20378,7 +21400,7 @@ def poll_new():
     d = db(); polls.ensure(d)
     ch = parse_channel(request.values.get("c", ""))
     if not polls.enabled(ch) or not can_read(ch): abort(404)
-    if practice_chat_locked(d, ch): abort(403)
+    if chat_post_block(d, me(), ch): abort(403)
     error = ""
     if request.method == "POST":
         try:
@@ -20510,7 +21532,7 @@ def _membership_plan(d, practice):
     return None
 def membership_prompt_for(d, m, practice, force=False):
     """What the Going drawer shows, or None. Skips anyone with a membership (or a pass that applies on its own)
-    and anyone who already enabled it or said they're registered."""
+    and anyone who already answered it (enabled it, or said they were registered before D-021 removed that choice)."""
     import clubadmin
     if not m or not practice or (m["role"] or "") == "system": return None
     _ensure_membership_ack(d)
@@ -20544,7 +21566,7 @@ def membership_drawer_context():
         return {"membership_maybe": g._mem_maybe}
     except Exception:
         return {"membership_maybe": False}
-_MEMBERSHIP_DRAWER = '<dialog id=goingMemSheet class="botsheet modal"><div class=sheet><div class=grab aria-hidden=true></div>\n<p class="ty-caps rg-memkick">MEMBERSHIP</p>\n<h2 class=rg-memtitle>Membership fees are due <span data-mem-start>December 1, 2026</span>.</h2>\n<p class=rg-memcopy>Please enroll in the <b data-mem-price>$45/mo</b> membership now. <span data-mem-when></span></p>\n<p class=rg-memcopy>Club Assistant is only used for membership fees. You\'ll be marked Going either way.</p>\n<a class="rg-btn primary rg-wide" data-mem-enable href="#" target=_blank rel=noopener><span>Enroll in membership</span></a>\n<button type=button class="rg-btn secondary rg-wide" data-mem-registered>I\'ve already registered</button>\n<button type=button class="rg-btn ghost rg-wide" data-mem-later>Not now</button>\n</div></dialog>'
+_MEMBERSHIP_DRAWER = '<dialog id=goingMemSheet class="botsheet modal"><div class=sheet><div class=grab aria-hidden=true></div>\n<p class="ty-caps rg-memkick">MEMBERSHIP</p>\n<h2 class=rg-memtitle>Membership fees are due <span data-mem-start>December 1, 2026</span>.</h2>\n<p class=rg-memcopy>Please enroll in the <b data-mem-price>$45/mo</b> membership now. <span data-mem-when></span></p>\n<p class=rg-memcopy>Club Assistant is only used for membership fees. You\'ll be marked Going either way.</p>\n<a class="rg-btn primary rg-wide" data-mem-enable href="#" target=_blank rel=noopener><span>Enroll in membership</span></a>\n<button type=button class="rg-btn ghost rg-wide" data-mem-later>Not now</button>\n</div></dialog>'
 @app.route("/api/membership/prompt")
 @login_required
 def membership_prompt():
@@ -20560,20 +21582,20 @@ def membership_prompt():
 @app.route("/membership/ack", methods=["POST"])
 @login_required
 def membership_ack():
-    """Enable the membership (they're sent to Club Assistant) or say they're already registered. Either way they're
-    marked Going by the normal Going save, and the drawer doesn't come back. Admins see it in pending payment checks."""
+    """Enable the membership (they're sent to Club Assistant). They're marked Going by the normal Going save, and the
+    drawer doesn't come back. Admins see it in pending payment checks. There is no "I've already registered" (D-021):
+    the board records payment."""
     import sportspay
     d = db(); _ensure_membership_ack(d)
     action = request.form.get("action") or ""
-    if action not in ("enabled", "registered"): abort(400)
+    if action != "enabled": abort(400)
     pid = request.form.get("pid", type=int)
     practice = d.execute("SELECT * FROM practices WHERE id=?", (pid,)).fetchone() if pid else None
     plan = _membership_plan(d, practice) if practice else None
     d.execute("UPDATE members SET membership_ack=?, membership_ack_at=? WHERE id=?", (action, stamp_pt(), me()["id"]))
     if plan:
         try:
-            sportspay.record_check(d, me()["id"], pid, plan["id"],
-                                   "Enabled monthly on Club Assistant from Going" if action == "enabled" else "Says already registered on Club Assistant")
+            sportspay.record_check(d, me()["id"], pid, plan["id"], "Enabled monthly on Club Assistant from Going")
         except Exception as exc:
             app.logger.warning("membership check not recorded: %s", exc)
     d.commit()
@@ -20647,11 +21669,71 @@ def trial_started_toast(m):
     length = "%d-week" % (days // 7) if days % 7 == 0 else "%d-day" % days
     return "Going · %s free trial started, through %s" % (length, fmt_md((start + dt.timedelta(days=days)).isoformat()))
 def signup_needs(d, m, practice=None):
-    """What the one-sheet sign-up still needs before this person can tap Going this practice."""
+    """What the one-sheet sign-up still needs before this person can tap Going this practice.
+    With sport requirements on (Slice 2), every association sport asks for its own number, not only USA Water Polo."""
     if not m: return []
     if isinstance(practice, int):
         practice = d.execute("SELECT * FROM practices WHERE id=?", (practice,)).fetchone()
-    return flows2.gate_needs(d, m, today_pt().isoformat(), _trial_active(m), practice)
+    needs = flows2.gate_needs(d, m, today_pt().isoformat(), _trial_active(m), practice)
+    if feature_on("sport_requirements") and practice is not None:
+        needs = [x for x in needs if x != "number"]
+        slug = gate_association(d, practice)
+        if slug and not _trial_active(m) and not _association_on_file(d, m, slug):
+            needs.insert(0, "number")
+    return needs
+def gate_association(d, practice):
+    """The association that insures this practice's sport, or '' (Self-insured, No insurance, or no sport)."""
+    import records
+    return records.sport_association(d, flows2.practice_body(d, practice))
+def _association_on_file(d, m, slug):
+    """True once the member has sent a number for this association or an admin checked it and it hasn't run out.
+    A number already sent is never asked for again; an admin's check follows."""
+    import records
+    rec = records.record(d, m["id"], slug) or {"status": "", "values": {}}
+    until = str(rec["values"].get("expires") or "")[:10]
+    if rec["status"] == "verified" and not (until and until < today_pt().isoformat()):
+        return True
+    if (rec["values"].get("number") or "").strip():
+        return True
+    if slug == "usawp":  # before the records migration has run on this file
+        return (m["usawp_status"] or "") == "verified" or bool((m["usawp_number"] or "").strip())
+    return False
+def _gate_steps(d, m, p, needs):
+    """First Going steps left (D-036): insurance, then the waiver and documents, then the pass."""
+    pay = sportspay.require_rsvp(d) and not sportspay.decide(d, m, p, today_pt().isoformat())["allow"]
+    return (1 if "number" in needs else 0) + (1 if ("waiver" in needs or "docs" in needs) else 0) + (1 if pay else 0)
+def gate_insurance_sheet(d, m, p, needs):
+    """First Going · 1 Insurance (Regulars · Main 8 247:220272 and 8d 247:220808): the sport's association number,
+    or No number yet for the group's free trial, and Legal sex when the association keeps one. Saved once to the
+    member's record, where an admin checks it by hand."""
+    import records, clubadmin
+    slug = gate_association(d, p)
+    fields = records.fields(pf(), slug)
+    name = records.name(pf(), slug)
+    role = {f.get("role"): f for f in fields}
+    total = max(1, _gate_steps(d, m, p, needs))
+    tw = trial_window(m)
+    trial_offer = not (m["trial_acknowledged_at"] or "") and not tw
+    t = clubadmin.trial_dict(d) or {}
+    days = int(t.get("duration_days") or TRIAL_DAYS)
+    length = ("%d-week" % (days // 7)) if days % 7 == 0 else ("%d-day" % days)
+    pattern = " pattern=[0-9]{4,10}" if slug == records.USAWP else " pattern=[A-Za-z0-9-]{3,20}"
+    body = [components.segment_meter(1, total, "Step 1 of %d" % total),
+            components.sheet_intro("Sessions are insured through %s. We ask once and save it to Me › Memberships." % name),
+            components.text_field("number", "%s member #" % name, "", "", helper="On your card or the association’s site",
+                                  attrs="inputmode=numeric autocomplete=off required maxlength=20 data-gate-number" + pattern)]
+    if trial_offer:
+        body.append(components.choice("trial", "1", "No number yet", "Use the group’s %s free trial. We’ll ask again when it ends." % length,
+                                      type="checkbox", attrs="data-gate-trial"))
+    if "sex" in role:
+        body.append(components.select_field("legal_gender", "Legal sex", [("", "Choose")] + list(membership_sexes()), m["legal_gender"] or "",
+                                            helper="As %s’s records show it. Gender is separate." % name))
+    script = Markup("""<script>(function(){var s=document.currentScript.closest('form'),c=s.querySelector('[data-gate-trial]'),n=s.querySelector('[data-gate-number]');
+if(!c||!n)return;function f(){n.disabled=c.checked;n.placeholder=c.checked?'Not needed during your free trial':'';if(c.checked)n.value='';}c.addEventListener('change',f);f();})();</script>""")
+    sheet = components.sheet("gate-insurance", "Your insurance", Markup("".join(str(x) for x in body)), components.sheet_footer("Continue", value="insurance"),
+                             eyebrow="Step 1 of %d · %s" % (total, practice_title(p)), form_action="/practices/%d/signup" % p["id"],
+                             hidden=Markup(str(csrf_field()) + str(script)))
+    return Markup(str(sheet).replace('<dialog ', '<dialog data-sheet-name=insurance ', 1))
 def hold_reason(r):
     """Check-in: why a coach should hold someone at the deck. Empty when they're good to go."""
     d = db()
@@ -20698,14 +21780,59 @@ def practice_flows(d, p):
     hint = ""
     if needs:
         w = flows2.waiver(d)
-        parts = (["USA Water Polo"] if "number" in needs else []) + (["club waiver"] if "waiver" in needs else []) + (["club documents"] if "docs" in needs else [])
+        body_name = "USA Water Polo"
+        if feature_on("sport_requirements") and "number" in needs:
+            import records
+            body_name = records.name(pf(), gate_association(d, p)) or body_name
+        parts = ([body_name] if "number" in needs else []) + (["club waiver"] if "waiver" in needs else []) + (["club documents"] if "docs" in needs else [])
         hint = "Requires " + " + ".join(parts)
     rides = flows2.rides_for(d, p["id"], m["id"]) if going else None
     wr = flows2.wrap(d, p["id"])
-    return {"going": going, "gate_hint": hint, "rides": rides, "last_area": _last_ride_area(d, m), "seats_default": flows2.ride_defaults(m)["seats"],
+    sheet = gate_insurance_sheet(d, m, p, needs) if (feature_on("sport_requirements") and "number" in needs) else ""
+    return {"going": going, "gate_hint": hint, "insurance_sheet": sheet, "rides": rides, "last_area": _last_ride_area(d, m), "seats_default": flows2.ride_defaults(m)["seats"],
             "seats_left": flows2.seats_left(d, rides["offer"]) if rides and rides["offer"] else 0,
             "in_window": flows2.ride_window(p, wall_pt()),
             "can_wrap": can_host_practice() and p["date"] <= today_pt().isoformat(), "closed": bool(wr and wr["closed_at"])}
+
+def _gate_next(d, m, p):
+    """After a First Going step: the next step still needed, else the pass, else Going."""
+    pid = p["id"]
+    if signup_needs(d, me(), p):
+        return redirect("/practices/%d/signup" % pid)
+    if sportspay.require_rsvp(d) and not sportspay.decide(d, me(), p, today_pt().isoformat())["allow"]:
+        session["pay_practice"] = pid
+        return redirect("/practices/%d/participate" % pid)
+    _write_going(d, pid, m["id"]); d.commit(); sync_practice_sheets(d)
+    flash(trial_started_toast(me()) if session.pop("trial_started", None) else "You're going. Saved to your profile, so next time Going is one tap.", "toast")
+    return redirect("/practices/%d" % pid)
+def _gate_insurance_post(d, m, p, needs):
+    """First Going · 1 Insurance, Continue: start the free trial (No number yet) or send the number for an admin's check."""
+    import records
+    pid = p["id"]
+    if "number" not in needs:
+        return _gate_next(d, m, p)
+    slug = gate_association(d, p)
+    name = records.name(pf(), slug)
+    back = "/practices/%d?sheet=insurance" % pid
+    if request.form.get("trial"):
+        if (m["trial_acknowledged_at"] or "") or trial_window(m):
+            flash("Your free trial has been used. Add your %s number to go." % name); return redirect(back)
+        d.execute("""UPDATE members SET trial_acknowledged_at=? WHERE id=? AND (trial_acknowledged_at IS NULL OR trial_acknowledged_at='')""",
+                  (dt.datetime.now().isoformat(timespec="seconds"), m["id"]))
+        d.commit(); g.pop("me", None); session["trial_started"] = 1
+        return _gate_next(d, me(), p)
+    num = (request.form.get("number") or "").strip()
+    ok = re.fullmatch(r"[0-9]{4,10}", num) if slug == records.USAWP else re.fullmatch(r"[A-Za-z0-9-]{3,20}", num)
+    if not ok:
+        flash("Enter the member number from your card, or pick No number yet."); return redirect(back)
+    form = {"association": slug, "number": num}
+    if "legal_gender" in request.form:
+        form["legal_gender"] = request.form.get("legal_gender") or ""
+    msg = _submit_association(d, m, form)
+    if msg != _SENT_FOR_CHECK % org_short() and not msg.startswith("Your "):
+        d.rollback(); flash(msg); return redirect(back)
+    d.commit(); g.pop("me", None)
+    return _gate_next(d, me(), p)
 
 @app.route("/practices/<int:pid>/signup", methods=["GET", "POST"])
 @login_required
@@ -20716,6 +21843,11 @@ def practice_signup(pid):
     if not p: abort(404)
     if p["cancelled"]: flash("This practice is cancelled."); return redirect("/practices/%d" % pid)
     needs = signup_needs(d, m, p)
+    v4 = feature_on("sport_requirements")
+    if v4 and request.method == "POST" and request.form.get("action") == "insurance":
+        return _gate_insurance_post(d, m, p, needs)
+    if v4 and request.method == "GET" and "number" in needs:
+        return redirect("/practices/%d?sheet=insurance" % pid)
     if request.method == "POST":
         action = request.form.get("action")
         if action == "trial" and "number" in needs:
@@ -20742,14 +21874,7 @@ def practice_signup(pid):
             for doc in pending_docs:
                 clubdocs.accept(d, doc, m["id"], typed, pid)
         d.commit()
-        if signup_needs(d, me(), p):
-            return redirect("/practices/%d/signup" % pid)
-        if sportspay.require_rsvp(d) and not sportspay.decide(d, me(), p, today_pt().isoformat())["allow"]:
-            session["pay_practice"] = pid
-            return redirect("/practices/%d/participate" % pid)
-        _write_going(d, pid, m["id"]); d.commit(); sync_practice_sheets(d)
-        flash(trial_started_toast(me()) if session.pop("trial_started", None) else "You're going. Saved to your profile, so next time Going is one tap.", "toast")
-        return redirect("/practices/%d" % pid)
+        return _gate_next(d, m, p)
     if not needs:
         return redirect("/practices/%d" % pid)
     tw = trial_window(m)
@@ -21155,7 +22280,7 @@ def club_doc_pdf(key):
     resp.headers["Cache-Control"] = "private, max-age=3600"
     return resp
 @app.route("/manage/club/documents", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def club_documents():
     """Figma 62 · D1 Documents ‹ Club."""
     d = db(); clubdocs.ensure(d)
@@ -21182,7 +22307,7 @@ def club_documents():
         return page(components.screen("rg-ck", "".join(str(x) for x in body)) + str(add), tab="admin", bar_self=True)
     return page(T["documents"], tab="admin", live=live, rest=rest, missing=missing, team=clubdocs.team_size(d))
 @app.route("/manage/club/documents/<key>", methods=["GET", "POST"])
-@admin_required
+@area_required("club")
 def club_document(key):
     """Figma 62 · D2 Document ‹ Documents, D3 edit sheet, D4 publish a new version."""
     d = db(); clubdocs.ensure(d)

@@ -102,13 +102,21 @@ def seg(items, current):
         '<a href="%s"%s>%s</a>' % (_e(h), ' class=on aria-current=page' if k == current else "", _e(l)) for k, l, h in items))
 
 
-def seg_choice(name, items, value, autosubmit=False):
+def seg_choice(name, items, value, autosubmit=False, label=""):
     """2.0 / Segmented control as a form field. items = [(value, label)]. Radios, so it works without JS
-    and is keyboard-accessible; autosubmit saves on change (settings rows)."""
+    and is keyboard-accessible; autosubmit saves on change (settings rows). label names the group for screen readers."""
     opts = "".join('<label><input type=radio name="%s" value="%s"%s%s><span>%s</span></label>' % (
         _e(name), _e(v), " checked" if v == value else "", " onchange=this.form.requestSubmit()" if autosubmit else "", _e(l))
         for v, l in items)
-    return Markup('<div class="rg-seg rg-segform" role=radiogroup>%s</div>' % opts)
+    return Markup('<div class="rg-seg rg-segform" role=radiogroup%s>%s</div>' % ((' aria-label="%s"' % _e(label)) if label else "", opts))
+
+
+def apply_to(name, value, values=("this", "following", "all")):
+    """Apply to (library Body / Form When & where and Body / Message · Show apply to): label over the 3-option
+    Segmented control This event · Following · All. Shown only on a repeating event. values are the form's own
+    three values in that order (when & where posts this/following/all; cancel and delete post once/following/all)."""
+    items = list(zip(values, ("This event", "Following", "All")))
+    return Markup('<div class=rg-input><span>Apply to</span>%s</div>' % seg_choice(name, items, value))
 
 
 def map_unavailable(line="We can't show the map right now.", sub="Your week is below. Open a practice for directions.",
@@ -142,11 +150,13 @@ def filter_chip(dialog_id, picked="", clear_href="", label="Filter"):
 
 def filters(items, current, label="Filter", extra=""):
     """Chip row (library Chip 14:265): items = [(key, label, href)]; href "dialog:<id>" makes a chip that opens that
-    sheet. 32 high (44 hit area), surface/raised;
+    sheet; "picker:<input id>" opens the date picker on that input. 32 high (44 hit area), surface/raised;
     selected = brand fill + check, so selection never relies on color alone."""
     def one(k, l, h):
-        if h.startswith("dialog:"):  # a chip that opens a sheet (e.g. Pick a date)
+        if h.startswith("dialog:"):  # a chip that opens a sheet
             return '<button type=button data-open-dialog="%s">%s</button>' % (_e(h[7:]), _e(l))
+        if h.startswith("picker:"):  # a chip that opens the date picker on that input straight away (Pick a date, D-129)
+            return '<button type=button data-matfor="%s" aria-haspopup=dialog>%s</button>' % (_e(h[7:]), _e(l))
         return '<a href="%s"%s>%s%s</a>' % (_e(h), ' class=on aria-current=true' if k == current else "", icon("check", "sm") if k == current else "", _e(l))
     return Markup('<nav class=rg-filters data-seg aria-label="%s">%s</nav>' % (_e(label), "".join(one(k, l, h) for k, l, h in items) + str(extra)))
 
@@ -448,6 +458,15 @@ def pick_row(title, sub="", name="", value="", selected=False):
         _e(name), _e(value), "true" if selected else "false", _e(title), ('<small>%s</small>' % _e(sub)) if sub else "", side))
 
 
+def submit_row(title, sub="", name="", value="", plus=False):
+    """List row as a submit button (Make your own › What members fill in, 245:577): the row saves the form it sits in
+    and opens what it names, so nothing typed above it is lost. plus = the Add row (Slot/Icon plus, no chevron)."""
+    lead = '<span class="rg-lead icon">%s</span>' % icon("plus") if plus else ""
+    side = "" if plus else '<span class=rg-chev aria-hidden=true>%s</span>' % icon("chevron_right")
+    return Markup('<button type=submit class="rg-row rg-settings" name="%s" value="%s" formnovalidate>%s<span class=rg-txt><b>%s</b>%s</span>%s</button>' % (
+        _e(name), _e(value), lead, _e(title), ('<small>%s</small>' % _e(sub)) if sub else "", side))
+
+
 def place_field(name, label, value="", placeholder="", helper="", search_url="", hidden=()):
     """Input with the search icon that looks places up as you type (Group profile › City, D-128): the results show
     below as place_row()s; picking one fills the field and the hidden fields (region, country)."""
@@ -689,9 +708,10 @@ def person_group(label, body):
     return Markup('<section class=rg-psgroup>%s%s</section>' % (('<p class=rg-day>%s</p>' % _e(label)) if label else "", body))
 
 
-def sheet_footer(primary, value="", name="action", cancel="Cancel", tone="primary", pushed=False, swap="", back=False):
+def sheet_footer(primary, value="", name="action", cancel="Cancel", tone="primary", pushed=False, swap="", back=False, note=""):
     """_Footer (library 13:651): Secondary (Cancel on the first view, Back on a pushed one) hugs its label;
     Primary fills the rest and carries the result. tone=danger for Delete/Remove.
+    note: the _Footer Helper, a centered Small line over the buttons (Check insurance: "Saving marks it checked by you today").
     pushed=True: a view pushed inside a form sheet — Back (data-view-back) returns, Primary (data-view-done) keeps the pick.
     back=True: a data-push view that is its own form — Back pops the view (data-sheet-back), Primary submits."""
     if pushed:
@@ -700,8 +720,59 @@ def sheet_footer(primary, value="", name="action", cancel="Cancel", tone="primar
     sec = ('<button type=button class="rg-btn secondary" onclick="%s">%s</button>' % (_CLOSE_SHEET, _e(cancel))) if cancel else ""
     if back: sec = '<button type=button class="rg-btn secondary" data-sheet-back>Back</button>'
     sec = str(swap) + sec  # swap: a hidden secondary (e.g. Remove when editing) the page shows in Cancel's place
-    return Markup('<div class=rg-shacts>%s<button class="rg-btn %s" name="%s" value="%s">%s</button></div>' % (
-        sec, "danger" if tone == "danger" else "primary", _e(name), _e(value), _e(primary)))
+    return Markup('%s<div class=rg-shacts>%s<button class="rg-btn %s" name="%s" value="%s">%s</button></div>' % (
+        ('<p class=rg-shnote>%s</p>' % _e(note)) if note else "", sec, "danger" if tone == "danger" else "primary", _e(name), _e(value), _e(primary)))
+
+
+def segment_meter(done, total, label=""):
+    """Segment meter (library 156:134): progress in 3 to 5 steps, 8 tall segments 4 apart, the done ones in lime.
+    First Going shows one segment per step. label names the progress for screen readers ("Step 1 of 3")."""
+    total = max(1, min(5, int(total)))
+    segs = "".join('<i%s></i>' % (" class=on" if n < done else "") for n in range(total))
+    return Markup('<div class=rg-meter role=img aria-label="%s">%s</div>' % (_e(label or "%d of %d" % (done, total)), segs))
+
+
+def sheet_intro(text):
+    """Body / Intro: the line that opens a sheet's body (First Going · 1 Insurance, Add your number): Body, text/secondary."""
+    return Markup('<p class=rg-shintro>%s</p>' % _e(text))
+
+
+def field_status(label, status, text):
+    """An Input's Result line (Check insurance › valid until): Status pill, then a Small line in text/secondary, 8 apart."""
+    return Markup('<div class=rg-fieldstatus>%s<small>%s</small></div>' % (status_pill(label, status), _e(text)))
+
+
+def record_check_fields(fields, values, sexes=(), name="", status=None):
+    """Recipe / Association · Check (Person · Check insurance, 315:38692) and Add your number (315:39270): an
+    association's typed fields as Inputs. fields from records.fields(); values {key: value}. Field names are f_<key>.
+    text/number: Input (the number field says where to look it up); choice: Segmented control up to 3 options, a
+    select past that; multi: chips; date: date Input, and the valid-until field shows status = (label, status, text).
+    A sex field with no choices of its own takes sexes (the sport's options). Returns one Markup per field."""
+    out = []
+    for f in fields:
+        key, label, kind, role = f["key"], f["label"], f["kind"], f.get("role", "")
+        v = str(values.get(key) or "")
+        n = "f_%s" % key
+        choices = list(f.get("choices") or ())
+        if role == "sex":
+            opts = [(a, b) for a, b in sexes] if not choices else [(c, c) for c in choices]
+            out.append(select_field(n, label, [("", "Choose")] + opts, v,
+                                    helper="As %s’s records show it. Each governing body has its own options." % name if name else ""))
+        elif kind == "date":
+            box = text_field(n, label, v[:10], type="date", trail_icon="calendar")
+            if role == "expires" and status:
+                box = Markup('<div class=rg-fieldgroup>%s%s</div>' % (box, field_status(*status)))
+            out.append(box)
+        elif kind == "choice" and choices and len(choices) <= 3:
+            out.append(seg_choice(n, [(c, c) for c in choices], v, label=label))
+        elif kind == "choice":
+            out.append(select_field(n, label, [("", "Choose")] + [(c, c) for c in choices], v))
+        elif kind == "multi":
+            out.append(question(label, chip_picks(n, [(c, c) for c in choices], [x for x in v.split("\n") if x])))
+        else:
+            helper = ("Look it up on %s’s site, then fix anything that differs" % name) if role == "number" and name else ""
+            out.append(text_field(n, label, v, attrs="autocomplete=off maxlength=40" + (" inputmode=numeric" if kind == "number" else ""), helper=helper))
+    return out
 
 
 def text_area(name, label, value="", helper="", placeholder="", maxlength=4000, autofocus=True):
@@ -716,6 +787,8 @@ def text_field(name, label, value="", placeholder="", type="text", helper="", at
     border/control line, Body value, helper below. attrs: required, inputmode=numeric, maxlength=…
     error: State=Error (2px status border, helper in the status color). trail_icon: e.g. chevron_down on a date.
     lead_icon: the leading icon of a search field (search), 20 at 16 in, value 8 after it."""
+    if type in ("date", "month") and not trail_icon:  # Input trailing icon (library 13:38): a date shows the chevron
+        trail_icon = "chevron_down"
     field = '<input type="%s" name="%s" value="%s" placeholder="%s" %s>' % (_e(type), _e(name), _e(value), _e(placeholder), attrs)
     if type == "search":  # every search field gets a clear (×) at the right once something is typed (D-108)
         field = '<span class="rg-field%s">%s%s<button type=button class=rg-fieldclear aria-label="Clear search"%s>%s</button></span>' % (
@@ -1538,7 +1611,7 @@ def drive_card(minutes, note="", leave="", kicker="ESTIMATED DRIVE TO PRACTICE",
     return Markup(_tag(href, "rg-drive", inner, ' aria-label="Plan when to leave"' if href else ""))
 
 def jinja_globals():
-    return dict(rg_icon=icon, rg_chip=chip, rg_head=head, rg_section=section, rg_seg=seg, rg_seg_choice=seg_choice, rg_map_unavailable=map_unavailable, rg_month=month_divider, rg_callout_card=callout_card, rg_usawp_card=usawp_card, rg_ride_row=ride_row, rg_ride_pick=ride_pick, rg_week_grid=week_grid, rg_filters=filters, rg_filter_chip=filter_chip, rg_day=day, rg_label=label,
+    return dict(rg_icon=icon, rg_chip=chip, rg_head=head, rg_section=section, rg_seg=seg, rg_seg_choice=seg_choice, rg_apply_to=apply_to, rg_map_unavailable=map_unavailable, rg_month=month_divider, rg_callout_card=callout_card, rg_usawp_card=usawp_card, rg_ride_row=ride_row, rg_ride_pick=ride_pick, rg_week_grid=week_grid, rg_filters=filters, rg_filter_chip=filter_chip, rg_day=day, rg_label=label,
                 rg_event=event_line, rg_event_line=event_line, rg_event_row=event_row, rg_date_tile=date_tile, rg_event_tile=event_tile, rg_attendance=attendance, rg_sport_dot=sport_dot, rg_announcement=announcement, rg_sheet=sheet, rg_sheet_footer=sheet_footer, rg_menu=menu, rg_sheet_view=sheet_view, rg_menu_item=menu_item, rg_person_sheet=person_sheet, rg_text_field=text_field, rg_confirm=confirm, rg_text_area=text_area, rg_avatar=avatar, rg_rsvp_bar=rsvp_bar, rg_rsvp_bar_lineup=rsvp_bar_lineup, rg_event_card=event_card, rg_row=row, rg_callout=callout, rg_metric=metric, rg_metric_row=metric_row, rg_field_group=field_group,
                 rg_info=info, rg_empty=empty, rg_manage_tile=manage_tile, rg_social_card=social_card, rg_practice_actions=practice_actions, rg_search=search_field, rg_stat=stat_card, rg_chart_switch=chart_switch, rg_chart_card=chart_card, rg_chart_cards=chart_cards, rg_top_bar=top_bar, rg_chip_picks=chip_picks, rg_select_field=select_field, rg_qr_card=qr_card, rg_sheet_head=sheet_head, rg_page_title=page_title, rg_button=button, rg_settings_row=settings_row, rg_hub=hub_tile, rg_stack_tile=stack_tile, rg_counts=count_chips, rg_checklist=checklist, rg_checkin_row=checkin_row, rg_status_pill=status_pill, rg_row_stack=row_stack, rg_note=note, rg_reveal=reveal, rg_stat_tile=stat_tile, rg_sheet_actions=sheet_actions, rg_plus=plus_button, rg_event_hero=event_hero, rg_back=back_button, rg_toggle=toggle, rg_choice=choice, rg_section_count=section_count, rg_status_toggle=status_toggle, rg_choice_chips=choice_chips, rg_code=code_block, rg_steps=steps, rg_block_row=block_row, rg_auth_head=auth_head, rg_crest=crest, rg_brand=brand_mark, rg_notice=notice, rg_divider=divider, rg_dob=dob_field, rg_membership_sex=membership_sex, rg_info_block=info_block, rg_person=person_row, rg_leaders_card=leaders_card, rg_group_card=group_card, rg_detail_group=detail_group, rg_doc_card=doc_card, rg_notif=notif_preview, rg_person_status=person_status, rg_person_group=person_group, rg_status_list=status_list, rg_pass=pass_card, rg_kv=kv_rows, rg_progress=progress_card, rg_drive=drive_card, rg_color_dots=color_dots, rg_team_color=team_color, rg_coach_row=coach_row, rg_poll=poll_card, rg_poll_kicker=poll_kicker, rg_poll_bar=poll_bar, rg_week_strip=week_strip, rg_credential=credential, rg_clearance_line=clearance_line, rg_calendar_range=calendar_range, CALENDAR_JS=CALENDAR_JS, event_tone=event_tone, row_color=row_color, EVENT_COLORS=EVENT_COLORS)
 

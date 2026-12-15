@@ -8,7 +8,11 @@ existing database file.
 import os
 import re
 import secrets
-import sqlite3
+import sqlite3  # only for error names in open PRs written before store.py; use store.* (PR D removes it)
+
+import migrations
+import store
+import records  # noqa: F401  registers the Slice 1 migrations (associations, typed records)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS groups(
@@ -23,8 +27,7 @@ TONES = ("sun", "sky", "tangerine", "lime", "aqua", "cobalt", "bubblegum", "grap
 
 
 def connect(path):
-    d = sqlite3.connect(path, timeout=10)
-    d.row_factory = sqlite3.Row
+    d = store.connect(path, timeout=10)
     d.executescript(SCHEMA)
     if "public_page" not in [r[1] for r in d.execute("PRAGMA table_info(groups)")]:
         d.execute("ALTER TABLE groups ADD COLUMN public_page INTEGER NOT NULL DEFAULT 0")  # D-091: off until the group turns it on
@@ -38,8 +41,10 @@ def connect(path):
             try:
                 d.execute("ALTER TABLE groups ADD COLUMN %s TEXT" % col)
                 d.commit()
-            except sqlite3.OperationalError as exc:  # another worker added it first (seen on the Dec 13 deploy)
-                if "duplicate column" not in str(exc): raise
+            except Exception as exc:  # another worker added it first (seen on the Dec 13 deploy); SQLite or Postgres wording
+                if "duplicate column" not in str(exc) and "already exists" not in str(exc): raise
+                d.rollback()
+    migrations.run(d, migrations.PLATFORM)  # Slice 0: new schema changes run once per file, after a backup
     return d
 
 

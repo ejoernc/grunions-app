@@ -20,6 +20,37 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ---
 
+### D-159 · Sport leads chats and the no-board state (Dec 14)
+- **Decision:** Each sport's leadership has its own chat, **<Sport> leads** (channel `lead:<slug>`), apart from that sport's coaches chat. Holding one of the sport's leadership roles that's ticked under Roles in it puts someone in it; admins and the board can read it without being in it (like the coaches chats); Admin lite can't unless they hold a role. It shows under **Leadership** in Chat, with **<Sport> requests** for the roles ticked under Who answers. Settings: Manage › Chat threads › <Sport> leads (Roles in it, Allow requests, Who answers); it can't be renamed or deleted. Requests start off; when on, Ask the club offers **Sport leads** (To) with Which sport, and a <Sport> leads row. Who answers starts with every role but Sport admin, which is a title (D-157). **No board yet:** while nobody is on the board, the board chat is off (messages kept), Ask the club doesn't offer The board and board requests are refused; Board & leadership says so.
+- **Figma:** Chat threads · Sport leads chats 328:24811, · Volleyball leads 328:24861; Board & leadership · No board yet 328:24966; 1b · chat/list · Sport lead · no board yet 328:24999; 25b · Ask the group · Sport leads · no board yet 328:25169.
+- **Data:** club_flags only, additive: `lead_chat:<role_id>`, `lead_asked:<role_id>`, `lead_requests:<slug>`; requests use audience `lead:<slug>`.
+- **Judgment (not drawn):** with a board and sport leads both taking requests, To shows Coaches · The board · Sport leads. Who answers lists every role in the chat (the frame shows one ticked). Admins see every sport's leads chat under Leadership with "you can view it", as they do coaches chats. Code keeps "Ask the club" where Figma says "Ask the group".
+- **Eli:** roadmap decision 10, "Per-sport leadership chat — Yes, one channel per sport lead group"; on the five frames, "Build from them" · **Decided:** 2026-12-14
+
+### D-158 · Who may edit an event (Dec 14)
+- **Decision:** The host and admins edit any event. A coach edits only the practices they coach (Edit practice, when & where with This event · Following · All, skill level, division, Cancel and Undo cancel); on anyone else's practice the ⋯ menu says "Ask an admin to change it". Delete, Duplicate and Assign coaches stay with admins. Past dates never change. Code: `can_edit_practice` and `PRACTICE_EDIT_ACTIONS` in app.py.
+- **⋯ menu (approved Dec 14):** Copy link · Share · Edit practice (or Ask an admin to change it) · Add to calendar, then Duplicate for admins; after the divider Cancel practice (Undo cancel once cancelled) and, for admins, Delete practice. Check-in stays on Info and Coaches. Cancel and delete on a repeating practice ask Apply to: This event · Following · All (`rg_apply_to`), like when & where.
+- **Eli:** "Host and admins. Coaches edit only practices they coach." (roadmap decision 2; Figma 00 Read me §7) · **Decided:** 2026-12-14
+
+### D-157 · Owner, Admin lite and Sport admin (Dec 14)
+- **Decision:** Access levels, highest first: Owner · Admin · Board · Admin lite · Coach · Member, per group (D-001), in one check (`access.can`, Slice 3). **Owner:** one per group (`group_owner`), has everything, can't lose Admin or be removed, and alone hands ownership on, to another Admin, who confirms "Make {name} the owner?"; the old owner stays an Admin. Whoever starts a group owns it; existing groups start with their first admin still on the roster (migration 0003_group_owner). **Admin lite:** Activities, Group settings and Tools; never People, Pricing & charges (D-025) or the staff chats. People pages and the coaches and board chats show Refusals · Admin lite. An admin can switch Activities, Group settings or Tools off for one Admin lite person (Permissions · Admin lite). **Sport admin** is a title for one sport and adds no access, so Permissions doesn't list it.
+- **Figma:** Read me pick 1 (313:40421); Permissions 310:26, · Admin lite 310:85, · Owner 310:180, Transfer ownership 310:290; Manage · Admin lite 223:3329; Refusals · Admin lite 247:190601.
+- **Judgment (not drawn):** Transfer ownership opens a sheet listing the group's other Admins; each opens the confirm dialog.
+- **Eli:** roadmap decision 1, "Admin lite = settings and tools, no money and no staff chat. Add Owner (one per group, can transfer). Sport admin shows on the role rows of every sport area." · **Decided:** 2026-12-14
+
+### D-156 · One Postgres database before leagues (Dec 14)
+- **Decision:** Regulars moves from one SQLite file per group to one Postgres database (a schema per group, ids unchanged) before leagues are built, so leagues and later payments can read across groups. Payments are not started. The plan doc "Regulars: move to one Postgres database" has the steps; code lands one PR at a time behind `REGULARS_DB`, and the app opens databases only through `store.py`. Creating the database (it costs money) and switching the live app each need Eli's own yes.
+- **Eli:** "Let's move to the postgres if that's your recommendation for leagues and then payments. Which we won't touch payments yet" · "Start building it" · **Decided:** 2026-12-14
+
+### D-155 · Settings says Leave {group}, not Delete account (Dec 14)
+- **Decision:** Settings' red button is "Leave {group}". Its dialog says what happens: you come off the group's roster, chats and schedule; your account, your history there and your other groups stay; you can rejoin when you sign in again. Leaving uses the D-116 removal (`removed_at`, with `removed_why='left'` so `/rejoin` says "You left {group}" instead of "You were away a while"). Nothing is deleted. The old dialog promised "Your RSVPs, messages and documents are deleted" and leaving every club, but only set `members.joined=0`, which `migrate_members` sets back to 1 on the next request. A real account delete waits for the roadmap's decision 7.
+- **Eli:** "Make the screen true now" · **Decided:** 2026-12-14
+
+### D-154 · Who is in a By sport channel (Dec 14)
+- **Decision:** A By sport channel's Who's in is attendance, the test Me › Profile uses for a sport (D-054): someone who coaches the sport, or has said Going to or checked in at one of its practices. Admins read every channel (D-053) and the person who made a channel is always in it. This holds until the club has a sport roster.
+- **Known gaps:** a new member isn't in until they've been once; nobody drops out (Auto-remove when inactive isn't applied yet); check-ins match by date, so a check-in at another sport's practice that day counts.
+- **Eli:** picked "Keep attendance" over everyone in the club or a roster people join · **Decided:** 2026-12-14 (was Q-063)
+
 ### D-128 · Group profile: logo, banner rows, searched city (Dec 13)
 - **Decision:** The Group card stays on top as the live preview; its crest shows the group's logo (center-cropped square, 512 max, public at /group-logo/<slug>) or the initials. Logo and Banner are two List rows that open their upload sheets (Body / Upload, Replace · Remove); the second big banner preview is gone. City is searched (Mapbox places, else Nominatim cities) and picked from List rows; it saves the label ("Long Beach, CA"; "Toronto, Canada" outside the US) plus region and country (additive columns) for Discover and the requirement catalog's country. Figma 369:29974.
 - **Eli:** "Fix this please.. I want to be able to add the logo in there too" · "And the location should be searchable too" · "Approved" · **Decided:** 2026-12-13
@@ -37,6 +68,7 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 ### D-125 · No aquatic language; every sport welcome (Dec 13)
 - **Decision:** App UI, the marketing site, emails, onboarding and component defaults never use aquatic language (pool, lane, swim, in the water, USA Water Polo as a default). Words default to session, venue and the group's sport; a group's own word (practice, game, meetup) when it set one; governing-body steps only for sports that have one. Aquatics stays fully supported, and aquatic teams are welcome in examples next to volleyball, dodgeball and multisport groups. Rules: `.cursor/skills/regulars-all-sports`; checked by `scripts/sport_neutral.py` from the Claude and Cursor hooks.
 - **Eli:** "this is for all recreations not just aquatic sports" · "Like it will be for aquatics.. but the marketing and all in the app and marketing site cannot use aquatic language.. but it can use teams like volleyball or aquatics or dodgeball or multisport" · **Decided:** 2026-12-13
+- **Dec 14, 2026:** copy every group sees names that group, never Grunions: the sign-in email, the Remove person sheet and its message, Report, chat labels ("{group} · team", "{group} · official team chat", the person count line was "Grunions Aquatics"), Sent for verification, the official-event notice, email sign-offs and event Who can sign up. `org_short()` is "Grunions" in Grunions and the group's full name elsewhere.
 
 ### D-124 · Free in beta, then a small payment fee (Dec 13)
 - **Decision:** The marketing site leads with "Free while in beta". When online payments launch: free core (groups, schedule, Going, chat, team page), 1.5% per payment capped at $3 plus card processing (the club absorbs it or passes it on), and optional Club Pro at $19 a year (own domain, advanced roster tools, reports). Nothing is charged during the beta.
@@ -302,7 +334,7 @@ Eli asked for a componentized overlay system ("bones") where content plugs into 
 - **Selection rule:** rows select with a lime ring; pills and day cells with a lime fill; today is an outline.
 
 ### D-021 · Going payment sheet (Dec 5, 2026)
-Shown only to people not marked paid. Choices: **Become a member** ($45/mo, finish on Club Assistant) or **Drop-in** (the club's drop-in fee via its payment link). No "I've already registered" option: paid members never see the sheet. The pick is recorded; the board tracks payment. The primary button follows the choice. (Eli, Dec 5; supersedes "drop-in hidden for now".)
+Shown only to people not marked paid. Choices: **Become a member** ($45/mo, finish on Club Assistant) or **Drop-in** (the club's drop-in fee via its payment link). No "I've already registered" option: paid members never see the sheet. The pick is recorded; the board tracks payment. The primary button follows the choice. (Eli, Dec 5; supersedes "drop-in hidden for now".) **Dec 14, 2026:** the code's "I've already registered" (Going drawer) and "I've completed payment" (participate page) are removed; neither lets a member pass on their own word. People who already answered "registered" keep their answer (stored rows unchanged).
 
 ### D-022 · Sheet states and completed body blocks (Dec 5, 2026)
 Every sheet can show Loading, Empty, Error, Success, Keyboard-open and Typed confirm (overlay-map.md). Built bodies: Form (picker fields push), Stepper row (wraps the one Stepper control), Upload, Place (club pools first, verified ✓), Map, Team color (graphite excluded), Code, Calendar Range (away dates) and Multi (skip dates). Coaches and head coach are one list. One Toast (05) and one Stepper control (04): duplicates removed.
@@ -470,6 +502,7 @@ Eli said yes to Q-023's stand-ins: the overview + opens Fit the schedule, a team
 ### D-098 · No automatic membership lookup, ever
 - **Decision:** The automatic Sport:80 lookup is deleted from the code: the verification API (/api/verify-requests and its result route), the outbound webhook and its settings, the Ask Grunions action, the bot's chat cleanup and the always-False template flag. Regulars never contacts Sport:80 or any governing body's site for a club. Verification stays by hand: a member's number or an admin opens a pending request, an admin checks Sport:80 themselves (Verify <name> on Sport:80 · Copy legal name) and records it with Recheck, which answers the request and pushes the member the result. Stored requests and their old columns stay (no data removed). /api/attendance (read-only roster for the club's own key) is unrelated and stays.
 - **Eli:** "Remove the auto-lookup completely from the code. It's illegal" · **Decided:** 2026-12-11
+- **Dec 14, 2026:** the requirement forms no longer offer "Checked automatically" (or "Automatic check" on the classic form). A rule saved as 'auto' shows and saves as admin review; stored rows aren't rewritten.
 
 ### D-097 · Discover is on; start a club from it, approved by Regulars
 - **Decision:** Explore shows Discover (and Explore is in the crest menu), even with only Grunions listed. Discover offers **Start a club**: someone fills in the club (D-030: name, sports with a governing body each, city, organization email, website or "Use Regulars for our website") and it goes to Eli for approval before the club exists; they become its admin when approved. Approvals live in a **Regulars admin** area for support and admin across the whole app (Eli only). **LATER:** a small fee (about $5) to start a club, to stop spam (no Stripe yet).
@@ -574,7 +607,7 @@ Eli said yes to Q-023's stand-ins: the overview + opens Fit the schedule, a team
 - **Decided:** 2026-12-08 by Eli (answers Q-035)
 
 ### D-059 · Log out returns to Sign in
-- **Decision:** Log out ends the session (and clears the member's drive cache) and lands on the Sign in screen (`/login`). It stays a secondary button above Delete account in Settings.
+- **Decision:** Log out ends the session (and clears the member's drive cache) and lands on the Sign in screen (`/login`). It stays a secondary button above Leave {group} in Settings (was Delete account, D-155).
 - **Eli:** "Log out should go back to the sign in screen"
 - **Decided:** 2026-12-08 by Eli (answers Q-034)
 

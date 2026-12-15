@@ -1081,7 +1081,7 @@ nav.nav3::before{content:"";position:absolute;inset:0;border-radius:inherit;back
  nav.nav3::before{background:var(--r2-nav-translucent);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
 }
 .nav3-crest{position:relative;width:56px;height:56px;flex:none;display:flex;align-items:center;justify-content:center;gap:10px;padding:0;border:0;border-radius:var(--r2-radius-pill);background:transparent;color:var(--r2-fixed-ink);cursor:pointer}
-.nav3-crest-face{width:56px;height:56px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:var(--r2-radius-pill);background:var(--r2-sun);color:var(--r2-fixed-ink);font:700 20px/1 var(--r2-font-display);box-sizing:border-box}
+.nav3-crest-face{width:56px;height:56px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:var(--r2-radius-pill);background:var(--crest-tone,var(--r2-sun));color:var(--r2-fixed-ink);font:700 20px/1 var(--r2-font-display);box-sizing:border-box}
 nav.nav3[data-place="me"] .nav3-crest-face{background:var(--r2-paper);color:var(--r2-ink)}
 nav.nav3[data-place="everything"] .nav3-crest-face{background:var(--r2-ink);color:var(--r2-lime);border:1px solid var(--r2-smoke)}
 .nav3-logo{display:none}
@@ -1090,10 +1090,12 @@ nav.nav3[data-place="everything"] .nav3-logo.lg.lime{display:block;width:auto;he
 [data-theme="light"] nav.nav3[data-place="everything"] .nav3-logo.lg.ink{display:block;width:auto;height:28px}
 .nav3-initials{display:none}
 .nav3-photo{display:none;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.nav3-crest-face:has(.nav3-photo){overflow:hidden}
 nav.nav3[data-place="me"] .nav3-initials,nav.nav3[data-place="team"] .nav3-initials{display:block}
-nav.nav3[data-place="me"] .nav3-photo{display:block}
-nav.nav3[data-place="me"]:has(.nav3-photo) .nav3-initials{display:none}
-.crestmark.who img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
+nav.nav3[data-place="me"] .nav3-photo,nav.nav3[data-place="team"] .nav3-photo{display:block}
+nav.nav3[data-place="me"]:has(.nav3-photo) .nav3-initials,nav.nav3[data-place="team"]:has(.nav3-photo) .nav3-initials{display:none}
+.crestmark.who img,.crestmark.logo img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.crestmark.logo{overflow:hidden}
 .nav3-more{position:absolute;left:38px;top:38px;width:20px;height:20px;border-radius:var(--r2-radius-pill);background:var(--r2-ink);color:var(--r2-paper);font:700 11px/20px var(--r2-font-sans);display:flex;align-items:center;justify-content:center}
 .nav3-switch-copy,.nav3-chevron,.nav3-menu-label,.nav3-rule,.nav3-dot{display:none}
 .nav3-tabs{position:relative;display:flex;flex:1;align-items:center;justify-content:flex-start;gap:6px;min-width:0;height:56px;padding:0;box-sizing:border-box}
@@ -2343,7 +2345,7 @@ dialog.memberedit .help a{color:var(--t1)}
 {% if not cl.ok %}{% if not vr_pending %}{% for line in ex.lines %}<p class="sm" style="margin:8px 0 0">{{line}}</p>{% endfor %}{% elif ex.safesport %}<p class="sm" style="margin:8px 0 0">SafeSport expired {{ex.safesport}}</p>{% endif %}
 {% if ex.rest %}<p class="ty-body sm" style="margin:8px 0 0">Needs: {{ex.rest|join(', ')}}</p>{% endif %}{% endif %}
 {% if m.usawp_status=='verified' and dl is not none and dl <= EXPIRING_DAYS %}<p class="sm" style="margin:8px 0 0"><span class="st st-warn"></span> Your membership expires in <b>{{dl}} days</b> ({{m.usawp_valid_until}}). <a href=https://usawp.sport80.com>Renew</a></p>{% endif %}
-{% if m.usawp_status != 'verified' %}<p class="ty-body sm" style="margin:8px 0 0">Register or renew at <a href=https://usawp.sport80.com>usawp.sport80.com</a> and choose Grunions as your club.</p>{% endif %}
+{% if m.usawp_status != 'verified' %}<p class="ty-body sm" style="margin:8px 0 0">Register or renew at <a href=https://usawp.sport80.com>usawp.sport80.com</a> and choose {{ org_short() }} as your club.</p>{% endif %}
 {% if ex.membership and not vr_pending %}
 <button type=button class="rg-btn primary full" id=reverifyOpen style="margin-top:14px">Reverify membership</button>
 <form id=reverifyForm hidden method=post action=/home style="margin-top:14px">{{csrf_field()}}
@@ -2785,7 +2787,7 @@ BASE = (BASE[:_css_at] + '<style>{{ critical_css|safe }}</style><link rel=styles
         + BASE[_css_end + len("</style>"):])
 
 TABS = ("""</main>{% set nav = nav_context() %}{% if nav.show and not (nav_kind == 'sheet' and tab == 'flow') and tab != 'auth' and tab != 'event_new' and tab != 'create' and tab != 'lineup_edit' and tab != 'series_edit' and not (tab=='practice' and editing) %}<nav class="nav3 noprint" data-place="{{ nav.place }}" aria-label="Places">
-<button type="button" class="nav3-crest" aria-expanded="false" aria-controls="crestMenu" aria-label="Open places"><span class="nav3-crest-face"{% if nav.crest_tone %} style="--crest-tone:var(--team-{{ nav.crest_tone }})"{% endif %}><img class="nav3-logo lg lime" src="/static/nav/mark-lime.svg" width="28" height="28" alt=""><img class="nav3-logo lg ink" src="/static/nav/mark-ink.svg" width="28" height="28" alt=""><img class="nav3-logo sm ink" src="/static/nav/mark-ink.svg" width="20" height="20" alt="">{% if nav.place == 'me' and me().photo %}<img class="nav3-photo" src="/avatar/{{ me().id }}?v={{ me().photo }}" alt="">{% endif %}<span class="nav3-initials">{{ nav.crest }}</span></span><span class="nav3-more" aria-hidden="true">⋯</span><span class="nav3-switch-copy"><b>{{ nav.switch_title }}</b><small>{{ nav.switch_sub }}</small></span><span class="nav3-chevron" aria-hidden="true"></span></button>
+<button type="button" class="nav3-crest" aria-expanded="false" aria-controls="crestMenu" aria-label="Open places"><span class="nav3-crest-face"{% if nav.crest_tone %} style="--crest-tone:var(--team-{{ nav.crest_tone }})"{% endif %}><img class="nav3-logo lg lime" src="/static/nav/mark-lime.svg" width="28" height="28" alt=""><img class="nav3-logo lg ink" src="/static/nav/mark-ink.svg" width="28" height="28" alt=""><img class="nav3-logo sm ink" src="/static/nav/mark-ink.svg" width="20" height="20" alt="">{% if nav.place == 'me' and me().photo %}<img class="nav3-photo" src="/avatar/{{ me().id }}?v={{ me().photo }}" alt="">{% elif nav.place == 'team' and nav.crest_logo %}<img class="nav3-photo" src="{{ nav.crest_logo }}" alt="">{% endif %}<span class="nav3-initials">{{ nav.crest }}</span></span><span class="nav3-more" aria-hidden="true">⋯</span><span class="nav3-switch-copy"><b>{{ nav.switch_title }}</b><small>{{ nav.switch_sub }}</small></span><span class="nav3-chevron" aria-hidden="true"></span></button>
 <p class="nav3-menu-label">Menu</p>
 <span class="nav3-rule"></span>
 <div class="nav3-tabs"><span class="nav3-slide" aria-hidden="true"></span>{% for key, label, href, on in nav.tabs %}<a href="{{ href }}" data-tab="{{ key }}" {% if on %}class=on aria-current=page {% endif %}{% if label == 'Chat' %}data-badge=nav_chat{% endif %}>{{ nav_icon(key)|safe }}<span class="nav3-dot"></span><span class="nav3-meta"><span class="nav3-label">{{ label }}</span>{% if label == 'Chat' and nav.chat_unread %}<span class=nav3-badge>{{ nav.chat_unread }}</span>{% endif %}</span></a>{% endfor %}</div>
@@ -2796,7 +2798,7 @@ TABS = ("""</main>{% set nav = nav_context() %}{% if nav.show and not (nav_kind 
 {% if me() %}<a class="crestrow{% if nav.place == 'me' %} here{% endif %}" href="/calendar"><span class="crestmark who">{% if me().photo %}<img src="/avatar/{{ me().id }}?v={{ me().photo }}" alt="">{% else %}{{ initials(me()) }}{% endif %}</span><span><b>{{ nav.name }}</b><small>Calendar · chat · profile</small></span></a>{% endif %}
 {% if me() %}<span class="crestline"></span>
 <p class="crestlabel">YOUR GROUPS</p>
-{% for gr in nav.groups %}<a class="crestrow{% if gr.here and nav.place == 'team' %} here{% endif %}" href="{{ '/practices' if gr.here else '/groups/' ~ gr.slug ~ '/switch' }}"><span class="crestmark team" style="background:var(--team-{{ gr.tone }})">{{ gr.initials }}</span><span><b>{{ gr.name }}</b><small>{{ gr.sub }}</small></span><span class="rolechip role-{{ gr.role|lower }}">{{ gr.role }}</span></a>
+{% for gr in nav.groups %}<a class="crestrow{% if gr.here and nav.place == 'team' %} here{% endif %}" href="{{ '/practices' if gr.here else '/groups/' ~ gr.slug ~ '/switch' }}"><span class="crestmark team{% if gr.logo %} logo{% endif %}" style="background:var(--team-{{ gr.tone }})">{% if gr.logo %}<img src="{{ gr.logo }}" alt="">{% else %}{{ gr.initials }}{% endif %}</span><span><b>{{ gr.name }}</b><small>{{ gr.sub }}</small></span><span class="rolechip role-{{ gr.role|lower }}">{{ gr.role }}</span></a>
 {% endfor %}
 {% if nav.competitions %}<span class="crestline"></span>
 <p class="crestlabel">COMPETITIONS</p>
@@ -2832,7 +2834,6 @@ window.grunionsDuesGate=function(pid, proceed){
    return fetch('/membership/ack',{method:'POST',body:fd,credentials:'same-origin'}).catch(function(){})}
   function done(action){if(j.preview){try{dlg.close()}catch(_){}return}window.GRUNIONS_MEMBERSHIP=false;ack(action);try{dlg.close()}catch(_){}proceed()}
   go.onclick=function(){done('enabled')};  /* the link opens Club Assistant in a new tab; Going saves here */
-  dlg.querySelector('[data-mem-registered]').onclick=function(){done('registered')};
   dlg.querySelector('[data-mem-later]').onclick=function(){try{dlg.close()}catch(_){}};
   if(window.grunionsOpenSheet)grunionsOpenSheet(dlg);else dlg.showModal();
  }
@@ -2946,6 +2947,7 @@ function nav3Sync(newNav){
  nav.setAttribute('data-place', newNav.getAttribute('data-place')||nav.getAttribute('data-place')||'');
  var face=nav.querySelector('.nav3-crest-face'), nface=newNav.querySelector('.nav3-crest-face');
  if(face&&nface&&face.innerHTML!==nface.innerHTML) face.innerHTML=nface.innerHTML;
+ if(face&&nface) face.style.cssText=nface.style.cssText;
  var copy=nav.querySelector('.nav3-switch-copy'), ncopy=newNav.querySelector('.nav3-switch-copy');
  if(copy&&ncopy) copy.innerHTML=ncopy.innerHTML;
  var menu=document.getElementById('crestMenu'), nmenu=newNav.ownerDocument.getElementById('crestMenu');
@@ -3380,6 +3382,11 @@ document.addEventListener('click',function(e){
  var t=e.target.closest&&e.target.closest('[data-open-dialog]');window.grunionsTrigger=t||window.grunionsTrigger;
  if(t){var d=document.getElementById(t.getAttribute('data-open-dialog')); if(d&&d.showModal){e.preventDefault(); var pd=t.closest('dialog'); if(pd&&pd!==d&&pd.open) pd.close(); if(d.open&&d.classList.contains('rg-pop')){d.close();return;} if(window.grunionsOpenSheet&&d.classList.contains('botsheet')) grunionsOpenSheet(d); else d.showModal();} return;}
 document.addEventListener('keydown',function(e){if(e.key==='Escape'){document.querySelectorAll('dialog.rg-panel[open],dialog.rg-pop[open]').forEach(function(x){if(window.grunionsCloseSheet)grunionsCloseSheet(x);else x.close()})}},true);
+ var su=e.target.closest&&e.target.closest('[data-share-url]');
+ if(su){e.preventDefault(); var u=su.getAttribute('data-share-url');
+  if(navigator.share){navigator.share({title:su.getAttribute('data-share-title')||'', url:u}).catch(function(){}); return;}
+  if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(u).then(function(){ if(window.grunionsSavedToast) grunionsSavedToast('Link copied'); });
+  return;}
  var sh=e.target.closest&&e.target.closest('[data-share-text]');
  if(sh){e.preventDefault(); var txt=sh.getAttribute('data-share-text'), note=sh.parentNode.querySelector('[data-share-note]');
   // Share trip (04.19): the member's own share sheet or clipboard. The club never sends the text.
@@ -4156,7 +4163,7 @@ document.addEventListener('change',function(e){var t=e.target; if(t&&t.matches&&
    }
    dateDlg.close();
   };
-  dateDlg.addEventListener('click', function(e){ if(e.target===dateDlg) dateDlg.close(); });
+  dateDlg.addEventListener('click', function(e){ if(e.target===dateDlg && !grunionsJustOpened(dateDlg)) dateDlg.close(); });
   return dateDlg;
  }
  function fillDateMonths(sel, iso){
@@ -4269,7 +4276,7 @@ document.addEventListener('change',function(e){var t=e.target; if(t&&t.matches&&
    if(timeSt&&timeSt.input){ var h=timeSt.h%12; if(timeSt.pm) h+=12; timeSt.input.value=pad(h)+':'+pad(timeSt.m); timeSt.input.dispatchEvent(new Event('input',{bubbles:true})); timeSt.input.dispatchEvent(new Event('change',{bubbles:true})); }
    timeDlg.close();
   };
-  timeDlg.addEventListener('click', function(e){ if(e.target===timeDlg){ if(timeSt&&timeSt.input) timeSt.input.value=timeSt.prev; timeDlg.close(); } });
+  timeDlg.addEventListener('click', function(e){ if(e.target===timeDlg && !grunionsJustOpened(timeDlg)){ if(timeSt&&timeSt.input) timeSt.input.value=timeSt.prev; timeDlg.close(); } });
   return timeDlg;
  }
  function paintTime(){
@@ -4296,9 +4303,14 @@ document.addEventListener('change',function(e){var t=e.target; if(t&&t.matches&&
    clock.appendChild(b);
   });
  }
+ // The tap that opens a picker on a phone also fires a click where the field was; if the sheet doesn't cover that
+ // spot, it lands on the backdrop and closed the picker at once (Eli, Dec 14: "flashes, then opens after several tries").
+ window.grunionsJustOpened=function(dlg){ return Date.now()-(+dlg.dataset.openedAt||0)<450; };
  window.grunionsOpenDate=function(input){
   if(!input) return;
   makeDate();
+  var pd=input.getAttribute('data-practicedays')||(input.form&&input.form.getAttribute('data-practicedays'));
+  if(pd){ window.grunionsPracticeDays={}; try{ JSON.parse(pd).forEach(function(x){ window.grunionsPracticeDays[x]=1; }); }catch(err){} }
   var raw=input.value||'';
   var iso=(input.type==='month' && /^\\d{4}-\\d{2}$/.test(raw))?raw+'-01':raw;
   if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(iso)) iso='';
@@ -4317,7 +4329,7 @@ document.addEventListener('change',function(e){var t=e.target; if(t&&t.matches&&
   dateDlg.querySelectorAll('input[name=mat_part]').forEach(function(r){ r.checked=r.value===part; });
   fillDateMonths(dateDlg.querySelector('#matMonth'), iso||view);
   paintDate(dateSt.ym);
-  if(!dateDlg.open){ dateDlg.showModal(); if(document.activeElement&&dateDlg.contains(document.activeElement)) document.activeElement.blur(); }
+  if(!dateDlg.open){ dateDlg.showModal(); dateDlg.dataset.openedAt=Date.now(); if(document.activeElement&&dateDlg.contains(document.activeElement)) document.activeElement.blur(); }
  };
  window.grunionsOpenTime=function(input){
   if(!input) return;
@@ -4326,7 +4338,7 @@ document.addEventListener('change',function(e){var t=e.target; if(t&&t.matches&&
   var h12=hh%12; if(!h12) h12=12;
   timeSt={input:input, prev:input.value, h:h12, m:mm, pm:hh>=12, mode:'h'};
   paintTime();
-  if(!timeDlg.open) timeDlg.showModal();
+  if(!timeDlg.open){ timeDlg.showModal(); timeDlg.dataset.openedAt=Date.now(); }
  };
  window.grunionsBindPickers=function(){
   document.querySelectorAll('input[type=date],input[type=time],input[type=month]').forEach(function(input){
@@ -4350,7 +4362,7 @@ document.addEventListener('change',function(e){var t=e.target; if(t&&t.matches&&
   if(input.type==='time') grunionsOpenTime(input); else grunionsOpenDate(input);
  });
  document.addEventListener('click', function(e){
-  var d=e.target; if(d&&d.matches&&d.matches('dialog.matpick')&&e.target===d) d.close();
+  var d=e.target; if(d&&d.matches&&d.matches('dialog.matpick')&&e.target===d&&!grunionsJustOpened(d)) d.close();
  });
  grunionsBindPickers();
 })();
@@ -6097,7 +6109,7 @@ T["person"] = """<div class=profilehero>
 {% if staff and needs %}<div class=needcard><p class=needkicker>Needs attention</p><b>{{ display_first(m) }}'s {{ needs }}.</b><p>Once you've checked USAWP and SafeSport, mark them in ⋯ › Update compliance.</p></div>{% endif %}
 <div class=metrics><div class="metric sun"><b>{{ '%02d'|format(0 if attendance_private else hist|length) }}</b><span>Attended</span></div><div class="metric sky"><b>{{ '%02d'|format(0 if attendance_private else (nmonth or 0)) }}</b><span>This month</span></div></div>
 <div class=rg-day>Cleared sports</div>
-<div class=sporthead><b>Grunions</b></div>
+<div class=sporthead><b>{{ org_short() }}</b></div>
 {% if staff %}
 <div class=sportline><span>Water polo</span><span class="st {{ 'st-ok' if cleared else 'st-warn' }}">{{ 'Cleared' if cleared else 'Pending' }}</span></div>
 {% if not cleared %}<p class='ty-muted ty-sm'>Not cleared for any sports yet</p>{% endif %}
@@ -6119,7 +6131,7 @@ T["person"] = """<div class=profilehero>
 {% endif %}
 </div>
 <dialog id=personMenu class="botsheet profmenu"><div class=sheet><div class=grab aria-hidden=true></div>
-<div class=menuwho><span class="mark sky">{{ initials(m) }}</span><span class=grow><b>{{ display_first(m) }} {{ m.last }}</b><small>{% if staff %}Grunions · {{ 'Admin' if m.is_admin else ('Coach' if m.role=='coach' else 'Member') }} · you're {{ 'an admin' if me().is_admin else 'a coach' }}{% else %}Grunions{% endif %}</small></span></div>
+<div class=menuwho><span class="mark sky">{{ initials(m) }}</span><span class=grow><b>{{ display_first(m) }} {{ m.last }}</b><small>{% if staff %}{{ org_short() }} · {{ 'Admin' if m.is_admin else ('Coach' if m.role=='coach' else 'Member') }} · you're {{ 'an admin' if me().is_admin else 'a coach' }}{% else %}{{ org_short() }}{% endif %}</small></span></div>
 {% if staff %}
 <div class=newcard>
 <a class=newrow href="{{ message_href }}"><span class=grow><b>Message {{ display_first(m) }}</b><small>From you, not the board</small></span><span class=chatgo>›</span></a>
@@ -6129,13 +6141,13 @@ T["person"] = """<div class=profilehero>
 </div>
 <button type=button class=newrow data-open=roleSheet><span class=grow><b>Change role</b><small>Pick one of the club's roles</small></span><span class=chatgo>›</span></button>
 <div class=newcard>
-<button type=button class="newrow actdanger" data-open=removeSheet><span class=grow><b>Remove from Grunions</b><small>{{ display_first(m) }}'s account and other clubs stay</small></span></button>
+<button type=button class="newrow actdanger" data-open=removeSheet><span class=grow><b>Remove from {{ org_short() }}</b><small>{{ display_first(m) }}'s account and other clubs stay</small></span></button>
 </div>
-<p class='ty-muted ty-sm'>Only Grunions admins see these. Nothing here changes {{ display_first(m) }}'s other clubs.</p>
+<p class='ty-muted ty-sm'>Only {{ org_short() }} admins see these. Nothing here changes {{ display_first(m) }}'s other clubs.</p>
 {% else %}
 <div class=newcard>
 <a class=newrow href="{{ message_href }}"><span class=grow><b>Message {{ display_first(m) }}</b><small>Opens a direct chat</small></span><span class=chatgo>›</span></a>
-<form method=post action="/profile/{{ m.id }}/report">{{ csrf_field() }}<button class=newrow><span class=grow><b>Report</b><small>Tell the Grunions admins</small></span></button></form>
+<form method=post action="/profile/{{ m.id }}/report">{{ csrf_field() }}<button class=newrow><span class=grow><b>Report</b><small>Tell the {{ org_short() }} admins</small></span></button></form>
 <form method=post action=/chat/block>{{ csrf_field() }}<input type=hidden name=c value="{{ dm }}"><button class="newrow actdanger"><span class=grow><b>Block</b><small>{{ display_first(m) }} can't message you</small></span></button></form>
 </div>
 <p class='ty-muted ty-sm'>Members don't see compliance, contact info or roles.</p>
@@ -6144,7 +6156,7 @@ T["person"] = """<div class=profilehero>
 {% if staff %}
 <dialog id=roleSheet class="botsheet profmenu"><div class=sheet><div class=grab aria-hidden=true></div>
 <form method=post action="/profile/{{ m.id }}/role">{{ csrf_field() }}
-<h2 class=newtitle>Role on Grunions</h2>
+<h2 class=newtitle>Role on {{ org_short() }}</h2>
 {% for r in club_roles_for_sheet(m) %}<button class="roleopt{% if r.on %} on{% endif %}" name=role value="{{ r.id }}"><span class=grow><b>{{ r.name }}</b><small>{{ r.line }}</small></span><em>{% if r.on %}Current{% else %}Choose{% endif %}</em></button>
 {% endfor %}<p class="ty-muted ty-sm sm">Roles are per team. {{ display_first(m) }} stays a member on any other team they're on. Board is not a role on this sheet.</p>
 </form></div></dialog>
@@ -6161,12 +6173,12 @@ T["person"] = """<div class=profilehero>
 </form></div></dialog>
 <dialog id=removeSheet class="botsheet profmenu"><div class=sheet><div class=grab aria-hidden=true></div>
 <form method=post action="/profile/{{ m.id }}/remove">{{ csrf_field() }}
-<h2 class=newtitle>Remove {{ display_first(m) }} from Grunions?</h2>
-<p>{{ display_first(m) }}'s account stays. Only Grunions access ends.</p>
-<p><b>Leaves</b><br>Grunions chats, schedule and lineup.</p>
+<h2 class=newtitle>Remove {{ display_first(m) }} from {{ org_short() }}?</h2>
+<p>{{ display_first(m) }}'s account stays. Only {{ org_short() }} access ends.</p>
+<p><b>Leaves</b><br>{{ org_short() }} chats, schedule and lineup.</p>
 <p><b>Kept</b><br>Attendance history in your club records.</p>
 <p><b>Not affected</b><br>{{ display_first(m) }}'s other clubs and login.</p>
-<button class="rg-btn secondary btn-tangerine full">Remove from Grunions</button>
+<button class="rg-btn secondary btn-tangerine full">Remove from {{ org_short() }}</button>
 </form>
 <button type=button class="rg-btn secondary full" onclick="this.closest('dialog').close()">Cancel</button>
 <p class='ty-muted ty-sm'>{{ display_first(m) }} gets an email. You can add {{ display_first(m) }} back from Manage › People. The preview does not send that email.</p>
@@ -6177,7 +6189,7 @@ T["person"] = """<div class=profilehero>
 <input type=hidden name=step id=mergeStep value=merge>
 <h2 class=newtitle id=mergeTitle>Merge duplicate</h2>
 <div id=mergeFind>
-<p class='ty-muted ty-sm'>Which account is also {{ display_first(m) }} {{ m.last }}? We look for the same email, phone or name in Grunions.</p>
+<p class='ty-muted ty-sm'>Which account is also {{ display_first(m) }} {{ m.last }}? We look for the same email, phone or name in {{ org_short() }}.</p>
 <p class=rg-day>Likely matches</p>
 <div id=mergeMatches></div>
 {{ rg_text_field('', 'Search', '', 'Search name, email or phone', 'search', '', 'id=mergeSearch autocomplete=off') }}
@@ -6187,7 +6199,7 @@ T["person"] = """<div class=profilehero>
 <p class='ty-muted ty-sm'>Keep which details? Pick one for each. Everything else is combined.</p>
 <div id=mergeFields></div>
 <p class=rg-day>Combined automatically</p>
-<p class='ty-muted ty-sm'>Attendance counts add. Compliance keeps the newest valid record. Role in Grunions keeps the higher of the two. Chats and history move into one inbox.</p>
+<p class='ty-muted ty-sm'>Attendance counts add. Compliance keeps the newest valid record. Role in {{ org_short() }} keeps the higher of the two. Chats and history move into one inbox.</p>
 <button type=button class="rg-btn primary full" id=mergeReview>Review merge</button>
 </div>
 <div id=mergeConfirm hidden>
@@ -6228,7 +6240,7 @@ T["person"] = """<div class=profilehero>
  document.getElementById('mergeMatches').addEventListener('click', function(e){ var b=e.target.closest('[data-pick]'); if(!b) return; picked=people.filter(function(p){ return String(p.id)===b.getAttribute('data-pick'); })[0]; paint(); });
  document.getElementById('mergeContinue').onclick=function(){ if(!picked) return; document.getElementById('mergeOther').value=picked.id; document.getElementById('mergeTitle').textContent='Keep which details?'; var rows=['name','email','phone','photo']; document.getElementById('mergeFields').innerHTML=rows.map(function(key){ var a=picked.fields[key], b=picked.keep[key]; return '<p><b>'+key+'</b><br><label><input type=radio name=keep_'+key+' value=other checked> '+a+'</label><br><label><input type=radio name=keep_'+key+' value=kept> '+b+'</label></p>'; }).join(''); show('mergeKeep'); };
  document.getElementById('mergeReview').onclick=function(){
-  if(picked.other){ document.getElementById('mergeStep').value='ask'; document.getElementById('mergeTitle').textContent='Needs '+picked.name.split(' ')[0]; document.getElementById('mergeAskCopy').textContent=picked.name+' is also in '+picked.other+'. You can only merge accounts that are just in Grunions. We will ask them to confirm by signing in to both. Other club: not affected until they confirm.'; document.getElementById('mergeAskGo').textContent='Send request to '+picked.name.split(' ')[0]; show('mergeAsk'); return; }
+  if(picked.other){ document.getElementById('mergeStep').value='ask'; document.getElementById('mergeTitle').textContent='Needs '+picked.name.split(' ')[0]; document.getElementById('mergeAskCopy').textContent=picked.name+' is also in '+picked.other+'. You can only merge accounts that are just in '+{{ org_short()|tojson }}+'. We will ask them to confirm by signing in to both. Other club: not affected until they confirm.'; document.getElementById('mergeAskGo').textContent='Send request to '+picked.name.split(' ')[0]; show('mergeAsk'); return; }
   document.getElementById('mergeStep').value='merge'; document.getElementById('mergeTitle').textContent='Merge into '+first+'?'; document.getElementById('mergeConfirmCopy').textContent=picked.name+"'s login stops working. "+first.split(' ')[0]+' gets an email that the accounts were merged. You can undo this for 30 days from Manage › People › History. The preview does not send that email.'; show('mergeConfirm');
  };
  paint();
@@ -6464,7 +6476,7 @@ T["notifications"] = """<div class=rg-screen>
 </form></div>"""
 
 T["chat"] = """<template id=chatSeed>{{ chat_seed|tojson }}</template>{% if polls_enabled(ch) %}<div class=rg-pollstickies id=pollSticky hidden></div>{% endif %}<div class=chat id=chat><div class=chatin><button type=button id=earlier class=earlier hidden>Load earlier messages</button></div></div><div class=chatpad></div>
-<div class="composer noprint">{% if chat_locked %}<p class=chatlock>{{ rg_icon('info') }}<span>Read-only · this practice ended.</span></p>{% endif %}{% if polls_enabled(ch) %}<div class=pollattach id=pollAttach hidden></div>{% endif %}<div class=qbar id=quoteBar hidden>{{ rg_icon('reply') }}<div class=grow><b id=quoteWho></b><span id=quoteTxt></span></div><button type=button class=qbarx id=quoteX aria-label="Cancel reply">{{ rg_icon('close') }}</button></div><div class=qbar id=editBar hidden>{{ rg_icon('edit') }}<div class=grow><b>Editing</b><span id=editHint></span></div><button type=button class=qbarx id=editX aria-label="Cancel edit">{{ rg_icon('close') }}</button></div><div class=thumbs id=prev hidden></div>
+<div class="composer noprint">{% if chat_locked %}<p class=chatlock>{{ rg_icon('info') }}<span>{{ chat_lock_note or 'Read-only · this practice ended.' }}</span></p>{% endif %}{% if polls_enabled(ch) %}<div class=pollattach id=pollAttach hidden></div>{% endif %}<div class=qbar id=quoteBar hidden>{{ rg_icon('reply') }}<div class=grow><b id=quoteWho></b><span id=quoteTxt></span></div><button type=button class=qbarx id=quoteX aria-label="Cancel reply">{{ rg_icon('close') }}</button></div><div class=qbar id=editBar hidden>{{ rg_icon('edit') }}<div class=grow><b>Editing</b><span id=editHint></span></div><button type=button class=qbarx id=editX aria-label="Cancel edit">{{ rg_icon('close') }}</button></div><div class=thumbs id=prev hidden></div>
 <form id=f data-nonav{% if chat_locked %} hidden{% endif %}><input class=fileclip type=file id=file accept="image/*,image/heic,image/heif,image/heic-sequence,image/heif-sequence,.heic,.heif,.gif,.png,.jpg,.jpeg,.webp" multiple>
 <button type=button class="iconbtn send" id=attach aria-label="Add to chat">{{ rg_icon('plus') }}</button>
 <textarea id=body rows=1 maxlength=2000 placeholder="{{ chat_placeholder or 'Message' }}" aria-label="Message" {% if chat_locked %}disabled{% endif %}></textarea>
@@ -7076,7 +7088,7 @@ T["lineup_event"] = """{# Figma A4 · Event · interest check (81:1609) / offici
 {% if e.sports_line %}<p class=lnnote>{{ e.sports_line }}</p>{% endif %}{% if e.details %}<p class=lnnote>{{ e.details }}</p>{% endif %}
 {% if e.levels_raw %}<details class=card><summary>Skill levels</summary><div class=body>{% for row in level_catalog(e.sport if e.sport is defined else 'Water Polo', e.levels_raw) %}{% if row[0] in e.levels_raw.split(',') %}<p><b>{{ row[1] }}</b> {{ row[2] }}</p>{% endif %}{% endfor %}</div></details>{% endif %}</section>{% endif %}
 {% if e.review_note and e.status in ('changes_requested', 'declined') %}{{ rg_notice('Review note', e.review_note, 'neutral', 'info', false) }}{% endif %}
-{% if icopen and ic_host %}<a class=rg-calink href="/lineup/{{ e.id }}/interest">See answers →</a>{% elif ic_host and ic_considering and not ic and show_interest_check %}{{ rg_notice('Check interest first', 'Ask who’s in before dates and cost are set.', 'neutral', 'hand', false, "javascript:document.getElementById('icSetup').showModal()") }}{% elif ic and ic_host %}<a class=rg-calink href="/lineup/{{ e.id }}/interest">Interest answers →</a>{% endif %}
+{% if icopen and ic_host %}<a class=rg-calink href="/lineup/{{ e.id }}/interest">See answers →</a>{% elif ic_host and ic_considering and not ic and feature_on('show_interest_check') %}{{ rg_notice('Check interest first', 'Ask who’s in before dates and cost are set.', 'neutral', 'hand', false, "javascript:document.getElementById('icSetup').showModal()") }}{% elif ic and ic_host %}<a class=rg-calink href="/lineup/{{ e.id }}/interest">Interest answers →</a>{% endif %}
 {% if e.can_review and considering %}<form method=post action="/lineup/{{ e.id }}">{{ csrf_field() }}<button class="rg-btn primary rg-wide" name=action value=official>Make official</button></form>{% endif %}
 </div>
 {% if who %}{% set gi = who|selectattr('state', 'equalto', 'interested')|list %}{% set gg = who|rejectattr('state', 'equalto', 'interested')|list %}
@@ -7441,8 +7453,8 @@ T["event_new"] = """<form id=planForm method=post action=/events/new enctype=mul
 <div class=rg-day>Who can sign up</div>
 <p class="ty-muted ty-sm sm">For this event. Club default is set in Manage · Club.</p>
 <div class=signupopts role=radiogroup aria-label="Who can sign up">
-{{ rg_choice('signup_scope', 'anyone', 'Anyone', 'Open to people outside Grunions. They can see it on the public schedule.') }}
-{{ rg_choice('signup_scope', 'network', 'Our network', "Grunions plus partner clubs you've linked.") }}
+{{ rg_choice('signup_scope', 'anyone', 'Anyone', 'Open to people outside ' ~ org_short() ~ '. They can see it on the public schedule.') }}
+{{ rg_choice('signup_scope', 'network', 'Our network', org_short() ~ " plus partner clubs you've linked.") }}
 {{ rg_choice('signup_scope', 'team', 'Team members only', "Outside people can see it but can't sign up.", true) }}
 </div>
 </div>
@@ -8077,7 +8089,7 @@ T["practice"] = """{% set p = x.p %}
 <button type=button class="rg-btn primary full" data-sheetdone>Done</button></div></dialog>
 <input type=hidden name=plan_fields value=1>
 <button class="rg-btn primary rg-wide" name=action value=edit>Save changes</button>
-<p class=rg-note>Duplicate, copy link, check-in, cancel and delete are in the practice's ⋯ menu.</p>
+<p class=rg-note>{% if me().is_admin %}Duplicate, cancel and delete are{% else %}Cancel is{% endif %} in the practice's ⋯ menu.</p>
 <script>(function(){var f=document.getElementById('practiceForm'); if(!f) return;
  function set(k,v){ var el=f.querySelector('[data-live="'+k+'"]'); if(el&&v) el.textContent=v; }
  function clock(t){ if(!t) return ''; var h=+t.slice(0,2), m=t.slice(3,5); return ((h+11)%12+1)+':'+m+' '+(h<12?'AM':'PM'); }
@@ -8107,7 +8119,7 @@ T["practice"] = """{% set p = x.p %}
 <form method=post action="/practices/{{ p.id }}" class=pqrsvp>{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page>{{ rsvp_base('p' ~ p.id) }}
 {{ rsvp_btn('Going', x.mine == 1, 'going') }}
 {{ rsvp_btn('Pass', x.mine == 0, 'notgoing') }}</form>{% if x.mine == 1 %}<p class=pqhint>You’re going. Tap Going again to undo.</p>{% endif %}</section>{% endif %}
-{% if fx and fx.gate_hint and not p.cancelled %}{{ rg_callout(fx.gate_hint, 'First time only', 'Once', '/practices/' ~ p.id ~ '/signup', 'graphite') }}{% endif %}
+{% if fx and fx.gate_hint and not p.cancelled %}{{ rg_callout(fx.gate_hint, 'First time only', 'Once', '/practices/' ~ p.id ~ '/signup', 'graphite') }}{% endif %}{% if fx and fx.insurance_sheet and not p.cancelled %}{{ fx.insurance_sheet }}{% endif %}
 {% set check_href = '/admin?date=' ~ p.date ~ '&ev=p-' ~ p.id ~ '&from=practice' %}
 {% if p.note %}<section class=pqnotes><h2 class=pqh>Notes</h2><p>{{ p.note }}</p></section>{% endif %}
 {% if p.location and not p.cancelled %}<div data-pqdrive="{{ p.id }}">{{ rg_row('Getting there', 'Tap to plan when to leave', '/practices/' ~ p.id ~ '/leave-by', rg_icon('pin')) }}</div>{% endif %}
@@ -8120,7 +8132,7 @@ T["practice"] = """{% set p = x.p %}
 {% set in_ids = x.checked|map(attribute='id')|list %}
 <div class=rg-plist id=pqGoing>{% for r in x.going %}{% set why = holds.get(r.id, '') if host else '' %}{{ rg_person(display_first(r) ~ ' ' ~ r.last, why or ('Head coach' if r.id == x.lead_id else ('Coach' if r.id in x.coach_ids else 'Member')), initials(r), 'In' if r.id in in_ids else '', 'going', ('/chat/person/' ~ r.id ~ '?ck=' ~ p.date ~ '&ev=p-' ~ p.id) if host else '', 'data-push' if host else '', 'sun', ('/avatar/' ~ r.id ~ '?v=' ~ r.photo) if r.photo else '', [(sport_short(p.sport), coin[r.id])] if host and r.id in coin else []) }}{% else %}<p class=rg-note>No one yet.</p>{% endfor %}</div>{# D-112: hosts tap a name for the same check-in sheet as Check-in #}
 {% if x.notgoing %}<h2 class=pqh>Pass · {{ x.notgoing|length }}</h2><p class="pqtext smoke">{% for r in x.notgoing %}{{ display_first(r) }} {{ r.last }}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
-{# D-105: Details live on Info, under who's going #}{% if admin %}{{ rg_section('Details') }}
+{# D-105: Details live on Info, under who's going #}{% if editor %}{{ rg_section('Details') }}
 <div class=rg-stack8>
 {{ rg_settings_row('Skill level', sports_now.levels or 'Not set', '#', 'data-open-dialog=pqLevels') }}
 {{ rg_settings_row('Division', sports_now.division or 'Not set', '#', 'data-open-dialog=pqDivs') }}
@@ -8145,14 +8157,19 @@ T["practice"] = """{% set p = x.p %}
 {% endif %}</div>{% endif %}
 </div>
 {% if host %}
-{% set mi = [rg_menu_item('Edit practice', 'edit', '/practices/' ~ p.id ~ '?edit=1') if admin else rg_menu_item('Ask an admin to change it', 'chat', '', 'data-open-dialog=pqAsk'),
-  rg_menu_item('Start check-in', 'check', check_href), rg_menu_item('Copy link', 'arrow_up_right', '', 'data-copy="' ~ app_base() ~ '/practices/' ~ p.id ~ '"')] %}
-{% if admin %}{% set _ = mi.insert(2, rg_menu_item('Duplicate', 'plus', '/events/new?lane=schedule&copy=' ~ p.id)) %}{% endif %}
-{% set dz %}{% if admin and not practice_ended(p) %}{% if not p.cancelled %}{{ rg_menu_item('Cancel practice', 'close', '', 'data-open-dialog="cancel' ~ p.id ~ '"', true) }}{% else %}<form method=post action="/practices/{{ p.id }}">{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page><button class=rg-mitem name=action value=restore>{{ rg_icon('arrow_right') }}<span class=rg-mlabel>Undo cancel</span></button></form>{% endif %}
-{{ rg_menu_item('Delete practice', 'close', '', 'data-open-dialog="delete' ~ p.id ~ '"', true) }}{% endif %}{% endset %}
+{# Figma A1 · ⋯ menu (Coach · their practice 310:642, another coach's 310:956; Admin adds Duplicate and Delete, D-158).
+   Check-in lives on Info and Coaches, not here. Cancelled: Undo cancel takes Cancel's place in the default tone. #}
+{% set p_link = app_base() ~ '/practices/' ~ p.id %}
+{% set mi = [rg_menu_item('Copy link', 'arrow_up_right', '', 'data-copy="' ~ p_link ~ '"'),
+  rg_menu_item('Share', 'more', '', 'data-share-url="' ~ p_link ~ '" data-share-title="' ~ (practice_title(p)|e) ~ '"'),
+  rg_menu_item('Edit practice', 'edit', '/practices/' ~ p.id ~ '?edit=1') if editor else rg_menu_item('Ask an admin to change it', 'chat', '', 'data-open-dialog=pqAsk'),
+  rg_menu_item('Add to calendar', 'calendar', '/practices/' ~ p.id ~ '/event.ics')] %}
+{% if admin %}{% set _ = mi.append(rg_menu_item('Duplicate', 'copy', '/events/new?lane=schedule&copy=' ~ p.id)) %}{% endif %}
+{% set dz %}{% if editor and not practice_ended(p) %}{% if not p.cancelled %}{{ rg_menu_item('Cancel practice', 'close', '', 'data-open-dialog="cancel' ~ p.id ~ '"', true) }}{% else %}<form method=post action="/practices/{{ p.id }}">{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page>{{ rg_menu_item('Undo cancel', 'reply', '', 'type=submit name=action value=restore') }}</form>{% endif %}
+{% if admin %}{{ rg_menu_item('Delete practice', 'trash', '', 'data-open-dialog="delete' ~ p.id ~ '"', true) }}{% endif %}{% endif %}{% endset %}
 {{ rg_menu('pqMore', mi, dz|trim) }}
 {% set pq_hidden %}{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page>{% endset %}
-{% if not admin %}{% set ask_body %}{{ rg_text_area('message', 'What should change?', '', practice_title(p) ~ ' · ' ~ fmt_card_date(p.date) ~ ' is attached.', 'Move it to 7:30 — lanes open late', 2000) }}{% endset %}
+{% if not editor %}{% set ask_body %}{{ rg_text_area('message', 'What should change?', '', practice_title(p) ~ ' · ' ~ fmt_card_date(p.date) ~ ' is attached.', 'Move it to 7:30 — lanes open late', 2000) }}{% endset %}
 {{ rg_sheet('pqAsk', 'Ask an admin', ask_body, rg_sheet_footer('Send to the admins', 'ask_admin'), practice_title(p), '/practices/' ~ p.id, pq_hidden) }}{% endif %}
 {% set coach_body %}<p class=rg-shlabel>WHO'S COACHING</p>
 {% for c in coach_choices %}{{ rg_choice('coach', c.id|string, display_first(c) ~ ' ' ~ c.last, ('Head coach' if c.id == x.lead_id else ('Coach' if c.role == 'coach' or c.id in x.coach_ids else 'Player')) ~ ((' · ' ~ p.sport) if p.sport else ''), c.id in x.coach_ids, 'checkbox', 'data-coachpick') }}{% else %}<p class=rg-note>No one is on the coaching list yet. Add coaches on People.</p>{% endfor %}
@@ -8170,12 +8187,12 @@ T["practice"] = """{% set p = x.p %}
 <script>(function(){var f=document.querySelector('[data-pqcompose]'); if(!f) return; f.addEventListener('submit',function(e){ e.preventDefault(); var i=f.querySelector('input[name=body]'), v=(i.value||'').trim(); if(!v) return;
  fetch('/api/messages?c='+encodeURIComponent(f.getAttribute('data-pqcompose')),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF':(window.PUSH_CSRF||'')},body:JSON.stringify({body:v})}).then(function(r){ if(r.ok) location.reload(); }); });})();</script>
 <script>document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-seeall]'); if(!b) return; e.preventDefault(); var l=document.getElementById(b.getAttribute('data-seeall')); if(!l) return; l.querySelectorAll('[data-more]').forEach(function(r){ r.hidden=false; }); document.querySelectorAll('button[data-seeall="'+b.getAttribute('data-seeall')+'"]').forEach(function(x){ x.hidden=true; });});</script>
-{% if admin %}
+{% if editor %}
 {# A1 · when & where (80:12415): Date · Start · End · Venue, then Apply to (This event · Following · All) on a series. #}
 {% set when_body %}{{ rg_text_field('date', 'Date', p.date, '', 'date', '', 'required', trail_icon='chevron_right') }}
 <div class=cmp-two>{{ rg_text_field('start', 'Start', p.start, '', 'time', '', 'required', trail_icon='chevron_right') }}{{ rg_text_field('end', 'End', p.end, '', 'time', '', 'required', trail_icon='chevron_right') }}</div>
 {{ rg_text_field('location', 'Venue', p.location or '', '', 'text', 'Verified address' if p.lat else '', 'autocomplete=off', lead_icon='pin') }}
-{% if p.series_id %}<div class=rg-input><span>Apply to</span>{{ rg_seg_choice('apply_to', [('this', 'This event'), ('following', 'Following'), ('all', 'All')], 'this') }}</div>{% endif %}{% endset %}
+{% if p.series_id %}{{ rg_apply_to('apply_to', 'this') }}{% endif %}{% endset %}
 {% set when_hidden %}{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page>{% endset %}
 {{ rg_sheet('pqWhen', 'When & where', when_body, rg_sheet_footer('Save', 'when'), eyebrow=practice_title(p)|upper, form_action='/practices/' ~ p.id, hidden=when_hidden) }}
 {% set lv_body %}{% for id_, name, short, on in level_opts %}{{ rg_choice('level', id_, name, short, on, 'checkbox') }}{% endfor %}{% endset %}
@@ -8220,18 +8237,19 @@ d.querySelectorAll('[data-coachrow]').forEach(function(r){var on=r.querySelector
 var sub=r.querySelector('.rg-txt small');if(sub&&on)sub.textContent=(h&&h.checked)?'Head coach':(sub.textContent==='Head coach'?'Coach':sub.textContent)})}
 d.addEventListener('change',paint);var q=d.querySelector('[data-coachsearch]');
 if(q)q.addEventListener('input',function(){var v=q.value.trim().toLowerCase();d.querySelectorAll('[data-coachrow]').forEach(function(r){r.hidden=!!v&&r.getAttribute('data-name').indexOf(v)<0})})})();</script>
-{% if not practice_ended(p) %}
-<dialog class="botsheet modal pqsheet pqcancel" id=cancel{{ p.id }}><form method=post action="/practices/{{ p.id }}" class=sheet tabindex=-1 autofocus>{{ csrf_field() }}<div class=grab aria-hidden=true></div><input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page>
-<h2>Cancel {{ weekday_name(p.date) }}'s practice?</h2>
-{% set ng = x.going|length %}<p class=pqlead>{{ ng }} {{ 'person' if ng == 1 else 'people' }} going {{ 'gets' if ng == 1 else 'get' }} a push and an email.{% for card in social_cards %} The {{ 'before' if card.when == 'before' else 'after' }}-practice {{ (card.kind or 'social')|lower }} is cancelled too.{% endfor %}</p>
-{% if p.series_id %}{{ rg_choice('series_scope', 'once', 'Just this one', '', true) }}{{ rg_choice('series_scope', 'following', 'This and the ones after', '') }}{{ rg_choice('series_scope', 'all', 'Every practice in the series', '') }}{% endif %}
-<textarea class=pqreason name=reason rows=2 maxlength=300 aria-label="Reason (optional)" placeholder="e.g. Pool closed for maintenance"></textarea>
-<div class=pqpair><button type=button class="rg-btn ghost" data-sheetdone>Keep it</button><button class="rg-btn danger" name=action value=cancel>Cancel practice</button></div></form></dialog>
-{# Confirm (library 109:2198): the question, what goes away, This event · Following · All on a series #}
-{% set del_body %}<p>{% if practice_is_month(p) %}{{ practice_when(p) }} at {{ p.location }}.{% else %}{{ fmt_d(p.date) }}, {{ fmt_t(p.start) }}–{{ fmt_t(p.end) }} at {{ p.location }}.{% endif %}</p>{% if p.series_id %}{{ rg_seg_choice('series_scope', [('once', 'This event'), ('following', 'Following'), ('all', 'All')], 'once') }}{% endif %}{% endset %}
-{% set del_hidden %}{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}>{% endset %}
-{{ rg_confirm('delete' ~ p.id, 'Delete this practice?', del_body, 'Delete practice', form_action='/practices/' ~ p.id, hidden=del_hidden, cancel='Keep it', value='delete') }}
 {% endif %}
+{% if editor and not practice_ended(p) %}
+<dialog class="botsheet modal pqsheet pqcancel" id=cancel{{ p.id }}><form method=post action="/practices/{{ p.id }}" class=sheet tabindex=-1 autofocus>{{ csrf_field() }}<div class=grab aria-hidden=true></div><input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page>
+<h2>Cancel {{ weekday_name(p.date) }}’s practice?</h2>
+{% set ng = x.going|length %}<p class=pqlead>{{ ng }} {{ 'person' if ng == 1 else 'people' }} going {{ 'gets' if ng == 1 else 'get' }} a push and an email.{% for card in social_cards %} The {{ 'before' if card.when == 'before' else 'after' }}-practice {{ (card.kind or 'social')|lower }} is cancelled too.{% endfor %}</p>
+{# A1 · Coach · cancel practice (247:212951); on a repeating practice, Apply to (library Body / Message · Show apply to) #}
+{% if p.series_id %}{{ rg_apply_to('series_scope', 'once', ('once', 'following', 'all')) }}{% endif %}
+{{ rg_text_area('reason', 'Reason (optional)', '', '', 'Courts closed for maintenance', 300, autofocus=False) }}
+<div class=pqpair><button type=button class="rg-btn ghost" data-sheetdone>Keep it</button><button class="rg-btn danger" name=action value=cancel>Cancel practice</button></div></form></dialog>
+{# Recipe / Delete practice (library 515:10714): the question, when and where, Apply to on a repeating practice #}
+{% set del_body %}<p>{% if practice_is_month(p) %}{{ practice_when(p) }} at {{ p.location }}.{% else %}{{ fmt_d(p.date) }}, {{ fmt_t(p.start) }}–{{ fmt_t(p.end) }} at {{ p.location }}.{% endif %}</p>{% if p.series_id %}{{ rg_apply_to('series_scope', 'once', ('once', 'following', 'all')) }}{% endif %}{% endset %}
+{% if me().is_admin %}{% set del_hidden %}{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}>{% endset %}
+{{ rg_confirm('delete' ~ p.id, 'Delete ' ~ weekday_name(p.date) ~ '’s practice?', del_body, 'Delete practice', form_action='/practices/' ~ p.id, hidden=del_hidden, cancel='Keep it', value='delete') }}{% endif %}
 {% endif %}""" + _PRACTICE_JS
 
 _CHEV_L = '<svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M165.66,202.34a8,8,0,0,1-11.32,11.32l-80-80a8,8,0,0,1,0-11.32l80-80a8,8,0,0,1,11.32,11.32L91.31,128Z"/></svg>'
@@ -8723,9 +8741,6 @@ T["website"] = """<div class="rg-screen rg-ck rg-website">
  var copy=document.getElementById('copyEmbed');
  if(copy) copy.onclick=function(){ var t=document.getElementById('embedText').innerHTML.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#34;/g,'"').replace(/&#39;/g,"'").replace(/&amp;/g,'&');
   (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){ grunionsSavedToast('Copied'); }, function(){ grunionsSavedToast('Select the code and copy it'); }); };
- document.addEventListener('click', function(e){ var b=e.target.closest&&e.target.closest('[data-share-url]'); if(!b) return; e.preventDefault();
-  var u=b.getAttribute('data-share-url'); if(navigator.share){ navigator.share({title:b.getAttribute('data-share-title')||'', url:u}).catch(function(){}); }
-  else if(navigator.clipboard){ navigator.clipboard.writeText(u).then(function(){ grunionsSavedToast('Link copied'); }); } });
  document.querySelectorAll('form[data-autosave]').forEach(function(f){ f.addEventListener('autosaved', function(ev){ var j=ev.detail||{}; if(j.reload) location.reload(); }); });
 })();
 </script>"""

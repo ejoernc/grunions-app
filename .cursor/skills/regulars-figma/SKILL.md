@@ -5,7 +5,7 @@ description: Use when designing or updating screens in the Regulars 2.0 Figma fi
 
 # Designing in the Regulars Figma files
 
-**Which file first:** `.cursor/skills/regulars-figma-files/SKILL.md`. Screens and flows go in Regulars · App (`0SoNyF1LIJdCmYOVA58T2N`); reusable parts go in the library (`UawfbpdpVhsGuLY9yUlVsg`). The Regulars 2.0 file below is reference only now.
+**Which file first:** `.cursor/skills/regulars-figma-files/SKILL.md`. Screens and flows go in Regulars · Main (`1EEHL6aiLXSrCofvBryMqm`); reusable parts go in the library (`UawfbpdpVhsGuLY9yUlVsg`). The Regulars 2.0 file below is reference only now.
 
 The file is the design source of truth. Designs here are assembled from the library, not drawn fresh.
 
