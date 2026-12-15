@@ -18,6 +18,7 @@ import migrations
 import store
 import records  # Slice 1: associations and insurance records in typed fields (registers its migrations)
 import sportreqs  # Slice 2: sport requirements with typed fields (registers its migrations)
+import checkinref  # Slice 4: a check-in belongs to one event (registers its migration)
 import flags
 import flows2
 import clubdocs
@@ -1459,8 +1460,10 @@ def _counts_on_list(kind, applies, view, member):
     if view == "referees":
         return kind in ("safesport", "referee")
     return False
-def list_status(d, member, view):
-    """Earliest requirement for one People page. Tone, word, and the named date stay together."""
+def status_items(d, member, view):
+    """Every dated requirement behind one People page's status: [{name, date, state, order}], state one of
+    ok · expiring · expired · missing. None when the row can't be read. list_status names the earliest; the
+    check-in sheet lists each blocking one (Slice 4)."""
     view = view if view in ("members", "coaches", "admins", "referees") else "members"
     today = today_pt().isoformat()
     items = []
@@ -1474,7 +1477,7 @@ def list_status(d, member, view):
         if "usawp_status" in keys: status = member["usawp_status"] or ""
         mid = member["id"]
     except (TypeError, KeyError, IndexError):
-        return {"tone": "bad", "word": "Not cleared", "rest": "", "ok": False}
+        return None
     tw = trial_window(member) if view == "members" else None
     if tw and tw["active"] and status != "verified":
         left = tw.get("days_left")
@@ -1502,6 +1505,15 @@ def list_status(d, member, view):
             state = "expiring" if left is not None and left <= EXPIRING_DAYS else "ok"
         add(_req_label(q, kind), date, state, order)
         order += 1
+    return items
+def list_status(d, member, view):
+    """Earliest requirement for one People page. Tone, word, and the named date stay together."""
+    return status_word(status_items(d, member, view))
+def status_word(items):
+    """The status a list row shows for status_items(): the first missing item, else the earliest expired one, else
+    the earliest date coming up."""
+    if items is None:
+        return {"tone": "bad", "word": "Not cleared", "rest": "", "ok": False}
     blocking = [it for it in items if it["state"] in ("missing", "expired")]
     if blocking:
         missing = [it for it in blocking if it["state"] == "missing"]
@@ -7897,14 +7909,16 @@ def person_manage_groups(d, person, viewer, ck_date="", ev=""):
         events = admin_day_events(d, ck_date)
         event = next((e for e in events if e["key"] == ev), events[0] if events else None)
         if event:
-            ci = d.execute("SELECT c.at, c.by_id, b.first, b.preferred_first, b.last FROM checkins c LEFT JOIN members b ON b.id=c.by_id WHERE c.member_id=? AND c.practice_date=?",
+            ci = d.execute("SELECT c.*, b.first, b.preferred_first, b.last FROM checkins c LEFT JOIN members b ON b.id=c.by_id WHERE c.member_id=? AND c.practice_date=?",
                            (mid, ck_date)).fetchone()
             keep = '%s<input type=hidden name=member_id value=%d><input type=hidden name=date value="%s"><input type=hidden name=ev value="%s">' % (
                 csrf_field(), mid, escape(ck_date), escape(event["key"]))
             if ci:
                 by = (" · by %s %s" % (display_first(ci), ci["last"] or "")).rstrip() if ci["by_id"] else ""
                 form = components.row_form("/admin", keep, components.button("Undo", "secondary", name="action", value="undo"))
-                groups.append((event["title"], [("Checked in", "%s%s" % (_ck_clock(ci["at"]), by), form)]))
+                anyway = (ci["anyway"] if "anyway" in ci.keys() else "") or ""
+                groups.append((event["title"], [("Checked in anyway" if anyway else "Checked in",
+                                                 "%s%s%s" % (_ck_clock(ci["at"]), by, (" · without %s" % anyway) if anyway else ""), form)]))
             else:
                 form = components.row_form("/admin", keep, components.button("Check in", "primary"))
                 groups.append((event["title"], [("Not checked in", event["when"], form)]))
@@ -18263,7 +18277,7 @@ def checkin_line(r, st, clear, pay, visit, pay_word, checked):
         return " · ".join(x for x in ("Checked in %s" % _ck_clock(r["cat"]) if "cat" in r.keys() and r["cat"] else "Checked in", how) if x), "Undo"
     item = st.get("item") or ""
     if clear == "Not cleared":
-        short = {"USA Water Polo": "USAWP"}.get(item, item)
+        short = item
         if st.get("date"): return "Not cleared · %s expired" % short, "Fix"
         return ("Not cleared · %s missing" % short) if short else "Not cleared", "Fix"
     if clear == "Pending":
@@ -18277,6 +18291,88 @@ def checkin_line(r, st, clear, pay, visit, pay_word, checked):
     if r["going"] is None: return "Didn’t say Going · Cleared", "Check in"
     if r["going"] == 0: return "Said Pass · Cleared", "Check in"
     return " · ".join(x for x in ("Cleared", plan) if x), "Check in"
+def link_checkin_event(d, mid, date, ev=""):
+    """M8: the check-in belongs to the event it was made from, or else to the one event that day (by place when
+    there are several). Two events that still fit leave it unlinked. What wasn't on file then (the sheet's flags) is
+    kept on the check-in, so checking in anyway is noted for the board. A link already made stays."""
+    day = checkinref.day_events(d, date)
+    ref = checkinref.ref_for_key(ev)
+    if ref not in [r for r, _ in day]:
+        ref = checkinref.match(day, location_for(date))
+    m = d.execute("SELECT * FROM members WHERE id=?", (mid,)).fetchone()
+    pr = d.execute("SELECT * FROM practices WHERE id=?", (int(ref.split(":")[1]),)).fetchone() if ref.startswith("practice:") else None
+    anyway = ", ".join(f["title"] for f in checkin_flags(d, m, pr, checkin_status_items(d, m, pr, today_pt().isoformat()))) if m else ""
+    try:
+        d.execute("UPDATE checkins SET event_ref=COALESCE(event_ref, ?), anyway=COALESCE(anyway, ?) WHERE member_id=? AND practice_date=?",
+                  (ref or None, anyway or None, mid, date))
+    except store.OperationalError:
+        pass  # before the migration has run on this file
+def checkin_status_items(d, m, pr, today):
+    """status_items() for one event: the association that insures the event's sport stands in for Membership, read
+    from the person's typed record (Slice 1). Self-insured and uninsured sports ask no insurance. A number already
+    sent and waiting for an admin's check isn't missing, and the group's free trial covers them until it ends.
+    Without a practice (Lineup events) the row reads as it does on People."""
+    import records
+    items = status_items(d, m, "members")
+    if items is None or pr is None:
+        return items
+    items = [it for it in items if it["name"] != "Membership"]
+    slug = gate_association(d, pr)
+    if not slug:
+        return items
+    rec = records.record(d, m["id"], slug) or {"status": "", "values": {}}
+    status = rec["status"] or ""
+    number = str(rec["values"].get("number") or "").strip()
+    until = str(rec["values"].get("expires") or "")[:10]
+    if slug == "usawp" and not status and not number:  # before the records migration has run on this file
+        status, number = m["usawp_status"] or "", (m["usawp_number"] or "").strip()
+        until = until or str(m["usawp_valid_until"] or "")[:10]
+    tw = trial_window(m)
+    def soon(day):
+        left = days_left(day)
+        return "expiring" if left is not None and left <= EXPIRING_DAYS else "ok"
+    if until and until < today: item = (until, "expired")
+    elif status == "verified" or number: item = (until, soon(until)) if until else None
+    elif tw and tw.get("active"): item = (tw["end"], soon(tw["end"]))
+    else: item = ("", "missing")
+    if item:
+        items.insert(0, {"name": records.name(pf(), slug), "date": item[0], "state": item[1], "order": 0, "insurance": slug})
+    return items
+def checkin_record_flags(d, m, items):
+    """What the check-in sheet lists as not on file (Regulars · Main 331:2158): each missing or expired item, the
+    insurance first. Fix opens the association's check (when hand checks are on) or the person's edit page."""
+    edit = "/admin/member/%d?edit=1" % m["id"]
+    flags = []
+    for it in items or []:
+        if it["state"] not in ("missing", "expired"):
+            continue
+        if it.get("insurance") or it["name"] == "Membership":
+            line = ("Expired %s, so insurance isn't confirmed" % fmt_long(it["date"])) if it["state"] == "expired" else "No member # on file, so insurance isn't confirmed"
+            href = "/members/%d/records/%s" % (m["id"], it["insurance"]) if it.get("insurance") and feature_on("hand_check_records") else edit
+        else:
+            line = ("Expired %s." % fmt_long(it["date"])) if it["state"] == "expired" else "Not on file yet."
+            href = edit
+        flags.append({"title": it["name"], "line": line, "fix": "Fix", "href": href})
+    return flags
+def checkin_pick(d, mid, pr):
+    """(plan name, plan kind, unrecorded plan name) of the payment picked for this practice."""
+    if pr is None: return "", "", ""
+    row = d.execute("""SELECT pl.name, pl.kind, c.status FROM payment_checks c LEFT JOIN payment_plans pl ON pl.id=c.plan_id
+        WHERE c.member_id=? AND c.practice_id=? ORDER BY c.id DESC LIMIT 1""", (mid, pr["id"])).fetchone()
+    if not (row and row["name"]): return "", "", ""
+    return row["name"], row["kind"] or "", row["name"] if (row["status"] or "") == "pending" else ""
+def checkin_flags(d, m, pr, items):
+    """Everything the check-in sheet lists for one person and event, in the frame's order: records, the waiver,
+    then a payment picked but not recorded."""
+    flags = checkin_record_flags(d, m, items)
+    try:
+        if not flows2.accepted_waiver(d, m["id"]):
+            flags.append({"title": "Liability waiver", "line": "Not signed yet. It's asked on their next Going.", "pill": "Missing"})
+    except Exception: pass
+    due = checkin_pick(d, m["id"], pr)[2]
+    if due:
+        flags.append({"title": "Payment", "line": "Picked %s. Not recorded yet." % due, "fix": "Record", "href": "/admin/member/%d#paid" % m["id"]})
+    return flags
 def checkin_card(d, r, pr, event):
     """One Check-in row (Figma K1): roles, a clearance chip and a payment chip on one line, the exact missing item,
     and the flags the K2 sheet lists before a coach checks someone in anyway."""
@@ -18287,8 +18383,11 @@ def checkin_card(d, r, pr, event):
     try: roles += clubadmin.leadership_tags(d, r["id"])
     except Exception: pass
     roles.append("Coach" if (r["role"] or "") == "coach" else ("Admin" if r["is_admin"] and not roles else "Player"))
-    sport = (pr["sport"] if pr is not None and "sport" in pr.keys() and pr["sport"] else "") or "Water Polo"
+    sport = (pr["sport"] if pr is not None and "sport" in pr.keys() and pr["sport"] else "") or ""
     st = view_list_status(r, "members")
+    items = None if st.get("hidden") else checkin_status_items(d, r, pr, today)
+    if items is not None and st.get("word") != "Check pending":
+        st = status_word(items)
     word = st.get("word") or ""
     pending = word == "Check pending"
     if pending: clear = ("Pending", "interested")
@@ -18297,50 +18396,28 @@ def checkin_card(d, r, pr, event):
     else: clear = ("Cleared", "cleared")
     missing = (st.get("rest") or "").lstrip(" ·").strip()
     if missing and clear[0] == "Not cleared":
-        missing = missing.replace(" missing", "")
-        if missing.startswith("Membership"): missing = missing.replace("Membership", "USA Water Polo #", 1)
-        missing = "Missing: " + missing
-    flags = []
-    if clear[0] == "Not cleared":
-        # They should have entered their USA Water Polo membership themselves; the coach can fix it here
-        # (USAWP #, SafeSport and the rest live on the same edit screen).
-        what = missing.replace("Missing: ", "")
-        line = "USA Water Polo # is missing — insurance isn't confirmed." if what.startswith("USA Water Polo") else (("%s is missing or out of date." % what) if what else "Not cleared to play yet.")
-        flags.append({"kicker": "USA WATER POLO", "line": line, "fix": "Edit membership", "hint": "",
-                      "href": "/admin/member/%d?edit=1" % r["id"]})
-    pick, due, pick_kind = "", "", ""
-    if pr is not None:
-        row = d.execute("""SELECT pl.name, pl.kind, c.status FROM payment_checks c LEFT JOIN payment_plans pl ON pl.id=c.plan_id
-            WHERE c.member_id=? AND c.practice_id=? ORDER BY c.id DESC LIMIT 1""", (r["id"], pr["id"])).fetchone()
-        if row and row["name"]:
-            pick, pick_kind = row["name"], row["kind"] or ""
-            if (row["status"] or "") == "pending": due = pick
+        missing = "Missing: " + missing.replace(" missing", "")
+    pick, pick_kind, due = checkin_pick(d, r["id"], pr)
+    flags = checkin_flags(d, r, pr, items)
     try: pay = clubadmin.payment_view(d, r["id"], today)
     except Exception: pay = {"label": "Unpaid", "paying": False}
     # Who they are to the club, not whether a payment is recorded: a current membership is a Member on every
     # list (Going and Everyone else alike); a drop-in for this session is a Drop-In; anyone else is a Guest.
-    # Unrecorded payments still show as a PAYMENT flag below.
+    # Unrecorded payments still show as a Payment flag.
     visit = (r["cvisit"] if "cvisit" in r.keys() else "") or ""
     member = bool(pay.get("paying") and pay.get("label") not in ("Trial", "Drop-in"))
     if member: pay_chip = ("Member", "paid")
     elif visit == "drop_in" or pick_kind == "drop_in" or (pay.get("paying") and pay.get("label") == "Drop-in"): pay_chip = ("Drop-In", "neutral")
     else: pay_chip = ("Guest", "neutral")
-    if due:
-        flags.append({"kicker": "PAYMENT", "line": "Picked %s. Not recorded yet." % due, "fix": "Record %s" % due, "hint": "Cash · Venmo",
-                      "href": "/admin/member/%d#paid" % r["id"]})
-    try:
-        if not flows2.accepted_waiver(d, r["id"]):
-            flags.append({"kicker": "WAIVER", "line": "Hasn't accepted the club waiver yet.", "fix": "", "hint": "", "href": ""})
-    except Exception: pass
     line = " · ".join(x for x in (" · ".join(roles), sport) if x) + ((" · picked %s" % pick.lower()) if pick else "")
     checked = bool(r["cid"])
     sub, meta = checkin_line(r, st, clear[0], pay, visit, pay_chip[0], checked)
     return {"sub": sub, "meta": meta, "id": r["id"], "name": name, "first": display_first(r), "initials": initials(r), "photo": r["photo"] if "photo" in r.keys() else "",
             "roles": line, "chips": [clear, pay_chip], "missing": missing if clear[0] != "Cleared" else "",
             "flags": flags, "checked": bool(r["cid"]),
-            # Members who are cleared check in with one tap; anyone else gets the sheet (Drop-In or Guest,
-            # then their USA Water Polo membership).
-            "sheet": not (member and clear[0] in ("Cleared", "Expiring")), "ask_visit": not member,
+            # Members with nothing missing check in with one tap; anyone else gets the sheet (Drop-in or Guest for
+            # walk-ins, then what isn't on file: insurance, other requirements, the waiver, an unrecorded payment).
+            "sheet": bool(flags) or not member, "ask_visit": not member,
             "visit": "drop_in" if pay_chip[0] == "Drop-In" else ""}
 def checkin_filter(raw, n_not=0, n_in=0):
     """A7 segmented control: Going (default) · Here · Pass. Older links (in, not) still land on the same view."""
@@ -18575,6 +18652,7 @@ def admin():
                 if who: flash("Undid check-in for %s." % display_first(who), "toast")
             else:
                 d.execute("INSERT OR IGNORE INTO checkins(member_id,practice_date,location,by_id) VALUES(?,?,?,?)", (mid, date, location_for(date), me()["id"]))
+                link_checkin_event(d, mid, date, (request.form.get("ev") or "").strip())
                 visit = request.form.get("visit") or ""
                 if visit in ("drop_in", "guest"):
                     d.execute("UPDATE checkins SET visit=? WHERE member_id=? AND practice_date=?", (visit, mid, date))
@@ -18683,10 +18761,10 @@ def checkin_html(d, date, days, events, selected, filt, q, going, here, passed, 
             a = pending[c["id"]]
             return str(components.checkin_row(c["name"], "Pending · %s · Review" % a["name"], "/plan-requests/%d?back=%s" % (a["id"], urllib.parse.quote(admin_href(date, evkey, filt))), "", ""))
         attrs = ""
-        if c["meta"] == "Check in" and c["sheet"]:
+        if (c["meta"] == "Check in" and c["sheet"]) or (c["meta"] == "Fix" and c["flags"]):
             attrs = "type=button data-ckflag='%s'" % escape(json.dumps({"id": c["id"], "first": c["first"], "flags": c["flags"], "visit": c["ask_visit"], "pick": c["visit"]}))
         href = "/chat/person/%d?%s" % (c["id"], urllib.parse.urlencode([("ck", date)] + ([("ev", evkey)] if evkey else [])))
-        return str(components.checkin_row(c["name"], c["sub"], href, c["meta"], "" if c["meta"] == "Fix" else hidden(c["id"]), attrs, c["checked"]))
+        return str(components.checkin_row(c["name"], c["sub"], href, c["meta"], "" if c["meta"] == "Fix" and not attrs else hidden(c["id"]), attrs, c["checked"]))
     search = ('<form method=get action=/admin class=cksearch data-live><input type=hidden name=date value="%s">%s%s</form>' % (
         escape(date), ('<input type=hidden name=ev value="%s">' % escape(evkey)) if evkey else "",
         components.text_field("q", "Search", q, "Search people", type="search", helper="Anyone in the club, for walk-ins",
@@ -18712,14 +18790,26 @@ def checkin_html(d, date, days, events, selected, filt, q, going, here, passed, 
             empty = {"going": "No one has said Going yet.", "here": "No one is checked in yet.", "pass": "No one has passed."}[filt]
             out.append(components.row_stack([row(c) for c in rows], empty))
     out.append(components.live_results_close())
-    ck = components.sheet("ckSheet", "Check in?", '%s<div id=ckVisit hidden>%s%s</div><div id=ckFlags></div>%s' % (components.note("", "ckLead"),
-        components.choice("visit", "drop_in", "Drop-in", "Here for today", type="radio", attrs="form=ckForm"),
-        components.choice("visit", "guest", "Guest", "Trying it out", type="radio", attrs="form=ckForm"),
-        '<template id=ckFlagRow>%s</template>' % components.person_rows([("", "")])),
-        '<form method=post id=ckForm class=ckfoot>%s<input type=hidden name=member_id id=ckMid>%s%s</form>' % (
+    # Check-in sheet (Regulars · Main 331:2158 check in anyway, 331:2253 walk-in): intro, Drop-in or Guest for
+    # walk-ins, then what isn't on file as raised rows (Fix or Record opens it; the waiver shows Missing), under
+    # "Not on file yet" for walk-ins. The script fills it for the person tapped.
+    trial = "%d-week" % (TRIAL_DAYS // 7) if TRIAL_DAYS % 7 == 0 else "%d-day" % TRIAL_DAYS
+    ck = components.sheet("ckSheet", "Check in?", '%s%s<div id=ckFlagsWrap>%s</div>%s%s' % (
+        components.sheet_intro("", "ckLead"),
+        components.choices([
+            components.choice("visit", "drop_in", "Drop-in", "Here for today. Pays the drop-in.", type="radio", attrs="form=ckForm"),
+            components.choice("visit", "guest", "Guest", "Trying it out on the group's %s free trial." % trial, type="radio", attrs="form=ckForm")],
+            "id=ckVisit hidden"),
+        components.person_group("Not on file yet", Markup("<div id=ckFlags></div>")),
+        '<template id=ckFlagLink>%s</template>' % components.person_rows([("", "", "", "#", "Fix")]),
+        '<template id=ckFlagPill>%s</template>' % components.person_rows([("", "", components.status_pill("Missing", "not-cleared"))])),
+        '%s<form method=post id=ckForm>%s<input type=hidden name=member_id id=ckMid>%s</form>' % (
+            components.sheet_note("Checking in anyway is noted for the board.", "ckNote"),
             keep,
-            components.button("Not today", "secondary", submit=False, attrs="onclick=\"this.closest('dialog').close()\""),
-            components.button("Check in", "primary", attrs="id=ckGo")), eyebrow="Check-in")
+            components.sheet_actions(
+                components.button("Not today", "secondary", submit=False, attrs="onclick=\"this.closest('dialog').close()\""),
+                components.button("Check in", "primary", attrs="id=ckGo"))),
+        eyebrow=("Check-in · %s" % selected["title"]) if selected else "Check-in")
     # Pick a date (Eli, Dec 14): the chip opens the calendar on the day shown, dots on days with a session; Done shows that day
     days_json = json.dumps(sorted(set(schedule_days(d))))
     pick = ('<form method=get action="/admin" id=ckDateForm hidden><input class=pickhold type=date name=date id=ckDateInput value="%s" '
@@ -18728,23 +18818,33 @@ def checkin_html(d, date, days, events, selected, filt, q, going, here, passed, 
 CHECKIN_JS = """<script>
 (function(){
  if(window.grunionsCkBound) return; window.grunionsCkBound=1;
- function esc(t){ return String(t||'').replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+ var WORDS=['No','One','Two','Three','Four','Five','Six'];
+ function lead(info){
+  var n=info.flags.length, who=info.first;
+  if(info.visit) return who+' isn\u2019t a member yet. How are they here today?';
+  if(!n) return '';
+  return (WORDS[n]||n)+(n===1?' thing isn\u2019t':' things aren\u2019t')+' on file for '+who+' yet. Fix '+(n===1?'it':'one')+' now, or check '+who+' in anyway.';
+ }
  document.addEventListener('click', function(e){
   var b=e.target.closest&&e.target.closest('[data-ckflag]'); if(!b) return; e.preventDefault();
   var info; try{ info=JSON.parse(b.getAttribute('data-ckflag')); }catch(err){ return; }
   var dlg=document.getElementById('ckSheet'); if(!dlg) return;
-  dlg.querySelector('.rg-shtitles h2').textContent='Check in '+info.first+'?';
   var n=info.flags.length;
-  document.getElementById('ckLead').textContent=n?((n===1?'One thing':(n===2?'Two things':n+' things'))+' before they get in the pool. Checking in anyway is noted for the board.'):'Not a member. How are they here today?';
+  dlg.querySelector('.rg-shtitles h2').textContent='Check in '+info.first+'?';
+  var ld=document.getElementById('ckLead'); ld.textContent=lead(info); ld.hidden=!ld.textContent;
   document.getElementById('ckMid').value=info.id;
   var vbox=document.getElementById('ckVisit'); vbox.hidden=!info.visit;
   vbox.querySelectorAll('input').forEach(function(r){ r.checked=!!info.visit && r.value===(info.pick||'drop_in'); r.disabled=!info.visit; });
-  dlg.querySelector('#ckGo span').textContent=n?'Check in anyway':'Check in';
+  var wrap=document.getElementById('ckFlagsWrap'); wrap.hidden=!n;
+  wrap.querySelector('.rg-day').hidden=!info.visit;
   document.getElementById('ckFlags').innerHTML=info.flags.map(function(f){
-   var t=document.getElementById('ckFlagRow').content.firstElementChild.cloneNode(true);
-   t.querySelector('b').textContent=f.line; t.querySelector('small').textContent=f.hint||''; t.querySelector('small').hidden=!f.hint;
+   var t=document.getElementById(f.pill?'ckFlagPill':'ckFlagLink').content.firstElementChild.cloneNode(true);
+   t.querySelector('b').textContent=f.title; t.querySelector('small').textContent=f.line;
+   if(!f.pill){ t.setAttribute('href', f.href||'#'); t.querySelector('.rg-psmeta').textContent=f.fix||'Fix'; }
    return t.outerHTML;
   }).join('');
+  document.getElementById('ckNote').hidden=!n;
+  dlg.querySelector('#ckGo span').textContent=n?'Check in anyway':'Check in';
   if(window.grunionsOpenSheet) grunionsOpenSheet(dlg); else dlg.showModal();
  });
 })();
