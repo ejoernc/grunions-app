@@ -4067,6 +4067,7 @@ if(!window.grunionsPush){window.grunionsPush=1;
   if(!d._pushReset){d._pushReset=1;d.addEventListener('close',function(){var vs=views(panel);if(!vs.length)return;vs.slice(1).forEach(function(v){v.remove()});var b0=vs[0];if(b0.classList.contains('rg-viewbase')){b0.hidden=false;while(b0.firstChild)panel.insertBefore(b0.firstChild,b0);b0.remove()}})}
   if(!d.open)grunionsOpenSheet(d);
  },true);
+ var auto=document.querySelector('a[data-push][data-autopush]');if(auto)setTimeout(function(){auto.click()},0);
  document.addEventListener('click',function(e){
   var b=e.target.closest&&e.target.closest('[data-sheet-back]');if(!b)return;
   var view=b.closest('.rg-view'),panel=view&&view.parentNode;if(!view)return;
@@ -6356,7 +6357,7 @@ T["member"] = """{% set cl = clearance(m) %}{% set cred = credential_dates(m) %}
  function openManual(){document.body.classList.add('profile-edit'); var el=document.getElementById('membership'); if(el) el.scrollIntoView({block:'start'});}
  if(edit) edit.onclick=openManual;
  if(manual) manual.onclick=openManual;
- if(cancel) cancel.onclick=function(){document.body.classList.remove('profile-edit'); if(/[?&]edit=1/.test(location.search)) history.replaceState(null,'',location.pathname);};
+ if(cancel) cancel.onclick=function(){ if(/[?&]edit=1/.test(location.search)){ location.href='/members?person={{ m.id }}'; return; } document.body.classList.remove('profile-edit');};  // opened from the person sheet: Cancel goes back to it
  if(back) back.onclick=function(){ grunionsLeave('{{ "/members" if me().is_admin else "/admin" }}'); };
  if(/[?&]edit=1/.test(location.search)) openManual();
 })();

@@ -475,6 +475,11 @@ def place_field(name, label, value="", placeholder="", helper="", search_url="",
         text_field(name, label, value, placeholder, "text", helper, 'maxlength=60 autocomplete=off data-city-search="%s"' % _e(search_url), lead_icon="search"), hid))
 
 
+def auto_push(href):
+    """Opens this data-push view in its sheet as the page loads (People › ?person=<id> after an edit saves)."""
+    return Markup('<a href="%s" data-push data-autopush hidden aria-hidden=true tabindex=-1></a>' % _e(href))
+
+
 def place_row(title, sub="", attrs=""):
     """List row as a button with no trailing slot: one result in a search list that fills a field (Group profile ›
     City, D-128). attrs carry the data the script copies into the form."""
