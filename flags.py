@@ -9,6 +9,9 @@ local copy made with datacopy.py):
     python flags.py --data-dir /data set grunions show_discover on
     python flags.py --data-dir /data set platform show_discover off
     python flags.py --data-dir /data clear grunions show_discover
+
+saving_paused is the one platform-only switch: on, no request, job or background thread changes any database (see
+app.saving_paused). It's for the move to Postgres (D-156): turn it on, wait a minute, take the snapshot.
 """
 import argparse
 import datetime
@@ -27,7 +30,9 @@ SWITCHES = {
     "show_interest_check": ("SHOW_INTEREST_CHECK", "Check interest first on Lineup events"),
     "hand_check_records": ("HAND_CHECK_RECORDS", "Insurance in typed fields: Check <association> on a person, Add your number on Profile"),
     "sport_requirements": ("SPORT_REQUIREMENTS", "Sport insurance from the association list, typed requirements, the First Going insurance step for every sport"),
+    "saving_paused": ("SAVING_PAUSED", "Pause saving everywhere for the move to Postgres (D-156); platform only"),
 }
+PLATFORM_ONLY = {"saving_paused"}  # set for the whole platform, never for one group
 GROUP_TABLE, PLATFORM_TABLE = "group_flags", "platform_flags"
 
 
@@ -45,6 +50,8 @@ def stored(conn, table, key):
 def value(key, group_conn, platform_conn, default):
     if key not in SWITCHES:
         raise KeyError("unknown switch " + key)
+    if key in PLATFORM_ONLY:
+        group_conn = None
     for conn, table in ((group_conn, GROUP_TABLE), (platform_conn, PLATFORM_TABLE)):
         v = stored(conn, table, key)
         if v is not None:
@@ -115,6 +122,9 @@ def main(argv=None):
             print("%-24s %-10s %s" % (key, "-" if v is None else ("on" if v else "off"), "  ".join(c.ljust(w) for c, w in zip(cells, widths))))
         print("- = not set here (falls back to the platform default, then the value in app.py)")
         return
+    if a.key in PLATFORM_ONLY and a.group != "platform":
+        sys.exit("%s is set for the whole platform only: flags.py --data-dir %s %s platform %s%s"
+                 % (a.key, a.data_dir, a.cmd, a.key, " " + a.state if a.cmd == "set" else ""))
     table, path = _target(a.data_dir, a.group)
     conn = _open(path, table)
     if a.cmd == "set":

@@ -234,6 +234,39 @@ def open_group_db(slug):
     """A connection to any group's database, set up exactly like db() (schema and additive migrations)."""
     conn = store.connect(group_db_path(slug), timeout=10)
     return init_db(conn, bootstrap_admins=(slug or DEFAULT_GROUP) == DEFAULT_GROUP)
+# ---------- saving paused (the move to Postgres, D-156) ----------
+SAVING_PAUSED = False  # the platform switch's value in code; flags.py --data-dir /data set platform saving_paused on
+PAUSED_SAVE = "Saving is paused for a few minutes for maintenance. Nothing was saved, so try again shortly."
+def saving_paused():
+    """The platform switch saving_paused, read fresh each time from a read-only connection, so turning it on takes
+    effect on the next request with no deploy. While it's on, nothing changes any database (store.hold_writes)."""
+    try:
+        conn = store.connect_readonly(PLATFORM_DB)
+    except store.Error:
+        return bool(SAVING_PAUSED)  # no platform database yet
+    try:
+        return flags.value("saving_paused", None, conn, SAVING_PAUSED)
+    finally:
+        conn.close()
+@app.before_request
+def _hold_while_paused():
+    """Registered before every other before_request, since several of them write. While saving is paused, every
+    connection this request opens keeps nothing, and a save is refused with a message, not dropped silently: a form
+    returns to its page with a toast, a fetch gets 503."""
+    paused = saving_paused()
+    store.hold_writes(paused)
+    if not paused or request.method in ("GET", "HEAD", "OPTIONS"):
+        return None
+    accept = request.headers.get("Accept", "")
+    if request.headers.get("Sec-Fetch-Mode", "navigate" if "text/html" in accept else "") != "navigate":
+        return Response(PAUSED_SAVE, 503, {"Retry-After": "120", "Content-Type": "text/plain; charset=utf-8"})
+    flash(PAUSED_SAVE, "toast")
+    back = urllib.parse.urlparse(request.referrer or "")
+    same_site = back.netloc == request.host and back.path.startswith("/") and not back.path.startswith("//")
+    return redirect((back.path + ("?" + back.query if back.query else "")) if same_site else "/practices")
+@app.teardown_request
+def _release_hold(e):
+    store.hold_writes(False)
 def use_group(slug):
     """Make slug the current group for this request and the session; the next db() opens its file."""
     session["group"] = slug
@@ -20292,6 +20325,8 @@ def all_group_slugs():
         con.close()
 def each_group(fn):
     """Run a scheduled job once for every group, each against its own database."""
+    if _skip_while_paused(fn):
+        return
     for slug in all_group_slugs():
         _bg.slug = slug
         try:
@@ -20300,14 +20335,23 @@ def each_group(fn):
             app.logger.exception("job %s failed for a group", getattr(fn, "__name__", "?"))
         finally:
             _bg.slug = None
+def _skip_while_paused(fn):
+    """A scheduled job doesn't run while saving is paused (D-156). It isn't lost: its next run after the pause does
+    what this one would have, since every job works from what's due, not from when it last ran."""
+    if not saving_paused():
+        return False
+    app.logger.warning("Saving is paused: skipped %s", getattr(fn, "__name__", "a job"))
+    return True
 def start_bg(fn, *args, **kwargs):
-    """A background thread that keeps the group of the request that started it."""
+    """A background thread that keeps the group of the request that started it, and its saving pause."""
     try:
         slug = current_group_slug() if has_request_context() else getattr(_bg, "slug", None)
     except RuntimeError:
         slug = None
+    held = store.writes_held()
     def go():
         _bg.slug = slug
+        store.hold_writes(held)
         try:
             fn(*args, **kwargs)
         finally:
@@ -21334,7 +21378,7 @@ def start_scheduler():
                        id="weather_check", max_instances=1, coalesce=True, misfire_grace_time=600)
     _scheduler.add_job(lambda: each_group(run_chat_email_job), "interval", minutes=5, start_date=dt.datetime.now() + dt.timedelta(minutes=2),
                        id="chat_email", max_instances=1, coalesce=True, misfire_grace_time=120)
-    _scheduler.add_job(run_daily_sheet_sync, "cron", hour=3, minute=15, timezone=PT,
+    _scheduler.add_job(lambda: _skip_while_paused(run_daily_sheet_sync) or run_daily_sheet_sync(), "cron", hour=3, minute=15, timezone=PT,
                        id="sheet_daily", max_instances=1, coalesce=True, misfire_grace_time=3600)
     _scheduler.start()
 

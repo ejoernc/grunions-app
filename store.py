@@ -18,6 +18,7 @@ sqlite3.OperationalError keep working once merged. New code uses store.*; the po
 Tools that work on the files themselves stay on sqlite3 on purpose: migrations.py (file backups), datacopy.py
 (snapshots), flags.py (a shell command next to the data) and the seed and reset scripts.
 """
+import contextvars
 import os
 import re
 import sqlite3
@@ -58,16 +59,54 @@ def schema_for(path):
     return name
 
 
+# ---------- writes held (saving paused for the move, D-156) ----------
+# While the app pauses saving, every connection it opens keeps its changes in one transaction that is never
+# committed: commit() and a with-block roll back instead, and DDL and scripts stay inside it too. Pages still read
+# and run as usual, but no database changes at all, so a snapshot taken during the pause stays exact. The app sets
+# this per request and per background thread (app.saving_paused); a connection keeps the mode it was opened with.
+_writes_held = contextvars.ContextVar("store_writes_held", default=False)
+
+
+def hold_writes(on):
+    _writes_held.set(bool(on))
+
+
+def writes_held():
+    return _writes_held.get()
+
+
+class _HeldSQLite(sqlite3.Connection):
+    """Opened with autocommit=False, so a transaction is always open (DDL and executescript included) and closing
+    rolls it back. Committing only rolls back. sqlite3's own __exit__ calls the C commit, so it's overridden too."""
+
+    def commit(self):
+        self.rollback()
+
+    def __exit__(self, kind, value, tb):
+        self.rollback()
+        return False
+
+
 def connect(path, timeout=5.0):
     """A read-write connection to the database at path. Rows come back as Row. A missing database is created empty,
     as SQLite creates a missing file; callers run init_db or the platform setup themselves. timeout is how long a
-    write waits for another writer before an OperationalError."""
+    write waits for another writer before an OperationalError. While writes are held, nothing it does is kept and a
+    missing database is an OperationalError instead of a new empty one."""
+    held = writes_held()
     if backend() == "postgres":
         import store_pg
-        return store_pg.connect(schema_for(path), timeout=timeout)
-    conn = sqlite3.connect(path, timeout=timeout)
+        return store_pg.connect(schema_for(path), timeout=timeout, hold=held)
+    if held:
+        conn = sqlite3.connect("file:%s?mode=rw" % _uri_path(path), uri=True, timeout=timeout, factory=_HeldSQLite,
+                               autocommit=False)
+    else:
+        conn = sqlite3.connect(path, timeout=timeout)
     conn.row_factory = Row
     return conn
+
+
+def _uri_path(path):
+    return urllib.parse.quote(os.path.abspath(path), safe="/:")
 
 
 def connect_readonly(path):
@@ -76,6 +115,6 @@ def connect_readonly(path):
     if backend() == "postgres":
         import store_pg
         return store_pg.connect(schema_for(path), readonly=True)
-    conn = sqlite3.connect("file:%s?mode=ro" % urllib.parse.quote(os.path.abspath(path), safe="/:"), uri=True)
+    conn = sqlite3.connect("file:%s?mode=ro" % _uri_path(path), uri=True)
     conn.row_factory = Row
     return conn
