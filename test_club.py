@@ -73,7 +73,7 @@ def test_preview_lists_follow_the_practice_and_request_pattern():
     assert "Cancelled · pool closed" in picker and "Harbor Invitational" in picker and "Photos from the weekend" in picker
     assert 'class="rg-row rg-chat"' in picker and 'class="rg-datetile tone-' in picker
     assert picker.find("Search all practice chats") < picker.find("Earlier")
-    assert "Ask the club" in reqs and "<h1 class=chatdisplay>Requests</h1>" in reqs  # Requests (A5 · 24)
+    assert "Ask the group" in reqs and "<h1 class=chatdisplay>Requests</h1>" in reqs  # Requests (A5 · 24)
     assert "Open · " in reqs and "Pool key for Saturday" in reqs and "Does my trial end this week?" in reqs
     assert "Typo in my waiver name" in reqs and "Resolved by Mira" in reqs
     assert reqs.find("Resolved") < reqs.find("Search all requests")
@@ -214,11 +214,11 @@ def test_team_chat_list_keeps_everyone_and_personal_messages():
     finally:
         os.environ.pop("IS_PULL_REQUEST", None)
         clear_preview_rows()
-    assert "Personal messages" in html and "everyone" in html and "No practice chat right now" in html and "Your DMs and requests" in html and "Ask the club" in html
+    assert "Personal messages" in html and "everyone" in html and "No practice chat right now" in html and "Your DMs and requests" in html and "Ask the group" in html
     # Nov 13: the + on Chat is for coaches and admins only; members get + only on Lineup.
     assert 'data-lock=board' in html and 'chatplus' in coach and 'data-scope="team"' in coach and "<h1>Team</h1>" not in html
     # New chat (A5 · 20) and New message / New group (A5 · 21): Option rows with Avatar S, Search, caps label, Back · Next.
-    assert ">New message<" in html and ">New group<" in html and "Ask the club" in html
+    assert ">New message<" in html and ">New group<" in html and "Ask the group" in html
     roster = html.split("id=pickList", 1)[1].split("id=pickEmpty", 1)[0]
     assert "Adele Voss" in roster and "Player · Water polo" in roster and "Mira Solano" in roster and "Coach · Water polo" in roster
     assert 'class="rg-choice checkbox"' in roster and 'class="rg-lead avatar"' in roster
@@ -226,7 +226,7 @@ def test_team_chat_list_keeps_everyone_and_personal_messages():
     assert "class=rg-search" in html and "pickData" not in html
     assert "New channel" not in html and "Message the coaches" not in html
     assert "Preview Tuesday practice" not in html and "Preview Friday practice" not in html and "Preview recent practice" not in html
-    ask = html.split("Ask the club", 1)[1].split("<dialog", 1)[0]
+    ask = html.split("Ask the group", 1)[1].split("<dialog", 1)[0]
     assert "Message the board" not in ask and "Create channel" not in html
     picker = member.get("/chat?view=practices").get_data(as_text=True)
     assert "Search all practice chats" in picker and ("Up next" in picker or "No practice chats yet" in picker)
@@ -242,7 +242,7 @@ def test_team_chat_list_keeps_everyone_and_personal_messages():
     assert ">New message<" in mine and ">New group<" in mine and "New channel" not in mine
     sheet = coach.split('id="newChat"', 1)[1].split("</dialog>", 1)[0]
     assert ">New channel<" in sheet and ">New message<" in sheet and "Board room" not in sheet and "Message the coaches" not in sheet
-    team = coach.split("Grunions · team", 1)[1].split(">Ask the club<", 1)[0]
+    team = coach.split("Grunions · team", 1)[1].split(">Ask the group<", 1)[0]
     assert "Board room" not in team and "c=requests" not in team and "c=board" not in team
     channel = coach.split('id="channelSheet"', 1)[1]
     assert 'name="auto_add"' in channel and "Who can post" in channel and 'name="who_posts" value="everyone" checked' in channel  # A5 · 22
@@ -583,7 +583,7 @@ def test_a_coach_sees_the_sport_chat_and_a_board_member_sees_manage():
     assert board.get("/manage").status_code == 200 and "People" in board.get("/manage").get_data(as_text=True) and "Board chat" in activities
     assert ">Manage<" in board.get("/practices").get_data(as_text=True)
     board_list = board.get("/chat?view=list").get_data(as_text=True)
-    assert board.get("/chat?c=board").status_code == 200 and ">Board room<" in board_list and "Board requests" in board_list and ">Admin<" in board_list and "Ask the club" not in board_list.split(">Admin<", 1)[-1].split("<dialog", 1)[0]
+    assert board.get("/chat?c=board").status_code == 200 and ">Board room<" in board_list and "Board requests" in board_list and ">Admin<" in board_list and "Ask the group" not in board_list.split(">Admin<", 1)[-1].split("<dialog", 1)[0]
     assert board.get("/manage/club/programs").status_code == 200
     plain_list = plain.get("/chat?view=list").get_data(as_text=True)
     assert plain.get("/chat?c=board").status_code == 403 and ">Board room<" not in plain_list and "Board chat" not in plain.get("/manage/area/activities").get_data(as_text=True)
@@ -1403,7 +1403,7 @@ def test_coaches_room_says_whose_room_it_is_instead_of_a_bare_403():
     join(member, "Rio", "Room", "rio.room@example.com")
     r = member.get("/chat?c=coaches")
     body = r.get_data(as_text=True)
-    assert r.status_code == 403 and "This room is for coaches and admins" in body and "Ask the coaches from Ask the club instead." in body
+    assert r.status_code == 403 and "This room is for coaches and admins" in body and "Ask the coaches from Ask the group instead." in body
 
 
 def test_a_new_sport_coach_joins_the_upcoming_schedule_and_leaves_it_when_removed():

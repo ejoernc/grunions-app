@@ -11,7 +11,7 @@ ACCESS_LINES = {"member": "RSVP, chat, Lineup", "coach": "Schedule, check-in, co
                 "admin": "Everything in Manage"}
 DEFAULTS = (("member", "Member", "member", 0), ("coach", "Coach", "coach", 1),
             ("", "Part-time coach", "coach", 0), ("admin", "Admin", "admin", 0), ("board", "Board", "admin", 0))
-# Thread (D-079): a role's chat and whether members can ask it from Ask the club. Board → board chat and Ask the board;
+# Thread (D-079): a role's chat and whether members can ask it from Ask the group. Board → board chat and Ask the board;
 # coach access → the coaches chats and Ask the coaches. Other roles have no thread yet.
 
 
@@ -251,7 +251,7 @@ def delete(d, role_id):
     d.execute("DELETE FROM club_roles WHERE id=?", (role_id,))
 
 
-# ---- New threads (D-081): a chat for the roles ticked, channel th:<slug>; optionally asked from Ask the club ----
+# ---- New threads (D-081): a chat for the roles ticked, channel th:<slug>; optionally asked from Ask the group ----
 def custom_threads(d):
     try:
         return d.execute("SELECT slug, title FROM chat_channels WHERE kind='thread' ORDER BY title").fetchall()

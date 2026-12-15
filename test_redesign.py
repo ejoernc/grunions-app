@@ -378,9 +378,9 @@ def test_availability_lives_on_calendar_with_day_and_away_sheets():
 
 def test_members_get_chat_plus_with_ask_coaches_and_board_and_export_has_legal_gender():
     t = member.get("/chat?view=list").get_data(as_text=True)
-    # New chat (A5 · 20) is New message · New group; asking the coaches or the board is the Ask the club rows.
-    assert "chatplus" in t and ">New message<" in t and ">New group<" in t and "Ask the club" in t and "/chat?c=requests" in t
-    # Requests (A5 · 24, 25): New request opens Ask the club — To Coaches · The board, then which coaches.
+    # New chat (A5 · 20) is New message · New group; asking the coaches or the board is the Ask the group rows.
+    assert "chatplus" in t and ">New message<" in t and ">New group<" in t and "Ask the group" in t and "/chat?c=requests" in t
+    # Requests (A5 · 24, 25): New request opens Ask the group — To Coaches · The board, then which coaches.
     # The board is offered only once someone holds a board title (D-159).
     r = member.get("/chat?c=requests").get_data(as_text=True)
     assert "New request" in r and "data-open-request" in r and 'id="requestSheet"' in r and "Which coaches" in r
