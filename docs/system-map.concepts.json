@@ -110,19 +110,19 @@
     {
       "id": "chat",
       "name": "Chat, channels, requests, polls, networks",
-      "keywords": ["chat", "message", "channel", "poll", "request", "dm", "attachSheet", "actSheet", "msgSheet"],
-      "decisions": [],
+      "keywords": ["chat", "message", "channel", "poll", "request", "dm", "attachSheet", "actSheet", "msgSheet", "leads"],
+      "decisions": ["D-159"],
       "skills": [],
       "library": ["06 · Chat message, Chat row, Chat composer, Poll card, Poll bar, Reaction chip", "07 · Recipe / Chat actions, Message actions *, New chat/channel/request, Assign request, Seen by, Mute"],
       "app": ["A5 Cleared member, Admin, Board (networks)"],
-      "data": ["messages", "channels", "chat requests", "polls"],
-      "watch": "Board chat is private; networks never include board chats. A custom channel (ch:) is for the people in its Who's in (in_channel); admins read every channel. Check can_read on every route and filter lists, unread counts, pushes and emails by membership. Who can post · Coaches and admins only is enforced by chat_post_block (messages, replies, photos, polls); members still read, react and vote."
+      "data": ["messages", "channels", "chat requests", "polls", "club_flags lead_chat/lead_asked/lead_requests"],
+      "watch": "Board chat is private; networks never include board chats. A custom channel (ch:) is for the people in its Who's in (in_channel); admins read every channel. Check can_read on every route and filter lists, unread counts, pushes and emails by membership. Who can post · Coaches and admins only is enforced by chat_post_block (messages, replies, photos, polls); members still read, react and vote. A sport's leads chat (lead:<slug>, leads.py) is for holders of its ticked leadership roles; admins read it (can_read_leads)."
     },
     {
       "id": "roles",
       "name": "Roles, permissions and leadership",
       "keywords": ["role", "is_admin", "coach", "board", "permission", "leadership", "admin_lite", "owner", "area_required", "roleSheet", "seatSheet", "boardSheet"],
-      "decisions": ["D-025", "D-157"],
+      "decisions": ["D-025", "D-157", "D-159"],
       "skills": [],
       "library": ["07 · Recipe / Change role", "07 · Recipe / Person · *"],
       "app": ["01 Roles & permissions (matrix)", "A9 Club › Staff, Permissions", "every page’s role rows"],

@@ -1235,11 +1235,12 @@ def legacy_coach_slug(d):
     slugs = [s["slug"] for s in club_sports(d)]
     return "water-polo" if "water-polo" in slugs or not slugs else slugs[0]
 def chat_enabled(d, ch):
-    """Board chat and coaches chats can be turned off in Staff. Off: hidden and unreadable; messages kept."""
+    """Board chat and coaches chats can be turned off in Staff. Off: hidden and unreadable; messages kept. The board
+    chat is also off while nobody is on the board."""
     try:
         import leaders
-        if ch == "board":
-            return leaders.chat_on(d, "board")
+        if ch == "board":  # no board yet = no board chat (D-159); its messages are kept
+            return leaders.chat_on(d, "board") and bool(leaders.board_people(d))
         if ch == "coaches":
             return leaders.chat_on(d, "coach:" + legacy_coach_slug(d))
         if ch.startswith("coach:"):
@@ -1249,6 +1250,10 @@ def chat_enabled(d, ch):
     return True
 def coach_channel(d, slug):
     return "coaches" if slug == legacy_coach_slug(d) else "coach:" + slug
+def can_read_leads(d, m, ch):
+    """A sport's leads chat (D-159): the people holding a role ticked for it. Admins read it too, without being in it."""
+    import leads
+    return bool(m) and (is_club_admin(m) or leads.is_in(d, m, leads.slug_of(ch)))
 def coach_room_members(d, slug, include_readers=False):
     """The coaches in a sport's coaches chat: active coaches of that sport (program, series, or practice).
     The original room also keeps coaches who have no sport assigned yet, as before 2.0.
@@ -1513,6 +1518,20 @@ def list_status(d, member, view):
     tone = "warn" if it["state"] == "expiring" else "ok"
     word = "Expiring soon" if tone == "warn" else "Cleared"
     return {"tone": tone, "word": word, "rest": " · %s thru %s" % (it["name"], fmt_long(it["date"])), "ok": True, "item": it["name"], "date": it["date"]}
+def _sport_block_reason(d, member, sp, today):
+    """First thing keeping someone out of one sport, worded like list_status ('SafeSport missing',
+    'Membership expired Nov 30, 2026'). The sport's own association membership reads as Membership."""
+    names = list(sp.get("missing") or [])
+    if not names: return ""
+    q = d.execute("""SELECT * FROM requirements WHERE name=? AND active=1 AND COALESCE(kind,'')!='membership'
+        ORDER BY id LIMIT 1""", (names[0],)).fetchone()
+    if not q:
+        until = str(sp.get("until") or "")[:10]
+        return ("Membership expired %s" % fmt_long(until)) if until and until < today else "Membership missing"
+    mr = d.execute("SELECT expires_on FROM member_reqs WHERE member_id=? AND req_id=?", (member["id"], q["id"])).fetchone()
+    day = str(mr["expires_on"] or "")[:10] if mr else ""
+    label = _req_label(q, _req_kind(q))
+    return ("%s expired %s" % (label, fmt_long(day))) if day and day < today else "%s missing" % label
 def view_list_status(member, view):
     if not can_see_member_status(member): return {"tone": "ok", "word": "", "rest": "", "ok": True, "hidden": True}
     st = list_status(db(), member, view)
@@ -5261,6 +5280,8 @@ def compute_unread(d, member):
         coaches += chat_unread_n(d, mid, "board")
     for key, _t in my_threads(d, member):
         coaches += chat_unread_n(d, mid, key)
+    for ch in _my_lead_channels(d, member):
+        coaches += chat_unread_n(d, mid, ch)
     rows = d.execute("""SELECT n.practice_id AS practice_id, COUNT(*) AS cnt FROM practice_notices n
         JOIN practices p ON p.id=n.practice_id
         WHERE n.member_id=? AND n.seen_at IS NULL AND """ + upcoming_where("p") + " GROUP BY n.practice_id", (mid, *upcoming_bounds())).fetchall()
@@ -5335,7 +5356,7 @@ def reply_target(d, ch, raw):
     return src["id"]
 _CHANNEL_SLUG = re.compile(r"^[a-z0-9-]{1,40}$")
 def parse_channel(ch):
-    """team, coaches, practice:<id>, dm:<lo>:<hi>, ch:<slug>, ask:<slug>, grp:<slug>, or req:<id>."""
+    """team, coaches, practice:<id>, dm:<lo>:<hi>, ch:<slug>, ask:<slug>, grp:<slug>, lead:<slug>, or req:<id>."""
     ch = (ch or "").strip()
     if ch in ("team", "coaches", "board"):
         return ch
@@ -5360,7 +5381,7 @@ def parse_channel(ch):
             return ch
     if ch.startswith("xb:") and ch[3:].isdigit():
         return ch
-    for prefix in ("ch:", "ask:", "grp:", "th:"):
+    for prefix in ("ch:", "ask:", "grp:", "th:", "lead:"):
         if ch.startswith(prefix) and _CHANNEL_SLUG.match(ch[len(prefix):]):
             return ch
     return ""
@@ -5463,6 +5484,8 @@ def can_read(ch):
         return _xb_ok(ch)
     if ch.startswith("coach:"):
         return _can_read_coach_chat(ch)
+    if ch.startswith("lead:"):
+        return can_read_leads(db(), me(), ch)
     if ch.startswith("grp:"):
         return me()["id"] in group_member_ids(db(), ch)
     if ch.startswith("ch:"):
@@ -6331,6 +6354,13 @@ def chat_muted(d, mid, channel):
     except ValueError:
         return True
     return when > dt.datetime.now(dt.timezone.utc)
+def _my_lead_channels(d, m):
+    """The sport leads chats someone is in (D-159)."""
+    import leads
+    try:
+        return [leads.key(p["slug"]) for p in leads.sports_of(d, m)]
+    except store.OperationalError:
+        return []
 def chat_tab_unread(d, mid, staff):
     """Unread across chats the person can see, skipping muted ones."""
     channels = ["team"]
@@ -6338,7 +6368,7 @@ def chat_tab_unread(d, mid, staff):
     if person and is_board(person, d) and chat_enabled(d, "board"):
         channels.append("board")
     if person:
-        channels += [key for key, _t in my_threads(d, person)]
+        channels += [key for key, _t in my_threads(d, person)] + _my_lead_channels(d, person)
     if person:
         channels.extend(c for c in (coach_channel(d, sport["slug"]) for sport in coach_sports(d, person)) if c not in channels and chat_enabled(d, c))
     channels.extend(row["channel"] for row in d.execute("""SELECT DISTINCT channel FROM messages
@@ -6394,7 +6424,7 @@ def _action_meta(channel):
         return "channel", 1, 0, "", "coaches"
     if channel == "board":
         return "channel", 1, 0, "", "board"
-    if channel.startswith(("th:", "xb:")):
+    if channel.startswith(("th:", "xb:", "lead:")):
         return "channel", 1, 0, "", channel
     if channel.startswith("dm:"):
         parts = channel.split(":")
@@ -6511,11 +6541,23 @@ def _ask_rows(d, m):
         name = p["public_name"] or p["name"]
         rows.append(str(components.row("%s coaches" % name.capitalize(), "Practices, gear, teams", "", lead=name[:1].upper(), lead_tone="avatar", kind="chat",
                     extra=' data-open-request data-to=coaches data-lock=sport data-sport="%s" data-about=other' % escape(p["slug"]))))
+    rows += _lead_ask_rows(d, m)
     mine = {k for k, _t in my_threads(d, m, "asked")}
     for key, title, _ask in _askable(d):  # D-081: a new thread with someone to ask
         if key not in mine:
             rows.append(str(components.row(title, "Ask the people in it", "", lead=title[:1].upper(), lead_tone="avatar", kind="chat",
                         extra=' data-open-request data-to="%s" data-lock=thread data-about=other' % escape(key))))
+    return rows
+def _lead_ask_rows(d, m):
+    """Ask the club · <Sport> leads (D-159): each sport whose leads take requests, unless you're in its leads chat."""
+    import leads
+    rows = []
+    for p in leads.askable(d):
+        if leads.is_in(d, m, p["slug"]):
+            continue
+        name = leads.name(p)
+        rows.append(str(components.row("%s leads" % name.capitalize(), "Teams, the season, anything else", "", lead=name[:1].upper(), lead_tone="avatar",
+                    kind="chat", extra=' data-open-request data-to=leads data-lock=leads data-sport="%s" data-about=other' % escape(p["slug"]))))
     return rows
 def _askable(d):
     import grouproles
@@ -7046,7 +7088,7 @@ def chat():
         return page(requests_list_html(d, me()) + _request_dialog(d) + _actions_bundle(), tab="chat")
     ch = parse_channel(raw)
     if not can_read(ch):
-        if (ch in ("coaches", "board") or ch.startswith("coach:")) and access_level() == "admin_lite":
+        if (ch in ("coaches", "board") or ch.startswith(("coach:", "lead:"))) and access_level() == "admin_lite":
             bar = _thread_bar(db(), me(), ch).replace('id=threadMore', 'id=threadMore hidden', 1)
             return refusal_page("staff_chats", bar)  # Refusals · Admin lite, Coaches chat (310:401)
         if ch == "coaches" or ch.startswith("coach:"):
@@ -7084,6 +7126,8 @@ def chat():
         prompt = "Message the board"
     elif ch.startswith("th:"):
         prompt = "Message %s" % thread_name(d, ch)
+    elif ch.startswith("lead:"):
+        prompt = "Message the %s" % _thread_title(d, me(), ch).lower()
     elif ch.startswith("xb:"):
         prompt = "Message the boards"
     elif ch.startswith("practice:"):
@@ -7204,12 +7248,19 @@ def _request_visible(row, m):
         return asked_as_board(db(), m)
     if (row["audience"] or "").startswith("th:"):
         return any(k == row["audience"] for k, _t in my_threads(db(), m, "asked"))
+    if (row["audience"] or "").startswith("lead:"):
+        import leads
+        return leads.is_in(db(), m, leads.slug_of(row["audience"]), "asked")
     return False
 def request_dest(d, row, the=True):
-    """Who a request went to, in words: the board, (the) coaches, or a thread's name (D-081)."""
+    """Who a request went to, in words: the board, (the) coaches, (the) <sport> leads (D-159), or a thread's name (D-081)."""
     aud = row["audience"] or ""
     if aud == "board": return "the board"
     if aud.startswith("th:"): return thread_name(d, aud)
+    if aud.startswith("lead:"):
+        import leads
+        words = "%s leads" % (leads.name(leads.program(d, leads.slug_of(aud))) or "sport").lower()
+        return ("the " + words) if the else words
     return "the coaches" if the else "coaches"
 def _staff_view(row, m):
     """Staff tools are for someone else looking at a request they can answer."""
@@ -7363,6 +7414,32 @@ def _section(label, rows):
     if not rows:
         return ""
     return str(components.group(label, Markup("".join(rows))))
+def _leadership_rows(d, m):
+    """Chat › Leadership (A5 · 1b, D-159): each sport's leads chat you're in, and its requests when you answer them.
+    Admins see every sport's leads chat too, with its unread badge, as they do the coaches chats."""
+    import leads
+    rows, shown = [], set()
+    for p in leads.sports_of(d, m):
+        ch = leads.key(p["slug"])
+        shown.add(ch)
+        name = leads.name(p).capitalize()
+        preview, when = channel_preview(d, ch)
+        rows.append(_chat_row("/chat?c=%s" % ch, escape(name[:1]), "%s leads" % escape(name), preview or "Sport leads · can't be deleted", when,
+                              chat_unread_n(d, m["id"], ch), "avatar", chat_muted(d, m["id"], ch)))
+        if leads.requests_on(d, p["slug"]) and leads.is_in(d, m, p["slug"], "asked"):
+            n = _open_scoped(d, m, ch)
+            rows.append(_chat_row("/chat?c=requests&audience=%s" % ch, "R", "%s requests" % escape(name),
+                                  "%d open" % n if n else "No open requests — nice.", "", n, "avatar", False))
+    if is_club_admin(m):
+        for p in leads.sports(d):
+            ch = leads.key(p["slug"])
+            if ch in shown:
+                continue
+            name = leads.name(p).capitalize()
+            preview, when = channel_preview(d, ch)
+            rows.append(_chat_row("/chat?c=%s" % ch, escape(name[:1]), "%s leads" % escape(name), preview or "Leads chat · you can view it", when,
+                                  chat_unread_n(d, m["id"], ch), "avatar", chat_muted(d, m["id"], ch)))
+    return rows
 def _inbox_role_sections(d, m):
     """Coaches and Admin hold the staff inboxes. Ask the club is only for people who can still file one."""
     parts = []
@@ -7398,6 +7475,7 @@ def _inbox_role_sections(d, m):
             coach_rows.append(_chat_row("/chat?c=%s" % ch, "C", "%s coaches" % sport["name"], preview or "Coaches chat · you can view it", when,
                                         chat_unread_n(d, m["id"], ch), "sky", chat_muted(d, m["id"], ch)))
     parts.append(_section("Coaches", coach_rows))
+    parts.append(_section("Leadership", _leadership_rows(d, m)))
     admin_rows = []
     if is_board(m, d) and chat_enabled(d, "board"):
         preview, when = channel_preview(d, "board")
@@ -7423,6 +7501,7 @@ def _inbox_role_sections(d, m):
             if leaders.board_requests_on(d) and leaders.board_people(d):  # board chat off (no board yet) = requests off
                 ask.append(str(components.row("Request the board", "Private to board members", "/chat?view=list", lead="B", lead_tone="grape",
                                               kind="chat", extra=" data-open-request data-to=board data-lock=board data-about=other")))
+            ask += _lead_ask_rows(d, m)
         else:
             ask += _ask_rows(d, m)
             _n, sub, badge = _requests_inbox_meta(d, m)
@@ -7444,6 +7523,9 @@ def _thread_title(d, m, ch):
         return _coach_chat_title(d, "coach:" + legacy_coach_slug(d))
     if ch.startswith("coach:"):
         return _coach_chat_title(d, ch)
+    if ch.startswith("lead:"):
+        import leads
+        return "%s leads" % (leads.name(leads.program(d, leads.slug_of(ch))) or "Sport").capitalize()
     if ch.startswith("ch:"):
         return "#" + ch.split(":", 1)[1]
     if ch.startswith("grp:"):
@@ -7473,6 +7555,10 @@ def _thread_people(d, ch):
         return len(coach_room_members(d, legacy_coach_slug(d)))
     if ch.startswith("coach:"):
         return len(coach_room_members(d, ch.split(":", 1)[1]))
+    if ch.startswith("lead:"):
+        import leads
+        p = leads.program(d, leads.slug_of(ch))
+        return len(leads.people(d, p["id"])) if p else 0
     if ch.startswith("ch:"):
         return len(channel_member_ids(d, ch))
     return _joined_count(d)
@@ -7514,6 +7600,9 @@ def _thread_subtitle(d, ch):
     if ch == "coaches" or ch.startswith("coach:"):
         n = _thread_people(d, ch)
         return "%d %s · Admins & Board can view" % (n, "coach" if n == 1 else "coaches")
+    if ch.startswith("lead:"):
+        n = _thread_people(d, ch)
+        return "%d %s · Admins can view" % (n, "lead" if n == 1 else "leads")
     if ch.startswith("grp:"):
         return "Group · %s" % org_short()
     n = _thread_people(d, ch)
@@ -7534,7 +7623,7 @@ def _thread_mark(d, m, ch):
         letters = ("".join(part[:1] for part in title.split()[:2]) or "G").upper()
         return '<span class="cheadmark sky">%s</span>' % escape(letters)
     tone = "lime"
-    if ch == "board" or ch.startswith(("th:", "xb:")):
+    if ch == "board" or ch.startswith(("th:", "xb:", "lead:")):
         tone = "grape"
     elif ch == "coaches" or ch.startswith("coach:"):
         tone = "sky"
@@ -7670,9 +7759,10 @@ def _actions_bundle():
         'if(t&&(t.id==="threadName"||t.id==="threadMore")){e.preventDefault();openActions(t);return;}'
         'if(t&&t.hasAttribute("data-open-request")){e.preventDefault();var form=document.getElementById("requestForm");'
         'if(!form)return;var to=t.getAttribute("data-to"),about=t.getAttribute("data-about"),subject=t.getAttribute("data-subject"),practice=t.getAttribute("data-practice");'
-        'var sp=t.getAttribute("data-sport");if(sp&&form.sport)form.sport.value=sp;if(to)form.audience.value=to;if(about)form.topic.value=about;if(subject)form.subject.value=subject;if(form.practice)form.practice.value=practice||"";'
+        'var sp=t.getAttribute("data-sport");if(sp&&form.sport)form.sport.value=sp;if(sp&&form.lead_sport)form.lead_sport.value=sp;if(to)form.audience.value=to;if(about)form.topic.value=about;if(subject)form.subject.value=subject;if(form.practice)form.practice.value=practice||"";'
         'form.dataset.lock=t.getAttribute("data-lock")||"";'
         'if(form.dataset.lock==="board"){form.audience.value="board";form.dataset.kept="1";}if(form.dataset.lock==="sport"){form.audience.value="coaches";form.dataset.kept="1";}'
+        'if(form.dataset.lock==="leads"){form.audience.value="leads";form.dataset.kept="1";}'
         'var pk=document.getElementById("pickPeople");if(pk&&pk.open){if(window.grunionsCloseSheet)grunionsCloseSheet(pk);else pk.close();}'
         'if(window.grunionsPaintRequest)grunionsPaintRequest();openBox(document.getElementById("requestSheet"), t);}});'
         'var hold,held=false;document.addEventListener("pointerdown",function(e){var row=e.target.closest&&e.target.closest("a.chatrow[data-ch],a.rg-row[data-ch],a.practcard[data-ch]");if(!row)return;'
@@ -8165,14 +8255,24 @@ def chat_channel_delete():
     flash("Deleted #%s." % slug)
     return redirect("/chat?view=list")
 def _request_dialog(d):
-    """Ask the club (A5 · 25): Sheet — To (Coaches · The board), Which coaches, Subject (optional), Message;
-    Cancel · Send. Rows and buttons that open it can lock the audience (data-lock) or pick the sport (data-sport)."""
+    """Ask the club (A5 · 25, 25b): Sheet — To (Coaches · The board · Sport leads), Which coaches or Which sport,
+    Subject (optional), Message; Cancel · Send. The board is offered only once someone is on it and it takes requests;
+    Sport leads only when a sport's leads take requests (D-159). Rows and buttons that open it can lock the audience
+    (data-lock) or pick the sport (data-sport)."""
+    import leaders, leads
     sports = [(sport["slug"], "%s coaches" % sport["name"].capitalize()) for sport in club_sports(d)]
+    lead_sports = [(p["slug"], "%s leads" % leads.name(p).capitalize()) for p in leads.askable(d)]
+    to = [("coaches", "Coaches")]
+    if leaders.board_requests_on(d) and leaders.board_people(d):
+        to.append(("board", "The board"))
+    if lead_sports:
+        to.append(("leads", "Sport leads"))
     body = ('<div id=toField class=rg-fieldset><p class=rg-fieldlabel>To</p>%s</div>'
-            '<div id=sportField>%s</div>%s%s'
+            '<div id=sportField>%s</div><div id=leadsField hidden>%s</div>%s%s'
             ) % (
-        components.seg_choice("audience", [("coaches", "Coaches"), ("board", "The board")] + [(k, t) for k, t, _a in _askable(d)], "coaches"),
+        components.seg_choice("audience", to + [(k, t) for k, t, _a in _askable(d)], "coaches"),
         components.select_field("sport", "Which coaches", sports, sports[0][0] if sports else ""),
+        components.select_field("lead_sport", "Which sport", lead_sports, lead_sports[0][0] if lead_sports else "") if lead_sports else "",
         components.text_field("subject", "Subject", "", "", "text", "Optional", "maxlength=80"),
         str(components.text_area("message", "Message", "", "", "What do you need?", 2000, autofocus=False)).replace("<textarea ", "<textarea required ", 1))
     foot = ('<div class=rg-shacts><button type=button class="rg-btn secondary" onclick="grunionsCloseSheet(this.closest(\'dialog\'))">Cancel</button>'
@@ -8181,7 +8281,8 @@ def _request_dialog(d):
     return (str(components.sheet("requestSheet", "Ask the club", body, foot, form_action="/chat/requests", hidden=hidden, form_id="requestForm")) +
             '<script>window.grunionsPaintRequest=function(){var form=document.getElementById("requestForm");if(!form)return;'
             'var sportField=document.getElementById("sportField");if(sportField)sportField.hidden=form.audience.value!=="coaches"||form.dataset.lock==="sport";'
-            'var toField=document.getElementById("toField");if(toField)toField.hidden=form.dataset.lock==="board"||form.dataset.lock==="sport"||form.dataset.lock==="thread";};'
+            'var leadsField=document.getElementById("leadsField");if(leadsField)leadsField.hidden=form.audience.value!=="leads"||form.dataset.lock==="leads";'
+            'var toField=document.getElementById("toField");if(toField)toField.hidden=form.dataset.lock==="board"||form.dataset.lock==="sport"||form.dataset.lock==="thread"||form.dataset.lock==="leads";};'
             'var form=document.getElementById("requestForm");if(form){form.addEventListener("change",function(e){if(e.target.name==="audience"){form.dataset.kept="1";window.grunionsPaintRequest()}});window.grunionsPaintRequest();}</script>'
             )
 def _request_scope():
@@ -8209,16 +8310,17 @@ def requests_list_html(d, m):
     if sport:
         rows = [row for row in rows if row["audience"] == "coaches" and (row["sport"] or "") == sport and row["member_id"] != m["id"]]
         staff_list = True
-    elif audience == "board" or audience.startswith("th:"):
+    elif audience == "board" or audience.startswith(("th:", "lead:")):
         rows = [row for row in rows if row["audience"] == audience and row["member_id"] != m["id"]]
         staff_list = True
     elif m["is_admin"]:
         pass
     elif (m["role"] or "") == "coach":
         mine = {item["slug"] for item in _assigned_sports(d, m)}
-        rows = [row for row in rows if row["member_id"] == m["id"] or (row["audience"] == "coaches" and ((row["sport"] or "") in mine or not (row["sport"] or "")))]
+        rows = [row for row in rows if row["member_id"] == m["id"] or (row["audience"] == "coaches" and ((row["sport"] or "") in mine or not (row["sport"] or "")))
+                or (row["audience"] or "").startswith("lead:")]
     elif is_board(m, d):
-        rows = [row for row in rows if row["member_id"] == m["id"] or row["audience"] == "board"]
+        rows = [row for row in rows if row["member_id"] == m["id"] or row["audience"] == "board" or (row["audience"] or "").startswith("lead:")]
     else:
         rows = [row for row in rows if row["member_id"] == m["id"] or _request_visible(row, m)]
     if q:
@@ -8297,8 +8399,8 @@ def requests_list_html(d, m):
 def _request_list_href(row):
     if not row:
         return "/chat?c=requests"
-    if row["audience"] == "board":
-        return "/chat?c=requests&audience=board"
+    if row["audience"] == "board" or (row["audience"] or "").startswith("lead:"):
+        return "/chat?c=requests&audience=%s" % row["audience"]
     if row["sport"]:
         return "/chat?c=requests&sport=%s" % row["sport"]
     return "/chat?c=requests"
@@ -8476,7 +8578,14 @@ def _load_request(d, rid):
 @login_required
 def chat_request_create():
     audience = request.form.get("audience") or "coaches"
-    if audience not in ("coaches", "board") and not (audience.startswith("th:") and audience in {k for k, _t, _a in _askable(db())}):
+    if audience == "leads":  # Ask the club · Sport leads (D-159): the sport picked under Which sport
+        import leads
+        slug = (request.form.get("lead_sport") or "").strip()
+        if slug not in {p["slug"] for p in leads.askable(db())}:
+            flash("That sport's leads aren't taking requests in the app right now.")
+            return redirect("/chat?view=list")
+        audience = leads.key(slug)
+    elif audience not in ("coaches", "board") and not (audience.startswith("th:") and audience in {k for k, _t, _a in _askable(db())}):
         abort(400)
     topic = request.form.get("topic") or "other"
     if topic not in dict(REQUEST_TOPICS):
@@ -8505,7 +8614,7 @@ def chat_request_create():
             return redirect("/chat?view=list")
     elif audience == "board":
         sport = ""
-        if not leaders.board_requests_on(d):
+        if not leaders.board_requests_on(d) or not leaders.board_people(d):
             flash("The board isn't taking requests in the app right now.")
             return redirect("/chat?view=list")
     else:
@@ -8525,6 +8634,10 @@ def _nudge_staff(d, rid, text):
     elif (row["audience"] or "").startswith("th:"):
         import grouproles
         people = [p for p in grouproles.people_in(d, row["audience"], "asked") if p["id"] != row["member_id"]]
+    elif (row["audience"] or "").startswith("lead:"):
+        import leads
+        prog = leads.program(d, leads.slug_of(row["audience"]))
+        people = [p for p in leads.people(d, prog["id"], "asked") if p["id"] != row["member_id"]] if prog else []
     else:
         sport = ""
         try:
@@ -16073,6 +16186,10 @@ def staff_html(d, progs, view=""):
             rows.append(components.row("Referees", ", ".join(r["name"] for r in refs[:3]), "/manage/club/coaches/%s?tab=refs" % p["slug"], trail=str(len(refs))))
         body += [components.section_count(p["public_name"] or p["name"], action_label="Add", action_href="/manage/club/programs/%s/leadership/new" % p["slug"]),
                  components.row_stack(rows)]
+    if view in ("", "board") and not leaders.board_people(d):
+        # Board & leadership · No board yet (Figma 328:24966, D-159): nobody on the board turns its chat and Ask the board off.
+        body.append(components.notice("No board yet", "The board chat and Ask the board stay off until someone holds a board title. Add one to turn them on.",
+                                      tone="neutral", icon_name="info", dismiss=False))
     body.append(components.notice("A title alone doesn’t give access", "Access is what someone can change in Manage. Set it in Permissions.",
                                   tone="neutral", icon_name="calendar", href="/manage/club/permissions"))
     return components.screen("rg-ck", "".join(str(x) for x in body))
@@ -16324,6 +16441,8 @@ def club_threads():
         who = "Everyone in the club" if grouproles.key_is_open(d, key) else (", ".join(inn) or "No roles yet")
         sub = who + ((" · asked: " + ", ".join(asked)) if asked else "")
         rows.append(components.row(title, sub, "/manage/club/threads/" + key))
+        if key == "board":
+            rows += _lead_thread_rows(d)
     import xthreads
     xp = _xpf()
     for t in xthreads.for_group(xp, current_group_slug()):
@@ -16333,6 +16452,39 @@ def club_threads():
     menu = components.menu("threadsMore", [components.menu_item("New thread", "plus", href="/manage/club/threads/new")])
     return page(components.screen("rg-ck", str(components.row_stack(rows))) + str(menu), tab="admin", bar_self=True,
                 bar_action=components.more_button("threadsMore", "Threads menu"))
+def _lead_thread_rows(d):
+    """Chat threads · Sport leads chats (Figma 328:24811, D-159): one row per sport with leadership roles."""
+    import clubadmin, leads
+    rows = []
+    for p in clubadmin.programs(d):
+        if leads.sport_roles(d, p["id"]):
+            rows.append(components.row("%s leads" % leads.name(p).capitalize(), leads.summary(d, p["id"]),
+                                       "/manage/club/threads/" + leads.key(p["slug"])))
+    return rows
+def _lead_thread_manage(key):
+    """Chat threads · <Sport> leads (Figma 328:24861, D-159): Roles in it (the sport's leadership roles), Allow requests,
+    Who answers, and the note that holding a role puts someone in it. It can't be deleted or renamed: it follows the sport."""
+    import leads
+    d = db()
+    p = leads.program(d, leads.slug_of(key))
+    roles = leads.sport_roles(d, p["id"]) if p else []
+    if not roles: abort(404)
+    name = leads.name(p).capitalize()
+    if request.method == "POST":
+        leads.save(d, p, request.form.getlist("chat"), request.form.getlist("asked"), request.form.get("requests") == "1")
+        d.commit(); flash("Saved", "toast")
+        return redirect("/manage/club/threads")
+    inn = components.field_group("Roles in it", [components.choice("chat", str(r["id"]), r["name"], "%s role" % name,
+                                                                   checked=leads.role_in(d, r), type="checkbox") for r in roles], attrs="data-rolesgroup")
+    req = Markup('<div data-reqtoggle>%s</div>' % components.toggle("requests", "Allow requests", "Shows “%s leads” in Ask the club" % name,
+                                                                     leads.requests_on(d, p["slug"])))
+    asked = components.field_group("Who answers", [components.choice("asked", str(r["id"]), r["name"], "Gets the requests", checked=leads.role_asked(d, r),
+                                                                      type="checkbox", label_attrs=' data-asked="%d"' % r["id"]) for r in roles], attrs="data-askgroup")
+    note = components.notice("Sport leads are in it", "Give someone a %s role in Sport leads and they join this chat. Admins can read it." % name,
+                             tone="neutral", icon_name="info", dismiss=False)
+    form = '<form method=post class=mesform data-threadform>%s%s</form>' % (csrf_field(), "".join(str(x) for x in (
+        inn, req, asked, Markup('<div data-rolesnote>%s</div>' % note), components.button("Save", "primary full"))))
+    return page(components.screen("rg-meset", form) + _THREAD_FORM_JS, tab="admin", bar_self=True, bar_title="%s leads" % name)
 _THREAD_NOTES = {"coaches": ("One chat per sport", "Coaches see the chat for each sport they coach."),
                  "board": ("Only the roles ticked here", "Admins aren’t in it unless you tick Admin.")}
 _XB_NOTE = "Any club in it can invite clubs and approve requests. Each club can leave; none can remove another."
@@ -16465,6 +16617,8 @@ def club_thread(key):
     d = db(); grouproles.ensure(d)
     if key.startswith("xb:"):
         return _xb_manage(key)
+    if key.startswith("lead:"):
+        return _lead_thread_manage(key)
     new = key == "new"
     found = None if new else next((t for t in grouproles.all_threads(d) if t[0] == key), None)
     if not new and not found: abort(404)
@@ -19210,6 +19364,8 @@ def people_html(d, rows, q, args):
             sp_row = next((sp for sp in profile_sports(d, r) if sp["program"]["slug"] == pick["sport"]), None)
             if sp_row and sp_row["asked"]:
                 clear = "notcleared" if sp_row["status"] == "not cleared" else ("expiring" if (sp_row["line"] or "").startswith("Expires") else "cleared")
+                # the row's word follows the same sport, so it never reads Cleared under a Not cleared filter
+                word = "Not cleared" if clear == "notcleared" else ("Cleared" if sp_row["status"] == "cleared" else (sp_row["line"] or word))
         if pick["clear"] and pick["clear"] != clear: continue
         if pick["plan"] == "none" and pay.get("paying"): continue
         if pick["plan"] == "any" and not pay.get("paying"): continue
@@ -19217,11 +19373,8 @@ def people_html(d, rows, q, args):
         if pick["sport"] and not (sp_row and sp_row["asked"]) and pick["sport"] not in (
                 {pr["slug"] for pr in progs if r["id"] in {x[0] for x in d.execute("SELECT member_id FROM program_coaches WHERE program_id=?", (pr["id"],))}}): continue
         reason = ""
-        if clear == "notcleared":  # Eli, Dec 14: say why on the row (the first thing missing or expired)
-            if sp_row and sp_row["asked"] and sp_row.get("missing"):
-                reason = "%s missing" % sp_row["missing"][0]
-            else:
-                reason = (st.get("rest") or "").strip(" ·")
+        if clear == "notcleared":  # name what blocks them, so the cause is on the row
+            reason = _sport_block_reason(d, r, sp_row, today) if (sp_row and sp_row["asked"]) else (st.get("rest") or "").lstrip(" ·")
         people.append((r, " · ".join(x for x in (word, reason, plan_word, role) if x)))
     n_on = sum(1 for v in pick.values() if v)
     def without(key):
@@ -20184,6 +20337,10 @@ def chat_push_recipients(d, channel, sender_id):
         return [m for m in d.execute(base, (sender_id,)) if is_board(m, d)]
     if ch.startswith("th:"):
         return [m for m in my_thread_people(d, ch) if m["id"] != sender_id]
+    if ch.startswith("lead:"):
+        import leads
+        p = leads.program(d, leads.slug_of(ch))
+        return [m for m in leads.people(d, p["id"]) if m["id"] != sender_id] if p else []
     if ch.startswith("req:"):
         try: row = d.execute("SELECT * FROM club_requests WHERE id=?", (int(ch.split(":", 1)[1]),)).fetchone()
         except ValueError: row = None
@@ -20509,8 +20666,8 @@ CHAT_EMAIL_AFTER_MIN = 30     # nobody has seen the newest messages for this lon
 CHAT_EMAIL_LOOKBACK_H = 3     # only messages this recent, so a deploy or a long-idle chat never sends a backlog
 CHAT_EMAIL_SHOW = 6           # most messages shown in one email; older ones collapse to "+N earlier"
 def chat_email_channel(ch):
-    """Team chats only: #everyone and club channels, coaches, board, and practice chats. Not DMs, groups or requests."""
-    return ch == "team" or ch == "coaches" or ch == "board" or ch.startswith(("ch:", "coach:", "practice:"))
+    """Team chats only: #everyone and club channels, coaches, sport leads, board, and practice chats. Not DMs, groups or requests."""
+    return ch == "team" or ch == "coaches" or ch == "board" or ch.startswith(("ch:", "coach:", "practice:", "lead:"))
 def wants_chat_email(m):
     try: return not ("chat_email" in m.keys() and m["chat_email"] == 0)
     except (AttributeError, TypeError): return True
