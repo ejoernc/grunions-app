@@ -225,7 +225,7 @@ Figma files: library `UawfbpdpVhsGuLY9yUlVsg` · app `1EEHL6aiLXSrCofvBryMqm` ·
 - **Templates:** none found
 - **Sheets:** none found
 - **Components:** none found
-- **Functions:** `app:_crest_competitions`, `app:_competition_nav`, `app:competitions_home`, `app:competition_new`, `app:competition_setup`, `app:competition_swimming`, `app:competition_page`, `app:competition_join`, `app:competition_teams`, `app:competition_schedule`, `app:competition_standings`, `app:competition_fit`, `app:competition_game`, `app:competition_registration`, `competitions:standings`
+- **Functions:** `app:_crest_competitions`, `app:_competition_nav`, `app:competitions_home`, `app:competition_new`, `app:competition_setup`, `app:competition_swimming`, `app:competition_page`, `app:competition_join`, `app:competition_teams`, `app:competition_schedule`, `app:competition_standings`, `app:competition_fit`, `app:competition_game`, `app:competition_registration`, `competitions:standings`, `sportreqs:competitions`, `sportreqs:set_competitions`
 - **Emails:** none found
 - **Watch:** Registrations write to the charges ledger (reason competition). Games of your teams show on Me › Calendar. The workspace is organizer-only; players get Organizers only.
 
