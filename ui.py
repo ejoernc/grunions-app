@@ -2995,6 +2995,13 @@ function nav3Follow(anchor){
 }
 (function(){
  nav3Place(false);
+ // A page can open with the bar hidden (Edit member, ?edit=1 hides it), so the pill can't be measured and stays
+ // unplaced; the next page keeps the same tab lit and never places it. Place it again whenever the bar comes back.
+ var navTabs=document.querySelector('nav.nav3 .nav3-tabs');
+ if(navTabs&&window.ResizeObserver){
+  var navShown=navTabs.offsetWidth>0;
+  new ResizeObserver(function(){ var now=navTabs.offsetWidth>0; if(now&&!navShown) nav3Place(false); navShown=now; }).observe(navTabs);
+ }
  var swipe={x:0,y:0,on:false,used:false};
  document.addEventListener('pointerdown', function(e){
   swipe.used=false; swipe.on=false;
