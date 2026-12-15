@@ -154,6 +154,10 @@ def test_chat_threads_lists_and_edits_each_sports_leads_chat():
     edit = a.get("/manage/club/threads/" + KEY).get_data(as_text=True)
     for words in ("Roles in it", "Allow requests", "Who answers", "Sport leads are in it", "Admins can read it."):
         assert words in edit
+    # Who answers lists the roles in it but Sport admin, a title (Figma 328:24861): one row, Head coach.
+    who = edit.split("Who answers", 1)[1].split("Sport leads are in it", 1)[0]
+    assert 'data-asked="%d"' % HEAD_ROLE in who and 'data-asked="%d"' % TITLE_ROLE not in who
+    assert "in Ask the group" in edit and "Ask the club" not in edit
     assert _as(MEMBER).get("/manage/club/threads/" + KEY).status_code in (302, 403)
 
 
@@ -185,3 +189,16 @@ def test_a_board_member_turns_them_back_on():
     with A.app.app_context():
         d = A.db()
         d.execute("UPDATE members SET board_member=0 WHERE id=?", (ADMIN,)); d.commit()
+
+
+def test_sport_admin_never_answers_requests():
+    # Sport admin is a title (D-157): even ticked under Who answers by a hand-made form, it doesn't answer.
+    with A.app.app_context():
+        d = A.db()
+        p = leads.program(d, SLUG)
+        was_on = leads.requests_on(d, SLUG)
+        leads.save(d, p, [HEAD_ROLE, TITLE_ROLE], [TITLE_ROLE], True)
+        d.commit()
+        assert {m["id"] for m in leads.people(d, PID, "asked")} == {HEAD}  # nobody valid ticked: everyone who can answer
+        leads.save(d, p, [HEAD_ROLE, TITLE_ROLE], [HEAD_ROLE], was_on)
+        d.commit()

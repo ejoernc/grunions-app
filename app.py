@@ -1998,7 +1998,7 @@ def _team_about(slug, row):
         threads = _visitor_threads(d)
     finally:
         if d is not g.get("db"): d.close()
-    member = bool(me()) and slug == current_group_slug()  # in the club already: Ask the club, not a visitor message
+    member = bool(me()) and slug == current_group_slug()  # in the club already: Ask the group, not a visitor message
     if threads:
         body.append(_cmp_list([components.row(t, sub, "/chat?c=requests" if member else "/t/%s/message?to=%s" % (slug, urllib.parse.quote(k, safe=":")))
                                for k, t, sub, _w in threads]))
@@ -6509,7 +6509,7 @@ def _chat_title(mode, eye="", plus=True):
 def _person_tone(n):
     return ("sun", "sky", "bubble", "grape", "mango", "aqua")[n % 6]
 def _ask_rows(d, m):
-    """Figma 62 · N1 / L6: Ask the club — the board and each sport's leads that take requests."""
+    """Figma 62 · N1 / L6: Ask the group — the board and each sport's leads that take requests."""
     import leaders
     rows = []
     if not is_board(m, d) and leaders.board_requests_on(d) and leaders.board_people(d):
@@ -6535,7 +6535,7 @@ def _ask_rows(d, m):
                         extra=' data-open-request data-to="%s" data-lock=thread data-about=other' % escape(key))))
     return rows
 def _lead_ask_rows(d, m):
-    """Ask the club · <Sport> leads (D-159): each sport whose leads take requests, unless you're in its leads chat."""
+    """Ask the group · <Sport> leads (D-159): each sport whose leads take requests, unless you're in its leads chat."""
     import leads
     rows = []
     for p in leads.askable(d):
@@ -7082,7 +7082,7 @@ def chat():
             d = db()
             bar = _thread_bar(d, me(), ch).replace('id=threadMore', 'id=threadMore hidden', 1)
             return page(bar + '<div class="chatlistpage rg-roomrefusal">%s</div>' % components.empty(
-                "This room is for coaches and admins", "Ask the coaches from Ask the club instead."), tab="chat"), 403
+                "This room is for coaches and admins", "Ask the coaches from Ask the group instead."), tab="chat"), 403
         abort(403)
     d = db()
     if ch.startswith("practice:"):
@@ -7427,7 +7427,7 @@ def _leadership_rows(d, m):
                                   chat_unread_n(d, m["id"], ch), "avatar", chat_muted(d, m["id"], ch)))
     return rows
 def _inbox_role_sections(d, m):
-    """Coaches and Admin hold the staff inboxes. Ask the club is only for people who can still file one."""
+    """Coaches and Admin hold the staff inboxes. Ask the group is only for people who can still file one."""
     parts = []
     coach_rows = []
     assigned = _assigned_sports(d, m)
@@ -7492,7 +7492,7 @@ def _inbox_role_sections(d, m):
             ask += _ask_rows(d, m)
             _n, sub, badge = _requests_inbox_meta(d, m)
             ask.append(str(components.row("Your requests", sub, "/chat?c=requests", lead="R", lead_tone="avatar", kind="chat", badge=badge or "")))
-    parts.append(_section("Ask the club", ask))
+    parts.append(_section("Ask the group", ask))
     return "".join(parts)
 def _thread_title(d, m, ch):
     if ch == "team":
@@ -8241,7 +8241,7 @@ def chat_channel_delete():
     flash("Deleted #%s." % slug)
     return redirect("/chat?view=list")
 def _request_dialog(d):
-    """Ask the club (A5 · 25, 25b): Sheet — To (Coaches · The board · Sport leads), Which coaches or Which sport,
+    """Ask the group (A5 · 25, 25b): Sheet — To (Coaches · The board · Sport leads), Which coaches or Which sport,
     Subject (optional), Message; Cancel · Send. The board is offered only once someone is on it and it takes requests;
     Sport leads only when a sport's leads take requests (D-159). Rows and buttons that open it can lock the audience
     (data-lock) or pick the sport (data-sport)."""
@@ -8264,7 +8264,7 @@ def _request_dialog(d):
     foot = ('<div class=rg-shacts><button type=button class="rg-btn secondary" onclick="grunionsCloseSheet(this.closest(\'dialog\'))">Cancel</button>'
             '%s</div>') % components.button("Send", "primary", attrs="id=requestSend")
     hidden = '%s<input type=hidden name=topic value=other><input type=hidden name=practice value="">' % csrf_field()
-    return (str(components.sheet("requestSheet", "Ask the club", body, foot, form_action="/chat/requests", hidden=hidden, form_id="requestForm")) +
+    return (str(components.sheet("requestSheet", "Ask the group", body, foot, form_action="/chat/requests", hidden=hidden, form_id="requestForm")) +
             '<script>window.grunionsPaintRequest=function(){var form=document.getElementById("requestForm");if(!form)return;'
             'var sportField=document.getElementById("sportField");if(sportField)sportField.hidden=form.audience.value!=="coaches"||form.dataset.lock==="sport";'
             'var leadsField=document.getElementById("leadsField");if(leadsField)leadsField.hidden=form.audience.value!=="leads"||form.dataset.lock==="leads";'
@@ -8353,7 +8353,7 @@ def requests_list_html(d, m):
         hidden += '<input type=hidden name=sport value="%s">' % escape(sport)
     if audience:
         hidden += '<input type=hidden name=audience value="%s">' % escape(audience)
-    head = ('<div class="chathead rg-tbl"><span class=rg-tbltitles><span class=rg-tbleye>Ask the club</span><h1 class=chatdisplay>Requests</h1></span>%s</div>') % (
+    head = ('<div class="chathead rg-tbl"><span class=rg-tbltitles><span class=rg-tbleye>Ask the group</span><h1 class=chatdisplay>Requests</h1></span>%s</div>') % (
         "" if staff_list else '<button type=button class="chatplus rg-plus rg-tblplus" data-open-request aria-label="New request">%s</button>' % components.icon("plus"))
     # Visitor messages (D-093): people not in the club, to a thread you answer
     v_open, v_done = [], []
@@ -8564,7 +8564,7 @@ def _load_request(d, rid):
 @login_required
 def chat_request_create():
     audience = request.form.get("audience") or "coaches"
-    if audience == "leads":  # Ask the club · Sport leads (D-159): the sport picked under Which sport
+    if audience == "leads":  # Ask the group · Sport leads (D-159): the sport picked under Which sport
         import leads
         slug = (request.form.get("lead_sport") or "").strip()
         if slug not in {p["slug"] for p in leads.askable(db())}:
@@ -16462,10 +16462,10 @@ def _lead_thread_manage(key):
         return redirect("/manage/club/threads")
     inn = components.field_group("Roles in it", [components.choice("chat", str(r["id"]), r["name"], "%s role" % name,
                                                                    checked=leads.role_in(d, r), type="checkbox") for r in roles], attrs="data-rolesgroup")
-    req = Markup('<div data-reqtoggle>%s</div>' % components.toggle("requests", "Allow requests", "Shows “%s leads” in Ask the club" % name,
+    req = Markup('<div data-reqtoggle>%s</div>' % components.toggle("requests", "Allow requests", "Shows “%s leads” in Ask the group" % name,
                                                                      leads.requests_on(d, p["slug"])))
     asked = components.field_group("Who answers", [components.choice("asked", str(r["id"]), r["name"], "Gets the requests", checked=leads.role_asked(d, r),
-                                                                      type="checkbox", label_attrs=' data-asked="%d"' % r["id"]) for r in roles], attrs="data-askgroup")
+                                                                      type="checkbox", label_attrs=' data-asked="%d"' % r["id"]) for r in roles if leads.can_answer(r)], attrs="data-askgroup") if any(leads.can_answer(r) for r in roles) else ""
     note = components.notice("Sport leads are in it", "Give someone a %s role in Sport leads and they join this chat. Admins can read it." % name,
                              tone="neutral", icon_name="info", dismiss=False)
     form = '<form method=post class=mesform data-threadform>%s%s</form>' % (csrf_field(), "".join(str(x) for x in (
@@ -16577,7 +16577,7 @@ def _thread_requests_keys(d, key):
     import clubadmin
     return ["board_requests"] if key == "board" else ["leads_requests:" + p["slug"] for p in clubadmin.programs(d)]
 def _thread_requests_on(d, key):
-    """Allow requests on the Coaches / Board chat (D-092): the same switches Ask the club reads (any sport on = on)."""
+    """Allow requests on the Coaches / Board chat (D-092): the same switches Ask the group reads (any sport on = on)."""
     import leaders
     return any(leaders.flag(d, k) for k in _thread_requests_keys(d, key))
 def _thread_requests_set(d, key, on):
@@ -16632,7 +16632,7 @@ def club_thread(key):
                 asked = {str(r["id"]) for r in roles} if open_ else set(chat)
             for r in roles:
                 grouproles.set_threads(d, r["id"], {key: (str(r["id"]) in chat, str(r["id"]) in asked)})
-            if not custom:  # the Coaches and Board chats keep their requests switch where Ask the club reads it (Club › Staff)
+            if not custom:  # the Coaches and Board chats keep their requests switch where Ask the group reads it (Club › Staff)
                 _thread_requests_set(d, key, request.form.get("requests") == "1")
             d.commit(); flash("Saved", "toast")
             return redirect("/manage/club/threads")
@@ -16647,13 +16647,13 @@ def club_thread(key):
     inn = components.field_group("Roles in it", [components.choice("chat", str(r["id"]), r["name"], "%s access" % grouproles.ACCESS_WORDS[r["access"]],
                                                                    checked=now[r["id"]][0], type="checkbox") for r in roles], attrs="data-rolesgroup")
     req_on = any(v[1] for v in now.values()) if custom else _thread_requests_on(d, key)
-    req = Markup('<div data-reqtoggle>%s</div>' % components.toggle("requests", "Allow requests", ("Members can send it requests from Ask the club" if new else
-                                                                          "Shows “%s” in Ask the club" % found[2]), req_on))
+    req = Markup('<div data-reqtoggle>%s</div>' % components.toggle("requests", "Allow requests", ("Members can send it requests from Ask the group" if new else
+                                                                          "Shows “%s” in Ask the group" % found[2]), req_on))
     asked = components.field_group(ask, [components.choice("asked", str(r["id"]), r["name"], "Gets the requests", checked=now[r["id"]][1],
                                                            type="checkbox", label_attrs=' data-asked="%d"' % r["id"]) for r in roles], attrs="data-askgroup")
     if custom:
         name = "" if new else found[1]
-        note = ("Shows in Chat for who’s in", "With requests on, members get “Ask %s” in Ask the club." % (name or "this thread"))
+        note = ("Shows in Chat for who’s in", "With requests on, members get “Ask %s” in Ask the group." % (name or "this thread"))
     else:
         note = _THREAD_NOTES[key]
     who = components.field_group("Who's in", [

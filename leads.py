@@ -1,15 +1,15 @@
 """Sport leads chats (D-159; Figma A9 · Chat threads · Sport leads chats 328:24811, Volleyball leads 328:24861;
-A5 · 1b Sport lead 328:24999; 25b Ask the club · Sport leads 328:25169).
+A5 · 1b Sport lead 328:24999; 25b Ask the group · Sport leads 328:25169).
 
 Each sport's leadership (leadership_roles with that sport's program_id: Head coach, Sport admin, ...) has its own chat,
 channel lead:<slug>, apart from that sport's coaches chat. Holding a role that's ticked for it puts someone in it.
-Admins can read it. When requests are on, members can ask the sport's leads from Ask the club; the roles ticked under
+Admins can read it. When requests are on, members can ask the sport's leads from Ask the group; the roles ticked under
 Who answers get them (requests audience lead:<slug>).
 
 Data, additive only, in club_flags:
   lead_chat:<role_id>   role is in its sport's leads chat (default on)
   lead_asked:<role_id>  role answers its sport's leads requests (default on, off for Sport admin, a title only)
-  lead_requests:<slug>  Allow requests (default off, so nothing new shows in Ask the club until an admin turns it on)
+  lead_requests:<slug>  Allow requests (default off, so nothing new shows in Ask the group until an admin turns it on)
 """
 import leaders
 
@@ -47,8 +47,13 @@ def role_in(d, r):
     return leaders.flag(d, "lead_chat:%d" % r["id"], "1")
 
 
+def can_answer(r):
+    """Who answers lists every role in the chat but Sport admin, a title (D-157; Figma 328:24861)."""
+    return r["permission"] != "sport_admin"
+
+
 def role_asked(d, r):
-    return role_in(d, r) and leaders.flag(d, "lead_asked:%d" % r["id"], "0" if r["permission"] == "sport_admin" else "1")
+    return can_answer(r) and role_in(d, r) and leaders.flag(d, "lead_asked:%d" % r["id"], "1")
 
 
 def requests_on(d, slug):
@@ -104,9 +109,10 @@ def save(d, p, chat_ids, asked_ids, requests):
     requests on and nobody ticked, everyone in it answers (as the other threads do, D-092)."""
     rs = sport_roles(d, p["id"])
     chat_ids = {str(x) for x in chat_ids}
-    asked_ids = {str(x) for x in asked_ids} & chat_ids if requests else set()
+    answerers = {str(r["id"]) for r in rs if can_answer(r)} & chat_ids
+    asked_ids = {str(x) for x in asked_ids} & answerers if requests else set()
     if requests and not asked_ids:
-        asked_ids = set(chat_ids)
+        asked_ids = answerers
     for r in rs:
         leaders.set_flag(d, "lead_chat:%d" % r["id"], str(r["id"]) in chat_ids)
         if requests:
