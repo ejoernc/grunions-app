@@ -112,10 +112,10 @@ def test_with_a_sport_picked_the_row_names_that_sports_blocker():
             sql("DELETE FROM requirement_programs WHERE program_id=? AND requirement_id=?", (wp, bg))
 
 
-def test_sport_reason_reads_membership_for_the_sports_own_record():
+def test_sport_reason_names_the_sports_association_as_check_in_does():
     sql("UPDATE members SET usawp_valid_until=?, usawp_status='expired' WHERE id=?", (PAST, mid("pat@example.com")))
     try:
         polo = boss.get("/members?sport=water-polo&clear=notcleared").get_data(as_text=True)
-        assert line(polo, "Pat Polo") == "Not cleared · Membership expired %s" % A.fmt_long(PAST)
+        assert line(polo, "Pat Polo") == "Not cleared · USA Water Polo expired %s" % A.fmt_long(PAST)
     finally:
         record("pat@example.com", FAR)

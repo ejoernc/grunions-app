@@ -1532,14 +1532,18 @@ def status_word(items):
     return {"tone": tone, "word": word, "rest": " · %s thru %s" % (it["name"], fmt_long(it["date"])), "ok": True, "item": it["name"], "date": it["date"]}
 def _sport_block_reason(d, member, sp, today):
     """First thing keeping someone out of one sport, worded like list_status ('SafeSport missing',
-    'Membership expired Nov 30, 2026'). The sport's own association membership reads as Membership."""
+    'USA Water Polo expired Nov 30, 2026'). The sport's own association reads by its name, as the check-in row
+    names it (Regulars · Main A7); Membership only when the sport has no association on file."""
+    import records
     names = list(sp.get("missing") or [])
     if not names: return ""
     q = d.execute("""SELECT * FROM requirements WHERE name=? AND active=1 AND COALESCE(kind,'')!='membership'
         ORDER BY id LIMIT 1""", (names[0],)).fetchone()
     if not q:
+        slug = records.sport_association(d, sp.get("body"))
+        label = (records.name(pf(), slug) if slug else "") or "Membership"
         until = str(sp.get("until") or "")[:10]
-        return ("Membership expired %s" % fmt_long(until)) if until and until < today else "Membership missing"
+        return ("%s expired %s" % (label, fmt_long(until))) if until and until < today else "%s missing" % label
     mr = d.execute("SELECT expires_on FROM member_reqs WHERE member_id=? AND req_id=?", (member["id"], q["id"])).fetchone()
     day = str(mr["expires_on"] or "")[:10] if mr else ""
     label = _req_label(q, _req_kind(q))
