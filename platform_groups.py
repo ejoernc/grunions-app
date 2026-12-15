@@ -38,8 +38,12 @@ def connect(path):
     cols = [r[1] for r in d.execute("PRAGMA table_info(groups)")]
     for col in ("logo", "region", "country"):  # D-128: the group's logo (uploads disk) and where its city is
         if col not in cols:
-            d.execute("ALTER TABLE groups ADD COLUMN %s TEXT" % col)
-            d.commit()
+            try:
+                d.execute("ALTER TABLE groups ADD COLUMN %s TEXT" % col)
+                d.commit()
+            except Exception as exc:  # another worker added it first (seen on the Dec 13 deploy); SQLite or Postgres wording
+                if "duplicate column" not in str(exc) and "already exists" not in str(exc): raise
+                d.rollback()
     migrations.run(d, migrations.PLATFORM)  # Slice 0: new schema changes run once per file, after a backup
     return d
 
