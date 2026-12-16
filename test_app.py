@@ -1464,7 +1464,7 @@ ok(D.execute("SELECT source FROM coaching_list WHERE member_id=?", (riley_id,)).
 list_act(riley_id, "remove_coaching")
 ok(not D.execute("SELECT 1 FROM coaching_list WHERE member_id=?", (riley_id,)).fetchone() and ('name=coach value="%d"' % riley_id) not in eli.get("/practices/%d" % pid).get_data(as_text=True), "an admin can remove a USAWP coach from the coaching list")
 answer(True, membership_type="Individual Membership, Coach")
-ok(D.execute("SELECT source FROM coaching_list WHERE member_id=?", (riley_id,)).fetchone()[0] == "usawp" and riley.get("/admin").status_code == 403, "the next coach verification puts them back on the list without coach access")
+ok(D.execute("SELECT source FROM coaching_list WHERE member_id=?", (riley_id,)).fetchone()[0] == "usawp" and riley.get("/admin").status_code == 200 and riley.get("/chat?c=coaches").status_code == 403, "the next coach verification puts them back on the list without coach access, and coaching a practice lets them check people in (Eli, Dec 15, 2026)")
 una = A.app.test_client(); join(una, "Una", "Noverified", "una.noverified@example.com")
 D.commit(); una_id = D.execute("SELECT id FROM members WHERE email='una.noverified@example.com'").fetchone()[0]
 chunk = people_row(eli.get("/members").get_data(as_text=True), "Una Noverified")
