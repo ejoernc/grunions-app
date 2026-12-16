@@ -1295,6 +1295,31 @@ def can_host_practice(m=None):
         return clubadmin.member_has_permission(db(), m["id"], "admin_lite")
     except Exception:
         return False
+def is_practice_coach(m=None):
+    """Shown as a coach on the schedule: on the coaching list and coaching a practice or a sport, with or without
+    Coach access (practice_coach_rows). The coaching list alone doesn't count."""
+    m = m or me()
+    if not m:
+        return False
+    d = db()
+    try:
+        if not d.execute("SELECT 1 FROM coaching_list WHERE member_id=?", (m["id"],)).fetchone():
+            return False
+    except store.OperationalError:
+        return False
+    for sql in ("SELECT 1 FROM practice_coaches WHERE member_id=? LIMIT 1",
+                "SELECT 1 FROM program_coaches WHERE member_id=? LIMIT 1"):
+        try:
+            if d.execute(sql, (m["id"],)).fetchone():
+                return True
+        except store.OperationalError:
+            continue
+    return False
+def can_check_in(m=None):
+    """Eli, Dec 15, 2026: every coach checks people in on any practice, marked coach on it or not. Coach access,
+    admins and Admin lite (can_host_practice), plus anyone who coaches a practice or a sport."""
+    m = m or me()
+    return bool(m) and (can_host_practice(m) or is_practice_coach(m))
 PRACTICE_EDIT_ACTIONS = ("when", "edit", "levels", "divisions", "cancel", "restore")  # can_edit_practice; the rest are admin only
 def can_edit_practice(pid, m=None):
     """Decision 2 (Dec 14, 2026): the host and admins edit any event; a coach edits only the practices they coach.
@@ -1656,7 +1681,7 @@ def on_coaching_list(member):
     try: mid = member["id"]
     except (TypeError, KeyError, IndexError): return False
     return db().execute("SELECT 1 FROM coaching_list WHERE member_id=?", (mid,)).fetchone() is not None
-app.jinja_env.globals.update(is_staff=is_staff, can_host_practice=can_host_practice, approval_count=approval_count, role_label=role_label, usawp_coach_badge=view_usawp_coach_badge, coach_eligibility=view_coach_eligibility, referee_eligibility=view_referee_eligibility, credential_dates=view_credential_dates, coach_row_expiry=view_coach_row_expiry, fmt_long=fmt_long, fmt_when=fmt_when, date_dot=date_dot, panel_status=view_panel_status, on_coaching_list=on_coaching_list)
+app.jinja_env.globals.update(is_staff=is_staff, can_host_practice=can_host_practice, can_check_in=can_check_in, approval_count=approval_count, role_label=role_label, usawp_coach_badge=view_usawp_coach_badge, coach_eligibility=view_coach_eligibility, referee_eligibility=view_referee_eligibility, credential_dates=view_credential_dates, coach_row_expiry=view_coach_row_expiry, fmt_long=fmt_long, fmt_when=fmt_when, date_dot=date_dot, panel_status=view_panel_status, on_coaching_list=on_coaching_list)
 def staff_required(f):
     @functools.wraps(f)
     def w(*a, **k):
@@ -18485,11 +18510,11 @@ def backfill_checkin_going(d):
           SELECT 1 FROM lineup_rsvps r WHERE r.event_id=e.id AND r.member_id=c.member_id AND r.state='going')
         ON CONFLICT(event_id, member_id) DO UPDATE SET going=1, state='going', at=CURRENT_TIMESTAMP""")
 def checkin_required(f):
-    """Admins and active coaches open Manage Schedule check-in."""
+    """Admins, active coaches and practice coaches open check-in (can_check_in)."""
     @functools.wraps(f)
     def w(*a, **k):
         if not me(): return redirect(url_for("login", next=request.path))
-        if not can_host_practice(): abort(403)
+        if not can_check_in(): abort(403)
         return f(*a, **k)
     return w
 def _charge_row(c):
