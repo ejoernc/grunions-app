@@ -27,11 +27,17 @@ cam = join("Cam", "Coach", "cam@example.com")      # coaches the practice under 
 cleo = join("Cleo", "Other", "cleo@example.com")   # a coach, not marked on these practices
 rae = join("Rae", "Member", "rae@example.com")     # plays, coaches nothing
 lee = join("Lee", "Lite", "lee@example.com")       # Admin lite, not a coach
+pia = join("Pia", "Sport", "pia@example.com")      # no Coach access; on the coaching list, coaches another practice: checks in, doesn't edit
 CAM, CLEO = (sql("SELECT id FROM members WHERE email=?", (e,))[0][0] for e in ("cam@example.com", "cleo@example.com"))
 sql("UPDATE members SET role='coach' WHERE id IN (?,?)", (CAM, CLEO))
 sql("INSERT INTO leadership_roles(program_id, name, permission, sort) VALUES(NULL, 'Ops', 'admin_lite', 1)")
 _lite_role = sql("SELECT id FROM leadership_roles WHERE name='Ops'")[0][0]
 sql("INSERT INTO leadership_members(role_id, member_id) SELECT ?, id FROM members WHERE email='lee@example.com'", (_lite_role,))
+PIA = sql("SELECT id FROM members WHERE email='pia@example.com'")[0][0]
+sql("INSERT INTO coaching_list(member_id, source, at) VALUES(?, 'sport', '')", (PIA,))
+sql("INSERT INTO practices(date,start,end,location,sport,title) VALUES(?,?,?,?,?,?)",
+    ((A.today_pt() + dt.timedelta(days=9)).isoformat(), "06:00", "07:00", "Track", "Running", "Pia's"))
+sql("INSERT INTO practice_coaches(practice_id, member_id) SELECT id, ? FROM practices WHERE title=\"Pia's\"", (PIA,))
 
 
 def _practice(title, days=3, series=None):
@@ -59,6 +65,7 @@ def test_can_edit_practice_by_role():
         assert A.can_edit_practice(pid, get("cam@example.com"))
         assert A.can_edit_practice(pid, get("cleo@example.com"))
         assert A.can_edit_practice(pid, get("lee@example.com"))
+        assert not A.can_edit_practice(pid, get("pia@example.com"))  # checks in only (PR 305), no Coach access
         assert not A.can_edit_practice(pid, get("rae@example.com"))
         assert not A.can_edit_practice(None, get("boss@example.com"))
 

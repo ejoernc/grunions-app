@@ -21,7 +21,7 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 ---
 
 ### D-160 · Every coach edits any practice (Dec 15)
-- **Decision:** Admins and every active coach edit any practice, whether or not they're marked its coach (Admin lite too, since it sees the coach screens): Edit practice, when & where with This event · Following · All, skill level, division, Cancel and Undo cancel. Members can't. Delete, Duplicate and Assign coaches stay with admins. Past dates never change. "Ask an admin to change it" is gone: everyone who sees the ⋯ menu can edit. Replaces D-158's "a coach edits only the practices they coach". Code: `can_edit_practice` in app.py.
+- **Decision:** Admins and every active coach edit any practice, whether or not they're marked its coach (Admin lite too, since it sees the coach screens): Edit practice, when & where with This event · Following · All, skill level, division, Cancel and Undo cancel. Members can't. Delete, Duplicate and Assign coaches stay with admins. Past dates never change. "Ask an admin to change it" is gone: everyone who sees the ⋯ menu can edit. Replaces D-158's "a coach edits only the practices they coach". Someone who coaches a practice or a sport without Coach access checks in (`can_check_in`) but doesn't edit. Code: `can_edit_practice` in app.py.
 - **Figma:** A1 · Event page, Coach row: Coach · ⋯ menu 310:642; the other-coach menu 310:956 now shows the same menu.
 - **Eli:** "All coaches should be able to edit practices regardless if they are marked the coach on the practice" · **Decided:** 2026-12-15
 
