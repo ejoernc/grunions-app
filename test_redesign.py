@@ -691,19 +691,15 @@ def test_interest_check_ask_answer_results_and_official():
 
 
 
-def test_practice_page_coach_can_set_coaches_for_series_and_ask_admin():
+def test_practice_page_coach_can_set_coaches_for_series_and_edit():
     pid = _practice("Coach Practice", 5)
     sql("UPDATE members SET role='coach' WHERE id=?", (RAE,))
     sql("INSERT OR IGNORE INTO coaching_list(member_id) VALUES(?)", (RAE,))
     page = member.get("/practices/%d" % pid).get_data(as_text=True)
-    assert 'id="pqMore"' in page and "Ask an admin to change it" in page and "All details" not in page
+    assert 'id="pqMore"' in page and "/practices/%d?edit=1" % pid in page and "Ask an admin to change it" not in page and "All details" not in page
     tok = csrf(member, "/practices/%d" % pid)
     member.post("/practices/%d" % pid, data=dict(csrf=tok, pid=pid, back="page", action="coaches", coach=str(RAE), lead=str(RAE)))
     assert sql("SELECT member_id, is_lead FROM practice_coaches WHERE practice_id=?", (pid,)) == [(RAE, 1)]
-    n = sql("SELECT COUNT(*) FROM club_requests")[0][0]
-    member.post("/practices/%d" % pid, data=dict(csrf=tok, pid=pid, back="page", action="ask_admin", message="Move it to 7:30"))
-    row = sql("SELECT audience, practice_id FROM club_requests ORDER BY id DESC LIMIT 1")[0]
-    assert sql("SELECT COUNT(*) FROM club_requests")[0][0] == n + 1 and row == ("board", pid)
     sql("UPDATE members SET role='athlete' WHERE id=?", (RAE,))
 
 

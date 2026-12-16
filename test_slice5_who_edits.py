@@ -1,6 +1,6 @@
-"""Slice 5 · who may edit an event (decision 2, Dec 14, 2026): the host and admins edit any event;
-a coach edits only the practices they coach and asks an admin on anyone else's. Delete, duplicate and
-assigning coaches stay with admins. Run: .venv/bin/python -m pytest -q test_slice5_who_edits.py"""
+"""Slice 5 · who may edit an event (D-160, Dec 15, 2026): admins and every coach edit any practice,
+whether or not they're marked its coach. Members can't. Delete, duplicate and assigning coaches stay
+with admins. Run: .venv/bin/python -m pytest -q test_slice5_who_edits.py"""
 import os, re, sqlite3, tempfile, datetime as dt
 D = tempfile.mkdtemp()
 os.environ.update(DATA_DIR=D, ADMIN_EMAIL="boss@example.com", DEV_SHOW_LINKS="0")
@@ -24,10 +24,14 @@ def sql(q, args=()):
 
 boss = join("Boss", "One", "boss@example.com")
 cam = join("Cam", "Coach", "cam@example.com")      # coaches the practice under test
-cleo = join("Cleo", "Other", "cleo@example.com")   # coaches a different practice
+cleo = join("Cleo", "Other", "cleo@example.com")   # a coach, not marked on these practices
 rae = join("Rae", "Member", "rae@example.com")     # plays, coaches nothing
+lee = join("Lee", "Lite", "lee@example.com")       # Admin lite, not a coach
 CAM, CLEO = (sql("SELECT id FROM members WHERE email=?", (e,))[0][0] for e in ("cam@example.com", "cleo@example.com"))
 sql("UPDATE members SET role='coach' WHERE id IN (?,?)", (CAM, CLEO))
+sql("INSERT INTO leadership_roles(program_id, name, permission, sort) VALUES(NULL, 'Ops', 'admin_lite', 1)")
+_lite_role = sql("SELECT id FROM leadership_roles WHERE name='Ops'")[0][0]
+sql("INSERT INTO leadership_members(role_id, member_id) SELECT ?, id FROM members WHERE email='lee@example.com'", (_lite_role,))
 
 
 def _practice(title, days=3, series=None):
@@ -53,15 +57,16 @@ def test_can_edit_practice_by_role():
         get = lambda email: A.db().execute("SELECT * FROM members WHERE email=?", (email,)).fetchone()
         assert A.can_edit_practice(pid, get("boss@example.com"))
         assert A.can_edit_practice(pid, get("cam@example.com"))
-        assert not A.can_edit_practice(pid, get("cleo@example.com"))
+        assert A.can_edit_practice(pid, get("cleo@example.com"))
+        assert A.can_edit_practice(pid, get("lee@example.com"))
         assert not A.can_edit_practice(pid, get("rae@example.com"))
         assert not A.can_edit_practice(None, get("boss@example.com"))
 
 
-def test_menu_shows_edit_to_admins_and_their_coaches_only():
+def test_menu_shows_edit_to_admins_and_every_coach():
     pid = _practice("Menu", 3)
     edit = "/practices/%d?edit=1" % pid
-    for c in (boss, cam):
+    for c in (boss, cam, cleo, lee):
         page = c.get("/practices/%d" % pid).get_data(as_text=True)
         assert edit in page and "Ask an admin to change it" not in page
         assert 'data-open-dialog="cancel%d"' % pid in page and "id=cancel%d" % pid in page
@@ -71,33 +76,32 @@ def test_menu_shows_edit_to_admins_and_their_coaches_only():
     assert "Delete practice" not in cam_page and not dup.search(cam_page)
     boss_page = boss.get("/practices/%d" % pid).get_data(as_text=True)
     assert "Delete practice" in boss_page and dup.search(boss_page)
-    other = cleo.get("/practices/%d" % pid).get_data(as_text=True)
-    assert "Ask an admin to change it" in other and edit not in other and "id=cancel%d" % pid not in other
     assert edit not in rae.get("/practices/%d" % pid).get_data(as_text=True)
 
 
-def test_edit_page_opens_for_their_coach_not_another():
+def test_edit_page_opens_for_every_coach_not_a_member():
     pid = _practice("Edit page", 4)
-    assert "id=practiceForm" in cam.get("/practices/%d?edit=1" % pid).get_data(as_text=True)
-    assert "id=practiceForm" not in cleo.get("/practices/%d?edit=1" % pid).get_data(as_text=True)
+    for c in (cam, cleo):
+        assert "id=practiceForm" in c.get("/practices/%d?edit=1" % pid).get_data(as_text=True)
+    assert "id=practiceForm" not in rae.get("/practices/%d?edit=1" % pid).get_data(as_text=True)
 
 
-def test_their_coach_can_change_when_and_where_and_cancel():
+def test_a_coach_not_marked_on_it_can_change_when_and_where_and_cancel():
     pid = _practice("Coach edits", 5)
     day = sql("SELECT date FROM practices WHERE id=?", (pid,))[0][0]
-    assert _post(cam, pid, action="when", date=day, start="18:00", end="19:30", location="Recreation Park").status_code == 302
+    assert _post(cleo, pid, action="when", date=day, start="18:00", end="19:30", location="Recreation Park").status_code == 302
     assert _when(pid) == ("18:00", "Recreation Park")
-    _post(cam, pid, action="levels")
-    _post(cam, pid, action="cancel", reason="Court closed")
+    _post(cleo, pid, action="levels")
+    _post(cleo, pid, action="cancel", reason="Court closed")
     assert sql("SELECT cancelled, cancel_reason FROM practices WHERE id=?", (pid,))[0] == (1, "Court closed")
-    _post(cam, pid, action="restore")
+    _post(cleo, pid, action="restore")
     assert sql("SELECT cancelled FROM practices WHERE id=?", (pid,))[0][0] == 0
 
 
-def test_another_coach_and_a_member_cannot_edit():
+def test_a_member_cannot_edit():
     pid = _practice("Not theirs", 6)
     day = sql("SELECT date FROM practices WHERE id=?", (pid,))[0][0]
-    for c in (cleo, rae):
+    for c in (rae,):
         for form in (dict(action="when", date=day, start="06:00", end="07:00", location="Elsewhere"),
                      dict(action="edit", date=day, start="06:00", end="07:00", location="Elsewhere"),
                      dict(action="cancel"), dict(action="restore"), dict(action="levels"), dict(action="divisions")):
@@ -108,8 +112,9 @@ def test_another_coach_and_a_member_cannot_edit():
 
 def test_delete_duplicate_and_assign_stay_with_admins():
     pid = _practice("Admin only", 8)
-    for form in (dict(action="delete"), dict(action="duplicate"), dict(action="assign", coach=str(CLEO)), dict(action="skip")):
-        assert _post(cam, pid, **form).status_code == 403, form
+    for c in (cam, cleo):
+        for form in (dict(action="delete"), dict(action="duplicate"), dict(action="assign", coach=str(CLEO)), dict(action="skip")):
+            assert _post(c, pid, **form).status_code == 403, form
     assert sql("SELECT COUNT(*) FROM practices WHERE id=?", (pid,))[0][0] == 1
     _post(boss, pid, action="delete")
     assert sql("SELECT COUNT(*) FROM practices WHERE id=?", (pid,))[0][0] == 0
@@ -128,7 +133,7 @@ def test_coach_following_change_leaves_past_dates_alone():
 
 
 def test_menu_matches_figma_for_each_role():
-    """A1 ⋯ menu: Copy link · Share · Edit practice (or Ask an admin) · Add to calendar, then Duplicate for admins;
+    """A1 ⋯ menu: Copy link · Share · Edit practice · Add to calendar, then Duplicate for admins;
     after the divider Cancel practice (Undo cancel once cancelled) and, for admins, Delete practice."""
     pid = _practice("Figma menu", 9)
     def menu(c):
@@ -137,7 +142,7 @@ def test_menu_matches_figma_for_each_role():
         return re.findall(r"<span class=rg-mlabel>([^<]+)</span>", body)
     assert menu(boss) == ["Copy link", "Share", "Edit practice", "Add to calendar", "Duplicate", "Cancel practice", "Delete practice"]
     assert menu(cam) == ["Copy link", "Share", "Edit practice", "Add to calendar", "Cancel practice"]
-    assert menu(cleo) == ["Copy link", "Share", "Ask an admin to change it", "Add to calendar"]
+    assert menu(cleo) == menu(cam)
     _post(cam, pid, action="cancel")
     assert menu(cam) == ["Copy link", "Share", "Edit practice", "Add to calendar", "Undo cancel"]
     _post(cam, pid, action="restore")

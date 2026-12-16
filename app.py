@@ -1322,15 +1322,11 @@ def can_check_in(m=None):
     return bool(m) and (can_host_practice(m) or is_practice_coach(m))
 PRACTICE_EDIT_ACTIONS = ("when", "edit", "levels", "divisions", "cancel", "restore")  # can_edit_practice; the rest are admin only
 def can_edit_practice(pid, m=None):
-    """Decision 2 (Dec 14, 2026): the host and admins edit any event; a coach edits only the practices they coach.
-    Delete, duplicate and assigning coaches stay with admins."""
+    """Who edits a practice (D-160, Dec 15, 2026): admins and every coach, on any practice, whether or not
+    they're marked its coach. Admin lite sees the coach screens (Figma A1 Coach and Admin lite row), so it
+    edits too. Delete, duplicate and assigning coaches stay with admins."""
     m = m or me()
-    if not m or not pid:
-        return False
-    if is_club_admin(m):
-        return True
-    return can_host_practice(m) and bool(db().execute(
-        "SELECT 1 FROM practice_coaches WHERE practice_id=? AND member_id=?", (pid, m["id"])).fetchone())
+    return bool(m and pid and can_host_practice(m))
 def lineup_organizer_required(f):
     """Create, edit, and delete Lineup events. Members can still view and RSVP."""
     @functools.wraps(f)
@@ -10700,18 +10696,6 @@ def handle_practice_post(d):
             focuses = {r["member_id"]: r["focus"] or "" for r in d.execute("SELECT member_id, focus FROM practice_coaches WHERE practice_id=?", (tid,))}
             save_practice_coaches(d, tid, request.form.getlist("coach"), lead=request.form.get("lead"), focuses=focuses)
         if len(targets) > 1: flash("Coaches saved for %d practices" % len(targets), "toast")
-    elif a == "ask_admin" and pid:
-        # Figma 63 · 11 coach ⋯ › Ask an admin: a request to the admins with this practice attached.
-        if not can_host_practice(): abort(403)
-        body = " ".join((request.form.get("message") or "").split())[:2000]
-        if not body: flash("Say what should change."); return redirect("/practices/%d" % pid)
-        p_ = d.execute("SELECT * FROM practices WHERE id=?", (pid,)).fetchone()
-        now = dt.datetime.now(dt.timezone.utc).isoformat()
-        rid = d.execute("""INSERT INTO club_requests(member_id, audience, topic, subject, practice_id, sport, status, created_at, updated_at, last_side, staff_replied)
-            VALUES(?, 'board', 'other', ?, ?, '', 'open', ?, ?, 'member', 0)""", (me()["id"], ("Change: %s %s" % (practice_title(p_), fmt_d(p_["date"])))[:80], pid, now, now)).lastrowid
-        d.execute("INSERT INTO messages(member_id, body, channel) VALUES(?,?,?)", (me()["id"], body, "req:%d" % rid))
-        d.commit(); _nudge_staff(d, rid, "Change request: %s" % practice_title(p_))
-        flash("Sent to the admins", "toast")
     elif a == "plan" and pid:
         if not can_host_practice(): abort(403)
         if "lead" in request.form or any(str(k).startswith("focus-") for k in request.form):
