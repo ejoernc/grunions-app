@@ -95,3 +95,35 @@ def test_a_practice_coach_gets_no_other_coach_access():
         pia = d.execute("SELECT * FROM members WHERE id=?", (IDS["Pia"],)).fetchone()
         assert A.can_check_in(pia) and not A.can_host_practice(pia) and not A.is_staff(pia)
         assert not A.can_edit_practice(PIDS[0], pia)
+
+
+def _practice(date):
+    with A.app.app_context():
+        d = A.db()
+        d.execute("INSERT INTO practices(date,start,end,location,sport) VALUES(?, '18:00', '19:30', 'North Gym', 'Running')", (date,))
+        pid = d.execute("SELECT max(id) FROM practices").fetchone()[0]
+        d.execute("INSERT INTO rsvps(practice_id, member_id, going) VALUES(?, ?, 1)", (pid, IDS["Ana"]))
+        d.commit()
+        return pid
+
+
+def test_tapping_a_name_opens_check_in_until_the_practice_ends_then_the_standard_drawer():
+    import datetime as dt
+    soon = _practice((A.today_pt() + dt.timedelta(days=1)).isoformat())
+    past = _practice((A.today_pt() - dt.timedelta(days=1)).isoformat())
+    for first in ("Cora", "Pia"):
+        c = _as(IDS[first])
+        html = c.get("/practices/%d" % soon).get_data(as_text=True)
+        link = re.search(r'href="(/chat/person/%d[^"]*)" data-push' % IDS["Ana"], html)
+        assert link and "ck=" in link.group(1), first
+        sheet = c.get(link.group(1).replace("&amp;", "&") + "&sheet=1").get_data(as_text=True)
+        assert "Not checked in" in sheet and "data-pstab=manage" in sheet, first
+        html = c.get("/practices/%d" % past).get_data(as_text=True)
+        link = re.search(r'href="(/chat/person/%d[^"]*)" data-push' % IDS["Ana"], html)
+        assert link and "ck=" not in link.group(1), first
+        sheet = c.get(link.group(1) + "?sheet=1").get_data(as_text=True)
+        assert "Not checked in" not in sheet and "Ana Ck" in sheet, first
+    # Members and the coaching list alone still see a plain list
+    for first in ("Max", "Lia"):
+        html = _as(IDS[first]).get("/practices/%d" % soon).get_data(as_text=True)
+        assert not re.search(r'href="/chat/person/%d[^"]*" data-push' % IDS["Ana"], html), first
