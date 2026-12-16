@@ -6256,7 +6256,7 @@ T["person"] = """<div class=profilehero>
 </script>"""
 
 T["member"] = """{% set cl = clearance(m) %}{% set cred = credential_dates(m) %}{% set ps = panel_status(m) %}{% set cc = coach_clearance(m) %}{% set ce = coach_eligibility(m) %}{% set tw = trial_window(m) %}{% set on_trial = tw and tw.active and (m.usawp_status or '') != 'verified' %}
-<form id=memberForm method=post action="/admin/member/{{ m.id }}">{{ csrf_field() }}<input type=hidden name=member_id value={{ m.id }}>
+<form id=memberForm method=post action="/admin/member/{{ m.id }}">{{ csrf_field() }}<input type=hidden name=member_id value={{ m.id }}>{% if back %}<input type=hidden name=back value="{{ back }}">{% endif %}
 <div class=profilehero>
 <div class=avatarwrap>
 <span class="avatar hero">{% if m.photo %}<img src="/avatar/{{ m.id }}?v={{ m.photo }}" alt="" width="112" height="112">{% else %}{{ initials(m) }}{% endif %}</span>
@@ -6327,7 +6327,7 @@ T["member"] = """{% set cl = clearance(m) %}{% set cred = credential_dates(m) %}
 </div>
 </div>
 {% for ent in paid_details %}
-<dialog id="paidSheet{{ ent.id }}" class="botsheet modal"><form method=post action="/admin/member/{{ m.id }}#paid" class=sheet>{{ csrf_field() }}<div class=grab aria-hidden=true></div>
+<dialog id="paidSheet{{ ent.id }}" class="botsheet modal"><form method=post action="/admin/member/{{ m.id }}#paid" class=sheet>{{ csrf_field() }}{% if back %}<input type=hidden name=back value="{{ back }}">{% endif %}<div class=grab aria-hidden=true></div>
 <input type=hidden name=action value=paid><input type=hidden name=entitlement_id value="{{ ent.id }}">
 <p class=ty-caps>{{ display_first(m) }} {{ m.last }}</p><h2>{{ ent.plan }}.</h2>
 <p class=ty-muted>{% if ent.programs %}{{ ent.programs|join(', ') }} · {% endif %}{{ ent.source or 'manual' }}. Paying doesn't clear them; insurance still counts.</p>
@@ -6340,7 +6340,7 @@ T["member"] = """{% set cl = clearance(m) %}{% set cred = credential_dates(m) %}
 <button class="rg-btn ghost" name=paid_action value=end>End membership</button>
 </form></dialog>
 {% endfor %}
-<dialog id=paidNew class="botsheet modal"><form method=post action="/admin/member/{{ m.id }}#paid" class=sheet>{{ csrf_field() }}<div class=grab aria-hidden=true></div>
+<dialog id=paidNew class="botsheet modal"><form method=post action="/admin/member/{{ m.id }}#paid" class=sheet>{{ csrf_field() }}{% if back %}<input type=hidden name=back value="{{ back }}">{% endif %}<div class=grab aria-hidden=true></div>
 <input type=hidden name=action value=paid>
 <p class=ty-caps>{{ display_first(m) }} {{ m.last }}</p><h2>Add a paid membership.</h2>
 <p class=ty-muted>Record a payment you've seen. This doesn't charge a card, change an RSVP, or clear them for USA Water Polo or USMS.</p>
@@ -6364,7 +6364,7 @@ T["member"] = """{% set cl = clearance(m) %}{% set cred = credential_dates(m) %}
  function openManual(){document.body.classList.add('profile-edit'); var el=document.getElementById('membership'); if(el) el.scrollIntoView({block:'start'});}
  if(edit) edit.onclick=openManual;
  if(manual) manual.onclick=openManual;
- if(cancel) cancel.onclick=function(){ if(/[?&]edit=1/.test(location.search)){ location.href='/members?person={{ m.id }}'; return; } document.body.classList.remove('profile-edit');};  // opened from the person sheet: Cancel goes back to it
+ if(cancel) cancel.onclick=function(){ var back={{ (back or '')|tojson }}; if(back && /[?&]edit=1/.test(location.search)){ location.href=back; return; } document.body.classList.remove('profile-edit'); if(/[?&]edit=1/.test(location.search)) history.replaceState(null,'',location.pathname+location.search.replace(/([?&])edit=1&?/,'$1').replace(/[?&]$/,''));};  // opened to edit from somewhere else: Cancel goes back there
  if(back) back.onclick=function(){ grunionsLeave('{{ "/members" if me().is_admin else "/admin" }}'); };
  if(/[?&]edit=1/.test(location.search)) openManual();
 })();

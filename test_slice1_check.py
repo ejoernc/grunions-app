@@ -68,7 +68,7 @@ def _row(mid):
 
 def test_switch_off_keeps_todays_member_page_link():
     html = _as(ADMIN).get("/chat/person/%d?sheet=1" % JANE).get_data(as_text=True)
-    assert "/admin/member/%d?edit=1" % JANE in html
+    assert html.count("/admin/member/%d?edit=1" % JANE) == 2  # the USA Water Polo row and the sheet's Edit
     assert _as(ADMIN).get("/members/%d/records/usawp?sheet=1" % JANE).status_code == 404
 
 
@@ -76,7 +76,7 @@ def test_manage_lists_each_association_the_groups_sports_use(on):
     html = _as(ADMIN).get("/chat/person/%d?sheet=1" % JANE).get_data(as_text=True)
     assert "/members/%d/records/usawp" % JANE in html and "/members/%d/records/usms" % JANE in html
     assert "#0012345 · Coach Membership · valid until" in html  # the number reads back with its leading zeros
-    assert "/admin/member/%d?edit=1" % JANE not in html
+    assert html.count("/admin/member/%d?edit=1" % JANE) == 1  # only the sheet's Edit; the rows open the records
     coach = _as(CY).get("/chat/person/%d?sheet=1" % JANE).get_data(as_text=True)
     assert "/members/%d/records/" % JANE not in coach  # only admins check
 
