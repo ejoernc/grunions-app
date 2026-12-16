@@ -7994,7 +7994,7 @@ def person_manage_groups(d, person, viewer, ck_date="", ev=""):
     if tw:
         season.append(("Trial", ("Active · ends %s" % tw["ends"]) if tw["active"] else "Finished"))
     notes = (person["staff_notes"] or "").strip()
-    season.append(("Staff notes", notes or "Only coaches and admins see these", "", "/members/%d/notes" % mid))
+    season.append(("Staff notes", notes or "Only coaches and admins see these", "", "/members/%d/notes" % mid, "", True))
     if is_club_admin(viewer) and (person["emergency_name"] or person["emergency_phone"]):
         season.append(("Emergency contact", " · ".join(x for x in (person["emergency_name"] or "", person["emergency_phone"] or "") if x), "", "", "Admins"))
     groups.append(("Season", season))
@@ -18680,7 +18680,7 @@ def staff_notes(mid):
     back = request.args.get("back") or (urllib.parse.urlparse(request.referrer or "").path if (request.referrer or "").startswith(request.host_url) else "/admin")
     view = str(components.pushed_view("Staff notes", components.text_area("notes", "Notes", person["staff_notes"] or "",
                                       helper="Only coaches and admins see these"),
-                                      components.sheet_footer("Save", cancel=""), eyebrow="%s %s" % (display_first(person), person["last"] or ""),
+                                      components.sheet_footer("Save", cancel="", back=True), eyebrow="%s %s" % (display_first(person), person["last"] or ""),
                                       form_action="/members/%d/notes" % mid, hidden='%s<input type=hidden name=back value="%s">' % (csrf_field(), escape(back))))
     if request.args.get("sheet"): return view
     return page(components.screen("rg-meset", view), tab="admin")
