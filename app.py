@@ -232,8 +232,8 @@ def current_group():
     return platform_groups.get(pf(), current_group_slug())
 def open_group_db(slug):
     """A connection to any group's database, set up exactly like db() (schema and additive migrations)."""
-    conn = store.connect(group_db_path(slug), timeout=10)
-    return init_db(conn, bootstrap_admins=(slug or DEFAULT_GROUP) == DEFAULT_GROUP)
+    path = group_db_path(slug)
+    return setup_db(store.connect(path, timeout=10), path, bootstrap_admins=(slug or DEFAULT_GROUP) == DEFAULT_GROUP)
 def use_group(slug):
     """Make slug the current group for this request and the session; the next db() opens its file."""
     session["group"] = slug
@@ -242,8 +242,37 @@ def use_group(slug):
 def db():
     if "db" not in g:
         slug = current_group_slug()
-        g.db = init_db(store.connect(group_db_path(slug)), bootstrap_admins=slug == DEFAULT_GROUP)
+        path = group_db_path(slug)
+        g.db = setup_db(store.connect(path), path, bootstrap_admins=slug == DEFAULT_GROUP)
     return g.db
+# The schema and migrations run on every connection and write, and SQLite lets one connection write at a time. So every
+# page, even the icon and sw.js, waited for the write lock, and one connection that held it took the whole app down
+# (Dec 17). Once this process has set a file up, a page that finds the lock held waits a second, then carries on
+# without this round of setup: reads work, and a write still waits for the lock as before.
+SETUP_WAIT_MS = 1000
+_SET_UP = {}  # file -> inode, once this process has set it up
+def setup_db(conn, path, bootstrap_admins=True):
+    """init_db(conn). If the file was set up before and the database is locked, the connection comes back as it is."""
+    key = os.path.abspath(path)
+    try: inode = os.stat(key).st_ino
+    except OSError: inode = None
+    ready = inode is not None and _SET_UP.get(key) == inode
+    sqlite = store.backend() == "sqlite"
+    if ready and sqlite:
+        wait_ms = conn.execute("PRAGMA busy_timeout").fetchone()[0]
+        conn.execute("PRAGMA busy_timeout=%d" % min(wait_ms, SETUP_WAIT_MS))
+    try:
+        init_db(conn, bootstrap_admins=bootstrap_admins)
+    except store.OperationalError as e:
+        if not ready or "locked" not in str(e):
+            conn.close(); raise
+        conn.rollback(); conn.row_factory = store.Row
+        app.logger.warning("setup skipped for one connection: %s is locked", os.path.basename(key))
+    else:
+        _SET_UP[key] = inode
+    if ready and sqlite:
+        conn.execute("PRAGMA busy_timeout=%d" % wait_ms)
+    return conn
 def init_db(conn, bootstrap_admins=True):
     """Schema and additive migrations for one group's database (Grunions or any other group). ADMIN_EMAIL is
     Grunions' bootstrap admin only, so other groups pass bootstrap_admins=False."""
@@ -5293,7 +5322,13 @@ def practice_chat_unread(pid):
                      (ch, row["last_read"] if row else 0, m["id"])).fetchone()[0]
 app.jinja_env.globals["practice_chat_unread"] = practice_chat_unread
 def ensure_cancel_notices(d, mid):
-    """One unseen cancel row per practice still on the schedule. Existing seen_at values stay put."""
+    """One unseen cancel row per practice still on the schedule. Existing seen_at values stay put.
+    It reads first and writes only when a row is missing: push_member counts unread before every push, and an
+    INSERT that adds nothing still left the write lock held across each push's network call (Dec 17)."""
+    if not d.execute("""SELECT 1 FROM practices p WHERE p.cancelled=1 AND """ + upcoming_where("p") + """
+        AND NOT EXISTS (SELECT 1 FROM practice_notices n WHERE n.practice_id=p.id AND n.member_id=? AND n.kind='cancel')
+        LIMIT 1""", (*upcoming_bounds(), mid)).fetchone():
+        return
     d.execute("""INSERT OR IGNORE INTO practice_notices(practice_id, member_id, kind, seen_at)
         SELECT id, ?, 'cancel', NULL FROM practices WHERE cancelled=1 AND """ + upcoming_where(), (mid, *upcoming_bounds()))
     if d.execute("SELECT changes()").fetchone()[0]: d.commit()
