@@ -231,8 +231,8 @@ class Cursor:
 
 
 class Connection:
-    def __init__(self, schema, timeout=5.0, readonly=False):
-        self.schema, self.readonly = schema, readonly
+    def __init__(self, schema, timeout=5.0, readonly=False, hold=False):
+        self.schema, self.readonly, self.hold = schema, readonly, hold
         self._pool = pool()
         self._in_transaction = False
         self._row_factory = None
@@ -246,13 +246,15 @@ class Connection:
         try:
             found = self._raw.execute("SELECT 1 FROM pg_namespace WHERE nspname=%s", (schema,)).fetchone()
             if not found:
-                if readonly:
+                if readonly or self.hold:
                     raise psycopg.OperationalError('no database "%s" (schema not found)' % schema)
                 self._raw.execute(pgsql.SQL("CREATE SCHEMA IF NOT EXISTS {}").format(pgsql.Identifier(schema)))
             self._raw.execute("SELECT set_config('search_path', %s, false), set_config('lock_timeout', %s, false)",
                               (pgsql.Identifier(schema).as_string(self._raw), "%dms" % int(timeout * 1000)))
             if readonly:
                 self._raw.execute("SET default_transaction_read_only = on")
+            if self.hold:  # store.hold_writes: one transaction from the start, never committed
+                self._begin()
         except BaseException:
             self._pool.putconn(self._raw)
             self._raw = None
@@ -320,23 +322,30 @@ class Connection:
             raise
         self._raw.execute("RELEASE SAVEPOINT store_statement")
 
-    def commit(self):
+    def _end(self, word):
         if self._in_transaction:
             self._in_transaction = False
             with _sqlite_errors():
-                self._raw.execute("COMMIT")
+                self._raw.execute(word)
+
+    def commit(self):
+        """Held (store.hold_writes): rolls back and starts over, so nothing is ever kept."""
+        self._end("ROLLBACK" if self.hold else "COMMIT")
+        if self.hold:
+            with _sqlite_errors():
+                self._begin()
 
     def rollback(self):
-        if self._in_transaction:
-            self._in_transaction = False
+        self._end("ROLLBACK")
+        if self.hold:
             with _sqlite_errors():
-                self._raw.execute("ROLLBACK")
+                self._begin()
 
     def close(self):
         if self._raw is None:
             return
         try:
-            self.rollback()
+            self._end("ROLLBACK")
         finally:
             self._pool.putconn(self._raw)
             self._raw = None
@@ -356,8 +365,8 @@ class Connection:
             pass
 
 
-def connect(schema, timeout=5.0, readonly=False):
-    return Connection(schema, timeout=timeout, readonly=readonly)
+def connect(schema, timeout=5.0, readonly=False, hold=False):
+    return Connection(schema, timeout=timeout, readonly=readonly, hold=hold)
 
 
 # ---------- a schema that matches a SQLite file ----------

@@ -265,3 +265,36 @@ def test_now_defaults_write_the_text_sqlite_writes(pg, monkeypatch):
     c.execute('DROP SCHEMA "%s" CASCADE' % c.schema)
     c.close()
     src.close()
+
+
+def test_held_writes_keep_nothing(pg, monkeypatch):
+    monkeypatch.setenv("REGULARS_DB", "postgres")
+    c = store.connect(pg)
+    c.execute("CREATE TABLE t(id INTEGER PRIMARY KEY, v TEXT)")
+    c.execute("INSERT INTO t(id, v) VALUES(1, 'a')")
+    c.commit()
+    c.close()
+    store.hold_writes(True)
+    try:
+        h = store.connect(pg)
+        h.execute("INSERT INTO t(id, v) VALUES(2, 'b')")
+        h.commit()
+        assert h.execute("SELECT count(*) FROM t").fetchone()[0] == 1  # commit rolled back
+        with h:
+            h.execute("UPDATE t SET v='c'")
+        h.execute("ALTER TABLE t ADD COLUMN w TEXT")
+        h.executescript("CREATE TABLE IF NOT EXISTS u(y text); INSERT INTO t(id, v) VALUES(3, 'd');")
+        h.execute("COMMIT")
+        h.close()
+        with pytest.raises(store.OperationalError):
+            store.connect(pg.replace(".db", "-missing.db"))  # no new schema while held
+    finally:
+        store.hold_writes(False)
+    n = store.connect(pg)
+    assert n.execute("SELECT v FROM t ORDER BY id").fetchall() == [("a",)]
+    assert n.execute("SELECT count(*) FROM information_schema.columns WHERE table_schema=? AND table_name='t'",
+                     (n.schema,)).fetchone()[0] == 2
+    assert n.execute("SELECT count(*) FROM information_schema.tables WHERE table_schema=? AND table_name='u'",
+                     (n.schema,)).fetchone()[0] == 0
+    assert n.execute("SELECT 1 FROM pg_namespace WHERE nspname=?", (store.schema_for(pg.replace(".db", "-missing.db")),)).fetchone() is None
+    n.close()
