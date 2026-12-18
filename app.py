@@ -11604,8 +11604,13 @@ def practice_chat_html(d, p, viewer):
     join_practice_chat(d, p["id"], viewer["id"])
     mark_chat_read(d, viewer["id"], ch)
     d.commit()
+    # Messages › Day (365:16249): the practice's day and title over its messages. The design has no empty chat, so a
+    # quiet note says so until the first message comes in (CSS hides it once the thread has one).
+    day = dt.date.fromisoformat(str(p["date"])[:10])
+    head = Markup('<div class=pqthread><p class=pqday>%s · %s</p><div class=pqempty>%s</div></div>') % (
+        "%s %s %d" % (day.strftime("%a"), day.strftime("%b"), day.day), practice_title(p), components.note("No messages yet."))
     # The Requests sheet too, so Report a message opens in place as it does in Chat.
-    return Markup(render_template_string(T["chat"], ch=ch, chat_label="this chat", chat_placeholder="Message the team",
+    return head + Markup(render_template_string(T["chat"], ch=ch, chat_label="this chat", chat_placeholder="Message the team",
                                          chat_locked=bool(chat_post_block(d, viewer, ch)),
                                          chat_lock_note="" if practice_chat_locked(d, ch) else "Only coaches and admins post here.",
                                          chat_seed=chat_page_messages(d, ch, 50)) + _request_dialog(d))
