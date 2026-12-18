@@ -2920,6 +2920,28 @@ html body .rg-ckact{position:relative;min-height:0;margin:0;padding:0;border:0;b
 html body .rg-ckact::after{content:"";position:absolute;inset:-12px -8px}
 html body .rg-ckrow .rg-chev{display:flex;color:var(--icon-primary)}
 html body .rg-ckrow.in{padding:11px 15px;border:1px solid var(--border-control);background:var(--surface-raised)}
+/* Check-in · two sections (Regulars · Main 339:2113): Section header over Caps groups (16 apart), rows 8 apart in a
+   group. A row is List row 13:21 with Avatar M (48, initials Body/Strong on surface/raised) and one trailing slot:
+   Button/Compact Secondary "Check in" (40, 8/16, Small/Strong), a Status pill, or the chevron (icon/secondary). */
+html body .rg-cksec{display:flex;flex-direction:column;gap:16px;margin:0}
+html body .rg-cksec>.rg-sec{margin:0}
+html body .rg-ckgroup{display:flex;flex-direction:column;gap:8px}
+html body .rg-ckgroup>.rg-day,html body .rg-cksec .rg-ckgroup>.rg-day{margin:0;color:var(--text-secondary);font:var(--style-caps);letter-spacing:var(--style-caps-tracking);text-transform:var(--style-caps-case)}
+html body .rg-ckgroup>*{margin:0}
+html body .rg-ckperson{align-items:center;gap:12px;padding:12px 16px;border-radius:var(--radius-lg);background:var(--surface-default)}
+html body .rg-ckperson .rg-ckav{display:grid;flex:none;place-items:center;width:var(--size-avatar-md);height:var(--size-avatar-md);overflow:hidden;border-radius:var(--radius-full);background:var(--surface-raised);color:var(--text-primary);font:var(--style-body-strong);pointer-events:none}
+html body .rg-ckperson .rg-ckav img{width:100%;height:100%;object-fit:cover}
+html body .rg-ckperson .rg-txt{display:flex;flex:1 1 0;flex-direction:column;gap:4px;min-width:0}
+html body .rg-ckperson .rg-txt b{color:var(--text-primary);font:var(--style-body-strong)}
+html body .rg-ckperson .rg-txt small{color:var(--text-secondary);font:var(--style-small)}
+html body .rg-ckperson .rg-side{flex:none}
+html body .rg-ckperson .rg-chev{display:flex;color:var(--icon-secondary)}
+html body .rg-ckperson .rg-btn.compact{position:relative;flex:none;width:auto;min-width:0;min-height:40px;margin:0;padding:8px 16px;font:var(--style-small-strong)}
+html body button.rg-ckopen{margin:0;padding:0;border:0;background:none;cursor:pointer}
+/* Practice details · Info (353:14160): the tab's content 24 apart, as on Check-in */
+html body .pqck{display:flex;flex-direction:column;gap:24px}
+html body .pqck>*,html body .pqck>[data-live-results]>*,html body .pqck .cksearch>*{margin:0}
+html body .pqck .rg-row .rg-trail{color:var(--text-secondary);font:var(--style-small);white-space:nowrap}
 /* Status pill (13:424): surface/raised, 4/8, gap 8, 8 dot, Caption/Strong in the status text color */
 html body .rg-stpill{display:inline-flex;flex:none;align-items:center;gap:8px;padding:4px 8px;border-radius:var(--radius-full);background:var(--surface-raised);font:var(--style-caption-strong);white-space:nowrap}
 html body .rg-stpill i{width:8px;height:8px;border-radius:50%}

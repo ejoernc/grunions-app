@@ -72,10 +72,10 @@ def test_every_kind_of_coach_checks_people_in_on_any_practice():
     coaches = ["Cora", "Pia"] + (["Sol"] if HAS_PROGRAM else [])
     for first in coaches:
         c = _as(IDS[first])
-        # The practice page offers Check in, on a practice they aren't marked coach on
+        # The practice page shows check-in (Eli, Dec 18: the two sections and the slide-up), on a practice they
+        # aren't marked coach on
         html = c.get("/practices/%d" % PIDS[0]).get_data(as_text=True)
-        assert "/admin?date=%s&amp;ev=p-%d&amp;from=practice" % (TODAY, PIDS[0]) in html or \
-            "/admin?date=%s&ev=p-%d&from=practice" % (TODAY, PIDS[0]) in html, first
+        assert "Not checked in · 1" in html and 'id="ckSheet"' in html and "data-ckflag" in html, first
         assert _check_in(c, IDS["Ana"]), first
         _undo(IDS["Ana"])
 
@@ -85,7 +85,8 @@ def test_a_member_or_the_coaching_list_alone_still_cant_check_people_in():
         c = _as(IDS[first])
         assert c.get("/admin?date=%s" % TODAY).status_code == 403, first
         html = c.get("/practices/%d" % PIDS[0]).get_data(as_text=True)
-        assert "from=practice" not in html, first
+        assert "from=practice" not in html and 'id="ckSheet"' not in html and "data-ckflag" not in html, first
+        assert "Going · 1" in html and "Not checked in" not in html, first  # names and roles only (353:14988)
 
 
 def test_a_practice_coach_gets_no_other_coach_access():
@@ -114,9 +115,11 @@ def test_tapping_a_name_opens_check_in_until_the_practice_ends_then_the_standard
     for first in ("Cora", "Pia"):
         c = _as(IDS[first])
         html = c.get("/practices/%d" % soon).get_data(as_text=True)
-        link = re.search(r'href="(/chat/person/%d[^"]*)" data-push' % IDS["Ana"], html)
-        assert link and "ck=" in link.group(1), first
-        sheet = c.get(link.group(1).replace("&amp;", "&") + "&sheet=1").get_data(as_text=True)
+        # Until it ends, the name opens the check-in slide-up, whose See full profile pushes the person sheet (Dec 18)
+        flag = re.search(r"data-ckflag='([^']+)'", html)
+        profile = "/chat/person/%d?ck=%s&amp;ev=p-%d" % (IDS["Ana"], (A.today_pt() + dt.timedelta(days=1)).isoformat(), soon)
+        assert flag and profile in flag.group(1), first
+        sheet = c.get(profile.replace("&amp;", "&") + "&sheet=1").get_data(as_text=True)
         assert "Not checked in" in sheet and "data-pstab=manage" in sheet, first
         html = c.get("/practices/%d" % past).get_data(as_text=True)
         link = re.search(r'href="(/chat/person/%d[^"]*)" data-push' % IDS["Ana"], html)

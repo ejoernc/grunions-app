@@ -526,7 +526,7 @@ def test_practice_page_sheets_edit_when_coaches_notes_and_link_check_in():
     pid = _practice("Sheet Practice", 3)
     sql("INSERT OR IGNORE INTO coaching_list(member_id) VALUES(?)", (RAE,))
     page = boss.get("/practices/%d" % pid).get_data(as_text=True)
-    for bit in ("Add to calendar", 'id="pqMore"', 'id="pqCoaches"', "Notes", "Check-in", "Practice plan", "Details", "/admin?date="):
+    for bit in ("Add to calendar", 'id="pqMore"', 'id="pqCoaches"', "Notes", "Check-in", "Practice plan", "Details", "Not checked in", 'id="ckSheet"'):
         assert bit in page, bit
     tok = csrf(boss, "/practices/%d" % pid)
     day = (A.today_pt() + dt.timedelta(days=4)).isoformat()
@@ -1119,7 +1119,7 @@ def test_me_profile_credential_clearance_and_settings():
 
 
 def test_a7_check_in_lists_people_and_the_person_sheet_manages_them():
-    """A7 · Check-in: Going · Here · Pass, a List row per person, and the person sheet's Manage tab checks in and undoes."""
+    """A7 · Check-in: Going · Here · Pass, the Checked in and Not checked in sections, a List row per person, and the person sheet's Manage tab checks in and undoes."""
     day = (A.today_pt() + dt.timedelta(days=2)).isoformat()
     sql("INSERT INTO practices(date,start,end,location,sport,title) VALUES(?,?,?,?,?,?)", (day, "19:00", "20:30", "Pool", "Water Polo", "Check-in test"))
     pid = sql("SELECT MAX(id) FROM practices WHERE title='Check-in test'")[0][0]
@@ -1128,7 +1128,7 @@ def test_a7_check_in_lists_people_and_the_person_sheet_manages_them():
     sql("INSERT INTO rsvps(practice_id, member_id, going) VALUES(?,?,1)", (pid, kid))
     page = boss.get("/admin?date=%s" % day).get_data(as_text=True)
     assert "rg-ck" in page and ">Going<" in page and ">Here<" in page and ">Pass<" in page and "Kai Checkin" in page
-    assert "Anyone in the club, for walk-ins" in page and "Pick a date" in page
+    assert "Add someone who&#39;s here" in page and "Pick a date" in page
     sheet = boss.get("/chat/person/%d?sheet=1&ck=%s" % (kid, day)).get_data(as_text=True)
     assert "Coach &amp; admin view" in sheet and "data-pstab=manage" in sheet and "Not checked in" in sheet and "Membership" in sheet
     boss.post("/admin", data=dict(csrf=csrf(boss, "/admin?date=%s" % day), member_id=kid, date=day))

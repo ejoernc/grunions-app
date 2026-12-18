@@ -1,13 +1,75 @@
-"""D-112: on a practice's Info tab, whoever can check in taps a name to open that person's check-in sheet (the same one
-Check-in opens); once the practice has ended, the standard person sheet (Eli, Dec 15). Behaviour: test_coach_checkin.py.
+"""Eli, Dec 18, 2026: a practice's Info tab carries the Check-in design for whoever can check in (Checked in · Trial,
+Cleared, Not cleared; Not checked in · Going; Add someone who's here), with the same slide-up as Check-in. Once the
+practice has ended, a name opens the standard person sheet (Eli, Dec 15). Members see names and roles only.
 Run: .venv/bin/python -m pytest -q test_practice_checkin.py"""
-import os, tempfile
-os.environ.update(DATA_DIR=tempfile.mkdtemp(), ADMIN_EMAIL="boss@example.com", DEV_SHOW_LINKS="0")
-import app as A
+import datetime as dt
+import re
+
+import test_coach_checkin as T
+
+A = T.A
 
 
-def test_going_rows_open_the_check_in_sheet_for_whoever_can_check_in():
-    src = A.ui.T["practice"]
-    going = src[src.index("<div class=rg-plist id=pqGoing>"):src.index("{% if x.notgoing %}")]
-    assert "('/chat/person/' ~ r.id ~ ('' if ended else '?ck=' ~ p.date ~ '&ev=p-' ~ p.id)) if can_check_in() else ''" in going
-    assert "'data-push' if can_check_in() else ''" in going
+def _practice(days, place):
+    with A.app.app_context():
+        d = A.db()
+        day = (A.today_pt() + dt.timedelta(days=days)).isoformat()
+        d.execute("INSERT INTO practices(date,start,end,location,sport) VALUES(?, '18:00', '19:30', ?, 'Running')", (day, place))
+        pid = d.execute("SELECT max(id) FROM practices").fetchone()[0]
+        d.execute("INSERT INTO rsvps(practice_id, member_id, going) VALUES(?, ?, 1)", (pid, T.IDS["Ana"]))
+        d.commit()
+        return pid, day
+
+
+def _block(html):
+    i = html.index("class=pqck")
+    return html[i:html.index("<form", i)]
+
+
+def test_coaches_get_the_two_sections_and_the_slide_up():
+    pid, day = _practice(1, "Gym A")
+    html = T._as(T.IDS["Cora"]).get("/practices/%d" % pid).get_data(as_text=True)
+    block = _block(html)
+    assert "Checked in · 0" in block and "No one is checked in yet." in block
+    assert "Not checked in · 1" in block and "Going · 1" in block and "Ana Ck" in block
+    # Ana isn't cleared: the name opens the slide-up (no Check in button), which asks how she's here
+    assert "data-ckflag" in block and 'aria-label="Check in Ana Ck"' not in block
+    flag = re.search(r"data-ckflag='([^']+)'", block).group(1)
+    assert "&#34;visit&#34;: true" in flag and "ck=%s" % day in flag
+    assert 'id="ckSheet"' in html and "Add someone who&#39;s here" in html and 'name=tab value=info' in html
+    for words in ("Paid drop-in", "Visitor", "Paid member", "See full profile"):
+        assert words in html, words
+
+
+def test_after_the_practice_a_name_opens_the_standard_person_sheet():
+    pid, _ = _practice(-1, "Gym B")
+    block = _block(T._as(T.IDS["Cora"]).get("/practices/%d" % pid).get_data(as_text=True))
+    assert 'href="/chat/person/%d" data-push' % T.IDS["Ana"] in block and "data-ckflag" not in block
+
+
+def test_members_see_names_and_roles_only():
+    pid, _ = _practice(1, "Gym C")
+    html = T._as(T.IDS["Max"]).get("/practices/%d" % pid).get_data(as_text=True)
+    assert "Going · 1" in html and "Ana Ck" in html
+    for hidden in ('id="ckSheet"', "data-ckflag", "Not cleared", "SafeSport", "Not checked in"):
+        assert hidden not in html, hidden
+
+
+def test_checking_in_from_the_practice_stays_on_it_and_keeps_paid_member():
+    pid, day = _practice(1, "Gym D")
+    c = T._as(T.IDS["Cora"])
+    back = "/practices/%d?tab=info#pqTabs" % pid
+    page = c.get("/practices/%d" % pid).get_data(as_text=True)
+    token = re.search(r'name=csrf value="([^"]+)"', page).group(1)
+    r = c.post("/admin?date=%s&ev=p-%d" % (day, pid), data={"csrf": token, "member_id": T.IDS["Ana"], "date": day,
+                                                           "ev": "p-%d" % pid, "visit": "member", "back": back})
+    assert r.status_code == 302 and r.headers["Location"].endswith(back), r.headers.get("Location")
+    with A.app.app_context():
+        assert A.db().execute("SELECT visit FROM checkins WHERE member_id=? AND practice_date=?", (T.IDS["Ana"], day)).fetchone()[0] == "member"
+    block = _block(c.get("/practices/%d" % pid).get_data(as_text=True))
+    assert "Checked in · 1" in block and "Everyone going is checked in." in block
+    # A back link off the site is ignored
+    r = c.post("/admin?date=%s&ev=p-%d" % (day, pid), data={"csrf": token, "member_id": T.IDS["Ana"], "date": day,
+                                                           "ev": "p-%d" % pid, "back": "//evil.example/x"})
+    assert "evil" not in (r.headers.get("Location") or "")
+    T._undo(T.IDS["Ana"])
