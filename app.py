@@ -8255,7 +8255,7 @@ def chat_person(mid):
         together_rows = []
         if together: together_rows.append(("Going together", " · ".join(together)))
         if drives and drives["area"]: together_rows.append(("Drives to practice", "%s area · %d seat%s" % (drives["area"], drives["seats"] or 0, "" if (drives["seats"] or 0) == 1 else "s")))
-        staff = can_host_practice() and mid != viewer["id"]
+        staff = can_check_in() and mid != viewer["id"]  # every coach who can check in gets Manage (Eli, Dec 15)
         action, manage = None, ()
         if staff:
             role = "Coach & admin view"

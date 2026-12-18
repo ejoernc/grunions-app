@@ -1135,8 +1135,9 @@ def test_a7_check_in_lists_people_and_the_person_sheet_manages_them():
     sheet = boss.get("/chat/person/%d?sheet=1&ck=%s" % (kid, day)).get_data(as_text=True)
     assert "Checked in" in sheet and "by Boss One" in sheet and ">Undo<" in sheet
     assert "Checked in" in boss.get("/admin?date=%s&filt=here" % day).get_data(as_text=True)
-    # a member sees the teammate sheet, not the staff view
-    assert "Coach &amp; admin view" not in member.get("/chat/person/%d?sheet=1" % kid).get_data(as_text=True)
+    # a member sees the teammate sheet, not the staff view (Rae coaches a practice by now, so Rae can check people in)
+    plain = join("Ola", "Plain", "ola.plain@example.com")
+    assert "Coach &amp; admin view" not in plain.get("/chat/person/%d?sheet=1" % kid).get_data(as_text=True)
 
 
 def test_a8_create_publishes_with_price_season_and_skips():
