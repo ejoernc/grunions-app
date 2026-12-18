@@ -526,8 +526,15 @@ def test_practice_page_sheets_edit_when_coaches_notes_and_link_check_in():
     pid = _practice("Sheet Practice", 3)
     sql("INSERT OR IGNORE INTO coaching_list(member_id) VALUES(?)", (RAE,))
     page = boss.get("/practices/%d" % pid).get_data(as_text=True)
-    for bit in ("Add to calendar", 'id="pqMore"', 'id="pqCoaches"', "Notes", "Check-in", "Practice plan", "Details", "Not checked in", 'id="ckSheet"'):
+    for bit in ("Add to calendar", 'id="pqMore"', 'id="pqCoaches"', "Practice plan", "Manage practice", "?view=manage"):
         assert bit in page, bit
+    # Manage practice (A1 365:16268) and its Check in (365:16433)
+    manage = boss.get("/practices/%d?view=manage" % pid).get_data(as_text=True)
+    for bit in ("Check in", "Eligibility", "Coaches", "Practice plan", "Practice settings", "?view=checkin", "?edit=1"):
+        assert bit in manage, bit
+    assert 'data-open-dialog=pqMore' not in manage
+    checkin = boss.get("/practices/%d?view=checkin" % pid).get_data(as_text=True)
+    assert "Not checked in" in checkin and 'id="ckSheet"' in checkin
     tok = csrf(boss, "/practices/%d" % pid)
     day = (A.today_pt() + dt.timedelta(days=4)).isoformat()
     boss.post("/practices/%d" % pid, data=dict(csrf=tok, pid=pid, back="page", action="when", date=day, start="18:00", end="19:30", location="New Pool"))

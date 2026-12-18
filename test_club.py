@@ -1044,9 +1044,8 @@ def test_not_going_sticks_and_an_opened_practice_chat_stays_mine():
         assert A.db().execute("SELECT 1 FROM chat_follows WHERE practice_id=?", (first,)).fetchone() is None
     member.post("/practices/%d" % first, data={"csrf": csrf(member, "/practices/%d" % first), "pid": first, "action": "notgoing", "back": "page"})
     page = member.get("/practices/%d" % first).get_data(as_text=True)
-    not_going = page.split(">Pass</button>", 1)[0].rsplit("<button", 1)[-1]
-    assert 'class="btn btn-primary"' in not_going and 'value="clear"' in not_going
-    assert 'value="going"' in page.split(">Going</button>", 1)[0].rsplit("<button", 1)[-1]
+    # Event page (A1 367:15497): the answer is one row, You passed · Change your RSVP; its sheet has Pass picked
+    assert "You passed" in page and 'name="answer" value="notgoing" checked' in page and 'name="answer" value="going" checked' not in page
     with A.app.app_context():
         assert A.db().execute("SELECT going FROM rsvps WHERE practice_id=?", (first,)).fetchone()["going"] == 0
     member.get("/chat?c=practice:%d" % first)

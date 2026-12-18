@@ -197,11 +197,24 @@ def week_strip(days, prev_href="", next_href="", label="Week"):
     href, dot tone or "", state: "" / "today" / "selected"). Today is an outline, Selected a lime fill with ink type;
     the dot marks a day with events (a hint, the list below has the detail); days without one keep its space, so every
     date sits on the same line. Swipe left/right follows the finger and slides to the next/prev week (see app.py)."""
-    cells = "".join('<a class="rg-wday%s" href="%s"%s><small>%s</small><b>%s</b>%s</a>' % (
-        (" " + state) if state else "", _e(href), ' aria-current=date' if state == "selected" else "", _e(wd), _e(n),
-        ('<i class="tone-%s" aria-hidden=true></i>' % _tone(dot, "sun")) if dot else '<i class=nodot aria-hidden=true></i>') for wd, n, href, dot, state in days)
+    def cell(wd, n, href, dot, state):
+        # A day with nothing to open (Event page · Chat: a day without a practice) is not a link.
+        tag = ('a', ' href="%s"' % _e(href)) if href else ('span', '')
+        return '<%s class="rg-wday%s"%s%s><small>%s</small><b>%s</b>%s</%s>' % (
+            tag[0], (" " + state) if state else "", tag[1], ' aria-current=date' if state == "selected" else "", _e(wd), _e(n),
+            ('<i class="tone-%s" aria-hidden=true></i>' % _tone(dot, "sun")) if dot else '<i class=nodot aria-hidden=true></i>', tag[0])
+    cells = "".join(cell(*d) for d in days)
     return Markup('<nav class=rg-weekstrip aria-label="%s" data-prev="%s" data-next="%s">%s</nav>' % (
         _e(label), _e(prev_href), _e(next_href), cells))
+
+
+def month_bar(label, prev_href, next_href, month_value="", pick_href=""):
+    """Month (Event page · Chat › Practice dates, A1 365:16239): Heading/S month + Chevron Down 16 that opens the month
+    picker, then ‹ › ghost Icon buttons (44) that move a week. pick_href + YYYY-MM-01 is where a picked month goes."""
+    pick = ('<input type=month value="%s" aria-label="Pick a month" data-monthgo="%s">' % (_e(month_value), _e(pick_href))) if pick_href else ""
+    return Markup('<div class=rg-monthbar><label class=rg-monthpick><b>%s</b>%s%s</label>'
+                  '<a class="rg-ibtn ghost" href="%s" aria-label="Previous week">%s</a><a class="rg-ibtn ghost" href="%s" aria-label="Next week">%s</a></div>' % (
+                      _e(label), icon("chevron_down", "sm"), pick, _e(prev_href), icon("chevron_left"), _e(next_href), icon("chevron_right")))
 
 
 def calendar_range(start_name, end_name, start="", end="", today="", note_id=""):
@@ -426,28 +439,37 @@ def event_card(href, sport, title, clock, meridiem="", duration="", venue="", pe
 
 
 def row(title, sub="", href="", lead="", lead_tone="", trail="", chip_label="", chip_status="neutral",
-        chevron=True, kind="settings", badge="", muted=False, extra="", live=""):
-    """2.0 / List row (02 D). kind = settings (label/value/chevron) · person (52 avatar) · chat (avatar + time/badge)."""
+        chevron=True, kind="settings", badge="", muted=False, extra="", live="", photo="", flat=False, chevron_icon="chevron_right", coins=()):
+    """2.0 / List row (02 D). kind = settings (label/value/chevron) · person (52 avatar) · chat (avatar + time/badge).
+    photo: an Avatar S photo (lead_tone avatar). flat: the row without its surface or side padding, a label with its
+    value as meta (Event page · Practice details, A1 365:15451). chevron_icon: Slot/Chevron's icon (chevron_down on
+    the Your answer row, which opens a sheet in place). coins: the Trailing Credential, a Sport dot per sport in its
+    clearance color ([(label, status)], A1 365:15507), in the chevron's place."""
     lead_html = ""
-    if lead:
+    if lead or photo:
         if lead_tone in ("avatar", "icon"):  # Avatar S (32, initials) · Slot/Icon (48 circle, 20 icon) on surface/raised
-            lead_html = '<span class="rg-lead %s">%s</span>' % (lead_tone, lead if isinstance(lead, Markup) else _e(lead))
+            face = ('<img src="%s" alt="" loading=lazy decoding=async>' % _e(photo)) if photo else (lead if isinstance(lead, Markup) else _e(lead))
+            lead_html = '<span class="rg-lead %s%s">%s</span>' % (lead_tone, " hasphoto" if photo else "", face)
         else:
             lt = _tone(lead_tone, "") if lead_tone else ""
             lead_html = '<span class="rg-lead%s">%s</span>' % (" tone-%s" % lt if lt else "", lead if isinstance(lead, Markup) else _e(lead))
     side = ""
     if chip_label:
         side += str(chip(chip_label, chip_status))
+    if coins:
+        side += '<span class=rg-coins>%s</span>' % "".join(str(sport_dot(lbl, st)) for lbl, st in coins)
+        chevron = False
     if trail or badge:
         side += '<span class=rg-side>%s%s</span>' % (('<span class=rg-trail%s>%s</span>' % ((' data-live="%s"' % _e(live)) if live else "", _e(trail))) if trail else "",
                                                     ('<span class=rg-count>%s</span>' % _e(badge)) if badge else "")
     opens = (not href) and ("data-open-dialog" in (extra or "") or "data-open-request" in (extra or ""))  # opens a sheet: a button
     if (href or opens) and chevron and (kind == "settings" or (kind == "chat" and chevron == "always")):
-        side += '<span class=rg-chev aria-hidden=true>%s</span>' % icon("chevron_right")
+        side += '<span class=rg-chev aria-hidden=true>%s</span>' % icon(chevron_icon)
     inner = '%s<span class=rg-txt><b>%s</b>%s</span>%s' % (lead_html, _e(title), ('<small>%s</small>' % _e(sub)) if sub else "", side)
+    klass = "rg-row rg-%s%s%s" % (kind, " muted" if muted else "", " flat" if flat else "")
     if opens:
-        return Markup('<button type=button class="rg-row rg-%s%s"%s>%s</button>' % (kind, " muted" if muted else "", extra, inner))
-    return _tag(href, "rg-row rg-%s%s" % (kind, " muted" if muted else ""), inner, extra)
+        return Markup('<button type=button class="%s"%s>%s</button>' % (klass, extra, inner))
+    return _tag(href, klass, inner, extra)
 
 
 def pick_row(title, sub="", name="", value="", selected=False):
@@ -1667,7 +1689,7 @@ def drive_card(minutes, note="", leave="", kicker="ESTIMATED DRIVE TO PRACTICE",
 def jinja_globals():
     return dict(rg_icon=icon, rg_chip=chip, rg_head=head, rg_section=section, rg_seg=seg, rg_seg_choice=seg_choice, rg_apply_to=apply_to, rg_map_unavailable=map_unavailable, rg_month=month_divider, rg_callout_card=callout_card, rg_usawp_card=usawp_card, rg_ride_row=ride_row, rg_ride_pick=ride_pick, rg_week_grid=week_grid, rg_filters=filters, rg_filter_chip=filter_chip, rg_day=day, rg_label=label,
                 rg_event=event_line, rg_event_line=event_line, rg_event_row=event_row, rg_date_tile=date_tile, rg_event_tile=event_tile, rg_attendance=attendance, rg_sport_dot=sport_dot, rg_announcement=announcement, rg_sheet=sheet, rg_sheet_footer=sheet_footer, rg_menu=menu, rg_sheet_view=sheet_view, rg_menu_item=menu_item, rg_person_sheet=person_sheet, rg_text_field=text_field, rg_confirm=confirm, rg_text_area=text_area, rg_avatar=avatar, rg_rsvp_bar=rsvp_bar, rg_rsvp_bar_lineup=rsvp_bar_lineup, rg_event_card=event_card, rg_row=row, rg_callout=callout, rg_metric=metric, rg_metric_row=metric_row, rg_field_group=field_group,
-                rg_info=info, rg_empty=empty, rg_manage_tile=manage_tile, rg_social_card=social_card, rg_practice_actions=practice_actions, rg_search=search_field, rg_stat=stat_card, rg_chart_switch=chart_switch, rg_chart_card=chart_card, rg_chart_cards=chart_cards, rg_top_bar=top_bar, rg_chip_picks=chip_picks, rg_select_field=select_field, rg_qr_card=qr_card, rg_sheet_head=sheet_head, rg_page_title=page_title, rg_button=button, rg_settings_row=settings_row, rg_hub=hub_tile, rg_stack_tile=stack_tile, rg_counts=count_chips, rg_checklist=checklist, rg_checkin_row=checkin_row, rg_status_pill=status_pill, rg_row_stack=row_stack, rg_note=note, rg_reveal=reveal, rg_stat_tile=stat_tile, rg_sheet_actions=sheet_actions, rg_plus=plus_button, rg_event_hero=event_hero, rg_back=back_button, rg_toggle=toggle, rg_choice=choice, rg_section_count=section_count, rg_status_toggle=status_toggle, rg_choice_chips=choice_chips, rg_code=code_block, rg_steps=steps, rg_block_row=block_row, rg_auth_head=auth_head, rg_crest=crest, rg_brand=brand_mark, rg_notice=notice, rg_divider=divider, rg_dob=dob_field, rg_membership_sex=membership_sex, rg_info_block=info_block, rg_person=person_row, rg_leaders_card=leaders_card, rg_group_card=group_card, rg_detail_group=detail_group, rg_doc_card=doc_card, rg_notif=notif_preview, rg_person_status=person_status, rg_person_group=person_group, rg_status_list=status_list, rg_pass=pass_card, rg_kv=kv_rows, rg_progress=progress_card, rg_drive=drive_card, rg_color_dots=color_dots, rg_team_color=team_color, rg_coach_row=coach_row, rg_poll=poll_card, rg_poll_kicker=poll_kicker, rg_poll_bar=poll_bar, rg_week_strip=week_strip, rg_credential=credential, rg_clearance_line=clearance_line, rg_calendar_range=calendar_range, CALENDAR_JS=CALENDAR_JS, event_tone=event_tone, row_color=row_color, EVENT_COLORS=EVENT_COLORS)
+                rg_info=info, rg_empty=empty, rg_manage_tile=manage_tile, rg_social_card=social_card, rg_practice_actions=practice_actions, rg_search=search_field, rg_stat=stat_card, rg_chart_switch=chart_switch, rg_chart_card=chart_card, rg_chart_cards=chart_cards, rg_top_bar=top_bar, rg_chip_picks=chip_picks, rg_select_field=select_field, rg_qr_card=qr_card, rg_sheet_head=sheet_head, rg_page_title=page_title, rg_button=button, rg_settings_row=settings_row, rg_hub=hub_tile, rg_stack_tile=stack_tile, rg_counts=count_chips, rg_checklist=checklist, rg_checkin_row=checkin_row, rg_status_pill=status_pill, rg_row_stack=row_stack, rg_note=note, rg_reveal=reveal, rg_stat_tile=stat_tile, rg_sheet_actions=sheet_actions, rg_plus=plus_button, rg_event_hero=event_hero, rg_back=back_button, rg_toggle=toggle, rg_choice=choice, rg_section_count=section_count, rg_status_toggle=status_toggle, rg_choice_chips=choice_chips, rg_code=code_block, rg_steps=steps, rg_block_row=block_row, rg_auth_head=auth_head, rg_crest=crest, rg_brand=brand_mark, rg_notice=notice, rg_divider=divider, rg_dob=dob_field, rg_membership_sex=membership_sex, rg_info_block=info_block, rg_person=person_row, rg_leaders_card=leaders_card, rg_group_card=group_card, rg_detail_group=detail_group, rg_doc_card=doc_card, rg_notif=notif_preview, rg_person_status=person_status, rg_person_group=person_group, rg_status_list=status_list, rg_pass=pass_card, rg_kv=kv_rows, rg_progress=progress_card, rg_drive=drive_card, rg_color_dots=color_dots, rg_team_color=team_color, rg_coach_row=coach_row, rg_poll=poll_card, rg_poll_kicker=poll_kicker, rg_poll_bar=poll_bar, rg_week_strip=week_strip, rg_month_bar=month_bar, rg_credential=credential, rg_clearance_line=clearance_line, rg_calendar_range=calendar_range, CALENDAR_JS=CALENDAR_JS, event_tone=event_tone, row_color=row_color, EVENT_COLORS=EVENT_COLORS)
 
 
 def poll_kicker(s):

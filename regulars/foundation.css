@@ -1516,42 +1516,55 @@ body.practicepage:not(.editor):has(.pq) main{padding-left:16px;padding-right:16p
 .pq .rg-secact{display:inline-flex;align-items:center;gap:4px;padding-bottom:6px;font:700 14px/1 var(--font-sans);color:var(--accent-text)}
 .pq .rg-secact .rg-ic{width:16px;height:16px}
 .pq .rg-plist{display:flex;flex-direction:column;gap:8px}
-.pqanswer{display:flex;flex-direction:column;gap:8px}
-.pqeyebrow{margin:0;color:var(--text-secondary);font:var(--style-caps);letter-spacing:var(--style-caps-tracking);text-transform:var(--style-caps-case)}
-.pq .pqrsvp{display:flex;gap:8px;margin:0}
-.pq .pqrsvp .btn{display:flex;flex:1 1 0;align-items:center;justify-content:center;gap:6px;min-width:0;height:40px;min-height:40px;padding:10px 14px;border:1px solid var(--nav-glass-line);border-radius:var(--radius-full);background:var(--nav-glass-bg);color:var(--text-primary);font:var(--style-small-strong);box-shadow:none}
-.pq .pqrsvp .btn.btn-primary{border-color:transparent;background:var(--action-primary);color:var(--text-on-color)}
-.pq .pqrsvp .btn .rg-ic,.pq .pqrsvp .rsvpcheck{width:16px;height:16px;margin:0}
 .pqhint{margin:0;color:var(--text-secondary);font:var(--style-small)}
 .pqh{margin:0;color:var(--text-primary);font:var(--style-heading-s);letter-spacing:var(--style-heading-s-tracking)}
-.pqnotes{display:flex;flex-direction:column;gap:8px}.pqnotes p{margin:0;color:var(--text-secondary);font:var(--style-body);white-space:pre-wrap}
 .pq [data-pqdrive] .rg-row{margin:0}
 /* D-101: tapping a tab brings this block up under the top bar, so it is always tall enough to reach there. */
 .pqtabs{display:flex;flex-direction:column;gap:16px;min-height:calc(100dvh - var(--toph,0px) - 8px);scroll-margin-top:calc(var(--toph,0px) + 8px)}
 .pqrows{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}.pqrows .rg-row{margin:0}
 button.rg-row{height:auto;min-height:56px;padding:var(--inset-compact) var(--inset-default);border:0;font:inherit;text-align:left;cursor:pointer;color:var(--text-primary)}
-.pqcheckin{display:flex;margin-bottom:8px}.pqcheckin .rg-btn{flex:1 1 0;width:100%}.pqtabs>.rg-seg{margin:0}.pqtabs .rg-row{margin:0}
+.pqtabs>.rg-seg{margin:0}.pqtabs .rg-row{margin:0}
 .pqridebtns{display:flex;gap:8px}.pqridebtns .rg-btn{flex:1 1 0;min-width:0}
-.pqchat{display:flex;flex-direction:column;gap:12px}
-.pqmsg{display:flex;align-items:flex-end;gap:8px;max-width:85%}
-.pqmsg>div{display:flex;flex-direction:column;gap:4px}
-.pqmsg small{color:var(--text-secondary);font:var(--style-caption)}
-.pqmsg p{margin:0;padding:8px 12px;border-radius:var(--radius-lg);background:var(--surface-raised);color:var(--text-primary);font:var(--style-body);overflow-wrap:anywhere}
-.pqmsg.mine{align-self:flex-end}.pqmsg.mine>div{align-items:flex-end}.pqmsg.mine p{background:var(--action-primary);color:var(--text-on-color)}
-.pqcompose{display:flex;gap:8px;margin:0}
-.pqcompose input{flex:1 1 0;min-width:0;height:48px;padding:0 16px;border:1px solid var(--border-control);border-radius:var(--radius-full);background:var(--surface-default);color:var(--text-primary);font:var(--style-body)}
-.pqsend{display:grid;flex:none;place-items:center;width:48px;height:48px;padding:0;border:0;border-radius:var(--radius-full);background:var(--action-primary);color:var(--text-on-color)}
 .pq .rg-seeall{align-self:flex-start;color:var(--lime);font:700 13px/normal var(--font-sans);text-decoration:none}
 .pq .pqtext{font:500 15px/1.45 var(--font-sans);color:var(--paper);white-space:pre-wrap}
 .pq .pqtext.smoke{color:var(--smoke)}
 .pq .pqchips{display:flex}
 .pq .pqchips .rg-chip{height:32px;padding:0 14px 0 12px;gap:6px;background:var(--graphite);color:var(--paper);font:700 13px/1 var(--font-sans)}
-.pq .pqfoot{font:500 12px/normal var(--font-sans);color:var(--smoke)}
 .pq .rg-srow{min-height:0;padding:18px 16px 18px 20px;gap:12px;border-radius:999px;background:var(--carbon)}
 .pq .rg-srow .rg-srlabel{flex:1 0 0;min-width:0;font:700 16px/normal var(--font-sans);color:var(--paper)}
 .pq .rg-srow .rg-srvalue{flex:none;white-space:nowrap;font:600 15px/normal var(--font-sans);color:var(--smoke)}
 .pq .rg-srow .rg-ic{width:18px;height:18px}
 .pq .rg-stack8{display:flex;flex-direction:column;gap:16px}
+/* Event page (Regulars · Main A1, Dec 18): Overview · People · Rides · Chat, Manage practice. Exact values from
+   365:15277 / 365:15507 / 365:15911 / 365:16081 / 365:16268: tabs block gap 16, each tab's sections 24 apart, a
+   section's header and rows 8 apart; List rows (min 56, 12/16, radius lg) with Slot/Icon 48 or Avatar S 32. */
+.pqpane{display:flex;flex-direction:column;gap:24px}
+.pqgroup{display:flex;flex-direction:column;gap:8px}
+.pq .pqgroup>.rg-sec{margin:0;padding:0;align-items:baseline}
+.pq .pqgroup>.rg-sec .rg-secact{padding:0;font:var(--style-small-strong);color:var(--accent-text)}
+.pq .pqgroup .rg-row,.pq .pqgroup>[data-pqdrive] .rg-row{margin:0}
+.pq .rg-row .rg-side{display:flex;align-items:center;gap:var(--gap-item)}
+.pq .rg-row .rg-trail{color:var(--text-secondary);font:var(--style-small);white-space:nowrap}
+.pq .rg-row .rg-lead.hasphoto{overflow:hidden}
+.pq .rg-row .rg-lead.hasphoto img{width:100%;height:100%;object-fit:cover}
+/* Practice details: List rows without their surface, label left and value as meta; Notes wraps in full */
+.rg-row.flat{padding-left:0;padding-right:0;border-radius:0;background:none}
+.rg-row.flat .rg-txt small{display:block;-webkit-line-clamp:unset;line-clamp:none;overflow:visible;white-space:pre-wrap}
+.pq>.rg-row,.pq>button.rg-row{margin:0}
+/* Chat › Practice dates (365:16238): Month (Heading/S + Chevron Down 16 over a month picker, ‹ › ghost 44), the week
+   strip, the hint; then the practice's own chat, its composer in the flow under the messages (365:16254) */
+.pqdates{display:flex;flex-direction:column;gap:8px}
+.rg-monthbar{display:flex;align-items:center;gap:8px}
+.rg-monthpick{position:relative;display:inline-flex;align-items:center;gap:4px;margin-right:auto;color:var(--text-primary);cursor:pointer}
+.rg-monthpick b{font:var(--style-heading-s);letter-spacing:var(--style-heading-s-tracking);white-space:nowrap}
+.rg-monthpick .rg-ic{width:16px;height:16px;color:var(--icon-primary)}
+.rg-monthpick input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;cursor:pointer}
+.rg-ibtn.ghost{background:transparent;color:var(--icon-primary);text-decoration:none}
+.rg-wday.selected i{background:var(--fixed-ink)}
+html body .pqchat #chat{flex:none;min-height:0;overflow:visible;-webkit-mask-image:none;mask-image:none}
+html body .pqchat #chat .chatin{min-height:0;padding:0}
+html body .pqchat .chatpad{display:none}
+html body .pqchat .composer{position:static;z-index:auto;padding:0;background:none}
 /* 2.0 / Drive card (359:1134) */
 .rg-drive{display:flex;flex-direction:column;gap:14px;padding:18px 18px 18px 24px;border-radius:40px;background:var(--lime);color:var(--fixed-ink);text-decoration:none}
 .rg-drvtop{display:flex;align-items:center;justify-content:space-between;gap:8px}

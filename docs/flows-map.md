@@ -39,6 +39,37 @@ Source of truth: routes in `app.py`, templates in `ui.py`, `clubemail.py`, `publ
 | Tools: export (CSV, Google Sheet, all.zip) | `/export…` | same | — | Yes |
 | Tools: email test | `/admin/email-test` | Admin | — | No |
 
+## Inventory · Event page (A1 practice, Dec 18, 2026)
+
+Before the rebuild to Regulars · Main › A1 · Event page (368:15246 … 365:16433, D-160): every feature of `T["practice"]` (view mode) and `practice_page`, where it lives now.
+
+| Feature (before) | Who | Now | Built? |
+|---|---|---|---|
+| Map or cover image above the card (`event_hero`) | everyone | Cover image: the event card's Banner=Image. Map: removed (not in A1); Getting there opens Leave by | yes · map removed |
+| Event card with faces and "N going" | everyone | Card without attendance; "N going" on Who's going | yes |
+| Going · Pass pills + "Tap Going again to undo" | members | Going · Pass on the card until you answer (368:15246); then You're going / You passed · Change your RSVP → Your answer sheet (367:15497). Clearing an answer back to none is gone (switch Going ↔ Pass) | yes |
+| Cancelled · You went · This practice is over notices | everyone | kept under the card | yes |
+| Weather callout | everyone | kept under the card (not in A1) | yes |
+| First-time gate hint, insurance sheet | members | kept under the answer | yes |
+| Notes | everyone | Overview › Practice details › Notes | yes |
+| Skill levels card (with descriptions) | everyone | Practice details › Skill level (names; descriptions dropped), Division added | yes |
+| Getting there (leave-by estimate) | everyone | Overview row, compass | yes |
+| Before / after social cards | everyone | Overview, after Getting there (not in A1) | yes |
+| Info › check-in two sections, slide-up, search (PR 310) | can_check_in | Manage practice › Check in (`?view=checkin`) | yes |
+| Info › Checked in / Going names (members) | members | People › Checked in · N / Going · N, or N going | yes |
+| Info › Details: Skill level · Division · Cover image sheets | editors | Manage practice › Practice settings (Edit practice) | yes · quick sheets no longer opened |
+| Coaches › Check in row (to /admin) | hosts | Manage practice › Check in | yes |
+| Coaches › Practice plan | hosts | Manage practice › Practice plan | yes |
+| Coaches › Assign coaches (pqCoaches) | hosts | Manage practice › Coaches | yes |
+| Coaches › N coaching list (+ focus group for hosts) | everyone | People › N coaching (name and role; focus group dropped) | yes |
+| — | can_check_in | Manage practice › Eligibility (`?view=eligibility`, not drawn: People frame rows) | yes |
+| Rides: your ride, drivers, asking, Ask / Offer | everyone | Rides tab, List rows with avatars (no leave/pickup time: not recorded) | yes |
+| Chat tab: text messages + one-line input | everyone | Practice dates (Month · week strip) + the full Chat thread and composer (photos, polls, reactions, dictation) | yes |
+| Chat › practice chats open /chat?c=practice:N | everyone | open /practices/N?tab=chat (Chat list, Practice chats list, Following) | yes |
+| ⋯ menu, Ask an admin, cancel / delete dialogs | hosts | unchanged (Slice 5) | unchanged |
+| Public view (no tabs) | visitors | unchanged | unchanged |
+| Tablet, desktop, Lineup event page | — | not redrawn in A1; same markup, phone layout | not redrawn |
+
 ## Inventory · Access (A10, Dec 7, 2026)
 
 Figma App A10 (`1:166`) › Guest row. Code: `/login`, `/join`, `T["login"]`, `T["join"]`, `T["auth_notices"]`, `components.auth_head` / `brand_mark` / `crest`. Tests: `test_access.py`.
