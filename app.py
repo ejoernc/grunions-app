@@ -18430,6 +18430,16 @@ def link_checkin_event(d, mid, date, ev=""):
                   (ref or None, anyway or None, mid, date))
     except store.OperationalError:
         pass  # before the migration has run on this file
+def _other_sport_reqs(d, pr):
+    """Labels of the rules tied only to other sports, which this event doesn't ask for: a water polo practice never
+    asks for open-water insurance. Rules tied to no sport apply club-wide and stay."""
+    import clubadmin
+    prog = clubadmin.program_for_label(d, (pr["sport"] if "sport" in pr.keys() else "") or "Water Polo")
+    links = {}
+    for rid, program_id in d.execute("SELECT requirement_id, program_id FROM requirement_programs"):
+        links.setdefault(rid, set()).add(program_id)
+    reqs, _dates = _people_req_index(d)
+    return {_req_label(q, _req_kind(q)) for q in reqs if q["id"] in links and (prog is None or prog["id"] not in links[q["id"]])}
 def checkin_status_items(d, m, pr, today):
     """status_items() for one event: the association that insures the event's sport stands in for Membership, read
     from the person's typed record (Slice 1). Self-insured and uninsured sports ask no insurance. A number already
@@ -18439,7 +18449,8 @@ def checkin_status_items(d, m, pr, today):
     items = status_items(d, m, "members")
     if items is None or pr is None:
         return items
-    items = [it for it in items if it["name"] != "Membership"]
+    other = _other_sport_reqs(d, pr)
+    items = [it for it in items if it["name"] != "Membership" and it["name"] not in other]
     slug = gate_association(d, pr)
     if not slug:
         return items
