@@ -133,3 +133,16 @@ def test_tapping_a_name_opens_check_in_until_the_practice_ends_then_the_standard
     for first in ("Max", "Lia"):
         html = _as(IDS[first]).get("/practices/%d?view=checkin" % soon).get_data(as_text=True)
         assert not re.search(r'href="/chat/person/%d[^"]*" data-push' % IDS["Ana"], html), first
+
+
+def test_practice_chat_tab_names_its_day_and_says_when_its_empty():
+    """Event page · Chat (A1 365:16081): Messages › Day ("FRI DEC 18 · RUNNING PRACTICE") over the thread, and a note
+    until the first message, so an empty chat doesn't read as broken (Eli, Dec 18)."""
+    pid = PIDS[0]
+    with A.app.app_context():
+        p = A.db().execute("SELECT * FROM practices WHERE id=?", (pid,)).fetchone()
+        day = A.dt.date.fromisoformat(str(p["date"])[:10])
+        label = "%s %s %d · %s" % (day.strftime("%a"), day.strftime("%b"), day.day, A.practice_title(p))
+    page = _as(IDS["Ana"]).get("/practices/%d?tab=chat" % pid).get_data(as_text=True)
+    assert "<p class=pqday>%s</p>" % label in page
+    assert "<div class=pqempty><p class=rg-note>No messages yet.</p></div>" in page and "id=chatSeed" in page and "Message the team" in page
