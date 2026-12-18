@@ -7002,7 +7002,7 @@ def team_chat_html(d, m, sheets=True):
         try: tile_title = practice_title(nxt)
         except (KeyError, IndexError): tile_title = (nxt["title"] or "Practice").strip()
         practice = str(components.group("Practice chat · next practice you’re going to", str(
-            components.event_tile("/chat?c=%s" % ch, sport_short(sport), tile_title + ((" · %d new" % n) if n else ""), clock[0],
+            components.event_tile("/practices/%d?tab=chat#pqTabs" % nxt["id"], sport_short(sport), tile_title + ((" · %d new" % n) if n else ""), clock[0],
                                   clock[1] if len(clock) > 1 else "", where or sport, faces, going, components.event_tone("Practice"))), ""))
     else:
         following = d.execute("""SELECT p.id, p.date, p.title FROM practices p
@@ -7012,7 +7012,7 @@ def team_chat_html(d, m, sheets=True):
             ORDER BY p.date, p.start LIMIT 1""", (mid, today_pt().isoformat(), mid)).fetchone()
         past_n, past_line = _past_practice_summary(d, mid)
         if following:
-            practice = (_chat_row("/chat?c=practice:%d" % following["id"], "P", "Following",
+            practice = (_chat_row("/practices/%d?tab=chat#pqTabs" % following["id"], "P", "Following",
                                   "%s · %s" % ((following["title"] or "Practice").strip(), following["date"]), "", 0, "sun")
                         + '<form method=post action=/chat/follow class=chattools>%s<input type=hidden name=practice value="%d">'
                           '<button class="rg-btn secondary" name=leave value=1>Leave</button></form>'
@@ -7097,7 +7097,8 @@ def _session_row(d, mid, row, upcoming=False):
     else:
         sub = preview or "No messages yet"
         meta = "Read-only" if practice_chat_locked(d, ch) else (("%d new" % n) if n else "")
-    return str(components.row(title, sub, "/chat?c=%s&keep=1" % ch, lead=tile, trail=meta, kind="chat", chevron="always"))
+    # A practice's chat lives on its event page's Chat tab (A1 365:16081, Eli Dec 18).
+    return str(components.row(title, sub, "/practices/%d?tab=chat#pqTabs" % row["id"], lead=tile, trail=meta, kind="chat", chevron="always"))
 def practice_picker_html(d, m, query="", sheet=False):
     """Practice chats (A5 · 30): Search, then Tonight · Up next · Earlier, each a list of Date tile rows."""
     upcoming, earlier = _practice_sessions(d, m["id"])
@@ -10654,6 +10655,7 @@ def redirect_practice(pid, action):
     if action == "delete" or not pid: return redirect("/practices")
     if request.form.get("back") == "home": return redirect("/practices")
     if request.form.get("back") == "page": return redirect("/practices/%s" % pid)
+    if request.form.get("back") == "manage": return redirect("/practices/%s?view=manage" % pid)  # Manage practice (A1 365:16268)
     if (request.form.get("back") or "").startswith("/availability"): return redirect("/availability/fit")
     return redirect("/practices#p%s" % pid)
 def rsvp_seq_fresh(key):
@@ -10678,6 +10680,8 @@ def rsvp_seq_fresh(key):
 def handle_practice_post(d):
     """RSVP and admin actions for a practice. Returns the redirect."""
     a = request.form.get("action"); pid = request.form.get("pid", type=int)
+    if a == "answer":  # Your answer sheet (A1 367:15497): Going or Pass, then Done
+        a = request.form.get("answer") if request.form.get("answer") in ("going", "notgoing") else ""
     if pid and not d.execute("SELECT 1 FROM practices WHERE id=?", (pid,)).fetchone() and a != "add": abort(404)
     if a in ("going", "notgoing", "clear", "social_join", "social_leave") and pid and not rsvp_seq_fresh(("ps%d" % pid) if a in ("social_join", "social_leave") else ("p%d" % pid)):
         return redirect_practice(pid, a)
@@ -11484,17 +11488,17 @@ def practice_ics(pid):
     resp.headers["Content-Disposition"] = "attachment; filename=practice.ics"
     return resp
 def practice_checkin_block(d, p, x):
-    """Practice details · Info (Regulars · Main 353:14142, Eli Dec 18). Whoever can check in sees what Check-in shows:
-    Checked in (Trial · Cleared · Not cleared) and Not checked in, the same slide-up, and Add someone who's here,
-    searched in place. Once the practice is over a name opens the standard person sheet (Eli, Dec 15). Everyone
-    else sees only who is here and who is going, by name and role (353:14988): no clearance, trial or payment."""
+    """Manage practice › Check in (A1 365:16433; was practice details · Info, 353:14142, merged Dec 18). Whoever can
+    check in sees what Check-in shows: Checked in (Trial · Cleared · Not cleared) and Not checked in, the same
+    slide-up, and Add someone who's here, searched in place. Once the practice is over a name opens the standard
+    person sheet (Eli, Dec 15). A cancelled practice lists who was here and who was going, by name and role."""
     if can_check_in() and not p["cancelled"]:
         event = next((e for e in admin_day_events(d, p["date"]) if e["key"] == "p-%d" % p["id"]), None)
         if event:
             q = (request.args.get("q") or "").strip()
             going, not_going, rest, checked = admin_people(d, p["date"], event, q)
             cards = {r["id"]: checkin_card(d, r, p, event) for r in list(going) + list(rest) + list(not_going) + list(checked)}
-            back = "/practices/%d?tab=info#pqTabs" % p["id"]
+            back = "/practices/%d?view=checkin" % p["id"]
             keep = checkin_keep(p["date"], event["key"], back=back)
             live = [components.live_results_open()]
             if not q:
@@ -11507,7 +11511,7 @@ def practice_checkin_block(d, p, x):
                 results.append(checkin_found(d, p["date"], event["key"], found, keep) if found else
                                components.empty("No one matches “%s”" % q, "Check the spelling, or add them from People.", icon_name="search"))
             results.append(components.live_results_close())
-            search = checkin_search("/practices/%d" % p["id"], "<input type=hidden name=tab value=info>", q, len(not_going))
+            search = checkin_search("/practices/%d" % p["id"], "<input type=hidden name=view value=checkin>", q, len(not_going))
             return Markup('<div class=pqck>%s%s%s</div>%s%s' % ("".join(str(h) for h in live), search, "".join(str(h) for h in results),
                                                                      checkin_sheet(event, keep), CHECKIN_JS))
     def who(r):
@@ -11527,6 +11531,27 @@ def practice_checkin_block(d, p, x):
     out.append(components.checkin_section("Going · %d" % len(going), rows(going) if going else
                                           components.note("No one else yet." if here else "No one yet.")))
     return Markup('<div class=pqck>%s</div>' % "".join(str(o) for o in out))
+def practice_people_tab(x):
+    """Event page · People (A1 365:15507): "N coaching", then "N going"; once anyone is checked in, "Checked in · N" and
+    "Going · N" (353:14988). Rows are name and role only (Head coach · Coach · Member), the same for every role."""
+    def who(r):
+        return "Head coach" if r["id"] == x["lead_id"] else ("Coach" if r["id"] in x["coach_ids"] else "Member")
+    def rank(r):
+        return (0 if r["id"] == x["lead_id"] else (1 if r["id"] in x["coach_ids"] else 2), display_first(r).casefold(), (r["last"] or "").casefold())
+    def rows(people):
+        return [{"id": r["id"], "name": ("%s %s" % (display_first(r), r["last"] or "")).strip(), "sub": who(r), "initials": initials(r),
+                 "photo": ("/avatar/%d?v=%s" % (r["id"], r["photo"])) if "photo" in r.keys() and r["photo"] else ""} for r in sorted(people, key=rank)]
+    out = [{"title": "%d coaching" % len(x["coaches"]), "rows": rows(x["coaches"]), "empty": "No coach assigned yet."}]
+    here = list(x["checked"])
+    in_ids = {r["id"] for r in here}
+    going = [r for r in x["going"] if r["id"] not in in_ids]
+    if here:
+        out.append({"title": "Checked in · %d" % len(here), "rows": rows(here), "empty": ""})
+        out.append({"title": "Going · %d" % len(going), "rows": rows(going), "empty": "No one else yet."})
+    else:
+        out.append({"title": "%d going" % len(going), "rows": rows(going), "empty": "No one has said Going yet."})
+    return out
+app.jinja_env.globals.update(practice_people_tab=practice_people_tab)
 @app.route("/practices/<int:pid>", methods=["GET", "POST"])
 @login_required
 def practice_page(pid):
@@ -11546,21 +11571,115 @@ def practice_page(pid):
     bundle = practice_bundle(d, p)
     if g.get("public_view"):
         for key in ("going", "notgoing", "checked"): bundle[key] = _anon_people(bundle[key])
-    tab = request.args.get("tab") if request.args.get("tab") in ("info", "coaches", "rides", "chat") else "info"  # D-105: Info (was Going); old ?tab=going links open Info
-    board, my_rides, chat_rows = None, None, []
+    # Event page (A1, Dec 18): Overview · People · Rides · Chat. Older links: Info opens Overview, Going and Coaches open People.
+    tab = {"info": "overview", "going": "people", "coaches": "people"}.get(request.args.get("tab") or "", request.args.get("tab") or "")
+    tab = tab if tab in ("overview", "people", "rides", "chat") else "overview"
     viewer = me() if not g.get("public_view") else None
-    if viewer and tab == "rides":
+    # Manage practice (A1 365:16268) and its pages: Check in (365:16433) and Eligibility, for whoever can check in.
+    view = request.args.get("view") or ""
+    view = view if view in ("manage", "checkin", "eligibility") and viewer and can_check_in() and not editing and not plan_editing else ""
+    board, my_rides, chat_html, week = None, None, "", ""
+    if viewer and tab == "rides" and not view:
         board, my_rides = flows2.ride_board(d, pid, viewer), flows2.rides_for(d, pid, viewer["id"])
-    if viewer and tab == "chat":
-        chat_rows = list(reversed(d.execute("""SELECT m.*, p.first, p.last, p.preferred_first FROM messages m JOIN members p ON p.id=m.member_id
-            WHERE COALESCE(NULLIF(m.channel,''),'team')=? AND COALESCE(m.deleted,0)=0 ORDER BY m.id DESC LIMIT 40""", ("practice:%d" % pid,)).fetchall()))
-    ck_people = practice_checkin_block(d, p, bundle) if tab == "info" and not editing and not plan_editing and not g.get("public_view") else ""
+    if viewer and tab == "chat" and not view and can_read("practice:%d" % pid) and not waiting_approval():  # waiting: chats open once approved
+        chat_html, week = practice_chat_html(d, p, viewer), practice_week_strip(d, p, request.args.get("wk") or "")
+    ck_people = practice_checkin_block(d, p, bundle) if view == "checkin" else ""
+    eligibility = practice_eligibility(d, p) if view == "eligibility" else ""
     lv = set((p["skill_levels"] or "").split(","))
     dv = set((p["divisions"] or "").split(","))
     level_opts = [(pid_, name, short, pid_ in lv) for pid_, name, short, _f in level_catalog(p["sport"], p["skill_levels"] or "")] if host else []
     div_opts = [(k, name, k in dv) for k, name in sports.DIVISIONS] if host else []
     sports_now = {"levels": sports.levels_label(p["skill_levels"] or "", level_catalog(p["sport"], p["skill_levels"] or "")), "division": sports.divisions_label(p["divisions"] or "", p["division_custom"] or "")}
-    return page(T["practice"], tab="practice", fx=practice_flows(d, p), x=bundle, pq_tab=tab, board=board, my_rides=my_rides, chat_rows=chat_rows, chat_locked=practice_chat_locked(d, 'practice:%d' % pid), level_opts=level_opts, div_opts=div_opts, sports_now=sports_now, editing=editing, editor=editor, plan_editing=plan_editing, pins=map_pins(p), coach_choices=coach_candidates(d) if host else [], from_admin=request.args.get("from") == "admin", social_cards=_practice_social_cards(p), ck_people=ck_people)
+    titles = {"manage": "Manage practice", "checkin": "Check in", "eligibility": "Eligibility"}
+    bar = dict(bar_self=True, bar_title=titles[view], nav_back_href="/practices/%d%s" % (pid, "?view=manage" if view != "manage" else ""),
+               nav_back_title="Manage practice" if view != "manage" else "Practice") if view else {}
+    return page(T["practice"], tab="practice", fx=practice_flows(d, p), x=bundle, pq_tab=tab, pq_view=view, board=board, my_rides=my_rides,
+                chat_html=chat_html, week_strip=week, eligibility=eligibility, level_opts=level_opts, div_opts=div_opts, sports_now=sports_now,
+                editing=editing, editor=editor, plan_editing=plan_editing, pins=map_pins(p), coach_choices=coach_candidates(d) if host else [],
+                from_admin=request.args.get("from") == "admin", social_cards=_practice_social_cards(p), ck_people=ck_people, **bar)
+def practice_chat_html(d, p, viewer):
+    """Event page · Chat (A1 365:16081): the practice's own chat, the same thread and composer as Chat (photos, polls,
+    reactions, dictation). Opening it joins the chat and marks it read, as /chat?c=practice:<id> does."""
+    ch = "practice:%d" % p["id"]
+    join_practice_chat(d, p["id"], viewer["id"])
+    mark_chat_read(d, viewer["id"], ch)
+    d.commit()
+    # The Requests sheet too, so Report a message opens in place as it does in Chat.
+    return Markup(render_template_string(T["chat"], ch=ch, chat_label="this chat", chat_placeholder="Message the team",
+                                         chat_locked=bool(chat_post_block(d, viewer, ch)),
+                                         chat_lock_note="" if practice_chat_locked(d, ch) else "Only coaches and admins post here.",
+                                         chat_seed=chat_page_messages(d, ch, 50)) + _request_dialog(d))
+def practice_week_strip(d, p, wk=""):
+    """Event page · Chat › Practice dates (A1 365:16238): the month (its picker), ‹ › by week, then the week strip with a
+    dot on each day that has a practice; picking that day opens its practice on the Chat tab (369:26538). wk = any
+    day of the week to show (‹ › and the month picker); the practice's own week by default."""
+    day = dt.date.fromisoformat(str(p["date"])[:10])
+    try:
+        shown = dt.date.fromisoformat(wk[:10]) if wk else day
+    except ValueError:
+        shown = day
+    start = shown - dt.timedelta(days=shown.weekday())
+    end = start + dt.timedelta(days=6)
+    rows = d.execute("""SELECT * FROM practices WHERE date>=? AND date<=? AND COALESCE(skipped,0)=0
+        AND COALESCE(date_precision,'exact')!='month' ORDER BY date, start, id""",
+                     (start.isoformat(), end.isoformat())).fetchall()
+    def pick(iso):
+        here = [r for r in rows if str(r["date"])[:10] == iso]
+        if not here: return None
+        same = [r for r in here if r["id"] == p["id"]] or [r for r in here if p["series_id"] and r["series_id"] == p["series_id"]] \
+            or [r for r in here if (r["sport"] or "") == (p["sport"] or "")]
+        return (same or here)[0]
+    today = today_pt()
+    days = []
+    for i in range(7):
+        x = start + dt.timedelta(days=i)
+        hit = pick(x.isoformat())
+        days.append((x.strftime("%a").upper(), str(x.day), ("/practices/%d?tab=chat#pqTabs" % hit["id"]) if hit else "",
+                     components.event_tone(hit["activity_type"] or "practice", bool(hit["cancelled"]), components.row_color(hit)) if hit else "",
+                     "selected" if x == day else ("today" if x == today else "")))
+    def wk_href(x):  # ‹ › go by the Thursday, so the label is the month most of that week is in
+        return "/practices/%d?tab=chat&wk=%s#pqTabs" % (p["id"], (x + dt.timedelta(days=3)).isoformat())
+    month = shown if wk else start + dt.timedelta(days=3)  # a picked month (its 1st) names that month
+    head = components.month_bar(month.strftime("%B ") + str(month.year), wk_href(start - dt.timedelta(days=7)), wk_href(start + dt.timedelta(days=7)),
+                                month.strftime("%Y-%m"), "/practices/%d?tab=chat&wk=" % p["id"])
+    # A picked month shows the week its 1st is in (in-app navigation when it's there).
+    js = ("<script>if(!window.rgMonthGo){window.rgMonthGo=1;document.addEventListener('change',function(e){var i=e.target;"
+          "if(!i.matches||!i.matches('[data-monthgo]')||!i.value)return;var u=i.getAttribute('data-monthgo')+i.value+'-01#pqTabs';"
+          "if(window.grunionsGo)grunionsGo(u);else location.href=u;});}</script>")
+    return Markup('<div class=pqdates>%s%s<p class=pqhint>Dots are practices. Pick one to open it.</p></div>%s' % (
+        head, components.week_strip(days, wk_href(start - dt.timedelta(days=7)), wk_href(start + dt.timedelta(days=7)), "Practice dates"), js))
+def practice_eligibility(d, p):
+    """Manage practice › Eligibility: everyone going, with where they stand today: their role, or what isn't on file
+    (the People list's rows in A1 365:15507: Avatar · name · "Not cleared · Liability waiver missing" · the sport dot in
+    its clearance color). A name opens the person sheet, as on Check in."""
+    event = next((e for e in admin_day_events(d, p["date"]) if e["key"] == "p-%d" % p["id"]), None)
+    if not event:
+        return components.empty("No one to show yet", "Eligibility shows once the practice is on the schedule.", icon_name="people")
+    going, _not_going, _rest, checked = admin_people(d, p["date"], event, "")
+    people, seen = [], set()
+    for r in list(checked) + list(going):
+        if r["id"] in seen: continue
+        seen.add(r["id"]); people.append(r)
+    if not people:
+        return components.checkin_section("Going · 0", components.note("No one yet."))
+    code = sport_short(p["sport"])
+    qs = urllib.parse.urlencode([("ck", p["date"]), ("ev", event["key"])])
+    rows = []
+    for r in sorted(people, key=lambda r: (display_first(r).casefold(), (r["last"] or "").casefold())):
+        c = checkin_card(d, r, p, event)
+        clear = c["chips"][0][0]
+        role = "Coach" if (r["role"] or "") == "coach" else {"Member": "Member", "Drop-In": "Drop-in"}.get(c["chips"][1][0], "Guest")
+        if c["group"] == "notcleared":
+            line, status = "Not cleared · %s" % c["here"].split(" · ")[-1], "not cleared"
+        elif c["group"] == "trial":
+            line, status = c["here"].split(" · ")[-1].replace("Trial, ", "Trial · "), "cleared"
+        elif clear == "Expiring":
+            line, status = "%s · %s" % (role, re.sub(r"^.* (expires .*)$", r"\1", c["here"].split(" · ")[-1])), "attention"
+        else:
+            line, status = role, "cleared"
+        rows.append(components.row(c["name"], line, "/chat/person/%d?%s" % (r["id"], qs), c["initials"], "avatar", extra=" data-push",
+                                   photo=("/avatar/%d?v=%s" % (r["id"], c["photo"])) if c["photo"] else "", coins=[(code, status)]))
+    return components.checkin_section("Going · %d" % len(people), components.row_stack(rows))
 @app.route("/practices/series/new", methods=["GET", "POST"])
 @admin_required
 def series_new():

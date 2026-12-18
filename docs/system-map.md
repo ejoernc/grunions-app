@@ -104,8 +104,8 @@ Figma files: library `UawfbpdpVhsGuLY9yUlVsg` · app `1EEHL6aiLXSrCofvBryMqm` ·
 - **Routes:** `/qr.svg`, `/qr`, `/manage/tools/qr`
 - **Templates:** `T["qr_page"]`
 - **Sheets:** `#ckSheet`
-- **Components:** `checkin_row`, `qr_card`
-- **Functions:** `app:migrate_checkins`, `app:drop_orphan_checkins`, `app:admin_day_events`, `app:default_checkin_date`, `app:checkin_month`, `app:manage_checkin_tiles`, `app:qr_svg`, `app:qr_page`, `app:tools_qr`, `app:checkin_week`, `app:checkin_counts`, `app:checkin_line`, `app:checkin_card`, `app:checkin_filter`, `app:mark_checked_in_going`, `app:backfill_checkin_going`, `app:checkin_required`, `app:checkin_html`, `app:recent_checkins`, `app:checkin_info`, `app_v1_checkin:qr_svg`, `app_v1_checkin:qr_page`, `components:checkin_row`, `components:qr_card`
+- **Components:** `checkin_group`, `checkin_row`, `checkin_section`, `qr_card`
+- **Functions:** `app:migrate_checkins`, `app:can_check_in`, `app:drop_orphan_checkins`, `app:admin_day_events`, `app:default_checkin_date`, `app:checkin_month`, `app:practice_checkin_block`, `app:manage_checkin_tiles`, `app:qr_svg`, `app:qr_page`, `app:tools_qr`, `app:checkin_week`, `app:checkin_counts`, `app:checkin_line`, `app:link_checkin_event`, `app:checkin_status_items`, `app:checkin_record_flags`, `app:checkin_pick`, `app:checkin_flags`, `app:checkin_card`, `app:checkin_filter`, `app:mark_checked_in_going`, `app:backfill_checkin_going`, `app:checkin_required`, `app:checkin_keep`, `app:checkin_pending_plans`, `app:checkin_sections`, `app:checkin_search`, `app:checkin_found`, `app:checkin_sheet`
 - **Emails:** none found
 - **Watch:** Check-in sets Going + Here; Practice coach has no check-in.
 
@@ -135,7 +135,7 @@ Figma files: library `UawfbpdpVhsGuLY9yUlVsg` · app `1EEHL6aiLXSrCofvBryMqm` ·
 - **Templates:** `T["manage_schedule"]`, `T["practice"]`, `T["practices"]`, `T["series_edit"]`
 - **Sheets:** `#scheduleSheet`
 - **Components:** `practice_actions`, `social_card`
-- **Functions:** `app:_social_address_sql`, `app:migrate_practices`, `app:migrate_social_joins`, `app:migrate_practice_coaches`, `app:migrate_series`, `app:expiry_notes`, `app:view_expiry_notes`, `app:can_host_practice`, `app:can_edit_practice`, `app:competition_schedule`, `app:practice_chat_unread`, `app:flag_practice`, `app:mark_practice_seen`, `app:practice_chat_locked`, `app:practice_image`, `app:apply_practice_image`, `app:_past_practice_summary`, `app:join_practice_chat`, `app:_practice_sessions`, `app:practice_picker_html`, `app:note_schedule_gap`, `app:clear_schedule_gap`, `app:series_weekday_set`, `app:_series_val`, `app:series_interval`, `app:series_end_count`, `app:series_horizon`, `app:date_on_series`, `app:series_selected_rows`, `app:apply_series_selected`
+- **Functions:** `app:_social_address_sql`, `app:migrate_practices`, `app:migrate_social_joins`, `app:migrate_practice_coaches`, `app:migrate_series`, `app:expiry_notes`, `app:view_expiry_notes`, `app:can_host_practice`, `app:is_practice_coach`, `app:can_edit_practice`, `app:competition_schedule`, `app:practice_chat_unread`, `app:flag_practice`, `app:mark_practice_seen`, `app:practice_chat_locked`, `app:practice_image`, `app:apply_practice_image`, `app:_past_practice_summary`, `app:join_practice_chat`, `app:_practice_sessions`, `app:practice_picker_html`, `app:note_schedule_gap`, `app:clear_schedule_gap`, `app:series_weekday_set`, `app:_series_val`, `app:series_interval`, `app:series_end_count`, `app:series_horizon`, `app:date_on_series`, `app:series_selected_rows`
 - **Emails:** `send_practice_signup`
 - **Watch:** Editing a whole practice lives behind ⋯.
 
@@ -165,7 +165,7 @@ Figma files: library `UawfbpdpVhsGuLY9yUlVsg` · app `1EEHL6aiLXSrCofvBryMqm` ·
 - **Templates:** none found
 - **Sheets:** `#boardSheet`, `#roleAdd`, `#roleSheet`, `#seatSheet`
 - **Components:** `coach_row`
-- **Functions:** `access:owner_id`, `access:is_owner`, `access:set_owner`, `access:guard_owner`, `access:has_admin_lite`, `app:migrate_practice_coaches`, `app:_role_in`, `app:is_role_coach`, `app:coach_clearance`, `app:view_coach_clearance`, `app:view_coach_eligibility`, `app:view_coach_row_expiry`, `app:view_usawp_coach_badge`, `app:area_required`, `app:is_active_coach`, `app:is_board_member`, `app:is_board`, `app:board_label`, `app:asked_as_board`, `app:coach_sports`, `app:_can_read_coach_chat`, `app:legacy_coach_slug`, `app:coach_channel`, `app:coach_room_members`, `app:_in_coach_chat`, `app:role_name`, `app:club_roles_for_sheet`, `app:role_label`, `app:is_coach_membership`, `app:coach_eligibility`
+- **Functions:** `access:owner_id`, `access:is_owner`, `access:set_owner`, `access:guard_owner`, `access:has_admin_lite`, `app:migrate_practice_coaches`, `app:_role_in`, `app:is_role_coach`, `app:coach_clearance`, `app:view_coach_clearance`, `app:view_coach_eligibility`, `app:view_coach_row_expiry`, `app:view_usawp_coach_badge`, `app:area_required`, `app:is_active_coach`, `app:is_board_member`, `app:is_board`, `app:board_label`, `app:asked_as_board`, `app:coach_sports`, `app:_can_read_coach_chat`, `app:legacy_coach_slug`, `app:coach_channel`, `app:coach_room_members`, `app:_in_coach_chat`, `app:is_practice_coach`, `app:role_name`, `app:club_roles_for_sheet`, `app:role_label`, `app:is_coach_membership`
 - **Emails:** none found
 - **Watch:** Roles are per team. Update the matrix on 01 whenever access changes.
 
@@ -210,7 +210,7 @@ Figma files: library `UawfbpdpVhsGuLY9yUlVsg` · app `1EEHL6aiLXSrCofvBryMqm` ·
 - **Templates:** `T["auth_notices"]`, `T["join"]`, `T["login"]`
 - **Sheets:** none found
 - **Components:** `auth_head`
-- **Functions:** `app:_public_group_arg`, `app:migrate_social_joins`, `app:migrate_login_tokens`, `app:login_required`, `app:auth_destination`, `app:discover`, `app:_vreq_author`, `app:_setup_invitees`, `app:club_setup`, `app:find_team`, `app:competition_setup`, `app:_cmp_join`, `app:competition_join`, `app:_join_card`, `app:_join_slugs`, `app:join`, `app:notify_join_request`, `app:join_questions`, `app:group_join_signed_in`, `app:join_group_link`, `app:join_pick_page`, `app:join_pick_post`, `app:_join_page`, `app:account_auth`, `app:login`, `app:auth`, `app:google_authorize_redirect`, `app:auth_google`, `app:auth_google_callback`, `app:_joined_people`
+- **Functions:** `app:_public_group_arg`, `app:setup_db`, `app:migrate_social_joins`, `app:migrate_login_tokens`, `app:login_required`, `app:auth_destination`, `app:discover`, `app:_vreq_author`, `app:_setup_invitees`, `app:club_setup`, `app:find_team`, `app:competition_setup`, `app:_cmp_join`, `app:competition_join`, `app:_join_card`, `app:_join_slugs`, `app:join`, `app:notify_join_request`, `app:join_questions`, `app:group_join_signed_in`, `app:join_group_link`, `app:join_pick_page`, `app:join_pick_post`, `app:_join_page`, `app:account_auth`, `app:login`, `app:auth`, `app:google_authorize_redirect`, `app:auth_google`, `app:auth_google_callback`
 - **Emails:** none found
 - **Watch:** Adults only (18+); gender never shown.
 

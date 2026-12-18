@@ -90,8 +90,9 @@ def test_chat_seed_is_read_from_the_template_content():
            "JSON.parse((chatSeedNode.content||chatSeedNode).textContent)" in "".join(v for v in vars(A.ui).values() if isinstance(v, str))
 
 
-def test_practice_first_tab_is_info_with_details():
+def test_practice_first_tab_is_overview_with_practice_details():
+    # D-160 (A1 Event page, Dec 18) replaced D-105's Info · Coaches · Rides · Chat
     src = A.ui.T["practice"]
-    assert "('info', 'Info'), ('coaches', 'Coaches')" in src and "('going', 'Going')" not in src
-    info = src[src.index("{% if pq_tab == 'info' %}"):src.index("{% elif pq_tab == 'coaches' %}")]
-    assert "rg_section('Details')" in info and src.count("rg_section('Details')") == 1
+    assert "('overview', 'Overview'), ('people', 'People'), ('rides', 'Rides'), ('chat', 'Chat')" in src and "('going', 'Going')" not in src
+    overview = src[src.index("{% if pq_tab == 'overview' %}"):src.index("{% elif pq_tab == 'people' %}")]
+    assert "rg_section('Practice details')" in overview and src.count("rg_section('Practice details')") == 1

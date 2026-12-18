@@ -26,9 +26,9 @@ BASE = """<!doctype html><html lang=en data-theme="{{ ui_theme or 'dark' }}" sty
 <title>Regulars</title>
 <style>{{ foundation_css|safe }}
 html,body{background:var(--color-bg);color:var(--color-text)}html{color-scheme:dark}html[data-theme=light]{color-scheme:light}@media (prefers-color-scheme: light){html[data-theme=system]{color-scheme:light}}
-html:has(#chat),body:has(#chat){height:100dvh;overflow:hidden}
-body:has(#chat){display:flex;flex-direction:column}
-body:has(#chat) main{flex:1;min-width:0;width:100%;max-width:640px;min-height:0;display:flex;flex-direction:column;overflow:hidden;padding:8px var(--space-5) 0}
+html:has(body:not(.practicepage) #chat),body:not(.practicepage):has(#chat){height:100dvh;overflow:hidden}
+body:not(.practicepage):has(#chat){display:flex;flex-direction:column}
+body:not(.practicepage):has(#chat) main{flex:1;min-width:0;width:100%;max-width:640px;min-height:0;display:flex;flex-direction:column;overflow:hidden;padding:8px var(--space-5) 0}
 @view-transition{navigation:none}
 ::view-transition{display:none;background:var(--ink)}
 ::view-transition-group(root){animation:none;background:var(--ink)}
@@ -2645,7 +2645,7 @@ document.addEventListener('click',function(e){if(e.target.closest&&e.target.clos
 </a>{% endif %}
 {% endmacro %}
 {% macro app_header(fade, entry, plus_href, plus_label='Add') %}<header class="homehead apphead{% if fade %} homefade{% endif %}"{% if entry %} data-entry="{{ entry }}"{% endif %}><div class=headmain>{{ caller() }}{% if plus_href %}{{ rg_plus(plus_href, plus_label) }}{% endif %}</div></header>{% endmacro %}
-{% set _tbact %}{% if tab == 'practice' and (me().is_admin or is_staff()) %}<button type=button class=rg-tbdisc data-open-dialog=pqMore aria-label="Practice menu">{{ rg_icon('more') }}</button>{% elif tab == 'lineup_event' and e and e.can_edit %}<button type=button class=rg-tbdisc data-open-dialog=evMore aria-label="Event menu">{{ rg_icon('more') }}</button>{% elif tab == 'person' %}<button type=button class="rg-tbdisc morebtn" id=profileMore aria-label="Profile menu">{{ rg_icon('more') }}</button>{% elif tab == 'member' and me().is_admin %}<button type=button class="rg-tbdisc viewonly" id=profileEdit aria-label="Edit member">{{ rg_icon('edit') }}</button><button type=submit class="rg-btn primary editonly" id=profileSave form=memberForm name=action value=edit>Save</button>{% endif %}{% endset %}{% if nav_kind == 'sheet' and (me() or sheet_bar) and tab in ('flow', 'settings_sheet') %}{{ rg_sheet_head(sheet_title or nav_title, sheet_back or nav_back_href) }}{% elif tab == 'practice' and editing and me() %}{{ rg_sheet_head('Edit practice', '/practices/' ~ x.p.id) }}{% elif nav_topbar and me() and not (editing or plan_editing) %}{{ rg_top_bar('compact', (bar_title or nav_title) if bar_self else ('' if (tab == 'person' and not nav_back_href) else nav_back_title), back_href=nav_back_href, back_label=nav_back_title, action_html=_tbact ~ (bar_action or ''), own_title=bar_self) }}{% elif tab == 'profile' and me() %}<header class=profilebar>
+{% set _tbact %}{% if tab == 'practice' and not pq_view and (me().is_admin or is_staff()) %}<button type=button class=rg-tbdisc data-open-dialog=pqMore aria-label="Practice menu">{{ rg_icon('more') }}</button>{% elif tab == 'lineup_event' and e and e.can_edit %}<button type=button class=rg-tbdisc data-open-dialog=evMore aria-label="Event menu">{{ rg_icon('more') }}</button>{% elif tab == 'person' %}<button type=button class="rg-tbdisc morebtn" id=profileMore aria-label="Profile menu">{{ rg_icon('more') }}</button>{% elif tab == 'member' and me().is_admin %}<button type=button class="rg-tbdisc viewonly" id=profileEdit aria-label="Edit member">{{ rg_icon('edit') }}</button><button type=submit class="rg-btn primary editonly" id=profileSave form=memberForm name=action value=edit>Save</button>{% endif %}{% endset %}{% if nav_kind == 'sheet' and (me() or sheet_bar) and tab in ('flow', 'settings_sheet') %}{{ rg_sheet_head(sheet_title or nav_title, sheet_back or nav_back_href) }}{% elif tab == 'practice' and editing and me() %}{{ rg_sheet_head('Edit practice', '/practices/' ~ x.p.id) }}{% elif nav_topbar and me() and not (editing or plan_editing) %}{{ rg_top_bar('compact', (bar_title or nav_title) if bar_self else ('' if (tab == 'person' and not nav_back_href) else nav_back_title), back_href=nav_back_href, back_label=nav_back_title, action_html=_tbact ~ (bar_action or ''), own_title=bar_self) }}{% elif tab == 'profile' and me() %}<header class=profilebar>
 <div class=left><button type=button class="profileback viewonly" id=profileBack aria-label="Back"><svg width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M224,128a8,8,0,0,1-8,8H59.31l58.35,58.34a8,8,0,0,1-11.32,11.32l-72-72a8,8,0,0,1,0-11.32l72-72a8,8,0,0,1,11.32,11.32L59.31,120H216A8,8,0,0,1,224,128Z"/></svg></button><button type=button class="profileact editonly profilex" id=profileCancel aria-label="Cancel editing">{{ rg_icon('close') }}</button></div>
 <h1 class=editonly>Profile</h1>
 <div class=right><button type=button class="rg-tbdisc viewonly morebtn" id=profileMore aria-label="Profile menu">{{ rg_icon('more') }}</button><button type=button id=profileEdit hidden>Edit</button><button type=submit class="profileact savebtn editonly" id=profileSave form=profileForm>Save</button></div>
@@ -2718,6 +2718,8 @@ def _glyph(paths):
 _NAV3_GLYPHS = {
     "chevron_left": ("M12.5 4.5L7 10L12.5 15.5",),
     "chevron_down": ("M4.5 7.5L10 13L15.5 7.5",),  # library Icon/Chevron Down (13:526)
+    "compass": ("M10 2.5C14.1423 2.5 17.5 5.8577 17.5 10C17.5 14.1423 14.1423 17.5 10 17.5C5.8577 17.5 2.5 14.1423 2.5 10C2.5 5.8577 5.8577 2.5 10 2.5Z", "M13.2 6.8L11.4 11.4L6.8 13.2L8.6 8.6L13.2 6.8Z"),  # library Icon/Compass (143:197)
+    "alert": ("M10 2.5C14.1423 2.5 17.5 5.8577 17.5 10C17.5 14.1423 14.1423 17.5 10 17.5C5.8577 17.5 2.5 14.1423 2.5 10C2.5 5.8577 5.8577 2.5 10 2.5Z", "M10 11V6.5M10 13.5V13.4"),  # library Icon/Alert
     "chevron_right": ("M7.5 4.5L13 10L7.5 15.5",),
     "plus": ("M10 4V16M4 10H16",),
     "minus": ("M4 10H16",),  # library Icon/Minus
@@ -8112,58 +8114,83 @@ T["practice"] = """{% set p = x.p %}
 </form>
 
 {% else %}
-{# Figma 63 · Practice page. 1 Participant · 2 Coach · 3 Admin. One thing at a time from a section's Edit / + Add; everything else in ⋯ › Edit practice. #}
-{% set host = me().is_admin or is_staff() %}{% set admin = me().is_admin %}
-<div class="p5 pq">
-{% set clk = fmt_clock(p.start).split(' ') %}{% set dur = practice_minutes(p) if practice_minutes is defined else 0 %}
+{# Event page (Regulars · Main A1, Dec 18, 2026): the event card (Going · Pass on it until you answer, 368:15246), then
+   your answer as one row that opens the Your answer sheet (367:15497), then Overview · People · Rides · Chat.
+   Whoever can check in also gets Manage practice on Overview (365:15277), a page of its own (?view=manage, 365:16268)
+   with Check in (?view=checkin, 365:16433), Eligibility, Coaches, Practice plan and Practice settings. ⋯ is unchanged. #}
+{% set host = me().is_admin or is_staff() %}{% set admin = me().is_admin %}{% set manager = can_check_in() %}
+{% set pq_back = 'manage' if pq_view else 'page' %}
+<div class="p5 pq{% if pq_view %} pqview{% endif %}">
+{% if pq_view == 'manage' %}
+{% set in_ids = x.checked|map(attribute='id')|list %}{% set waiting = x.going|rejectattr('id', 'in', in_ids)|list %}
+<div class=pqgroup>
+{{ rg_row('Check in', x.checked|length ~ ' here · ' ~ waiting|length ~ ' not checked in', '/practices/' ~ p.id ~ '?view=checkin', rg_icon('check'), 'icon') }}
+{{ rg_row('Eligibility', 'Clearance, waivers and drop-in payments', '/practices/' ~ p.id ~ '?view=eligibility', rg_icon('alert'), 'icon') }}
+{% if host %}{% set cnames = [] %}{% for c in x.coaches|sort(attribute='is_lead', reverse=true) %}{% set _ = cnames.append(display_first(c) ~ ' ' ~ c.last ~ (' (head)' if c.is_lead else '')) %}{% endfor %}
+{{ rg_row('Coaches', cnames|join(' · ') or 'No one yet', '', rg_icon('people'), 'icon', extra=' data-open-dialog=pqCoaches') }}
+{{ rg_row('Practice plan', 'Only coaches and admins see this', '', rg_icon('edit'), 'icon', extra=' data-open-dialog=plan' ~ p.id) }}{% endif %}
+{% if editor %}{{ rg_row('Practice settings', 'When, where, skill level and division', '/practices/' ~ p.id ~ '?edit=1', rg_icon('settings'), 'icon') }}{% endif %}
+</div>
+{% elif pq_view == 'checkin' %}{{ ck_people }}
+{% elif pq_view == 'eligibility' %}{{ eligibility }}
+{% else %}
+{% set clk = fmt_clock(p.start).split(' ') %}
 {% set ended = practice_ended(p) %}{% set went = ended and me_checked_in(p.id) %}{% set kind = (p.activity_type or 'practice') %}
-{% set inits = [] %}{% for r in x.going[:3] %}{% set _ = inits.append(initials(r)) %}{% endfor %}
-{# Event page (Figma A1 · Member · Going): header card · your answer · notes · getting there · tabs #}
-{{ rg_event_card('', (p.sport or 'Water Polo') ~ ' · ' ~ kind|capitalize, practice_title(p), practice_tile(p).wd|capitalize ~ ' ' ~ clk[0], clk[1] if clk|length > 1 else '', '', p.location or '', inits, x.going|length, false, event_tone(kind, false, row_color(p))) }}
+{% set open = not p.cancelled and not ended and not g.public_view %}
+{% set wd = practice_tile(p).wd|capitalize %}
+{# Event card (library Type=Scheduled): no attendance on the event page (Who's going says it); Going · Pass until you
+   answer; the cover image is Banner=Image. #}
+{{ rg_event_card('', (p.sport or 'Water Polo') ~ ' · ' ~ kind|capitalize, practice_title(p), wd ~ ' · ' ~ clk[0], clk[1] if clk|length > 1 else '', '', p.location or '', [], 0, false, event_tone(kind, false, row_color(p)), rsvp=rg_rsvp_bar(p.id, none, csrf_field(), rsvp_base('p' ~ p.id), 'page') if open and x.mine is none else '', image=('/practice-image/' ~ p.id ~ '?v=' ~ p.image) if p.image else '') }}
 {# Status Callout (Figma A1 · cancelled / past): the card keeps its tone; the Callout says what happened. #}
 {% if p.cancelled %}{{ rg_notice('Cancelled' ~ ((' · ' ~ p.cancel_reason) if p.cancel_reason else ''), 'Going and Pass are off; the chat stays open.', 'neutral', 'calendar', false) }}{% elif went %}{{ rg_notice('You went · thanks for coming', ('Practice #' ~ season_count(p) ~ ' this season. ' if season_count(p) else '') ~ 'Notes and the chat stay here.', 'lime', 'calendar', false) }}{% elif ended %}{{ rg_notice('This practice is over', 'Notes and the chat stay here.', 'neutral', 'calendar', false) }}{% endif %}
 {% set wx = practice_weather(p) %}{% if wx %}<div class=pracewx>{{ rg_callout_card(wx.title, wx.body, tone='graphite', extra=wx.status) }}</div>{% endif %}
-{% if not p.cancelled and not ended and not g.public_view %}<section class=pqanswer><p class=pqeyebrow>Your answer</p>
-<form method=post action="/practices/{{ p.id }}" class=pqrsvp>{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page>{{ rsvp_base('p' ~ p.id) }}
-{{ rsvp_btn('Going', x.mine == 1, 'going') }}
-{{ rsvp_btn('Pass', x.mine == 0, 'notgoing') }}</form>{% if x.mine == 1 %}<p class=pqhint>You’re going. Tap Going again to undo.</p>{% endif %}</section>{% endif %}
+{% if open and x.mine is not none %}{{ rg_row('You’re going' if x.mine == 1 else 'You passed', 'Change your RSVP', '', rg_icon('check' if x.mine == 1 else 'close'), 'icon', extra=' data-open-dialog=pqAnswer', chevron_icon='chevron_down') }}{% endif %}
 {% if fx and fx.gate_hint and not p.cancelled %}{{ rg_callout(fx.gate_hint, 'First time only', 'Once', '/practices/' ~ p.id ~ '/signup', 'graphite') }}{% endif %}{% if fx and fx.insurance_sheet and not p.cancelled %}{{ fx.insurance_sheet }}{% endif %}
-{% set check_href = '/admin?date=' ~ p.date ~ '&ev=p-' ~ p.id ~ '&from=practice' %}
-{% if p.note %}<section class=pqnotes><h2 class=pqh>Notes</h2><p>{{ p.note }}</p></section>{% endif %}
-{% if p.location and not p.cancelled %}<div data-pqdrive="{{ p.id }}">{{ rg_row('Getting there', 'Tap to plan when to leave', '/practices/' ~ p.id ~ '/leave-by', rg_icon('pin')) }}</div>{% endif %}
-{% if false %}{#fxpanel#}{% endif %}
-{% for card in social_cards %}{{ r2_social_card(card, 'open') }}{% endfor %}
-{% if not g.public_view %}{% set tabs = [('info', 'Info'), ('coaches', 'Coaches'), ('rides', 'Rides'), ('chat', 'Chat')] %}
+{% if not g.public_view %}{% set tabs = [('overview', 'Overview'), ('people', 'People'), ('rides', 'Rides'), ('chat', 'Chat')] %}
 {% set items = [] %}{% for k, l in tabs %}{% set _ = items.append((k, l, '/practices/' ~ p.id ~ '?tab=' ~ k ~ '#pqTabs')) %}{% endfor %}
 <div class=pqtabs id=pqTabs>{{ rg_seg(items, pq_tab) }}
-{% if pq_tab == 'info' %}{{ ck_people }}
-{# D-105: Details live on Info, under who's going #}{% if editor %}{{ rg_section('Details') }}
-<div class=rg-stack8>
-{{ rg_settings_row('Skill level', sports_now.levels or 'Not set', '#', 'data-open-dialog=pqLevels') }}
-{{ rg_settings_row('Division', sports_now.division or 'Not set', '#', 'data-open-dialog=pqDivs') }}
-{{ rg_settings_row('Cover image', 'Change' if p.image else 'Add', '#', 'data-open-dialog=image' ~ p.id) }}
-</div>
-<p class=pqfoot>Date, time, venue, social, notes and details change in ⋯ › Edit practice.</p>{% endif %}
-{% elif pq_tab == 'coaches' %}{% if host %}<h2 class=pqh>Coach tools</h2>
-<div class=pqrows>{% if not p.cancelled %}{{ rg_row('Check in', x.checked|length ~ ' of ' ~ x.going|length ~ ' here', check_href, rg_icon('check')) }}{% endif %}
-{{ rg_row('Practice plan', 'Only coaches and admins see this', '', rg_icon('edit'), extra=' data-open-dialog=plan' ~ p.id) }}
-{% set cnames = [] %}{% for c in x.coaches|sort(attribute='is_lead', reverse=true) %}{% set _ = cnames.append(display_first(c) ~ ' ' ~ c.last ~ (' (head)' if c.is_lead else '')) %}{% endfor %}
-{{ rg_row('Assign coaches', cnames|join(' · ') or 'No one yet', '', rg_icon('people'), extra=' data-open-dialog=pqCoaches') }}</div>{% endif %}
-<h2 class=pqh>{{ x.coaches|length }} coaching</h2>
-<div class="rg-plist pqcoaches">{% for c in x.coaches|sort(attribute='is_lead', reverse=true) %}{{ rg_person(display_first(c) ~ ' ' ~ c.last, ('Head coach' if c.is_lead else 'Coach') ~ ((' · ' ~ c.focus) if host and c.focus else ''), initials(c), '', 'neutral', '', '', 'sun', ('/avatar/' ~ c.id ~ '?v=' ~ c.photo) if c.photo else '') }}{% else %}<p class=rg-note>No coach assigned yet.</p>{% endfor %}</div>
-{% elif pq_tab == 'rides' and board %}{% set mr = my_rides.mine if my_rides else none %}
-{% if mr %}<h2 class=pqh>Your ride</h2>{{ rg_row(((mr.dpref or mr.dfirst) ~ ' ' ~ (mr.dlast or '') ~ ' is driving') if mr.status == 'matched' else 'Asking for a ride', 'From ' ~ (mr.area or 'your area'), '/practices/' ~ p.id ~ '/rides', '', '', 'Confirmed' if mr.status == 'matched' else 'Waiting') }}{% endif %}
-<h2 class=pqh>Drivers · {{ board.seats_open }} seat{{ '' if board.seats_open == 1 else 's' }} left</h2>
-{% for o in board.offers %}{{ rg_person((o.preferred_first or o.first) ~ ' ' ~ (o.last or ''), 'From ' ~ (o.area or '—') ~ (' · round trip' if o.back else ' · one way'), '', o.seats_left ~ ' of ' ~ o.seats, 'neutral', '/practices/' ~ p.id ~ '/rides') }}{% else %}<p class=rg-note>No one is driving yet.</p>{% endfor %}
-{% if board.asking %}<h2 class=pqh>Asking for a ride</h2>{% for r in board.asking %}{{ rg_person((r.preferred_first or r.first) ~ ' ' ~ (r.last or ''), 'From ' ~ (r.area or '—') ~ (' · round trip' if r.back else ' · one way'), '', '', 'neutral', '/practices/' ~ p.id ~ '/rides') }}{% endfor %}{% endif %}
-<div class=pqridebtns>{{ rg_button('Ask for a ride', 'secondary', '/practices/' ~ p.id ~ '/rides#ask') }}{{ rg_button('Offer seats', 'secondary', '/practices/' ~ p.id ~ '/rides#offer', icon_name='plus') }}</div>
-{% elif pq_tab == 'chat' %}<div class=pqchat id=pqChat data-channel="practice:{{ p.id }}">{% for msg in chat_rows %}{% set mine_msg = msg.member_id == me().id %}<div class="pqmsg{% if mine_msg %} mine{% endif %}">{% if not mine_msg %}{{ rg_avatar(initials(msg)) }}{% endif %}<div><small>{% if not mine_msg %}{{ display_first(msg) }} {{ msg.last }} · {% endif %}{{ short_ago(msg.at) }}</small><p>{{ msg.body }}</p></div></div>{% else %}<p class=rg-note>No messages yet. Say hi to everyone going.</p>{% endfor %}</div>
-{% if not chat_locked %}<form class=pqcompose data-pqcompose="practice:{{ p.id }}"><input name=body placeholder="Message everyone going" autocomplete=off maxlength=2000 required><button class=pqsend aria-label="Send">{{ rg_icon('arrow_right') }}</button></form>{% endif %}
+{% if pq_tab == 'overview' %}<div class=pqpane>
+<div class=pqgroup>{{ rg_row('Who’s going', x.going|length ~ ' going', '/practices/' ~ p.id ~ '?tab=people#pqTabs', rg_icon('people'), 'icon') }}
+{% if p.location and not p.cancelled %}<div data-pqdrive="{{ p.id }}">{{ rg_row('Getting there', 'Tap to plan when to leave', '/practices/' ~ p.id ~ '/leave-by', rg_icon('compass'), 'icon') }}</div>{% endif %}</div>
+{% if false %}{#fxpanel#}{% endif %}
+{% for card in social_cards %}{{ r2_social_card(card, 'open') }}{% endfor %}
+{% if sports_now.levels or sports_now.division or p.note %}<section class=pqgroup>{{ rg_section('Practice details') }}
+{% if sports_now.levels %}{{ rg_row('Skill level', '', '', trail=sports_now.levels, flat=True) }}{% endif %}
+{% if sports_now.division %}{{ rg_row('Division', '', '', trail=sports_now.division, flat=True) }}{% endif %}
+{% if p.note %}{{ rg_row('Notes', p.note, '', flat=True) }}{% endif %}</section>{% endif %}
+{% if manager %}{{ rg_row('Manage practice', 'Attendance, eligibility and settings', '/practices/' ~ p.id ~ '?view=manage', rg_icon('settings'), 'icon') }}{% endif %}
+</div>{% elif pq_tab == 'people' %}<div class=pqpane>
+{# People (365:15507): who's coaching, then who's going (who's here first once anyone is checked in, 353:14988), by
+   name and role for everyone (Eli, Dec 18: athletes see names and roles only). A name opens the person sheet. #}
+{% for sec in practice_people_tab(x) %}<section class=pqgroup>{{ rg_section(sec.title) }}
+{% for r in sec.rows %}{{ rg_row(r.name, r.sub, '/chat/person/' ~ r.id, r.initials, 'avatar', extra=' data-push', photo=r.photo) }}{% else %}{{ rg_note(sec.empty) }}{% endfor %}</section>{% endfor %}
+</div>{% elif pq_tab == 'rides' and board %}<div class=pqpane>{% set mr = my_rides.mine if my_rides else none %}
+{% set rides = '/practices/' ~ p.id ~ '/rides' %}
+{% if mr %}<section class=pqgroup>{{ rg_section('Your ride', 'Change', rides) }}
+{% set dname = ((mr.dpref or mr.dfirst or '') ~ ' ' ~ (mr.dlast or ''))|trim %}
+{{ rg_row((dname ~ ' is driving you') if mr.status == 'matched' else 'Asking for a ride', 'From ' ~ (mr.area or 'your area') ~ (' · round trip' if mr.back else ''), rides, (((mr.dpref or mr.dfirst or '')[:1] ~ (mr.dlast or '')[:1])|upper) if mr.status == 'matched' else initials(me()), 'avatar', trail='Confirmed' if mr.status == 'matched' else 'Waiting') }}</section>{% endif %}
+<section class=pqgroup>{{ rg_section('Drivers · ' ~ board.seats_open ~ (' seat left' if board.seats_open == 1 else ' seats left')) }}
+{% for o in board.offers %}{{ rg_row(((o.preferred_first or o.first) ~ ' ' ~ (o.last or ''))|trim, 'From ' ~ (o.area or '—') ~ (' · round trip' if o.back else ''), rides, initials(o), 'avatar', trail=o.seats_left ~ ' of ' ~ o.seats) }}{% else %}{{ rg_note('No one is driving yet.') }}{% endfor %}</section>
+{% if board.asking|rejectattr('rider_id', 'equalto', me().id)|list %}<section class=pqgroup>{{ rg_section('Asking for a ride') }}
+{% for r in board.asking if r.rider_id != me().id %}{{ rg_row(((r.preferred_first or r.first) ~ ' ' ~ (r.last or ''))|trim, 'From ' ~ (r.area or '—') ~ (' · round trip' if r.back else ' · one way'), rides ~ '#offer', initials(r), 'avatar', trail='Offer', chevron=false) }}{% endfor %}</section>{% endif %}
+<div class=pqridebtns>{{ rg_button('Ask for a ride', 'secondary', rides ~ '#ask') }}{{ rg_button('Offer seats', 'secondary', rides ~ '#offer', icon_name='plus') }}</div>
+</div>{% elif pq_tab == 'chat' %}<div class="pqpane pqchat">{% if chat_html %}{{ week_strip }}{{ chat_html }}{% elif waiting_approval() %}{{ rg_note('Chats open once you’re approved.') }}{% else %}{{ rg_note('This chat is for the people going.') }}{% endif %}</div>
 {% endif %}</div>{% endif %}
+{% if open and x.mine is not none %}
+{# Your answer (367:15497): Sheet · Body / Options (Going · Pass) · Cancel / Done #}
+{% set ans_body %}<div class=rg-choices>{{ rg_choice('answer', 'going', 'Going', 'You’re on the list', x.mine == 1) }}{{ rg_choice('answer', 'notgoing', 'Pass', 'You won’t be counted for this one', x.mine == 0) }}</div>{% endset %}
+{% set ans_hidden %}{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page>{{ rsvp_base('p' ~ p.id) }}{% endset %}
+{{ rg_sheet('pqAnswer', practice_title(p), ans_body, rg_sheet_footer('Done', 'answer'), 'Your answer', '/practices/' ~ p.id, ans_hidden, sub=wd ~ ' · ' ~ fmt_clock(p.start) ~ ((' · ' ~ p.location) if p.location else '')) }}
+{# Going from the sheet passes the dues gate, as Going on a card does #}
+<script>(function(){var d=document.getElementById('pqAnswer'),f=d&&d.querySelector('form');if(!f)return;f.addEventListener('submit',function(e){
+ var g=f.querySelector('input[name=answer][value=going]');if(!g||!g.checked||{{ 'true' if x.mine == 1 else 'false' }}||f.dataset.memok||!window.GRUNIONS_MEMBERSHIP||!window.grunionsDuesGate)return;
+ e.preventDefault();window.grunionsDuesGate('{{ p.id }}',function(){f.dataset.memok='1';var b=f.querySelector('button[value=answer]');if(f.requestSubmit)f.requestSubmit(b);else{var h=document.createElement('input');h.type='hidden';h.name='action';h.value='answer';f.appendChild(h);f.submit();}});});})();</script>
+{% endif %}
+{% endif %}
 </div>
 {% if host %}
 {# Figma A1 · ⋯ menu (Coach · their practice 310:642, another coach's 310:956; Admin adds Duplicate and Delete, D-158).
-   Check-in lives on Info and Coaches, not here. Cancelled: Undo cancel takes Cancel's place in the default tone. #}
+   Check-in lives in Manage practice, not here. Cancelled: Undo cancel takes Cancel's place in the default tone. #}
 {% set p_link = app_base() ~ '/practices/' ~ p.id %}
 {% set mi = [rg_menu_item('Copy link', 'arrow_up_right', '', 'data-copy="' ~ p_link ~ '"'),
   rg_menu_item('Share', 'more', '', 'data-share-url="' ~ p_link ~ '" data-share-title="' ~ (practice_title(p)|e) ~ '"'),
@@ -8173,7 +8200,7 @@ T["practice"] = """{% set p = x.p %}
 {% set dz %}{% if editor and not practice_ended(p) %}{% if not p.cancelled %}{{ rg_menu_item('Cancel practice', 'close', '', 'data-open-dialog="cancel' ~ p.id ~ '"', true) }}{% else %}<form method=post action="/practices/{{ p.id }}">{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page>{{ rg_menu_item('Undo cancel', 'reply', '', 'type=submit name=action value=restore') }}</form>{% endif %}
 {% if admin %}{{ rg_menu_item('Delete practice', 'trash', '', 'data-open-dialog="delete' ~ p.id ~ '"', true) }}{% endif %}{% endif %}{% endset %}
 {{ rg_menu('pqMore', mi, dz|trim) }}
-{% set pq_hidden %}{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page>{% endset %}
+{% set pq_hidden %}{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value={{ pq_back }}>{% endset %}
 {% if not editor %}{% set ask_body %}{{ rg_text_area('message', 'What should change?', '', practice_title(p) ~ ' · ' ~ fmt_card_date(p.date) ~ ' is attached.', 'Move it to 7:30 — lanes open late', 2000) }}{% endset %}
 {{ rg_sheet('pqAsk', 'Ask an admin', ask_body, rg_sheet_footer('Send to the admins', 'ask_admin'), practice_title(p), '/practices/' ~ p.id, pq_hidden) }}{% endif %}
 {% set coach_body %}<p class=rg-shlabel>WHO'S COACHING</p>
@@ -8189,8 +8216,6 @@ T["practice"] = """{% set p = x.p %}
  navigator.permissions.query({name:'geolocation'}).then(function(st){ if(st.state!=='granted') return;
   navigator.geolocation.getCurrentPosition(function(pos){ fetch('/api/leave-by',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF':(window.PUSH_CSRF||'')},body:JSON.stringify({id:+m.getAttribute('data-pqdrive'),lat:pos.coords.latitude,lng:pos.coords.longitude})}).then(function(r){return r.json();}).then(function(j){ if(!j||!j.ok) return;
    sub.textContent=j.minutes+' min drive'+(j.leave_by?' · leave by '+j.leave_by:''); }).catch(function(){}); }, function(){}, {maximumAge:600000,timeout:8000}); }).catch(function(){}); })();</script>
-<script>(function(){var f=document.querySelector('[data-pqcompose]'); if(!f) return; f.addEventListener('submit',function(e){ e.preventDefault(); var i=f.querySelector('input[name=body]'), v=(i.value||'').trim(); if(!v) return;
- fetch('/api/messages?c='+encodeURIComponent(f.getAttribute('data-pqcompose')),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF':(window.PUSH_CSRF||'')},body:JSON.stringify({body:v})}).then(function(r){ if(r.ok) location.reload(); }); });})();</script>
 <script>document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-seeall]'); if(!b) return; e.preventDefault(); var l=document.getElementById(b.getAttribute('data-seeall')); if(!l) return; l.querySelectorAll('[data-more]').forEach(function(r){ r.hidden=false; }); document.querySelectorAll('button[data-seeall="'+b.getAttribute('data-seeall')+'"]').forEach(function(x){ x.hidden=true; });});</script>
 {% if editor %}
 {# A1 · when & where (80:12415): Date · Start · End · Venue, then Apply to (This event · Following · All) on a series. #}

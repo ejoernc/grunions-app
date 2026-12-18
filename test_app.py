@@ -1302,7 +1302,7 @@ _ss_prev = D.execute("SELECT completed_on, expires_on FROM member_reqs WHERE mem
 if _ss: D.execute("INSERT INTO member_reqs(member_id,req_id,completed_on,expires_on,source,by,at) VALUES(?,?,?,?, 'manual','test',?) ON CONFLICT(member_id,req_id) DO UPDATE SET expires_on=excluded.expires_on", (john_id, _ss[0], "2030-01-01", "2031-04-04", "2030-01-01")); D.commit()
 jane.post("/practices", data=dict(csrf=csrf(jane, "/practices"), pid=pid, action="going"))
 john.post("/practices", data=dict(csrf=csrf(john, "/practices"), pid=pid, action="going"))
-_jpage = jane.get("/practices/%d" % pid).get_data(as_text=True)
+_jpage = jane.get("/practices/%d" % pid).get_data(as_text=True) + jane.get("/practices/%d?tab=people" % pid).get_data(as_text=True)  # Overview + People (A1)
 _jhome = jane.get("/home").get_data(as_text=True)
 _jprof = jane.get("/profile").get_data(as_text=True)
 _jline = jane.get("/lineup").get_data(as_text=True)
@@ -1321,7 +1321,7 @@ _staff_page = eli.get("/admin/member/%d" % john_id).get_data(as_text=True)
 _coach_page = john.get("/practices/%d" % pid).get_data(as_text=True)
 ok(_hid.get("hidden") and not _hid["checks"] and "2031-04-04" not in str(_hid), "member clearance lookup returns nothing for someone else")
 ok(any("2031-04-04" in str(it.get("mr") and it["mr"]["expires_on"]) for it in _seen["checks"]), "admin clearance lookup still loads the other person's SafeSport date")
-ok("9090901" not in _jpage and "2031-04-04" not in _jpage and "SafeSport" not in _jpage and "Cleared" not in _jpage and "Not cleared" not in _jpage and 'coachmark" aria-hidden="true"' not in _jpage and 'class="psub' not in _jpage and "Sam Smith" in _jpage and "Who's going" in _jpage, "practice page for a member lists names without clearance")
+ok("9090901" not in _jpage and "2031-04-04" not in _jpage and "SafeSport" not in _jpage and "Cleared" not in _jpage and "Not cleared" not in _jpage and 'coachmark" aria-hidden="true"' not in _jpage and 'class="psub' not in _jpage and "Sam Smith" in _jpage and "Who’s going" in _jpage, "practice page for a member lists names without clearance")
 ok("9090901" not in _jhome and "2031-04-04" not in _jhome and (not _own or _own in _jhome), "home hides the other number and keeps the member's own")
 ok("9090901" not in _jprof and "2031-04-04" not in _jprof and "Water Polo" in text(_jprof), "profile is the member's own membership, not someone else's")
 ok("9090901" not in _jline and "2031-04-04" not in _jline and "9090901" not in _jblob and "usawp" not in _jblob.lower() and "safesport" not in _jblob.lower(), "lineup and chat JSON omit other people's clearance")
@@ -1338,9 +1338,9 @@ ok(_coachbox(picker, eli_id, True) and _coachbox(picker, john_id, True) and not 
 ok(jane.post("/practices", data=dict(csrf=csrf(jane, "/practices"), pid=pid, action="edit", start=pstart, end=pend, location=ploc, note=pnote, coach=str(jane_id))).status_code == 403 and D.execute("SELECT member_id FROM practice_coaches WHERE practice_id=? ORDER BY member_id", (pid,)).fetchall() == [(eli_id,), (john_id,)], "a member cannot change practice coaches, and someone off the coaching list is not stored")
 list_act(john_id, "remove_coaching")
 def _coachsec(html):
-    """The practice page's Coaches tab (?tab=coaches): who's coaching, as people see it."""
-    part = html.split('class="rg-plist pqcoaches">', 1)
-    return text(part[1]).split(" ⋯ ", 1)[0] if len(part) > 1 else ""  # stop at the nav (crest menu)
+    """The practice page's People tab (A1 365:15507; ?tab=coaches opens it): the "N coaching" section, as people see it."""
+    m = re.search(r"<section class=pqgroup><div class=rg-sec><h2>\d+ coaching</h2></div>(.*?)</section>", html, flags=re.S)
+    return text(m.group(0)) if m else ""
 hid = jane.get("/practices").get_data(as_text=True)
 _sec = _coachsec(jane.get("/practices/%d?tab=coaches" % pid).get_data(as_text=True))
 ok("Coaches:" not in hid and "Eli" in _sec and "Sam" not in _sec and D.execute("SELECT member_id FROM practice_coaches WHERE practice_id=? AND member_id=?", (pid, john_id)).fetchone() and john.get("/admin").status_code == 200, "leaving the coaching list hides a coach from the practice page and keeps coach access")
@@ -1432,7 +1432,7 @@ card = eli.get("/practices").get_data(as_text=True)  # v3 week rows: the whole S
 jane_card = jane.get("/practices").get_data(as_text=True)
 elig_page = eli.get("/practices/%d" % pid).get_data(as_text=True)
 other_pid = D.execute("SELECT id FROM practices WHERE cancelled=0 AND id!=? ORDER BY date, start LIMIT 1", (pid,)).fetchone()[0]
-ok("No assigned coach is coach-eligible" not in card and 'class="st st-ok coach-elig"' not in card and 'class="st st-ok coach-elig"' not in jane_card and "No assigned coach is coach-eligible" not in jane_card and "No assigned coach is coach-eligible" not in eli.get("/practices").get_data(as_text=True) and "No assigned coach is coach-eligible" not in elig_page and "Assign coaches No one yet" in text(eli.get("/practices/%d?tab=coaches" % other_pid).get_data(as_text=True)) and "Assign coaches" not in text(jane.get("/practices/%d?tab=coaches" % other_pid).get_data(as_text=True)) and 'data-open="assign' not in jane.get("/practices/%d" % other_pid).get_data(as_text=True) and "No assigned coach is coach-eligible" not in eli.get("/practices/%d" % other_pid).get_data(as_text=True), "an eligible assigned coach clears that practice's warning, and an empty coach list offers Add")
+ok("No assigned coach is coach-eligible" not in card and 'class="st st-ok coach-elig"' not in card and 'class="st st-ok coach-elig"' not in jane_card and "No assigned coach is coach-eligible" not in jane_card and "No assigned coach is coach-eligible" not in eli.get("/practices").get_data(as_text=True) and "No assigned coach is coach-eligible" not in elig_page and "Coaches No one yet" in text(eli.get("/practices/%d?view=manage" % other_pid).get_data(as_text=True)) and "Assign coaches" not in text(jane.get("/practices/%d?tab=coaches" % other_pid).get_data(as_text=True)) and 'data-open="assign' not in jane.get("/practices/%d" % other_pid).get_data(as_text=True) and "No assigned coach is coach-eligible" not in eli.get("/practices/%d" % other_pid).get_data(as_text=True), "an eligible assigned coach clears that practice's warning, and an empty coach list offers Add")
 memcsv = {r[3]: r for r in list(csvmod.reader(io_mod.StringIO(eli.get("/members.csv").data.decode("utf-8-sig"))))[1:]}
 prows = list(csvmod.reader(io_mod.StringIO(eli.get("/export/practices.csv?start=%s&end=%s" % (pdate, pdate)).data.decode("utf-8-sig"))))
 prow = next(r for r in prows[1:] if r[0] == pdate and r[2] == ploc)
@@ -1811,14 +1811,16 @@ card_e = sched_e  # v3 week rows: the whole Schedule
 ok(('href="/practices/%d"' % dpid) in sched_j and "Water Polo Practice" in text(card_e) and "Detail Pool" in text(card_e) and "class=morebtn" not in card_e, "a schedule row links to its practice and has no More menu")
 page_j = jane.get("/practices/%d" % dpid).get_data(as_text=True)
 page_e = eli.get("/practices/%d" % dpid).get_data(as_text=True)
-ok(jane.get("/practices/999999").status_code == 404 and all(k in text(page_j) for k in ("Detail Pool", "Bring caps", "Jay Doe", "Getting there", "Scheduled", "Going", "Pass")) and "maps.google.com/maps?q=" not in page_j and ">Edit</a>" not in page_j and "Assign coaches" not in page_j and "Checked in · 1" in text(page_e) and 'id="ckSheet"' in page_e and 'id="ckSheet"' not in page_j and "Delete practice" in page_e and "Delete practice" not in text(page_j), "the practice page shows who's coming and how to get there, and only admins get check-in and delete")
+_ck_e = eli.get("/practices/%d?view=checkin" % dpid).get_data(as_text=True)  # Manage practice › Check in (A1 365:16433)
+ok(jane.get("/practices/999999").status_code == 404 and all(k in text(page_j) for k in ("Detail Pool", "Bring caps", "Getting there", "Scheduled", "Going", "Pass")) and "Jay Doe" in text(jane.get("/practices/%d?tab=people" % dpid).get_data(as_text=True)) and "maps.google.com/maps?q=" not in page_j and ">Edit</a>" not in page_j and "Assign coaches" not in page_j and "Checked in · 1" in text(_ck_e) and 'id="ckSheet"' in _ck_e and 'id="ckSheet"' not in page_j and "Delete practice" in page_e and "Delete practice" not in text(page_j), "the practice page shows who's coming and how to get there, and only admins get check-in and delete")
 _check_link = "/admin?date=%s&amp;ev=p-%d" % (pday, dpid)
 _empty_day = (A.today_pt() + dt.timedelta(days=12)).isoformat()
 eli.post("/practices", data=dict(csrf=csrf(eli, "/practices"), action="add", date=_empty_day, start="18:00", end="19:00", location="Empty Check Pool"))
 _eid = D.execute("SELECT id FROM practices WHERE location='Empty Check Pool'").fetchone()[0]
-_empty = text(eli.get("/practices/%d" % _eid).get_data(as_text=True))
-_coach_tab = eli.get("/practices/%d?tab=coaches" % dpid).get_data(as_text=True)
-ok(_check_link in _coach_tab and _check_link not in jane.get("/practices/%d?tab=coaches" % dpid).get_data(as_text=True) and "No one has said Going yet." in _empty and "Checked in · 1" in text(page_j), "the practice page links admins and coaches to that event's check-in, and members see only the count")
+_empty = text(eli.get("/practices/%d?tab=people" % _eid).get_data(as_text=True))
+_check_link = "/practices/%d?view=checkin" % dpid  # Manage practice › Check in (A1 365:16268)
+_coach_tab = eli.get("/practices/%d?view=manage" % dpid).get_data(as_text=True)
+ok(_check_link in _coach_tab and _check_link not in jane.get("/practices/%d?view=manage" % dpid).get_data(as_text=True) and "No one has said Going yet." in _empty and "Checked in · 1" in text(jane.get("/practices/%d?tab=people" % dpid).get_data(as_text=True)), "the practice page links admins and coaches to that event's check-in, and members see only the count")
 eli.post("/practices/%d" % _eid, data=dict(csrf=csrf(eli, "/practices/%d" % _eid), pid=_eid, action="delete"))
 editp = eli.get("/practices/%d?edit=1" % dpid).get_data(as_text=True)
 ok(all(re.search(r'name="?%s\b' % f, editp) for f in ("date", "start", "location", "note")) and "Edit practice" in text(editp) and not re.search(r'name="?date\b', jane.get("/practices/%d?edit=1" % dpid).get_data(as_text=True)), "admins edit the practice in its own form, and members stay in read mode")
@@ -1828,7 +1830,7 @@ ok(saved == ("18:30", "Caps and fins") and "Caps and fins" in eli.get("/practice
 dean = A.app.test_client(); join(dean, "Dean", "Lead", "dean.lead@example.com")
 dean_id = D.execute("SELECT id FROM members WHERE email='dean.lead@example.com'").fetchone()[0]
 D.execute("UPDATE members SET role='coach', is_admin=0 WHERE id=?", (dean_id,)); D.commit()
-ok(("/admin?date=%s&amp;ev=p-%d" % (pday, dpid)) in dean.get("/practices/%d?tab=coaches" % dpid).get_data(as_text=True) and dean.get("/admin?date=%s&ev=p-%d" % (pday, dpid)).status_code == 200, "a coach can open Check in for that practice")
+ok(("/practices/%d?view=checkin" % dpid) in dean.get("/practices/%d?view=manage" % dpid).get_data(as_text=True) and "Not checked in" in dean.get("/practices/%d?view=checkin" % dpid).get_data(as_text=True) and dean.get("/admin?date=%s&ev=p-%d" % (pday, dpid)).status_code == 200, "a coach can open Check in for that practice")
 list_act(dean_id, "add_coaching"); list_act(eli_id, "add_coaching")
 plan_day = (A.today_pt() + dt.timedelta(days=11)).isoformat()
 eli.post("/practices", data=dict(csrf=csrf(eli, "/practices"), action="add", date=plan_day, start="19:00", end="20:30", location="Plan Pool"))
@@ -1928,13 +1930,14 @@ def _rsvp_slice(kind):
     forms = re.findall(r"<form[^>]*>(?:(?!</form>).)*?name=pid value=%d>(?:(?!</form>).)*?value=\"?(?:going|notgoing|clear)\"?(?:(?!</form>).)*</form>" % nid, h, flags=re.S)
     return forms[0] if forms else ""
 _ng = [_rsvp_slice(k) for k in ("home", "page", "sched")]
-ok('aria-label="Pass, not going"' in _rsvp_slice("page") and 'class="btn btn-secondary" data-sweep name=action value="going">Going</button>' in _rsvp_slice("page") and "I'm not going" not in _rsvp_slice("page"), "after Pass, Pass is the filled choice and Going stays an outline")
+# Event page (A1 367:15497): once answered, the answer is one row (You passed · Change your RSVP) whose sheet has Pass picked
+ok("You passed" in jane.get("/practices/%d" % nid).get_data(as_text=True) and 'value="notgoing" checked' in _rsvp_slice("page") and 'value="going" checked' not in _rsvp_slice("page") and "I'm not going" not in _rsvp_slice("page"), "after Pass, Pass is the filled choice and Going stays an outline")
 def _going_form(s):
     i = s.find(">Going</button>")
     a = s.rfind("<form", 0, i)
     b = s.find("</form>", i)
     return s[0 if a < 0 else a:len(s) if b < 0 else b]
-ok(_rsvp_slice("page").count("data-sweep") == 1, "only the unselected Going carries the sweep")
+ok(_rsvp_slice("page").count("data-sweep") == 0 and 'name="action" value="answer"' in _rsvp_slice("page"), "the event page answers from its sheet (Done), not the old Going sweep")
 jane.post("/practices/%d" % nid, data=dict(csrf=csrf(jane, "/practices/%d" % nid), pid=nid, action="going", back="page"))
 _gg = [_rsvp_slice(k) for k in ("home", "page", "sched")]
 ok("You’re going" in text(jane.get("/practices/%d" % nid).get_data(as_text=True)) and re.search(r"You(’re| \+ \d+) going", text(jane.get("/home").get_data(as_text=True))) and "data-sweep" not in _rsvp_slice("page").split('value="going"')[0][-200:], "Going on the practice page shows on Home too, and a selected Going doesn't sweep")

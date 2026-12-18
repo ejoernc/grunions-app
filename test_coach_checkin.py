@@ -72,9 +72,10 @@ def test_every_kind_of_coach_checks_people_in_on_any_practice():
     coaches = ["Cora", "Pia"] + (["Sol"] if HAS_PROGRAM else [])
     for first in coaches:
         c = _as(IDS[first])
-        # The practice page shows check-in (Eli, Dec 18: the two sections and the slide-up), on a practice they
-        # aren't marked coach on
-        html = c.get("/practices/%d" % PIDS[0]).get_data(as_text=True)
+        # Manage practice › Check in (A1 365:16433: the two sections and the slide-up), on a practice they aren't
+        # marked coach on; Overview carries the Manage practice row
+        assert "?view=manage" in c.get("/practices/%d" % PIDS[0]).get_data(as_text=True), first
+        html = c.get("/practices/%d?view=checkin" % PIDS[0]).get_data(as_text=True)
         assert "Not checked in · 1" in html and 'id="ckSheet"' in html and "data-ckflag" in html, first
         assert _check_in(c, IDS["Ana"]), first
         _undo(IDS["Ana"])
@@ -84,9 +85,11 @@ def test_a_member_or_the_coaching_list_alone_still_cant_check_people_in():
     for first in ("Max", "Lia"):
         c = _as(IDS[first])
         assert c.get("/admin?date=%s" % TODAY).status_code == 403, first
-        html = c.get("/practices/%d" % PIDS[0]).get_data(as_text=True)
+        html = c.get("/practices/%d?view=checkin" % PIDS[0]).get_data(as_text=True)  # no Manage practice: Overview
         assert "from=practice" not in html and 'id="ckSheet"' not in html and "data-ckflag" not in html, first
-        assert "Going · 1" in html and "Not checked in" not in html, first  # names and roles only (353:14988)
+        assert "?view=manage" not in html and "Manage practice" not in html, first
+        html = c.get("/practices/%d?tab=people" % PIDS[0]).get_data(as_text=True)
+        assert "1 going" in html and "Not checked in" not in html, first  # names and roles only (365:15507)
 
 
 def test_a_practice_coach_gets_no_other_coach_access():
@@ -114,19 +117,19 @@ def test_tapping_a_name_opens_check_in_until_the_practice_ends_then_the_standard
     past = _practice((A.today_pt() - dt.timedelta(days=1)).isoformat())
     for first in ("Cora", "Pia"):
         c = _as(IDS[first])
-        html = c.get("/practices/%d" % soon).get_data(as_text=True)
+        html = c.get("/practices/%d?view=checkin" % soon).get_data(as_text=True)
         # Until it ends, the name opens the check-in slide-up, whose See full profile pushes the person sheet (Dec 18)
         flag = re.search(r"data-ckflag='([^']+)'", html)
         profile = "/chat/person/%d?ck=%s&amp;ev=p-%d" % (IDS["Ana"], (A.today_pt() + dt.timedelta(days=1)).isoformat(), soon)
         assert flag and profile in flag.group(1), first
         sheet = c.get(profile.replace("&amp;", "&") + "&sheet=1").get_data(as_text=True)
         assert "Not checked in" in sheet and "data-pstab=manage" in sheet, first
-        html = c.get("/practices/%d" % past).get_data(as_text=True)
+        html = c.get("/practices/%d?view=checkin" % past).get_data(as_text=True)
         link = re.search(r'href="(/chat/person/%d[^"]*)" data-push' % IDS["Ana"], html)
         assert link and "ck=" not in link.group(1), first
         sheet = c.get(link.group(1) + "?sheet=1").get_data(as_text=True)
         assert "Not checked in" not in sheet and "Ana Ck" in sheet, first
     # Members and the coaching list alone still see a plain list
     for first in ("Max", "Lia"):
-        html = _as(IDS[first]).get("/practices/%d" % soon).get_data(as_text=True)
+        html = _as(IDS[first]).get("/practices/%d?view=checkin" % soon).get_data(as_text=True)
         assert not re.search(r'href="/chat/person/%d[^"]*" data-push' % IDS["Ana"], html), first
