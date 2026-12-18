@@ -183,8 +183,10 @@ def _rename_pool_swimming(d):
     row = d.execute("SELECT id, name FROM programs WHERE slug='pool-swimming'").fetchone()
     if row and row["name"] != "Swimming":
         d.execute("UPDATE programs SET name='Swimming', public_name='Swimming' WHERE id=?", (row["id"],))
-    d.execute("""UPDATE requirement_scopes SET description='Current US Masters Swimming membership for swimming.'
-        WHERE description='Current US Masters Swimming membership for pool swimming.'""")
+    old = "Current US Masters Swimming membership for pool swimming."
+    # Read first: an UPDATE that matches nothing still takes the write lock and holds it until commit.
+    if d.execute("SELECT 1 FROM requirement_scopes WHERE description=? LIMIT 1", (old,)).fetchone():
+        d.execute("UPDATE requirement_scopes SET description='Current US Masters Swimming membership for swimming.' WHERE description=?", (old,))
 
 
 def _map_plans(d, ids):
