@@ -165,3 +165,24 @@ def test_backfill_links_one_event_by_date_and_place_and_leaves_two_unlinked():
 def test_event_keys_map_to_refs():
     assert checkinref.ref_for_key("p-12") == "practice:12" and checkinref.ref_for_key("l-4") == "lineup:4"
     assert checkinref.ref_for_key("x-1") == "" and checkinref.ref_for_key("") == ""
+
+
+def test_a_rule_tied_to_another_sport_isnt_asked_on_this_one():
+    """Eli, Dec 18: a water polo practice showed Open-water insurance missing. A rule linked only to another sport
+    stays off this sport's check-in; a rule tied to this sport stays on."""
+    with A.app.app_context():
+        d = A.db()
+        masters = d.execute("SELECT id FROM programs WHERE slug='masters'").fetchone()[0]
+        running = d.execute("SELECT id FROM programs WHERE slug='running'").fetchone()[0]
+        for name, prog in (("Open-water insurance test", running), ("Masters waiver test", masters)):
+            rid = d.execute("INSERT INTO requirements(name, applies_to, keywords, expires, active) VALUES(?, 'athlete', '', 1, 1)", (name,)).lastrowid
+            d.execute("INSERT INTO requirement_programs(requirement_id, program_id) VALUES(?, ?)", (rid, prog))
+        d.commit()
+    with A.app.test_request_context():
+        A.session["mid"] = IDS["Ad"]
+        d = A.db()
+        m = d.execute("SELECT * FROM members WHERE id=?", (IDS["Theo"],)).fetchone()
+        names = {it["name"] for it in A.checkin_status_items(d, m, d.execute("SELECT * FROM practices WHERE id=?", (PIDS["Masters"],)).fetchone(), TODAY)}
+        assert "Masters waiver test" in names and "Open-water insurance test" not in names, names
+        names = {it["name"] for it in A.checkin_status_items(d, m, d.execute("SELECT * FROM practices WHERE id=?", (PIDS["Running"],)).fetchone(), TODAY)}
+        assert "Open-water insurance test" in names and "Masters waiver test" not in names, names
