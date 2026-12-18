@@ -11581,7 +11581,7 @@ def practice_page(pid):
     board, my_rides, chat_html, week = None, None, "", ""
     if viewer and tab == "rides" and not view:
         board, my_rides = flows2.ride_board(d, pid, viewer), flows2.rides_for(d, pid, viewer["id"])
-    if viewer and tab == "chat" and not view and can_read("practice:%d" % pid):
+    if viewer and tab == "chat" and not view and can_read("practice:%d" % pid) and not waiting_approval():  # waiting: chats open once approved
         chat_html, week = practice_chat_html(d, p, viewer), practice_week_strip(d, p, request.args.get("wk") or "")
     ck_people = practice_checkin_block(d, p, bundle) if view == "checkin" else ""
     eligibility = practice_eligibility(d, p) if view == "eligibility" else ""
@@ -11604,10 +11604,11 @@ def practice_chat_html(d, p, viewer):
     join_practice_chat(d, p["id"], viewer["id"])
     mark_chat_read(d, viewer["id"], ch)
     d.commit()
+    # The Requests sheet too, so Report a message opens in place as it does in Chat.
     return Markup(render_template_string(T["chat"], ch=ch, chat_label="this chat", chat_placeholder="Message the team",
                                          chat_locked=bool(chat_post_block(d, viewer, ch)),
                                          chat_lock_note="" if practice_chat_locked(d, ch) else "Only coaches and admins post here.",
-                                         chat_seed=chat_page_messages(d, ch, 50)))
+                                         chat_seed=chat_page_messages(d, ch, 50)) + _request_dialog(d))
 def practice_week_strip(d, p, wk=""):
     """Event page · Chat › Practice dates (A1 365:16238): the month (its picker), ‹ › by week, then the week strip with a
     dot on each day that has a practice; picking that day opens its practice on the Chat tab (369:26538). wk = any
@@ -11619,7 +11620,8 @@ def practice_week_strip(d, p, wk=""):
         shown = day
     start = shown - dt.timedelta(days=shown.weekday())
     end = start + dt.timedelta(days=6)
-    rows = d.execute("SELECT * FROM practices WHERE date>=? AND date<=? AND COALESCE(skipped,0)=0 ORDER BY date, start, id",
+    rows = d.execute("""SELECT * FROM practices WHERE date>=? AND date<=? AND COALESCE(skipped,0)=0
+        AND COALESCE(date_precision,'exact')!='month' ORDER BY date, start, id""",
                      (start.isoformat(), end.isoformat())).fetchall()
     def pick(iso):
         here = [r for r in rows if str(r["date"])[:10] == iso]
@@ -11635,9 +11637,9 @@ def practice_week_strip(d, p, wk=""):
         days.append((x.strftime("%a").upper(), str(x.day), ("/practices/%d?tab=chat#pqTabs" % hit["id"]) if hit else "",
                      components.event_tone(hit["activity_type"] or "practice", bool(hit["cancelled"]), components.row_color(hit)) if hit else "",
                      "selected" if x == day else ("today" if x == today else "")))
-    def wk_href(x):
-        return "/practices/%d?tab=chat&wk=%s#pqTabs" % (p["id"], x.isoformat())
-    month = start + dt.timedelta(days=3)  # the month most of the week is in
+    def wk_href(x):  # ‹ › go by the Thursday, so the label is the month most of that week is in
+        return "/practices/%d?tab=chat&wk=%s#pqTabs" % (p["id"], (x + dt.timedelta(days=3)).isoformat())
+    month = shown if wk else start + dt.timedelta(days=3)  # a picked month (its 1st) names that month
     head = components.month_bar(month.strftime("%B ") + str(month.year), wk_href(start - dt.timedelta(days=7)), wk_href(start + dt.timedelta(days=7)),
                                 month.strftime("%Y-%m"), "/practices/%d?tab=chat&wk=" % p["id"])
     # A picked month shows the week its 1st is in (in-app navigation when it's there).

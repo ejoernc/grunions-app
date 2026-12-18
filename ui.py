@@ -8171,16 +8171,20 @@ T["practice"] = """{% set p = x.p %}
 {{ rg_row((dname ~ ' is driving you') if mr.status == 'matched' else 'Asking for a ride', 'From ' ~ (mr.area or 'your area') ~ (' · round trip' if mr.back else ''), rides, (((mr.dpref or mr.dfirst or '')[:1] ~ (mr.dlast or '')[:1])|upper) if mr.status == 'matched' else initials(me()), 'avatar', trail='Confirmed' if mr.status == 'matched' else 'Waiting') }}</section>{% endif %}
 <section class=pqgroup>{{ rg_section('Drivers · ' ~ board.seats_open ~ (' seat left' if board.seats_open == 1 else ' seats left')) }}
 {% for o in board.offers %}{{ rg_row(((o.preferred_first or o.first) ~ ' ' ~ (o.last or ''))|trim, 'From ' ~ (o.area or '—') ~ (' · round trip' if o.back else ''), rides, initials(o), 'avatar', trail=o.seats_left ~ ' of ' ~ o.seats) }}{% else %}{{ rg_note('No one is driving yet.') }}{% endfor %}</section>
-{% if board.asking %}<section class=pqgroup>{{ rg_section('Asking for a ride') }}
-{% for r in board.asking %}{{ rg_row(((r.preferred_first or r.first) ~ ' ' ~ (r.last or ''))|trim, 'From ' ~ (r.area or '—') ~ (' · round trip' if r.back else ' · one way'), rides ~ '#offer', initials(r), 'avatar', trail='Offer', chevron=false) }}{% endfor %}</section>{% endif %}
+{% if board.asking|rejectattr('rider_id', 'equalto', me().id)|list %}<section class=pqgroup>{{ rg_section('Asking for a ride') }}
+{% for r in board.asking if r.rider_id != me().id %}{{ rg_row(((r.preferred_first or r.first) ~ ' ' ~ (r.last or ''))|trim, 'From ' ~ (r.area or '—') ~ (' · round trip' if r.back else ' · one way'), rides ~ '#offer', initials(r), 'avatar', trail='Offer', chevron=false) }}{% endfor %}</section>{% endif %}
 <div class=pqridebtns>{{ rg_button('Ask for a ride', 'secondary', rides ~ '#ask') }}{{ rg_button('Offer seats', 'secondary', rides ~ '#offer', icon_name='plus') }}</div>
-</div>{% elif pq_tab == 'chat' %}<div class="pqpane pqchat">{% if chat_html %}{{ week_strip }}{{ chat_html }}{% else %}{{ rg_note('This chat is for the people going.') }}{% endif %}</div>
+</div>{% elif pq_tab == 'chat' %}<div class="pqpane pqchat">{% if chat_html %}{{ week_strip }}{{ chat_html }}{% elif waiting_approval() %}{{ rg_note('Chats open once you’re approved.') }}{% else %}{{ rg_note('This chat is for the people going.') }}{% endif %}</div>
 {% endif %}</div>{% endif %}
 {% if open and x.mine is not none %}
 {# Your answer (367:15497): Sheet · Body / Options (Going · Pass) · Cancel / Done #}
 {% set ans_body %}<div class=rg-choices>{{ rg_choice('answer', 'going', 'Going', 'You’re on the list', x.mine == 1) }}{{ rg_choice('answer', 'notgoing', 'Pass', 'You won’t be counted for this one', x.mine == 0) }}</div>{% endset %}
 {% set ans_hidden %}{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value=page>{{ rsvp_base('p' ~ p.id) }}{% endset %}
 {{ rg_sheet('pqAnswer', practice_title(p), ans_body, rg_sheet_footer('Done', 'answer'), 'Your answer', '/practices/' ~ p.id, ans_hidden, sub=wd ~ ' · ' ~ fmt_clock(p.start) ~ ((' · ' ~ p.location) if p.location else '')) }}
+{# Going from the sheet passes the dues gate, as Going on a card does #}
+<script>(function(){var d=document.getElementById('pqAnswer'),f=d&&d.querySelector('form');if(!f)return;f.addEventListener('submit',function(e){
+ var g=f.querySelector('input[name=answer][value=going]');if(!g||!g.checked||{{ 'true' if x.mine == 1 else 'false' }}||f.dataset.memok||!window.GRUNIONS_MEMBERSHIP||!window.grunionsDuesGate)return;
+ e.preventDefault();window.grunionsDuesGate('{{ p.id }}',function(){f.dataset.memok='1';var b=f.querySelector('button[value=answer]');if(f.requestSubmit)f.requestSubmit(b);else{var h=document.createElement('input');h.type='hidden';h.name='action';h.value='answer';f.appendChild(h);f.submit();}});});})();</script>
 {% endif %}
 {% endif %}
 </div>
