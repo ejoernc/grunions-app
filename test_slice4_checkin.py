@@ -91,13 +91,15 @@ def test_the_sheet_matches_the_frames_and_has_no_pool_words():
     html = _as(IDS["Ad"]).get("/admin?date=%s" % TODAY).get_data(as_text=True)
     sheet = html[html.index('id="ckSheet"'):html.index("</dialog>", html.index('id="ckSheet"'))]
     assert "Check-in · " in sheet  # eyebrow names the event
-    assert "Here for today. Pays the drop-in." in sheet
-    assert "Trying it out on the group&#39;s 2-week free trial." in sheet or "Trying it out on the group's 2-week free trial." in sheet
+    # Eli, Dec 18: no membership without payment, so the slide-up asks Paid drop-in, Visitor or Paid member
+    for words in ("Paid drop-in", "Paid for today&#39;s ", "Visitor", "Here as a guest today.", "Paid member", "See full profile"):
+        assert words in sheet, words
+    assert "free trial" not in sheet
     assert "Not on file yet" in sheet and "Checking in anyway is noted for the board." in sheet
     assert "Not today" in sheet and "rg-stpill not-cleared" in sheet and ">Missing<" in sheet
     assert "pool" not in html.lower() and "water polo" not in sheet.lower()
     js = A.CHECKIN_JS
-    assert "Check in anyway" in js and "on file for " in js and "How are they here today?" in js
+    assert "Check in anyway" in js and "on file for " in js and "isn\u2019t a member yet. How is " in js
 
 
 def test_theos_row_names_the_association_and_fix_opens_the_sheet():

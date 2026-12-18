@@ -8136,10 +8136,7 @@ T["practice"] = """{% set p = x.p %}
 {% if not g.public_view %}{% set tabs = [('info', 'Info'), ('coaches', 'Coaches'), ('rides', 'Rides'), ('chat', 'Chat')] %}
 {% set items = [] %}{% for k, l in tabs %}{% set _ = items.append((k, l, '/practices/' ~ p.id ~ '?tab=' ~ k ~ '#pqTabs')) %}{% endfor %}
 <div class=pqtabs id=pqTabs>{{ rg_seg(items, pq_tab) }}
-{% if pq_tab == 'info' %}{% if can_check_in() and not p.cancelled %}<div class=pqcheckin>{{ rg_button('Check in · ' ~ x.checked|length ~ ' of ' ~ x.going|length ~ ' here', 'primary', check_href, icon_name='check') }}</div>{% endif %}<h2 class=pqh>{{ x.going|length }} going</h2>
-{% set in_ids = x.checked|map(attribute='id')|list %}
-<div class=rg-plist id=pqGoing>{% for r in x.going %}{% set why = holds.get(r.id, '') if host else '' %}{{ rg_person(display_first(r) ~ ' ' ~ r.last, why or ('Head coach' if r.id == x.lead_id else ('Coach' if r.id in x.coach_ids else 'Member')), initials(r), 'In' if r.id in in_ids else '', 'going', ('/chat/person/' ~ r.id ~ ('' if ended else '?ck=' ~ p.date ~ '&ev=p-' ~ p.id)) if can_check_in() else '', 'data-push' if can_check_in() else '', 'sun', ('/avatar/' ~ r.id ~ '?v=' ~ r.photo) if r.photo else '', [(sport_short(p.sport), coin[r.id])] if host and r.id in coin else []) }}{% else %}<p class=rg-note>No one yet.</p>{% endfor %}</div>{# D-112: whoever can check in taps a name for the same check-in sheet as Check-in; once it has ended, the standard person sheet (Eli, Dec 15) #}
-{% if x.notgoing %}<h2 class=pqh>Pass · {{ x.notgoing|length }}</h2><p class="pqtext smoke">{% for r in x.notgoing %}{{ display_first(r) }} {{ r.last }}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+{% if pq_tab == 'info' %}{{ ck_people }}
 {# D-105: Details live on Info, under who's going #}{% if editor %}{{ rg_section('Details') }}
 <div class=rg-stack8>
 {{ rg_settings_row('Skill level', sports_now.levels or 'Not set', '#', 'data-open-dialog=pqLevels') }}

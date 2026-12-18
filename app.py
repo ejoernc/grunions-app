@@ -7981,8 +7981,9 @@ def person_manage_groups(d, person, viewer, ck_date="", ev=""):
                 by = (" · by %s %s" % (display_first(ci), ci["last"] or "")).rstrip() if ci["by_id"] else ""
                 form = components.row_form("/admin", keep, components.button("Undo", "secondary", name="action", value="undo"))
                 anyway = (ci["anyway"] if "anyway" in ci.keys() else "") or ""
+                how = CHECKIN_VISIT.get((ci["visit"] if "visit" in ci.keys() else "") or "", "")
                 groups.append((event["title"], [("Checked in anyway" if anyway else "Checked in",
-                                                 "%s%s%s" % (_ck_clock(ci["at"]), by, (" · without %s" % anyway) if anyway else ""), form)]))
+                                                 "%s%s%s%s" % (_ck_clock(ci["at"]), by, (" · " + how) if how else "", (" · without %s" % anyway) if anyway else ""), form)]))
             else:
                 form = components.row_form("/admin", keep, components.button("Check in", "primary"))
                 groups.append((event["title"], [("Not checked in", event["when"], form)]))
@@ -11482,6 +11483,50 @@ def practice_ics(pid):
     resp = Response(ics, mimetype="text/calendar; charset=utf-8")
     resp.headers["Content-Disposition"] = "attachment; filename=practice.ics"
     return resp
+def practice_checkin_block(d, p, x):
+    """Practice details · Info (Regulars · Main 353:14142, Eli Dec 18). Whoever can check in sees what Check-in shows:
+    Checked in (Trial · Cleared · Not cleared) and Not checked in, the same slide-up, and Add someone who's here,
+    searched in place. Once the practice is over a name opens the standard person sheet (Eli, Dec 15). Everyone
+    else sees only who is here and who is going, by name and role (353:14988): no clearance, trial or payment."""
+    if can_check_in() and not p["cancelled"]:
+        event = next((e for e in admin_day_events(d, p["date"]) if e["key"] == "p-%d" % p["id"]), None)
+        if event:
+            q = (request.args.get("q") or "").strip()
+            going, not_going, rest, checked = admin_people(d, p["date"], event, q)
+            cards = {r["id"]: checkin_card(d, r, p, event) for r in list(going) + list(rest) + list(not_going) + list(checked)}
+            back = "/practices/%d?tab=info#pqTabs" % p["id"]
+            keep = checkin_keep(p["date"], event["key"], back=back)
+            live = [components.live_results_open()]
+            if not q:
+                live.append(checkin_sections(d, p["date"], event["key"], [cards[r["id"]] for r in going], [cards[r["id"]] for r in checked], keep,
+                                             plans_back=back, person_qs=not practice_ended(p)))
+            live.append(components.live_results_close())
+            found = [cards[r["id"]] for r in sorted(list(going) + list(rest) + list(not_going), key=lambda r: (0 if r["cid"] else 1, display_first(r).casefold()))] if q else []
+            results = [components.live_results_open()]
+            if q:
+                results.append(checkin_found(d, p["date"], event["key"], found, keep) if found else
+                               components.empty("No one matches “%s”" % q, "Check the spelling, or add them from People.", icon_name="search"))
+            results.append(components.live_results_close())
+            search = checkin_search("/practices/%d" % p["id"], "<input type=hidden name=tab value=info>", q, len(not_going))
+            return Markup('<div class=pqck>%s%s%s</div>%s%s' % ("".join(str(h) for h in live), search, "".join(str(h) for h in results),
+                                                                     checkin_sheet(event, keep), CHECKIN_JS))
+    def who(r):
+        return "Head coach" if r["id"] == x["lead_id"] else ("Coach" if r["id"] in x["coach_ids"] else "Member")
+    def rank(r):
+        return (0 if r["id"] == x["lead_id"] else (1 if r["id"] in x["coach_ids"] else 2), display_first(r).casefold(), (r["last"] or "").casefold())
+    def rows(people):
+        return components.checkin_group("", [components.checkin_row(("%s %s" % (display_first(r), r["last"] or "")).strip(), who(r), "", "",
+                                             initials=initials(r), photo=("/avatar/%d?v=%s" % (r["id"], r["photo"])) if r["photo"] else "")
+                                             for r in sorted(people, key=rank)])
+    here = list(x["checked"])
+    in_ids = {r["id"] for r in here}
+    going = [r for r in x["going"] if r["id"] not in in_ids]
+    out = []
+    if here:
+        out.append(components.checkin_section("Checked in · %d" % len(here), rows(here)))
+    out.append(components.checkin_section("Going · %d" % len(going), rows(going) if going else
+                                          components.note("No one else yet." if here else "No one yet.")))
+    return Markup('<div class=pqck>%s</div>' % "".join(str(o) for o in out))
 @app.route("/practices/<int:pid>", methods=["GET", "POST"])
 @login_required
 def practice_page(pid):
@@ -11501,15 +11546,6 @@ def practice_page(pid):
     bundle = practice_bundle(d, p)
     if g.get("public_view"):
         for key in ("going", "notgoing", "checked"): bundle[key] = _anon_people(bundle[key])
-    going_ids = [r["id"] for r in bundle["going"]]
-    to_play = {"ok": 0, "not": 0}
-    coin = {}  # Sport dot per person going (hosts only): cleared · attention (expires within 30 days) · not cleared
-    if host and going_ids:
-        for m in d.execute("SELECT * FROM members WHERE id IN (%s)" % ",".join("?" * len(going_ids)), going_ids).fetchall():
-            cl = clearance(d, m)
-            to_play["ok" if cl["ok"] else "not"] += 1
-            soon = any(c.get("days_left") is not None and c["days_left"] <= 30 for c in cl.get("checks") or [])
-            coin[m["id"]] = "not cleared" if not cl["ok"] else ("attention" if soon else "cleared")
     tab = request.args.get("tab") if request.args.get("tab") in ("info", "coaches", "rides", "chat") else "info"  # D-105: Info (was Going); old ?tab=going links open Info
     board, my_rides, chat_rows = None, None, []
     viewer = me() if not g.get("public_view") else None
@@ -11518,17 +11554,13 @@ def practice_page(pid):
     if viewer and tab == "chat":
         chat_rows = list(reversed(d.execute("""SELECT m.*, p.first, p.last, p.preferred_first FROM messages m JOIN members p ON p.id=m.member_id
             WHERE COALESCE(NULLIF(m.channel,''),'team')=? AND COALESCE(m.deleted,0)=0 ORDER BY m.id DESC LIMIT 40""", ("practice:%d" % pid,)).fetchall()))
-    holds = {}
-    if host:
-        for g_ in bundle["going"]:
-            full = d.execute("SELECT m.*, (SELECT status FROM verify_requests WHERE member_id=m.id ORDER BY id DESC LIMIT 1) AS vr_status FROM members m WHERE id=?", (g_["id"],)).fetchone()
-            if full: holds[full["id"]] = hold_reason(full)
+    ck_people = practice_checkin_block(d, p, bundle) if tab == "info" and not editing and not plan_editing and not g.get("public_view") else ""
     lv = set((p["skill_levels"] or "").split(","))
     dv = set((p["divisions"] or "").split(","))
     level_opts = [(pid_, name, short, pid_ in lv) for pid_, name, short, _f in level_catalog(p["sport"], p["skill_levels"] or "")] if host else []
     div_opts = [(k, name, k in dv) for k, name in sports.DIVISIONS] if host else []
     sports_now = {"levels": sports.levels_label(p["skill_levels"] or "", level_catalog(p["sport"], p["skill_levels"] or "")), "division": sports.divisions_label(p["divisions"] or "", p["division_custom"] or "")}
-    return page(T["practice"], tab="practice", fx=practice_flows(d, p), x=bundle, to_play=to_play, holds=holds, coin=coin, pq_tab=tab, board=board, my_rides=my_rides, chat_rows=chat_rows, chat_locked=practice_chat_locked(d, 'practice:%d' % pid), level_opts=level_opts, div_opts=div_opts, sports_now=sports_now, editing=editing, editor=editor, plan_editing=plan_editing, pins=map_pins(p), coach_choices=coach_candidates(d) if host else [], from_admin=request.args.get("from") == "admin", social_cards=_practice_social_cards(p))
+    return page(T["practice"], tab="practice", fx=practice_flows(d, p), x=bundle, pq_tab=tab, board=board, my_rides=my_rides, chat_rows=chat_rows, chat_locked=practice_chat_locked(d, 'practice:%d' % pid), level_opts=level_opts, div_opts=div_opts, sports_now=sports_now, editing=editing, editor=editor, plan_editing=plan_editing, pins=map_pins(p), coach_choices=coach_candidates(d) if host else [], from_admin=request.args.get("from") == "admin", social_cards=_practice_social_cards(p), ck_people=ck_people)
 @app.route("/practices/series/new", methods=["GET", "POST"])
 @admin_required
 def series_new():
@@ -18354,6 +18386,9 @@ def checkin_counts(d, date, event):
     if not going: return 0, 0
     n_in = d.execute("SELECT COUNT(*) FROM checkins WHERE practice_date=? AND member_id IN (%s)" % ",".join("?" * len(going)), [date] + going).fetchone()[0]
     return len(going), n_in
+# How someone without a membership is here (the slide-up's choices, Regulars · Main 344:3024). Paid member only marks
+# it for the board: no membership is recorded without its payment (Eli, Dec 18).
+CHECKIN_VISIT = {"drop_in": "Drop-in", "guest": "Visitor", "member": "Paid member"}
 def _ck_clock(raw):
     """6:24 PM from a UTC CURRENT_TIMESTAMP."""
     t = utc_to_pt(raw, with_time=True)
@@ -18361,7 +18396,7 @@ def _ck_clock(raw):
 def checkin_line(r, st, clear, pay, visit, pay_word, checked):
     """A7 Check-in List row: the subtitle and the meta action (Check in · Undo · Fix)."""
     if checked:
-        how = {"drop_in": "Drop-in", "guest": "Guest"}.get(visit or "", "")
+        how = CHECKIN_VISIT.get(visit or "", "")
         return " · ".join(x for x in ("Checked in %s" % _ck_clock(r["cat"]) if "cat" in r.keys() and r["cat"] else "Checked in", how) if x), "Undo"
     item = st.get("item") or ""
     if clear == "Not cleared":
@@ -18500,13 +18535,41 @@ def checkin_card(d, r, pr, event):
     line = " · ".join(x for x in (" · ".join(roles), sport) if x) + ((" · picked %s" % pick.lower()) if pick else "")
     checked = bool(r["cid"])
     sub, meta = checkin_line(r, st, clear[0], pay, visit, pay_chip[0], checked)
+    # Two sections (Regulars · Main 339:2113): someone on the group's free trial, a member, or a paid drop-in is
+    # covered for today; anyone else is asked how they're here (Paid drop-in · Visitor · Paid member).
+    tw = trial_window(r)
+    trial = (bool(tw and tw.get("active")) and not member) or pay.get("label") == "Trial"
+    dropin = pay_chip[0] == "Drop-In"
+    blocked = clear[0] in ("Not cleared", "Pending")
+    group = "notcleared" if blocked else ("trial" if trial else "cleared")
+    left = tw.get("days_left") if tw and tw.get("active") else None
+    trial_left = ("ends today" if left <= 0 else ("1 day left" if left == 1 else "%d days left" % left)) if left is not None else ""
+    plan = pay.get("plan") or ""
+    if blocked:
+        item = st.get("item") or ""
+        here = ("Check in progress" if clear[0] == "Pending" else
+                ("%s expired" % item if st.get("date") else ("%s missing" % item if item else "Not cleared")))
+    elif trial:
+        here = ("Trial, " + trial_left) if trial_left else "Trial"
+    elif clear[0] == "Expiring" and st.get("date"):
+        soon = days_left(st["date"]) or 0
+        here = "%s expires %s" % (st.get("item") or "", "today" if soon <= 0 else ("in %d day%s" % (soon, "" if soon == 1 else "s")))
+    else:
+        here = CHECKIN_VISIT.get(visit, "") or plan or ("Drop-in" if dropin else "Cleared")
+    if trial and not checked and not blocked and not (r["going"] is None or r["going"] == 0):
+        sub = ("Trial · " + trial_left) if trial_left else "Trial"
+    ask_visit = not (member or trial or dropin)
+    covers = plan if member and plan else ("free trial" if trial else ("drop-in" if dropin else ""))
     return {"sub": sub, "meta": meta, "id": r["id"], "name": name, "first": display_first(r), "initials": initials(r), "photo": r["photo"] if "photo" in r.keys() else "",
             "roles": line, "chips": [clear, pay_chip], "missing": missing if clear[0] != "Cleared" else "",
-            "flags": flags, "checked": bool(r["cid"]),
-            # Members with nothing missing check in with one tap; anyone else gets the sheet (Drop-in or Guest for
-            # walk-ins, then what isn't on file: insurance, other requirements, the waiver, an unrecorded payment).
-            "sheet": bool(flags) or not member, "ask_visit": not member,
-            "visit": "drop_in" if pay_chip[0] == "Drop-In" else ""}
+            "flags": flags, "checked": checked, "group": group, "at": (r["cat"] if checked and "cat" in r.keys() else "") or "",
+            "here": " · ".join(x for x in (_ck_clock(r["cat"]) if checked and "cat" in r.keys() and r["cat"] else "", here) if x),
+            # Cleared and covered (a member, the free trial or a paid drop-in) with nothing missing: Check in posts
+            # right away. Anyone else gets the slide-up (how they're here, then what isn't on file: insurance, other
+            # requirements, the waiver, an unrecorded payment). Tapping a name always opens the slide-up.
+            "sheet": bool(flags) or ask_visit, "ask_visit": ask_visit, "covers": covers,
+            "quick": not checked and not blocked and not flags and not ask_visit,
+            "visit": "drop_in" if dropin else ""}
 def checkin_filter(raw, n_not=0, n_in=0):
     """A7 segmented control: Going (default) · Here · Pass. Older links (in, not) still land on the same view."""
     return {"in": "here", "not": "pass", "here": "here", "pass": "pass"}.get(raw or "", "going")
@@ -18742,7 +18805,7 @@ def admin():
                 d.execute("INSERT OR IGNORE INTO checkins(member_id,practice_date,location,by_id) VALUES(?,?,?,?)", (mid, date, location_for(date), me()["id"]))
                 link_checkin_event(d, mid, date, (request.form.get("ev") or "").strip())
                 visit = request.form.get("visit") or ""
-                if visit in ("drop_in", "guest"):
+                if visit in CHECKIN_VISIT:
                     d.execute("UPDATE checkins SET visit=? WHERE member_id=? AND practice_date=?", (visit, mid, date))
                 mark_checked_in_going(d, mid, date, (request.form.get("ev") or "").strip())
                 for e in admin_day_events(d, date):
@@ -18752,6 +18815,9 @@ def admin():
                 if who: flash("Checked in %s." % display_first(who), "toast")
         d.commit()
         if request.form.get("action") in ("verify", "req", "background", "preferred", "role", "recheck", "edit", "undo") or not request.form.get("action"): sync_practice_sheets(d)
+        back = request.form.get("back") or ""
+        if back.startswith("/practices/") and "//" not in back:  # checked in from the practice page: stay there
+            return redirect(back)
         q = request.form.get("q", "")
         events = admin_day_events(d, date)
         ev = (request.form.get("ev") or "").strip()
@@ -18817,11 +18883,109 @@ def _ck_date_label(iso):
     """Thu, Dec 11"""
     x = dt.date.fromisoformat(iso)
     return "%s, %s %d" % (x.strftime("%a"), x.strftime("%b"), x.day)
+def checkin_keep(date, evkey, q="", back=""):
+    """Hidden fields every check-in form posts: the day, the event, the search, and where to come back to."""
+    return '%s<input type=hidden name=date value="%s">%s%s%s' % (
+        csrf_field(), escape(date), ('<input type=hidden name=ev value="%s">' % escape(evkey)) if evkey else "",
+        ('<input type=hidden name=q value="%s">' % escape(q)) if q else "",
+        ('<input type=hidden name=back value="%s">' % escape(back)) if back else "")
+def checkin_pending_plans(d):
+    """Plan requests waiting on this viewer, by member: their Going row reads Pending · plan · Review."""
+    pending = {}
+    try:
+        for a in d.execute("""SELECT a.id, a.member_id, p.name, p.approvers FROM plan_applications a JOIN payment_plans p ON p.id=a.plan_id
+                WHERE a.status='pending'""").fetchall():
+            if can_settle() or (a["approvers"] == "admins_coaches" and is_active_coach()):
+                pending.setdefault(a["member_id"], a)
+    except store.OperationalError:
+        pass
+    return pending
+def _ck_open(c):
+    """data-ckflag: what the slide-up shows for one person (CHECKIN_JS fills it)."""
+    return "data-ckflag='%s'" % escape(json.dumps({"id": c["id"], "first": c["first"], "flags": c["flags"], "visit": c["ask_visit"],
+                                                    "pick": c["visit"], "covers": c["covers"], "group": c["group"], "profile": c["profile"]}))
+def checkin_sections(d, date, evkey, going, here, keep, plans_back="", person_qs=True):
+    """Check-in · two sections (Regulars · Main 339:2113, Eli Dec 18). Checked in · N: Trial, Cleared and Not cleared
+    groups, each row's line the check-in time and why. Not checked in · N: everyone Going who isn't here yet; a
+    cleared, covered person's Check in posts right away, and tapping any name opens the check-in slide-up.
+    keep = the hidden fields check-in forms post. person_qs=False (an event that has ended) opens the standard person sheet."""
+    pending = checkin_pending_plans(d)
+    qs = urllib.parse.urlencode([("ck", date)] + ([("ev", evkey)] if evkey else [])) if person_qs else ""
+    for c in list(going) + list(here):
+        c["profile"] = "/chat/person/%d%s" % (c["id"], ("?" + qs) if qs else "")
+    pills = {"Not cleared": ("Not cleared", "not-cleared"), "Pending": ("Pending", "attention")}
+    def here_row(c):
+        return components.checkin_row(c["name"], c["here"], c["profile"], "", initials=c["initials"], photo=_ck_photo(c),
+                                      pill=pills.get(c["chips"][0][0]) if c["group"] == "notcleared" else None)
+    def going_row(c):
+        if c["id"] in pending:
+            a = pending[c["id"]]
+            return components.checkin_row(c["name"], "Pending · %s · Review" % a["name"],
+                                          "/plan-requests/%d?back=%s" % (a["id"], urllib.parse.quote(plans_back)), "", initials=c["initials"], photo=_ck_photo(c))
+        fields = ""
+        if c["quick"]:
+            fields = '%s<input type=hidden name=member_id value=%d>%s' % (keep, c["id"], ('<input type=hidden name=visit value="%s">' % c["visit"]) if c["visit"] else "")
+        return components.checkin_row(c["name"], c["sub"], c["profile"], "Check in" if c["quick"] else "", fields, initials=c["initials"],
+                                      photo=_ck_photo(c), open_attrs=_ck_open(c) if person_qs else "")
+    by_time = sorted(here, key=lambda c: (c.get("at") or "", c["name"].casefold()))
+    groups = [(label, [c for c in by_time if c["group"] == key]) for key, label in (("trial", "Trial"), ("cleared", "Cleared"), ("notcleared", "Not cleared"))]
+    checked_body = "".join(str(components.checkin_group("%s · %d" % (label, len(rows)), [here_row(c) for c in rows])) for label, rows in groups if rows) \
+        or str(components.note("No one is checked in yet."))
+    waiting = sorted((c for c in going if not c["checked"]), key=lambda c: (0 if c["quick"] else 1, c["name"].casefold()))
+    waiting_body = str(components.checkin_group("Going · %d" % len(waiting), [going_row(c) for c in waiting])) if waiting else \
+        str(components.note("Everyone going is checked in." if going else "No one has said Going yet."))
+    return Markup("%s%s" % (components.checkin_section("Checked in · %d" % len(here), Markup(checked_body)),
+                            components.checkin_section("Not checked in · %d" % len(waiting), Markup(waiting_body))))
+def _ck_photo(c):
+    return ("/avatar/%d?v=%s" % (c["id"], c["photo"])) if c.get("photo") else ""
+def checkin_search(action, hidden, q, n_passed):
+    """Add someone who's here (339:2125): anyone in the group by name, as you type (D-108)."""
+    helper = ("Anyone in the group, including the %d who passed" % n_passed) if n_passed else "Anyone in the group"
+    return Markup('<form method=get action="%s" class=cksearch data-live>%s%s</form>' % (
+        escape(action), hidden, components.text_field("q", "Add someone who's here", q, "Search people", type="search", helper=helper,
+                                                       attrs="autocomplete=off enterkeyhint=search")))
+def checkin_found(d, date, evkey, found, keep):
+    """Search results (344:3011): the old List row (name, line, Check in · Undo · Fix, chevron), then the walk-in callout.
+    Tapping a name that isn't checked in opens the slide-up."""
+    qs = urllib.parse.urlencode([("ck", date)] + ([("ev", evkey)] if evkey else []))
+    rows = []
+    for c in found:
+        c["profile"] = "/chat/person/%d?%s" % (c["id"], qs)
+        attrs = _ck_open(c) if (c["meta"] == "Check in" and c["sheet"]) or (c["meta"] == "Fix" and c["flags"]) else ""
+        fields = '%s<input type=hidden name=member_id value=%d>%s' % (keep, c["id"], ('<input type=hidden name=visit value="%s">' % c["visit"]) if c["visit"] and not c["sheet"] else "")
+        rows.append(str(components.checkin_row(c["name"], c["sub"], c["profile"], c["meta"], "" if c["meta"] == "Fix" and not attrs else fields,
+                                               ("type=button " + attrs) if attrs else "", c["checked"], open_attrs="" if c["checked"] else _ck_open(c))))
+    return Markup("%s%s" % (components.row_stack(rows), components.notice("Checking in marks them Going", "Walk-ins get the same check as everyone: insurance, waiver, payment.",
+                                                                       tone="neutral", icon_name="calendar", dismiss=False)))
+def checkin_sheet(selected, keep):
+    """The check-in slide-up (Regulars · Main 344:2914 member, 344:3024 not a member yet): intro; for someone without a
+    membership, Paid drop-in · Visitor · Paid member (Paid member only marks it for the board); what isn't on file
+    (Fix or Record opens it; the waiver shows Missing); See full profile pushes the person sheet. CHECKIN_JS fills it."""
+    kind = (selected.get("type_label") or "practice").lower() if selected else "practice"
+    return components.sheet("ckSheet", "Check in?", '%s%s<div id=ckFlagsWrap>%s</div>%s%s<div id=ckProfile>%s</div>' % (
+        components.sheet_intro("", "ckLead"),
+        components.choices([
+            components.choice("visit", "drop_in", "Paid drop-in", "Paid for today's %s." % kind, type="radio", attrs="form=ckForm"),
+            components.choice("visit", "guest", "Visitor", "Here as a guest today.", type="radio", attrs="form=ckForm"),
+            components.choice("visit", "member", "Paid member", "Paid for a membership. You're marking it for the board.", type="radio",
+                              attrs="form=ckForm", label_attrs="id=ckVisitMember")],
+            "id=ckVisit hidden"),
+        components.person_group("Not on file yet", Markup("<div id=ckFlags></div>")),
+        '<template id=ckFlagLink>%s</template>' % components.person_rows([("", "", "", "#", "Fix")]),
+        '<template id=ckFlagPill>%s</template>' % components.person_rows([("", "", components.status_pill("Missing", "not-cleared"))]),
+        components.person_rows([("See full profile", "Membership, waiver, attendance and notes", "", "#", "", True)])),
+        '%s<form method=post action=/admin id=ckForm>%s<input type=hidden name=member_id id=ckMid>%s</form>' % (
+            components.sheet_note("Checking in anyway is noted for the board.", "ckNote"),
+            keep,
+            components.sheet_actions(
+                components.button("Not today", "secondary", submit=False, attrs="onclick=\"this.closest('dialog').close()\""),
+                components.button("Check in", "primary", attrs="id=ckGo"))),
+        eyebrow=("Check-in · %s" % selected["title"]) if selected else "Check-in")
 def checkin_html(d, date, days, events, selected, filt, q, going, here, passed, found):
-    """A7 Check-in (Figma 81:20668 going · 81:20669 here · 81:20670 walk-in search). Content gap 24: date chips
-    (Today · the next session · Pick a date), event chips only when the day has more than one event (Q-037),
-    Going · Here · Pass metrics, the segmented control, Search (anyone in the club, for walk-ins) and List rows.
-    A search shows the club-wide results and the walk-in callout instead of the metrics and tabs."""
+    """A7 Check-in (Regulars · Main 339:2113 two sections · 344:3011 search · 344:2914 slide-up). Content gap 24: date
+    chips (Today · the next session · Pick a date), event chips only when the day has more than one event (Q-037),
+    Going · Here · Pass metrics, Checked in and Not checked in, then Add someone who's here. A search shows the
+    group-wide results and the walk-in callout under the chips instead (the field keeps focus as you type)."""
     today = today_pt().isoformat()
     nxt = next((x for x in days if x > today), "")
     evkey = selected["key"] if selected else ""
@@ -18831,87 +18995,39 @@ def checkin_html(d, date, days, events, selected, filt, q, going, here, passed, 
     out = [components.filters(chips + [("pick", "Pick a date", "picker:ckDateInput")], "d:" + date, label="Day")]
     if len(events) > 1:
         out.append(components.filters([(e["key"], "%s · %s" % (e["pill"], e["title"]), admin_href(date, e["key"])) for e in events], evkey, label="Event"))
-    keep = '%s<input type=hidden name=date value="%s">%s%s%s' % (
-        csrf_field(), escape(date), ('<input type=hidden name=ev value="%s">' % escape(evkey)) if evkey else "",
-        ('<input type=hidden name=filt value="%s">' % escape(filt)) if filt != "going" else "",
-        ('<input type=hidden name=q value="%s">' % escape(q)) if q else "")
-    hidden = lambda mid: '%s<input type=hidden name=member_id value=%d>' % (keep, mid)
-    pending = {}
-    try:
-        for a in d.execute("""SELECT a.id, a.member_id, p.name, p.approvers FROM plan_applications a JOIN payment_plans p ON p.id=a.plan_id
-                WHERE a.status='pending'""").fetchall():
-            if can_settle() or (a["approvers"] == "admins_coaches" and is_active_coach()):
-                pending.setdefault(a["member_id"], a)
-    except store.OperationalError:
-        pass
-    def row(c):
-        if c["id"] in pending and not c["checked"]:
-            a = pending[c["id"]]
-            return str(components.checkin_row(c["name"], "Pending · %s · Review" % a["name"], "/plan-requests/%d?back=%s" % (a["id"], urllib.parse.quote(admin_href(date, evkey, filt))), "", ""))
-        attrs = ""
-        if (c["meta"] == "Check in" and c["sheet"]) or (c["meta"] == "Fix" and c["flags"]):
-            attrs = "type=button data-ckflag='%s'" % escape(json.dumps({"id": c["id"], "first": c["first"], "flags": c["flags"], "visit": c["ask_visit"], "pick": c["visit"]}))
-        href = "/chat/person/%d?%s" % (c["id"], urllib.parse.urlencode([("ck", date)] + ([("ev", evkey)] if evkey else [])))
-        return str(components.checkin_row(c["name"], c["sub"], href, c["meta"], "" if c["meta"] == "Fix" and not attrs else hidden(c["id"]), attrs, c["checked"]))
-    search = ('<form method=get action=/admin class=cksearch data-live><input type=hidden name=date value="%s">%s%s</form>' % (
-        escape(date), ('<input type=hidden name=ev value="%s">' % escape(evkey)) if evkey else "",
-        components.text_field("q", "Search", q, "Search people", type="search", helper="Anyone in the club, for walk-ins",
-                              attrs="autocomplete=off enterkeyhint=search")))
-    # D-108: everything above Search stays put while you type; only the block under it swaps (live search).
+    keep = checkin_keep(date, evkey, q)
+    # D-108: two live blocks around the field. Typing empties the first (metrics, sections), so the field rises under
+    # the chips and keeps focus; the second fills with the results.
+    out.append(components.live_results_open())
     if not selected:
         out.append(components.empty("Nothing on %s" % _ck_date_label(date), "Pick another day to check people in.", icon_name="calendar"))
-        out.append(search)
-        out.append(components.live_results_open())
-    else:
+    elif not q:
         out.append(components.metric_row(components.metric(len(going), "Going", tone="surface"), components.metric(len(here), "Here", tone="surface"),
                                          components.metric(len(passed), "Pass", tone="surface")))
-        base = lambda f: admin_href(date, evkey, f)
-        out.append(components.seg([("going", "Going", base("going")), ("here", "Here", base("here")), ("pass", "Pass", base("pass"))], filt))
-        out.append(search)
-        out.append(components.live_results_open())
-        if q:
-            out.append(components.row_stack([row(c) for c in found]) if found else components.empty("No one matches “%s”" % q, "Check the spelling, or add them from People.", icon_name="search"))
-            out.append(components.notice("Checking in marks them Going", "Walk-ins get the same check as everyone: insurance, waiver, payment.",
-                                         tone="neutral", icon_name="calendar", dismiss=False))
-        else:
-            rows = {"going": going, "here": here, "pass": passed}[filt]
-            empty = {"going": "No one has said Going yet.", "here": "No one is checked in yet.", "pass": "No one has passed."}[filt]
-            out.append(components.row_stack([row(c) for c in rows], empty))
+        out.append(checkin_sections(d, date, evkey, going, here, keep, plans_back=admin_href(date, evkey)))
     out.append(components.live_results_close())
-    # Check-in sheet (Regulars · Main 331:2158 check in anyway, 331:2253 walk-in): intro, Drop-in or Guest for
-    # walk-ins, then what isn't on file as raised rows (Fix or Record opens it; the waiver shows Missing), under
-    # "Not on file yet" for walk-ins. The script fills it for the person tapped.
-    trial = "%d-week" % (TRIAL_DAYS // 7) if TRIAL_DAYS % 7 == 0 else "%d-day" % TRIAL_DAYS
-    ck = components.sheet("ckSheet", "Check in?", '%s%s<div id=ckFlagsWrap>%s</div>%s%s' % (
-        components.sheet_intro("", "ckLead"),
-        components.choices([
-            components.choice("visit", "drop_in", "Drop-in", "Here for today. Pays the drop-in.", type="radio", attrs="form=ckForm"),
-            components.choice("visit", "guest", "Guest", "Trying it out on the group's %s free trial." % trial, type="radio", attrs="form=ckForm")],
-            "id=ckVisit hidden"),
-        components.person_group("Not on file yet", Markup("<div id=ckFlags></div>")),
-        '<template id=ckFlagLink>%s</template>' % components.person_rows([("", "", "", "#", "Fix")]),
-        '<template id=ckFlagPill>%s</template>' % components.person_rows([("", "", components.status_pill("Missing", "not-cleared"))])),
-        '%s<form method=post id=ckForm>%s<input type=hidden name=member_id id=ckMid>%s</form>' % (
-            components.sheet_note("Checking in anyway is noted for the board.", "ckNote"),
-            keep,
-            components.sheet_actions(
-                components.button("Not today", "secondary", submit=False, attrs="onclick=\"this.closest('dialog').close()\""),
-                components.button("Check in", "primary", attrs="id=ckGo"))),
-        eyebrow=("Check-in · %s" % selected["title"]) if selected else "Check-in")
+    out.append(checkin_search("/admin", '<input type=hidden name=date value="%s">%s' % (
+        escape(date), ('<input type=hidden name=ev value="%s">' % escape(evkey)) if evkey else ""), q, len(passed)))
+    out.append(components.live_results_open())
+    if selected and q:
+        out.append(checkin_found(d, date, evkey, found, keep) if found else
+                   components.empty("No one matches “%s”" % q, "Check the spelling, or add them from People.", icon_name="search"))
+    out.append(components.live_results_close())
     # Pick a date (Eli, Dec 14): the chip opens the calendar on the day shown, dots on days with a session; Done shows that day
     days_json = json.dumps(sorted(set(schedule_days(d))))
     pick = ('<form method=get action="/admin" id=ckDateForm hidden><input class=pickhold type=date name=date id=ckDateInput value="%s" '
             "data-practicedays='%s' onchange=\"this.form.submit()\"></form>" % (Markup.escape(date), days_json))
-    return "%s%s%s%s" % (components.screen("rg-ck", "".join(str(x) for x in out)), ck, pick, CHECKIN_JS)
+    return "%s%s%s%s" % (components.screen("rg-ck", "".join(str(x) for x in out)), checkin_sheet(selected, keep), pick, CHECKIN_JS)
 CHECKIN_JS = """<script>
 (function(){
  if(window.grunionsCkBound) return; window.grunionsCkBound=1;
  var WORDS=['No','One','Two','Three','Four','Five','Six'];
  function lead(info){
   var n=info.flags.length, who=info.first;
-  if(info.visit) return who+' isn\u2019t a member yet. How are they here today?';
-  if(!n) return '';
-  return (WORDS[n]||n)+(n===1?' thing isn\u2019t':' things aren\u2019t')+' on file for '+who+' yet. Fix '+(n===1?'it':'one')+' now, or check '+who+' in anyway.';
+  if(info.visit) return who+' isn\u2019t a member yet. How is '+who+' here today?';
+  if(n) return (WORDS[n]||n)+(n===1?' thing isn\u2019t':' things aren\u2019t')+' on file for '+who+' yet. Fix '+(n===1?'it':'one')+' now, or check '+who+' in anyway.';
+  if(info.group==='notcleared') return who+'\u2019s check is still in progress.';
+  return who+' is cleared.'+(info.covers?' '+who+'\u2019s '+info.covers+' covers today.':'');
  }
  document.addEventListener('click', function(e){
   var b=e.target.closest&&e.target.closest('[data-ckflag]'); if(!b) return; e.preventDefault();
@@ -18923,6 +19039,7 @@ CHECKIN_JS = """<script>
   document.getElementById('ckMid').value=info.id;
   var vbox=document.getElementById('ckVisit'); vbox.hidden=!info.visit;
   vbox.querySelectorAll('input').forEach(function(r){ r.checked=!!info.visit && r.value===(info.pick||'drop_in'); r.disabled=!info.visit; });
+  var pm=document.querySelector('#ckVisitMember small'); if(pm) pm.textContent=info.first+' paid for a membership. You\u2019re marking it for the board.';
   var wrap=document.getElementById('ckFlagsWrap'); wrap.hidden=!n;
   wrap.querySelector('.rg-day').hidden=!info.visit;
   document.getElementById('ckFlags').innerHTML=info.flags.map(function(f){
@@ -18931,6 +19048,8 @@ CHECKIN_JS = """<script>
    if(!f.pill){ t.setAttribute('href', f.href||'#'); t.querySelector('.rg-psmeta').textContent=f.fix||'Fix'; }
    return t.outerHTML;
   }).join('');
+  var pf=document.querySelector('#ckProfile a'); if(pf){ pf.setAttribute('href', info.profile||('/chat/person/'+info.id));
+   pf.querySelector('small').textContent=info.visit?'Waiver, attendance and notes':'Membership, waiver, attendance and notes'; }
   document.getElementById('ckNote').hidden=!n;
   dlg.querySelector('#ckGo span').textContent=n?'Check in anyway':'Check in';
   if(window.grunionsOpenSheet) grunionsOpenSheet(dlg); else dlg.showModal();
@@ -18938,7 +19057,7 @@ CHECKIN_JS = """<script>
  // Back from fixing something on their page (person=<id>): their sheet opens again if anything is still left
  var again=new URLSearchParams(location.search).get('person');
  if(again) [].some.call(document.querySelectorAll('[data-ckflag]'), function(b){
-  try{ if(String(JSON.parse(b.getAttribute('data-ckflag')).id)===again){ setTimeout(function(){ b.click(); },0); return true; } }catch(err){}
+  try{ var i=JSON.parse(b.getAttribute('data-ckflag')); if(String(i.id)===again && (i.flags.length||i.visit)){ setTimeout(function(){ b.click(); },0); return true; } }catch(err){}
   return false;
  });
 })();
