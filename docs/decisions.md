@@ -20,6 +20,11 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ---
 
+### D-160 · Every coach edits any practice (Dec 15)
+- **Decision:** Admins and every active coach edit any practice, whether or not they're marked its coach (Admin lite too, since it sees the coach screens): Edit practice, when & where with This event · Following · All, skill level, division, Cancel and Undo cancel. Members can't. Delete, Duplicate and Assign coaches stay with admins. Past dates never change. "Ask an admin to change it" is gone: everyone who sees the ⋯ menu can edit. Replaces D-158's "a coach edits only the practices they coach". Someone who coaches a practice or a sport without Coach access checks in (`can_check_in`) but doesn't edit. Code: `can_edit_practice` in app.py.
+- **Figma:** A1 · Event page, Coach row: Coach · ⋯ menu 310:642; the other-coach menu 310:956 now shows the same menu.
+- **Eli:** "All coaches should be able to edit practices regardless if they are marked the coach on the practice" · **Decided:** 2026-12-15
+
 ### D-159 · Sport leads chats and the no-board state (Dec 14)
 - **Decision:** Each sport's leadership has its own chat, **<Sport> leads** (channel `lead:<slug>`), apart from that sport's coaches chat. Holding one of the sport's leadership roles that's ticked under Roles in it puts someone in it; admins and the board can read it without being in it (like the coaches chats); Admin lite can't unless they hold a role. It shows under **Leadership** in Chat, with **<Sport> requests** for the roles ticked under Who answers. Settings: Manage › Chat threads › <Sport> leads (Roles in it, Allow requests, Who answers); it can't be renamed or deleted. Requests start off; when on, Ask the group offers **Sport leads** (To) with Which sport, and a <Sport> leads row. Who answers lists the roles in it but Sport admin, which is a title (D-157), all ticked to start; Sport admin never answers. **No board yet:** while nobody is on the board, the board chat is off (messages kept), Ask the group doesn't offer The board and board requests are refused; Board & leadership says so.
 - **Figma:** Chat threads · Sport leads chats 328:24811, · Volleyball leads 328:24861; Board & leadership · No board yet 328:24966; 1b · chat/list · Sport lead · no board yet 328:24999; 25b · Ask the group · Sport leads · no board yet 328:25169.
@@ -28,7 +33,7 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 - **Label:** the requests sheet, its Chat section, the Requests eyebrow and every "Shows … in" line say **Ask the group**, as Figma does (was "Ask the club"). Eli, Dec 15: "Match Figma".
 - **Eli:** roadmap decision 10, "Per-sport leadership chat — Yes, one channel per sport lead group"; on the five frames, "Build from them" · **Decided:** 2026-12-14
 
-### D-158 · Who may edit an event (Dec 14)
+### D-158 · Who may edit an event (Dec 14) · replaced by D-160
 - **Decision:** The host and admins edit any event. A coach edits only the practices they coach (Edit practice, when & where with This event · Following · All, skill level, division, Cancel and Undo cancel); on anyone else's practice the ⋯ menu says "Ask an admin to change it". Delete, Duplicate and Assign coaches stay with admins. Past dates never change. Code: `can_edit_practice` and `PRACTICE_EDIT_ACTIONS` in app.py.
 - **⋯ menu (approved Dec 14):** Copy link · Share · Edit practice (or Ask an admin to change it) · Add to calendar, then Duplicate for admins; after the divider Cancel practice (Undo cancel once cancelled) and, for admins, Delete practice. Check-in stays on Info and Coaches. Cancel and delete on a repeating practice ask Apply to: This event · Following · All (`rg_apply_to`), like when & where.
 - **Eli:** "Host and admins. Coaches edit only practices they coach." (roadmap decision 2; Figma 00 Read me §7) · **Decided:** 2026-12-14
