@@ -1339,7 +1339,7 @@ ok(jane.post("/practices", data=dict(csrf=csrf(jane, "/practices"), pid=pid, act
 list_act(john_id, "remove_coaching")
 def _coachsec(html):
     """The practice page's People tab (A1 365:15507; ?tab=coaches opens it): the "N coaching" section, as people see it."""
-    m = re.search(r"<section class=pqgroup><div class=rg-sec><h2>\d+ coaching</h2></div>(.*?)</section>", html, flags=re.S)
+    m = re.search(r"<section class=pqgroup>\s*<div class=rg-sec><h2>\d+ coaching</h2>.*?</div>(.*?)</section>", html, flags=re.S)  # coaches and admins also get Add
     return text(m.group(0)) if m else ""
 hid = jane.get("/practices").get_data(as_text=True)
 _sec = _coachsec(jane.get("/practices/%d?tab=coaches" % pid).get_data(as_text=True))

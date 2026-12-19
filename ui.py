@@ -8119,16 +8119,16 @@ T["practice"] = """{% set p = x.p %}
    Whoever can check in also gets Manage practice on Overview (365:15277), a page of its own (?view=manage, 365:16268)
    with Check in (?view=checkin, 365:16433), Eligibility, Coaches, Practice plan and Practice settings. ⋯ is unchanged. #}
 {% set host = me().is_admin or is_staff() %}{% set admin = me().is_admin %}{% set manager = can_check_in() %}
-{% set pq_back = 'manage' if pq_view else 'page' %}
+{% set pq_back = 'manage' if pq_view else ('people' if pq_tab == 'people' else 'page') %}
 <div class="p5 pq{% if pq_view %} pqview{% endif %}">
 {% if pq_view == 'manage' %}
 {% set in_ids = x.checked|map(attribute='id')|list %}{% set waiting = x.going|rejectattr('id', 'in', in_ids)|list %}
 <div class=pqgroup>
 {{ rg_row('Check in', x.checked|length ~ ' here · ' ~ waiting|length ~ ' not checked in', '/practices/' ~ p.id ~ '?view=checkin', rg_icon('check'), 'icon') }}
 {{ rg_row('Eligibility', 'Clearance, waivers and drop-in payments', '/practices/' ~ p.id ~ '?view=eligibility', rg_icon('alert'), 'icon') }}
-{% if host %}{% set cnames = [] %}{% for c in x.coaches|sort(attribute='is_lead', reverse=true) %}{% set _ = cnames.append(display_first(c) ~ ' ' ~ c.last ~ (' (head)' if c.is_lead else '')) %}{% endfor %}
+{% set cnames = [] %}{% for c in x.coaches|sort(attribute='is_lead', reverse=true) %}{% set _ = cnames.append(display_first(c) ~ ' ' ~ c.last ~ (' (head)' if c.is_lead else '')) %}{% endfor %}
 {{ rg_row('Coaches', cnames|join(' · ') or 'No one yet', '', rg_icon('people'), 'icon', extra=' data-open-dialog=pqCoaches') }}
-{{ rg_row('Practice plan', 'Only coaches and admins see this', '', rg_icon('edit'), 'icon', extra=' data-open-dialog=plan' ~ p.id) }}{% endif %}
+{% if host %}{{ rg_row('Practice plan', 'Only coaches and admins see this', '', rg_icon('edit'), 'icon', extra=' data-open-dialog=plan' ~ p.id) }}{% endif %}
 {% if editor %}{{ rg_row('Practice settings', 'When, where, skill level and division', '/practices/' ~ p.id ~ '?edit=1', rg_icon('settings'), 'icon') }}{% endif %}
 </div>
 {% elif pq_view == 'checkin' %}{{ ck_people }}
@@ -8160,10 +8160,16 @@ T["practice"] = """{% set p = x.p %}
 {% if p.note %}{{ rg_row('Notes', p.note, '', flat=True) }}{% endif %}</section>{% endif %}
 {% if manager %}{{ rg_row('Manage practice', 'Attendance, eligibility and settings', '/practices/' ~ p.id ~ '?view=manage', rg_icon('settings'), 'icon') }}{% endif %}
 </div>{% elif pq_tab == 'people' %}<div class=pqpane>
-{# People (365:15507): who's coaching, then who's going (who's here first once anyone is checked in, 353:14988), by
-   name and role for everyone (Eli, Dec 18: athletes see names and roles only). A name opens the person sheet. #}
-{% for sec in practice_people_tab(x) %}{% if not ck_people or loop.first %}<section class=pqgroup>{{ rg_section(sec.title) }}
-{% for r in sec.rows %}{{ rg_row(r.name, r.sub, '/chat/person/' ~ r.id, r.initials, 'avatar', extra=' data-push', photo=r.photo) }}{% else %}{{ rg_note(sec.empty) }}{% endfor %}</section>{% endif %}{% endfor %}
+{# People (365:15507): who's coaching, then who's going (who's here first once anyone is checked in, 353:14988), names
+   only for members. A name opens the person sheet. #}
+{% for sec in practice_people_tab(x) %}{% if not ck_people or loop.first %}<section class=pqgroup>
+{# Coaches (A1 376:10484): any coach or admin gets Add (Assign coaches) and a coach's row opens their menu (376:11246). #}
+{% if loop.first and manager and not g.public_view %}{{ rg_section_count(sec.title, action_label='Add', action_attrs='data-open-dialog=pqCoaches') }}
+{% for r in sec.rows %}{{ rg_row(r.name, r.sub, '', r.initials, 'avatar', extra=' data-open-dialog=pqCoach' ~ r.id, photo=r.photo) }}{% else %}{{ rg_note(sec.empty) }}{% endfor %}
+{% else %}{{ rg_section(sec.title) }}
+{# Members see names only, and which coach is head coach (Eli, Dec 18: "regular members just see someone's name" ·
+   "Regular athletes can see if a coach is a head coach"). #}
+{% for r in sec.rows %}{{ rg_row(r.name, r.sub if manager or r.sub == 'Head coach' else '', '/chat/person/' ~ r.id, r.initials, 'avatar', extra=' data-push', photo=r.photo) }}{% else %}{{ rg_note(sec.empty) }}{% endfor %}{% endif %}</section>{% endif %}{% endfor %}
 {# Whoever can check in: Check-in's Checked in (Trial · Cleared · Not cleared) and Not checked in with its Check in
    button, the slide-up, and Add someone who's here (Eli, Dec 18), under N coaching. #}
 {% if ck_people %}{{ ck_people }}{% endif %}
@@ -8206,13 +8212,22 @@ T["practice"] = """{% set p = x.p %}
 {% set pq_hidden %}{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value={{ pq_back }}>{% endset %}
 {% if not editor %}{% set ask_body %}{{ rg_text_area('message', 'What should change?', '', practice_title(p) ~ ' · ' ~ fmt_card_date(p.date) ~ ' is attached.', 'Move it to 7:30 — lanes open late', 2000) }}{% endset %}
 {{ rg_sheet('pqAsk', 'Ask an admin', ask_body, rg_sheet_footer('Send to the admins', 'ask_admin'), practice_title(p), '/practices/' ~ p.id, pq_hidden) }}{% endif %}
+{% endif %}
+{# Assign coaches and each coach's menu: any coach or admin (Eli, Dec 18). #}
+{% if manager and not g.public_view %}{% set pq_hidden %}{{ csrf_field() }}<input type=hidden name=pid value={{ p.id }}><input type=hidden name=back value={{ pq_back }}>{% endset %}
 {% set coach_body %}<p class=rg-shlabel>WHO'S COACHING</p>
 {% for c in coach_choices %}{{ rg_choice('coach', c.id|string, display_first(c) ~ ' ' ~ c.last, ('Head coach' if c.id == x.lead_id else ('Coach' if c.role == 'coach' or c.id in x.coach_ids else 'Player')) ~ ((' · ' ~ p.sport) if p.sport else ''), c.id in x.coach_ids, 'checkbox', 'data-coachpick') }}{% else %}<p class=rg-note>No one is on the coaching list yet. Add coaches on People.</p>{% endfor %}
 {% if coach_choices %}<p class=rg-shlabel>HEAD COACH</p>
 {% for c in coach_choices %}<div data-leadfor="{{ c.id }}"{% if c.id not in x.coach_ids %} hidden{% endif %}>{{ rg_choice('lead', c.id|string, display_first(c) ~ ' ' ~ c.last, 'Runs practice and check-in' if c.id == x.lead_id else 'Coach', c.id == x.lead_id, 'radio', 'data-leadpick') }}</div>{% endfor %}{% endif %}
-{% if p.series_id %}<input type=hidden name=series_all value=0>{{ rg_toggle('series_all', 'Use for every ' ~ weekday_name(p.date) ~ ' practice', '', false, attrs='', plain=True) }}{% endif %}
 {% endset %}
 {{ rg_sheet('pqCoaches', 'Assign coaches', coach_body, rg_sheet_footer('Save', 'coaches'), practice_title(p) ~ ' · ' ~ fmt_card_date(p.date)|replace(',', ''), '/practices/' ~ p.id, pq_hidden) }}
+{# A coach's menu (A1 376:11246): Make head coach · Message · See profile, then Remove from this practice. Per practice only. #}
+{% for c in x.coaches %}{% set cf = display_first(c) %}
+{% set ci %}{% if c.id != x.lead_id %}<form method=post action="/practices/{{ p.id }}">{{ pq_hidden }}<input type=hidden name=member_id value={{ c.id }}>{{ rg_menu_item('Make ' ~ cf ~ ' head coach', 'check', '', 'type=submit name=action value=coach_lead') }}</form>{% endif %}
+{% if c.id != me().id %}<form method=post action="/chat/dm">{{ csrf_field() }}<input type=hidden name=with value={{ c.id }}>{{ rg_menu_item('Message ' ~ cf, 'chat', '', 'type=submit') }}</form>{% endif %}
+{{ rg_menu_item('See ' ~ cf ~ '’s profile', 'person', '/chat/person/' ~ c.id, 'data-push') }}{% endset %}
+{% set cr %}<form method=post action="/practices/{{ p.id }}">{{ pq_hidden }}<input type=hidden name=member_id value={{ c.id }}>{{ rg_menu_item('Remove ' ~ cf ~ ' from this practice', 'close', '', 'type=submit name=action value=coach_remove', true) }}</form>{% endset %}
+{{ rg_menu('pqCoach' ~ c.id, [ci], cr|trim) }}{% endfor %}
 <script>document.addEventListener('change',function(e){var i=e.target; if(i.matches&&i.matches('[data-leadpick]')){ document.querySelectorAll('#pqCoaches [data-leadpick]').forEach(function(r){ var sm=r.parentNode.querySelector('small'); if(sm) sm.textContent=r.checked?'Runs practice and check-in':'Coach'; }); return; } if(!i.matches||!i.matches('[data-coachpick]')) return; var row=document.querySelector('[data-leadfor="'+i.value+'"]'); if(row){ row.hidden=!i.checked; if(!i.checked){ var r=row.querySelector('input'); if(r&&r.checked){ r.checked=false; var none=document.querySelector('#pqCoaches input[name=lead][value=""]'); if(none) none.checked=true; } } }});</script>
 {% endif %}
 <script>(function(){var m=document.querySelector('[data-pqdrive]'); if(!m||!navigator.geolocation||!navigator.permissions) return; var sub=m.querySelector('.rg-txt small'); if(!sub) return;

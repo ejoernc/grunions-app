@@ -154,8 +154,83 @@ def test_people_tab_gives_whoever_checks_in_the_check_in_groups_and_members_name
     pid = PIDS[0]
     coach = _as(IDS["Pia"]).get("/practices/%d?tab=people" % pid).get_data(as_text=True)  # coaches the other practice
     assert "coaching</h2>" in coach or "coaching<" in coach
-    assert "Checked in · " in coach and "Not checked in · " in coach and "Add someone who" in coach
+    assert " going</h2>" in coach and "Not checked in · " not in coach and "Add someone who" in coach  # nobody here yet: Going only
     assert "<input type=hidden name=tab value=people>" in coach
     assert 'name=back value="/practices/%d?tab=people#pqTabs"' % pid in coach
     member = _as(IDS["Ana"]).get("/practices/%d?tab=people" % pid).get_data(as_text=True)
     assert "Not checked in · " not in member and "Add someone who" not in member and " going<" in member
+
+
+
+def _token(c, url):
+    return re.search(r'name=csrf value="([^"]+)"', c.get(url).get_data(as_text=True)).group(1)
+
+
+def test_coaches_count_as_going_until_they_pass():
+    """Eli, Dec 18: "Coaches should be counted as going to the practice." A coach on the practice with no answer is
+    Going (on People, Who's going and check-in); a coach who tapped Pass isn't."""
+    pid = PIDS[1]  # Pia coaches it (Max's row is left over, he's off the coaching list); nobody has answered
+    def going():
+        page = _as(IDS["Ana"]).get("/practices/%d?tab=people" % pid).get_data(as_text=True)
+        return page.split("going</h2>", 1)[1].split("</section>", 1)[0]
+    with A.app.app_context():
+        d = A.db(); d.execute("DELETE FROM rsvps WHERE practice_id=?", (pid,)); d.commit()
+    assert "Pia Ck" in going()
+    with A.app.app_context():
+        d = A.db(); d.execute("INSERT INTO rsvps(practice_id, member_id, going) VALUES(?, ?, 0)", (pid, IDS["Pia"])); d.commit()
+    assert "Pia Ck" not in going()
+    with A.app.app_context():
+        d = A.db(); d.execute("DELETE FROM rsvps WHERE practice_id=?", (pid,)); d.commit()
+
+
+def test_people_shows_going_only_until_someone_is_checked_in():
+    pid = PIDS[0]
+    url = "/practices/%d?tab=people" % pid
+    before = _as(IDS["Pia"]).get(url).get_data(as_text=True)
+    assert " going</h2>" in before and "Checked in · " not in before
+    assert _check_in(_as(IDS["Pia"]), IDS["Ana"])
+    after = _as(IDS["Pia"]).get(url).get_data(as_text=True)
+    _undo(IDS["Ana"])
+    assert "Checked in · 1" in after and "Not checked in · " in after
+
+
+def test_any_coach_adds_makes_head_or_removes_a_coach_on_this_practice_only():
+    """Eli, Dec 18: any coach adds coaches, makes one head coach or removes one, per practice (never the series)."""
+    pid = PIDS[0]
+    pia = _as(IDS["Pia"])  # coaches the other practice, no Coach access
+    url = "/practices/%d?tab=people" % pid
+    page = pia.get(url).get_data(as_text=True)
+    assert "data-open-dialog=pqCoaches" in page and "series_all" not in page
+    tok = _token(pia, url)
+    r = pia.post("/practices/%d" % pid, data={"csrf": tok, "pid": pid, "action": "coaches", "coach": [IDS["Pia"], IDS["Lia"]], "lead": IDS["Lia"], "back": "people"})
+    assert r.status_code == 302 and r.headers["Location"].endswith("/practices/%d?tab=people#pqTabs" % pid)
+    with A.app.app_context():
+        rows = {m: lead for m, lead in A.db().execute("SELECT member_id, is_lead FROM practice_coaches WHERE practice_id=?", (pid,))}
+    assert rows == {IDS["Pia"]: 0, IDS["Lia"]: 1}, rows
+    page = pia.get(url).get_data(as_text=True)
+    assert 'id="pqCoach%d"' % IDS["Lia"] in page and "Make Lia head coach" not in page and "Message Lia" in page
+    assert "Make Pia head coach" in page and "Remove Pia from this practice" in page
+    pia.post("/practices/%d" % pid, data={"csrf": tok, "pid": pid, "action": "coach_lead", "member_id": IDS["Pia"], "back": "people"})
+    pia.post("/practices/%d" % pid, data={"csrf": tok, "pid": pid, "action": "coach_remove", "member_id": IDS["Lia"], "back": "people"})
+    with A.app.app_context():
+        d = A.db()
+        rows = {m: lead for m, lead in d.execute("SELECT member_id, is_lead FROM practice_coaches WHERE practice_id=?", (pid,))}
+        other = {m for (m,) in d.execute("SELECT member_id FROM practice_coaches WHERE practice_id=?", (PIDS[1],))}
+        d.execute("DELETE FROM practice_coaches WHERE practice_id=?", (pid,)); d.commit()
+    assert rows == {IDS["Pia"]: 1}, rows
+    assert other == {IDS["Pia"], IDS["Max"]}, other  # the other practice is untouched
+    ana = _as(IDS["Ana"])
+    r = ana.post("/practices/%d" % pid, data={"csrf": _token(ana, url), "pid": pid, "action": "coach_remove", "member_id": IDS["Pia"]})
+    assert r.status_code == 403
+
+
+def test_members_see_names_only_on_people():
+    """Eli, Dec 18: "only admin and coaches see that.. regular members just see someone's name", and "Regular athletes
+    can see if a coach is a head coach"."""
+    with A.app.app_context():
+        d = A.db(); d.execute("INSERT INTO practice_coaches(practice_id, member_id, is_lead) VALUES(?, ?, 1)", (PIDS[0], IDS["Pia"])); d.commit()
+    page = _as(IDS["Ana"]).get("/practices/%d?tab=people" % PIDS[0]).get_data(as_text=True)
+    with A.app.app_context():
+        d = A.db(); d.execute("DELETE FROM practice_coaches WHERE practice_id=?", (PIDS[0],)); d.commit()
+    pane = page.split("id=pqTabs", 1)[1].split("</main>", 1)[0]
+    assert "Pia Ck" in pane and "<small>Head coach</small>" in pane and "<small>Member</small>" not in pane and "<small>Coach</small>" not in pane and "Cleared" not in pane
