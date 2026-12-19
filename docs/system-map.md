@@ -105,7 +105,7 @@ Figma files: library `UawfbpdpVhsGuLY9yUlVsg` · app `1EEHL6aiLXSrCofvBryMqm` ·
 - **Templates:** `T["qr_page"]`
 - **Sheets:** `#ckSheet`
 - **Components:** `checkin_group`, `checkin_row`, `checkin_section`, `qr_card`
-- **Functions:** `app:migrate_checkins`, `app:can_check_in`, `app:drop_orphan_checkins`, `app:admin_day_events`, `app:default_checkin_date`, `app:checkin_month`, `app:practice_checkin_block`, `app:manage_checkin_tiles`, `app:qr_svg`, `app:qr_page`, `app:tools_qr`, `app:checkin_week`, `app:checkin_counts`, `app:checkin_line`, `app:link_checkin_event`, `app:checkin_status_items`, `app:checkin_record_flags`, `app:checkin_pick`, `app:checkin_flags`, `app:checkin_card`, `app:checkin_filter`, `app:mark_checked_in_going`, `app:backfill_checkin_going`, `app:checkin_required`, `app:checkin_keep`, `app:checkin_pending_plans`, `app:checkin_sections`, `app:checkin_search`, `app:checkin_found`, `app:checkin_sheet`
+- **Functions:** `app:migrate_checkins`, `app:can_check_in`, `app:drop_orphan_checkins`, `app:admin_day_events`, `app:default_checkin_date`, `app:checkin_month`, `app:practice_checkin_block`, `app:manage_checkin_tiles`, `app:qr_svg`, `app:qr_page`, `app:tools_qr`, `app:checkin_week`, `app:checkin_counts`, `app:checkin_line`, `app:link_checkin_event`, `app:checkin_status_items`, `app:checkin_record_flags`, `app:checkin_pick`, `app:checkin_flags`, `app:checkin_card`, `app:checkin_filter`, `app:mark_checked_in_going`, `app:backfill_checkin_going`, `app:checkin_required`, `app:checkin_keep`, `app:checkin_pending_plans`, `app:checkin_post_url`, `app:checkin_sections`, `app:checkin_search`, `app:checkin_found`
 - **Emails:** none found
 - **Watch:** Check-in sets Going + Here; Practice coach has no check-in.
 

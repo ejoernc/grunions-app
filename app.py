@@ -19075,6 +19075,10 @@ def _ck_open(c):
     """data-ckflag: what the slide-up shows for one person (CHECKIN_JS fills it)."""
     return "data-ckflag='%s'" % escape(json.dumps({"id": c["id"], "first": c["first"], "flags": c["flags"], "visit": c["ask_visit"],
                                                     "pick": c["visit"], "covers": c["covers"], "group": c["group"], "profile": c["profile"]}))
+def checkin_post_url(date, evkey):
+    """Where a check-in row's Check in / Undo posts: the check-in route for that day and event, from any page (Eli, Dec 18:
+    from the practice page it posted to the practice and showed 400 Bad Request)."""
+    return url_for("admin", date=date, ev=evkey) if evkey else url_for("admin", date=date)
 def checkin_sections(d, date, evkey, going, here, keep, plans_back="", person_qs=True, going_only=False):
     """Check-in · two sections (Regulars · Main 339:2113, Eli Dec 18). Checked in · N: Trial, Cleared and Not cleared
     groups, each row's line the check-in time and why. Not checked in · N: everyone Going who isn't here yet; a
@@ -19097,7 +19101,7 @@ def checkin_sections(d, date, evkey, going, here, keep, plans_back="", person_qs
         if c["quick"]:
             fields = '%s<input type=hidden name=member_id value=%d>%s' % (keep, c["id"], ('<input type=hidden name=visit value="%s">' % c["visit"]) if c["visit"] else "")
         return components.checkin_row(c["name"], c["sub"], c["profile"], "Check in" if c["quick"] else "", fields, initials=c["initials"],
-                                      photo=_ck_photo(c), open_attrs=_ck_open(c) if person_qs else "")
+                                      photo=_ck_photo(c), open_attrs=_ck_open(c) if person_qs else "", action=checkin_post_url(date, evkey))
     by_time = sorted(here, key=lambda c: (c.get("at") or "", c["name"].casefold()))
     groups = [(label, [c for c in by_time if c["group"] == key]) for key, label in (("trial", "Trial"), ("cleared", "Cleared"), ("notcleared", "Not cleared"))]
     checked_body = "".join(str(components.checkin_group("%s · %d" % (label, len(rows)), [here_row(c) for c in rows])) for label, rows in groups if rows) \
@@ -19128,7 +19132,8 @@ def checkin_found(d, date, evkey, found, keep):
         attrs = _ck_open(c) if (c["meta"] == "Check in" and c["sheet"]) or (c["meta"] == "Fix" and c["flags"]) else ""
         fields = '%s<input type=hidden name=member_id value=%d>%s' % (keep, c["id"], ('<input type=hidden name=visit value="%s">' % c["visit"]) if c["visit"] and not c["sheet"] else "")
         rows.append(str(components.checkin_row(c["name"], c["sub"], c["profile"], c["meta"], "" if c["meta"] == "Fix" and not attrs else fields,
-                                               ("type=button " + attrs) if attrs else "", c["checked"], open_attrs="" if c["checked"] else _ck_open(c))))
+                                               ("type=button " + attrs) if attrs else "", c["checked"], open_attrs="" if c["checked"] else _ck_open(c),
+                                               action=checkin_post_url(date, evkey))))
     return Markup("%s%s" % (components.row_stack(rows), components.notice("Checking in marks them Going", "Walk-ins get the same check as everyone: insurance, waiver, payment.",
                                                                        tone="neutral", icon_name="calendar", dismiss=False)))
 def checkin_sheet(selected, keep):
