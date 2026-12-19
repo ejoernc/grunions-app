@@ -286,8 +286,8 @@ def test_a_coach_who_didnt_answer_reads_as_going_on_check_in_rows():
 
 
 def test_chat_opens_in_place_like_the_frame():
-    """Eli, Dec 18 (D-163): "Chat only". Every link into a practice's Chat opens the page at the top (A1 365:16081), not
-    jumped down to the tabs; the other tabs still come up under the top bar (D-101). Chat's tab area isn't a screen tall."""
+    """Eli, Dec 18 (D-163, D-164): links into a practice's Chat carry no jump; Chat is a messaging screen with the tabs at
+    the top, the messages scrolling on their own and the composer at the bottom. The other tabs still jump up (D-101)."""
     pid = PIDS[0]
     page = _as(IDS["Ana"]).get("/practices/%d?tab=chat" % pid).get_data(as_text=True)
     links = re.findall(r'href="(/practices/\d+\?tab=chat[^"]*)"', page)
@@ -296,5 +296,9 @@ def test_chat_opens_in_place_like_the_frame():
         assert 'href="/practices/%d?tab=%s#pqTabs"' % (pid, tab) in page
     home = _as(IDS["Ana"]).get("/home").get_data(as_text=True) + _as(IDS["Ana"]).get("/chat").get_data(as_text=True)
     assert "tab=chat#pqTabs" not in home
-    css = open(os.path.join(os.path.dirname(A.__file__), "regulars", "foundation.css")).read()
-    assert ".pqtabs:has(>.pqchat){min-height:0}" in css
+    css = A.ui.APP_CSS
+    # D-164: Chat is a messaging screen: the card steps aside, the page doesn't scroll, the messages do
+    assert ".pq>:not(.pqtabs):not(script):not(dialog){display:none}" in css
+    assert "html:has(body.practicepage:not(.editor) .pqchat),body.practicepage:not(.editor):has(.pqchat){height:100dvh;overflow:hidden}" in css
+    assert "html body .pqchat #chat{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;" in css
+    assert "html body .pqchat .composer{position:static;z-index:auto;flex:none;" in css

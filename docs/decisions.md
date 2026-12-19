@@ -20,6 +20,11 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ---
 
+### D-164 · Practice Chat is a messaging screen (Dec 18)
+- **Decision:** On a practice's Chat tab the practice card, RSVP and map step aside, so the tabs sit right under the top bar; the month and week strip and the day line stay under them; the messages fill the rest of the screen and scroll on their own (oldest at the top, newest by the composer); the composer stays at the bottom above the nav. The page itself doesn't scroll, and there is no way back up to the card on Chat: it shows again on Overview, People and Rides. Links into Chat stay without the jump (D-163). Replaces D-163's "Chat opens at the top with the card".
+- **Figma:** Regulars · Main › A1 · Event page: 365:16081 and 369:26538 (the order of the blocks under the tabs). The frames still show the card above the tabs on Chat; Eli's words below decide.
+- **Eli:** "It should auto go to the top and not let me scroll past and that chat input should be on the bttm btw" · "No, keep tabs up" · **Decided:** 2026-12-18
+
 ### D-163 · The practice Chat tab opens in place (Dec 18)
 - **Decision:** Tapping Chat on a practice (and every link into a practice's Chat: home tiles, chat rows, the week strip) opens the page at the top, as the frame shows: the practice card and RSVP, the tabs, the month and week strip, the day line, the messages and the composer right under them, with no empty space. The other tabs keep D-101 (they come up under the top bar).
 - **Figma:** Regulars · Main › A1 · Event page: 365:16081 (Member · Practice · Chat), 369:26538 (another date picked).
