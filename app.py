@@ -10399,10 +10399,13 @@ def admin_people(d, date, event, q):
           LEFT JOIN rsvps rv ON rv.member_id=m.id AND rv.practice_id=?
           WHERE COALESCE(m.role,'')!='system' AND (?='' OR m.first||' '||COALESCE(m.preferred_first,'')||' '||m.last||' '||m.email LIKE '%'||?||'%')""",
           (date, pid, q, q)).fetchall()
+    # Coaches on a practice count as Going until they tap Pass (Eli, Dec 18).
+    coaches = {r[0] for r in d.execute("SELECT member_id FROM practice_coaches WHERE practice_id=?", (pid,))} if event and event["kind"] != "lineup" else set()
+    def answer(r): return 1 if r["going"] is None and r["id"] in coaches else r["going"]
     def by_name(r): return (display_first(r).casefold(), (r["last"] or "").casefold(), r["id"])
-    going = sorted((r for r in rows if r["going"] == 1), key=by_name)
-    not_going = sorted((r for r in rows if r["going"] == 0), key=by_name)
-    rest = sorted((r for r in rows if r["going"] is None), key=by_name)
+    going = sorted((r for r in rows if answer(r) == 1), key=by_name)
+    not_going = sorted((r for r in rows if answer(r) == 0), key=by_name)
+    rest = sorted((r for r in rows if answer(r) is None), key=by_name)
     checked = sorted((r for r in rows if r["cid"]), key=by_name)
     return going, not_going, rest, checked
 def default_checkin_date(days, today=None):
@@ -10656,6 +10659,7 @@ def redirect_practice(pid, action):
     if request.form.get("back") == "home": return redirect("/practices")
     if request.form.get("back") == "page": return redirect("/practices/%s" % pid)
     if request.form.get("back") == "manage": return redirect("/practices/%s?view=manage" % pid)  # Manage practice (A1 365:16268)
+    if request.form.get("back") == "people": return redirect("/practices/%s?tab=people#pqTabs" % pid)
     if (request.form.get("back") or "").startswith("/availability"): return redirect("/availability/fit")
     return redirect("/practices#p%s" % pid)
 def rsvp_seq_fresh(key):
@@ -10729,17 +10733,25 @@ def handle_practice_post(d):
         if not can_host_practice(): abort(403)
         save_coach_note(d, pid, request.form.get("message"))
     elif a == "coaches" and pid:
-        # Figma 63 · 4 Edit coaches: coach or admin. Pick coaches, then the head coach; optionally every practice in the series from this one on.
-        if not can_host_practice(): abort(403)
-        targets = [pid]
-        if request.form.get("series_all") == "1":
-            cur = d.execute("SELECT series_id, date FROM practices WHERE id=?", (pid,)).fetchone()
-            if cur and cur["series_id"]:
-                targets = [r["id"] for r in d.execute("SELECT id FROM practices WHERE series_id=? AND date>=? AND COALESCE(cancelled,0)=0", (cur["series_id"], cur["date"]))]
-        for tid in targets:
-            focuses = {r["member_id"]: r["focus"] or "" for r in d.execute("SELECT member_id, focus FROM practice_coaches WHERE practice_id=?", (tid,))}
-            save_practice_coaches(d, tid, request.form.getlist("coach"), lead=request.form.get("lead"), focuses=focuses)
-        if len(targets) > 1: flash("Coaches saved for %d practices" % len(targets), "toast")
+        # Assign coaches (A1 247:207711): any coach or admin picks this practice's coaches and its head coach (Eli, Dec 18:
+        # "Any coach can add coaches or make them the head coach"). Coaches are per practice, never the series.
+        if not can_check_in(): abort(403)
+        focuses = {r["member_id"]: r["focus"] or "" for r in d.execute("SELECT member_id, focus FROM practice_coaches WHERE practice_id=?", (pid,))}
+        save_practice_coaches(d, pid, request.form.getlist("coach"), lead=request.form.get("lead"), focuses=focuses)
+    elif a in ("coach_lead", "coach_remove") and pid:
+        # People › a coach (A1 376:11246): make them head coach, or take them off this practice. Any coach (Eli, Dec 18).
+        if not can_check_in(): abort(403)
+        who = request.form.get("member_id", type=int)
+        rows = d.execute("SELECT member_id, is_lead, focus FROM practice_coaches WHERE practice_id=?", (pid,)).fetchall()
+        ids = [r["member_id"] for r in rows]
+        if who in ids:
+            focuses = {r["member_id"]: r["focus"] or "" for r in rows}
+            lead = next((r["member_id"] for r in rows if r["is_lead"]), None)
+            if a == "coach_lead": lead = who
+            else:
+                ids = [i for i in ids if i != who]
+                if lead == who: lead = None
+            save_practice_coaches(d, pid, ids, lead=lead, focuses=focuses)
     elif a == "ask_admin" and pid:
         # Figma 63 · 11 coach ⋯ › Ask an admin: a request to the admins with this practice attached.
         if not can_host_practice(): abort(403)
@@ -11078,8 +11090,15 @@ app.jinja_env.globals.update(weekday_name=weekday_name, practice_duration=practi
 def practice_bundle(d, p):
     """RSVP lists, check-ins, and assigned coaches for one practice page or card."""
     rv = d.execute("SELECT r.going, m.first, m.last, m.preferred_first, m.id, COALESCE(m.photo,'') AS photo FROM rsvps r JOIN members m ON m.id=r.member_id WHERE practice_id=?", (p["id"],)).fetchall()
-    mine = next((r["going"] for r in rv if r["id"] == me()["id"]), None)
     raw_coaches = practice_coach_rows(d, [p["id"]]).get(p["id"], [])
+    # Eli, Dec 18: "Coaches should be counted as going to the practice." A coach on this practice who hasn't answered
+    # counts as Going (a coach who tapped Pass stays out); it saves no RSVP.
+    answered = {r["id"] for r in rv}
+    unanswered = [c["id"] for c in raw_coaches if c["id"] not in answered]
+    if unanswered:
+        marks = ",".join("?" * len(unanswered))
+        rv = list(rv) + [dict(r) for r in d.execute("SELECT 1 AS going, first, last, preferred_first, id, COALESCE(photo,'') AS photo FROM members WHERE id IN (%s)" % marks, tuple(unanswered))]
+    mine = next((r["going"] for r in rv if r["id"] == me()["id"]), None)
     host = can_host_practice()
     coaches = []
     for c in practice_people(raw_coaches):
@@ -11499,12 +11518,17 @@ def practice_checkin_block(d, p, x, on="checkin"):
             q = (request.args.get("q") or "").strip()
             going, not_going, rest, checked = admin_people(d, p["date"], event, q)
             cards = {r["id"]: checkin_card(d, r, p, event) for r in list(going) + list(rest) + list(not_going) + list(checked)}
+            if on == "people":  # People › Going (A1 376:10484): a coach's line starts with their role, "Head coach · Cleared"
+                for cid, c in cards.items():
+                    if cid in x["coach_ids"] and not c["checked"]:
+                        c["sub"] = ("Head coach" if cid == x["lead_id"] else "Coach") + " · " + c["sub"]
+                        c["coach"] = 0 if cid == x["lead_id"] else 1  # coaches lead the list, head coach first
             back = "/practices/%d?%s" % (p["id"], "tab=people#pqTabs" if on == "people" else "view=checkin")
             keep = checkin_keep(p["date"], event["key"], back=back)
             live = [components.live_results_open()]
             if not q:
                 live.append(checkin_sections(d, p["date"], event["key"], [cards[r["id"]] for r in going], [cards[r["id"]] for r in checked], keep,
-                                             plans_back=back, person_qs=not practice_ended(p)))
+                                             plans_back=back, person_qs=not practice_ended(p), going_only=on == "people"))
             live.append(components.live_results_close())
             found = [cards[r["id"]] for r in sorted(list(going) + list(rest) + list(not_going), key=lambda r: (0 if r["cid"] else 1, display_first(r).casefold()))] if q else []
             results = [components.live_results_open()]
@@ -11599,7 +11623,7 @@ def practice_page(pid):
                nav_back_title="Manage practice" if view != "manage" else "Practice") if view else {}
     return page(T["practice"], tab="practice", fx=practice_flows(d, p), x=bundle, pq_tab=tab, pq_view=view, board=board, my_rides=my_rides,
                 chat_html=chat_html, week_strip=week, eligibility=eligibility, level_opts=level_opts, div_opts=div_opts, sports_now=sports_now,
-                editing=editing, editor=editor, plan_editing=plan_editing, pins=map_pins(p), coach_choices=coach_candidates(d) if host else [],
+                editing=editing, editor=editor, plan_editing=plan_editing, pins=map_pins(p), coach_choices=coach_candidates(d) if viewer and can_check_in() else [],
                 from_admin=request.args.get("from") == "admin", social_cards=_practice_social_cards(p), ck_people=ck_people, **bar)
 def practice_chat_html(d, p, viewer):
     """Event page · Chat (A1 365:16081): the practice's own chat, the same thread and composer as Chat (photos, polls,
@@ -19051,7 +19075,7 @@ def _ck_open(c):
     """data-ckflag: what the slide-up shows for one person (CHECKIN_JS fills it)."""
     return "data-ckflag='%s'" % escape(json.dumps({"id": c["id"], "first": c["first"], "flags": c["flags"], "visit": c["ask_visit"],
                                                     "pick": c["visit"], "covers": c["covers"], "group": c["group"], "profile": c["profile"]}))
-def checkin_sections(d, date, evkey, going, here, keep, plans_back="", person_qs=True):
+def checkin_sections(d, date, evkey, going, here, keep, plans_back="", person_qs=True, going_only=False):
     """Check-in · two sections (Regulars · Main 339:2113, Eli Dec 18). Checked in · N: Trial, Cleared and Not cleared
     groups, each row's line the check-in time and why. Not checked in · N: everyone Going who isn't here yet; a
     cleared, covered person's Check in posts right away, and tapping any name opens the check-in slide-up.
@@ -19078,7 +19102,10 @@ def checkin_sections(d, date, evkey, going, here, keep, plans_back="", person_qs
     groups = [(label, [c for c in by_time if c["group"] == key]) for key, label in (("trial", "Trial"), ("cleared", "Cleared"), ("notcleared", "Not cleared"))]
     checked_body = "".join(str(components.checkin_group("%s · %d" % (label, len(rows)), [here_row(c) for c in rows])) for label, rows in groups if rows) \
         or str(components.note("No one is checked in yet."))
-    waiting = sorted((c for c in going if not c["checked"]), key=lambda c: (0 if c["quick"] else 1, c["name"].casefold()))
+    waiting = sorted((c for c in going if not c["checked"]), key=lambda c: (c.get("coach", 2), 0 if c["quick"] else 1, c["name"].casefold()))
+    if going_only and not here:  # People before anyone is checked in (A1 376:10484): one "N going" list, each row with Check in
+        return Markup(components.checkin_section("%d going" % len(waiting), components.checkin_group("", [going_row(c) for c in waiting]) if waiting
+                                                 else components.note("No one has said Going yet.")))
     waiting_body = str(components.checkin_group("Going · %d" % len(waiting), [going_row(c) for c in waiting])) if waiting else \
         str(components.note("Everyone going is checked in." if going else "No one has said Going yet."))
     return Markup("%s%s" % (components.checkin_section("Checked in · %d" % len(here), Markup(checked_body)),
