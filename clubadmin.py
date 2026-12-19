@@ -72,6 +72,7 @@ def ensure(d):
     _ensure_schedule_days(d)
     _migrate_compliance_venues(d)
     _rename_pool_swimming(d)
+    _openwater_rule_only(d)
 
 
 def reminder_settings(d):
@@ -187,6 +188,27 @@ def _rename_pool_swimming(d):
     # Read first: an UPDATE that matches nothing still takes the write lock and holds it until commit.
     if d.execute("SELECT 1 FROM requirement_scopes WHERE description=? LIMIT 1", (old,)).fetchone():
         d.execute("UPDATE requirement_scopes SET description='Current US Masters Swimming membership for swimming.' WHERE description=?", (old,))
+
+
+def _openwater_rule_only(d):
+    """Eli, Dec 18: Open-water insurance showed as missing on a water polo practice. On the live group the rule sat on
+    no sport, so it counted everywhere and no sport's Rules listed it. Once: it belongs to Open Water Swimming only
+    (its seeded sport), so it shows there and counts only while that sport is on."""
+    if _meta(d, "openwater_rule_only_v1") == "1":
+        return
+    ow = d.execute("SELECT id FROM programs WHERE slug='open-water'").fetchone()
+    if ow:
+        for req in d.execute("SELECT id, name, keywords FROM requirements").fetchall():
+            name = " ".join((req["name"] or "").casefold().replace("-", " ").split())
+            if name != "open water insurance":
+                continue
+            d.execute("DELETE FROM requirement_programs WHERE requirement_id=? AND program_id!=?", (req["id"], ow["id"]))
+            d.execute("DELETE FROM program_rules WHERE requirement_id=? AND program_id!=?", (req["id"], ow["id"]))
+            d.execute("INSERT OR IGNORE INTO requirement_programs(requirement_id, program_id) VALUES(?,?)", (req["id"], ow["id"]))
+            if not d.execute("SELECT 1 FROM program_rules WHERE requirement_id=? AND program_id=?", (req["id"], ow["id"])).fetchone():
+                d.execute("""INSERT INTO program_rules(program_id, requirement_id, roles, everyone, enforced, timing, within_days, verification, tracks_expiration)
+                    VALUES(?,?, 'athlete', 0, 1, 'before_first', 0, 'manual', 1)""", (ow["id"], req["id"]))
+    _set_meta(d, "openwater_rule_only_v1", "1")
 
 
 def _map_plans(d, ids):

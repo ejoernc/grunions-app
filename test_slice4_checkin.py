@@ -186,3 +186,50 @@ def test_a_rule_tied_to_another_sport_isnt_asked_on_this_one():
         assert "Masters waiver test" in names and "Open-water insurance test" not in names, names
         names = {it["name"] for it in A.checkin_status_items(d, m, d.execute("SELECT * FROM practices WHERE id=?", (PIDS["Running"],)).fetchone(), TODAY)}
         assert "Open-water insurance test" in names and "Masters waiver test" not in names, names
+
+
+def test_a_rule_on_no_sport_or_on_a_sport_thats_off_isnt_asked_at_check_in():
+    """Eli, Dec 18: Open-water insurance, sitting on no sport, showed as missing on a water polo practice, and Open
+    water is off. An event asks only for what its sport's Rules list while that sport is on."""
+    with A.app.app_context():
+        d = A.db()
+        masters = d.execute("SELECT id FROM programs WHERE slug='masters'").fetchone()[0]
+        off = d.execute("SELECT id FROM programs WHERE slug='open-water'").fetchone()[0]  # seeded, switched off
+        loose = d.execute("INSERT INTO requirements(name, applies_to, keywords, expires, active) VALUES('Loose rule test', 'athlete', '', 1, 1)").lastrowid
+        both = d.execute("INSERT INTO requirements(name, applies_to, keywords, expires, active) VALUES('Masters and open water test', 'athlete', '', 1, 1)").lastrowid
+        for prog in (masters, off):
+            d.execute("INSERT INTO program_rules(program_id, requirement_id, roles, everyone, enforced, timing, within_days, verification, tracks_expiration) VALUES(?,?,'athlete',0,1,'before_first',0,'review',1)", (prog, both))
+            d.execute("INSERT INTO requirement_programs(requirement_id, program_id) VALUES(?, ?)", (both, prog))
+        d.commit()
+    with A.app.test_request_context():
+        A.session["mid"] = IDS["Ad"]
+        d = A.db()
+        m = d.execute("SELECT * FROM members WHERE id=?", (IDS["Theo"],)).fetchone()
+        names = {it["name"] for it in A.checkin_status_items(d, m, d.execute("SELECT * FROM practices WHERE id=?", (PIDS["Masters"],)).fetchone(), TODAY)}
+        assert "Loose rule test" not in names and "Masters and open water test" in names, names
+        d.execute("UPDATE programs SET active=0 WHERE id=?", (masters,))
+        A.g.pop("_people_reqs", None)
+        names = {it["name"] for it in A.checkin_status_items(d, m, d.execute("SELECT * FROM practices WHERE id=?", (PIDS["Masters"],)).fetchone(), TODAY)}
+        d.execute("UPDATE programs SET active=1 WHERE id=?", (masters,))
+        d.commit()
+        assert "Masters and open water test" not in names, names
+
+
+def test_open_water_insurance_is_moved_onto_open_water_only_once():
+    """The live rule sat on no sport (and could sit on another): it goes to Open Water Swimming alone, which lists it."""
+    with A.app.app_context():
+        d = A.db()
+        ow = d.execute("SELECT id FROM programs WHERE slug='open-water'").fetchone()[0]
+        masters = d.execute("SELECT id FROM programs WHERE slug='masters'").fetchone()[0]
+        rid = d.execute("SELECT id FROM requirements WHERE lower(name)='open-water insurance'").fetchone()[0]
+        d.execute("DELETE FROM requirement_programs WHERE requirement_id=?", (rid,))
+        d.execute("DELETE FROM program_rules WHERE requirement_id=?", (rid,))
+        d.execute("INSERT INTO requirement_programs(requirement_id, program_id) VALUES(?, ?)", (rid, masters))
+        d.execute("DELETE FROM club_meta WHERE key='openwater_rule_only_v1'")
+        clubadmin.ensure(d); d.commit()
+        assert [r[0] for r in d.execute("SELECT program_id FROM requirement_programs WHERE requirement_id=?", (rid,))] == [ow]
+        assert [r[0] for r in d.execute("SELECT program_id FROM program_rules WHERE requirement_id=?", (rid,))] == [ow]
+        d.execute("INSERT INTO requirement_programs(requirement_id, program_id) VALUES(?, ?)", (rid, masters))  # an admin's later choice stays
+        clubadmin.ensure(d); d.commit()
+        assert masters in [r[0] for r in d.execute("SELECT program_id FROM requirement_programs WHERE requirement_id=?", (rid,))]
+        d.execute("DELETE FROM requirement_programs WHERE requirement_id=? AND program_id=?", (rid, masters)); d.commit()
