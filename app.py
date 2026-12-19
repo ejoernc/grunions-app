@@ -11487,8 +11487,9 @@ def practice_ics(pid):
     resp = Response(ics, mimetype="text/calendar; charset=utf-8")
     resp.headers["Content-Disposition"] = "attachment; filename=practice.ics"
     return resp
-def practice_checkin_block(d, p, x):
-    """Manage practice › Check in (A1 365:16433; was practice details · Info, 353:14142, merged Dec 18). Whoever can
+def practice_checkin_block(d, p, x, on="checkin"):
+    """Manage practice › Check in (A1 365:16433; was practice details · Info, 353:14142, merged Dec 18), and the People
+    tab under N coaching (on="people", Eli Dec 18: People has Check-in's groups and its Check in button). Whoever can
     check in sees what Check-in shows: Checked in (Trial · Cleared · Not cleared) and Not checked in, the same
     slide-up, and Add someone who's here, searched in place. Once the practice is over a name opens the standard
     person sheet (Eli, Dec 15). A cancelled practice lists who was here and who was going, by name and role."""
@@ -11498,7 +11499,7 @@ def practice_checkin_block(d, p, x):
             q = (request.args.get("q") or "").strip()
             going, not_going, rest, checked = admin_people(d, p["date"], event, q)
             cards = {r["id"]: checkin_card(d, r, p, event) for r in list(going) + list(rest) + list(not_going) + list(checked)}
-            back = "/practices/%d?view=checkin" % p["id"]
+            back = "/practices/%d?%s" % (p["id"], "tab=people#pqTabs" if on == "people" else "view=checkin")
             keep = checkin_keep(p["date"], event["key"], back=back)
             live = [components.live_results_open()]
             if not q:
@@ -11511,7 +11512,8 @@ def practice_checkin_block(d, p, x):
                 results.append(checkin_found(d, p["date"], event["key"], found, keep) if found else
                                components.empty("No one matches “%s”" % q, "Check the spelling, or add them from People.", icon_name="search"))
             results.append(components.live_results_close())
-            search = checkin_search("/practices/%d" % p["id"], "<input type=hidden name=view value=checkin>", q, len(not_going))
+            search = checkin_search("/practices/%d" % p["id"], "<input type=hidden name=%s>" % ("tab value=people" if on == "people" else "view value=checkin"),
+                                    q, len(not_going))
             return Markup('<div class=pqck>%s%s%s</div>%s%s' % ("".join(str(h) for h in live), search, "".join(str(h) for h in results),
                                                                      checkin_sheet(event, keep), CHECKIN_JS))
     def who(r):
@@ -11583,7 +11585,9 @@ def practice_page(pid):
         board, my_rides = flows2.ride_board(d, pid, viewer), flows2.rides_for(d, pid, viewer["id"])
     if viewer and tab == "chat" and not view and can_read("practice:%d" % pid) and not waiting_approval():  # waiting: chats open once approved
         chat_html, week = practice_chat_html(d, p, viewer), practice_week_strip(d, p, request.args.get("wk") or "")
-    ck_people = practice_checkin_block(d, p, bundle) if view == "checkin" else ""
+    # People for whoever can check in (Eli, Dec 18): N coaching, then Check-in's groups with its Check in button.
+    people_ck = viewer and tab == "people" and not view and can_check_in() and not p["cancelled"]
+    ck_people = practice_checkin_block(d, p, bundle) if view == "checkin" else (practice_checkin_block(d, p, bundle, "people") if people_ck else "")
     eligibility = practice_eligibility(d, p) if view == "eligibility" else ""
     lv = set((p["skill_levels"] or "").split(","))
     dv = set((p["divisions"] or "").split(","))

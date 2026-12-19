@@ -146,3 +146,16 @@ def test_practice_chat_tab_names_its_day_and_says_when_its_empty():
     page = _as(IDS["Ana"]).get("/practices/%d?tab=chat" % pid).get_data(as_text=True)
     assert "<p class=pqday>%s</p>" % label in page
     assert "<div class=pqempty><p class=rg-note>No messages yet.</p></div>" in page and "id=chatSeed" in page and "Message the team" in page
+
+
+def test_people_tab_gives_whoever_checks_in_the_check_in_groups_and_members_names_and_roles():
+    """Eli, Dec 18: People keeps N coaching, then, for whoever can check in, Check-in's Checked in and Not checked in
+    groups with the Check in button and Add someone who's here; a check-in from there comes back to People."""
+    pid = PIDS[0]
+    coach = _as(IDS["Pia"]).get("/practices/%d?tab=people" % pid).get_data(as_text=True)  # coaches the other practice
+    assert "coaching</h2>" in coach or "coaching<" in coach
+    assert "Checked in · " in coach and "Not checked in · " in coach and "Add someone who" in coach
+    assert "<input type=hidden name=tab value=people>" in coach
+    assert 'name=back value="/practices/%d?tab=people#pqTabs"' % pid in coach
+    member = _as(IDS["Ana"]).get("/practices/%d?tab=people" % pid).get_data(as_text=True)
+    assert "Not checked in · " not in member and "Add someone who" not in member and " going<" in member

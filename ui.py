@@ -8162,8 +8162,11 @@ T["practice"] = """{% set p = x.p %}
 </div>{% elif pq_tab == 'people' %}<div class=pqpane>
 {# People (365:15507): who's coaching, then who's going (who's here first once anyone is checked in, 353:14988), by
    name and role for everyone (Eli, Dec 18: athletes see names and roles only). A name opens the person sheet. #}
-{% for sec in practice_people_tab(x) %}<section class=pqgroup>{{ rg_section(sec.title) }}
-{% for r in sec.rows %}{{ rg_row(r.name, r.sub, '/chat/person/' ~ r.id, r.initials, 'avatar', extra=' data-push', photo=r.photo) }}{% else %}{{ rg_note(sec.empty) }}{% endfor %}</section>{% endfor %}
+{% for sec in practice_people_tab(x) %}{% if not ck_people or loop.first %}<section class=pqgroup>{{ rg_section(sec.title) }}
+{% for r in sec.rows %}{{ rg_row(r.name, r.sub, '/chat/person/' ~ r.id, r.initials, 'avatar', extra=' data-push', photo=r.photo) }}{% else %}{{ rg_note(sec.empty) }}{% endfor %}</section>{% endif %}{% endfor %}
+{# Whoever can check in: Check-in's Checked in (Trial · Cleared · Not cleared) and Not checked in with its Check in
+   button, the slide-up, and Add someone who's here (Eli, Dec 18), under N coaching. #}
+{% if ck_people %}{{ ck_people }}{% endif %}
 </div>{% elif pq_tab == 'rides' and board %}<div class=pqpane>{% set mr = my_rides.mine if my_rides else none %}
 {% set rides = '/practices/' ~ p.id ~ '/rides' %}
 {% if mr %}<section class=pqgroup>{{ rg_section('Your ride', 'Change', rides) }}
