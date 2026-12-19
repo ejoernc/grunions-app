@@ -264,3 +264,18 @@ def test_check_in_button_on_the_practice_page_checks_the_person_in():
             assert here, view
     finally:
         A.checkin_card = real
+
+
+def test_a_coach_who_didnt_answer_reads_as_going_on_check_in_rows():
+    """Eli, Dec 18: "Fix the coach label". Coaches count as going, so a coach's check-in row never reads "Didn’t say
+    Going"; on People it is their role and clearance (A1 376:10484, "Coach · Cleared")."""
+    pid = PIDS[1]  # Pia coaches it; nobody has answered
+    with A.app.app_context():
+        d = A.db(); d.execute("DELETE FROM rsvps WHERE practice_id=?", (pid,)); d.commit()
+    cora = _as(IDS["Cora"])
+    for url in ("/practices/%d?tab=people" % pid, "/practices/%d?view=checkin" % pid, "/admin?date=%s&ev=p-%d" % (TODAY, pid)):
+        html = cora.get(url).get_data(as_text=True)
+        lines = [x for x in re.findall(r"<b>Pia Ck</b><small>([^<]*)</small>", html) if x != "Coach"]  # not the N coaching row
+        assert lines and not any("say Going" in x or "first visit" in x for x in lines), (url, lines)
+        if "tab=people" in url:
+            assert "Coach · Cleared" in lines, lines  # role and clearance, no plan
