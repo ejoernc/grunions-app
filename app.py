@@ -7002,7 +7002,7 @@ def team_chat_html(d, m, sheets=True):
         try: tile_title = practice_title(nxt)
         except (KeyError, IndexError): tile_title = (nxt["title"] or "Practice").strip()
         practice = str(components.group("Practice chat · next practice you’re going to", str(
-            components.event_tile("/practices/%d?tab=chat#pqTabs" % nxt["id"], sport_short(sport), tile_title + ((" · %d new" % n) if n else ""), clock[0],
+            components.event_tile("/practices/%d?tab=chat" % nxt["id"], sport_short(sport), tile_title + ((" · %d new" % n) if n else ""), clock[0],
                                   clock[1] if len(clock) > 1 else "", where or sport, faces, going, components.event_tone("Practice"))), ""))
     else:
         following = d.execute("""SELECT p.id, p.date, p.title FROM practices p
@@ -7012,7 +7012,7 @@ def team_chat_html(d, m, sheets=True):
             ORDER BY p.date, p.start LIMIT 1""", (mid, today_pt().isoformat(), mid)).fetchone()
         past_n, past_line = _past_practice_summary(d, mid)
         if following:
-            practice = (_chat_row("/practices/%d?tab=chat#pqTabs" % following["id"], "P", "Following",
+            practice = (_chat_row("/practices/%d?tab=chat" % following["id"], "P", "Following",
                                   "%s · %s" % ((following["title"] or "Practice").strip(), following["date"]), "", 0, "sun")
                         + '<form method=post action=/chat/follow class=chattools>%s<input type=hidden name=practice value="%d">'
                           '<button class="rg-btn secondary" name=leave value=1>Leave</button></form>'
@@ -7098,7 +7098,7 @@ def _session_row(d, mid, row, upcoming=False):
         sub = preview or "No messages yet"
         meta = "Read-only" if practice_chat_locked(d, ch) else (("%d new" % n) if n else "")
     # A practice's chat lives on its event page's Chat tab (A1 365:16081, Eli Dec 18).
-    return str(components.row(title, sub, "/practices/%d?tab=chat#pqTabs" % row["id"], lead=tile, trail=meta, kind="chat", chevron="always"))
+    return str(components.row(title, sub, "/practices/%d?tab=chat" % row["id"], lead=tile, trail=meta, kind="chat", chevron="always"))
 def practice_picker_html(d, m, query="", sheet=False):
     """Practice chats (A5 · 30): Search, then Tonight · Up next · Earlier, each a list of Date tile rows."""
     upcoming, earlier = _practice_sessions(d, m["id"])
@@ -11668,11 +11668,11 @@ def practice_week_strip(d, p, wk=""):
     for i in range(7):
         x = start + dt.timedelta(days=i)
         hit = pick(x.isoformat())
-        days.append((x.strftime("%a").upper(), str(x.day), ("/practices/%d?tab=chat#pqTabs" % hit["id"]) if hit else "",
+        days.append((x.strftime("%a").upper(), str(x.day), ("/practices/%d?tab=chat" % hit["id"]) if hit else "",
                      components.event_tone(hit["activity_type"] or "practice", bool(hit["cancelled"]), components.row_color(hit)) if hit else "",
                      "selected" if x == day else ("today" if x == today else "")))
     def wk_href(x):  # ‹ › go by the Thursday, so the label is the month most of that week is in
-        return "/practices/%d?tab=chat&wk=%s#pqTabs" % (p["id"], (x + dt.timedelta(days=3)).isoformat())
+        return "/practices/%d?tab=chat&wk=%s" % (p["id"], (x + dt.timedelta(days=3)).isoformat())
     month = shown if wk else start + dt.timedelta(days=3)  # a picked month (its 1st) names that month
     head = components.month_bar(month.strftime("%B ") + str(month.year), wk_href(start - dt.timedelta(days=7)), wk_href(start + dt.timedelta(days=7)),
                                 month.strftime("%Y-%m"), "/practices/%d?tab=chat&wk=" % p["id"])
