@@ -31,7 +31,8 @@ The app is Flask and Jinja. Read `.cursor/skills/regulars-design-system/SKILL.md
 Never approximate. A screen is done only when it measures the same as its Figma frame.
 
 1. For every frame, call `get_design_context` (with the figma-design-to-code skill) and read the exact values: sizes, padding, gaps, radius, font size / weight / line height / tracking, colors. Use `get_metadata` for positions and `get_variable_defs` for colors inside images (toggles, icons). A screenshot is for checking, not for reading values.
-2. Read how the frame works, not only how it looks: is it a page, a pushed screen with its own top bar, or a bottom sheet? What does each row open? Which field does each control save? If a control has no data behind it, add the column (additive only) instead of faking it.
+2. The frame is the spec for logic too. List every group, count, status line and row action in each frame and ship each one where the frame puts it. When a frame disagrees with a rule (from Eli, the code or a brief), or no frame covers a role, ask Eli before building; never drop or move something on your own (lessons 2026-12-18).
+2a. Read how the frame works, not only how it looks: is it a page, a pushed screen with its own top bar, or a bottom sheet? What does each row open? Which field does each control save? If a control has no data behind it, add the column (additive only) instead of faking it.
 3. Build with components and palette tokens. If the Figma component changed (e.g. 2.0 / Toggle is 60×34), change the component in `components.py` / `foundation.css` so every screen updates.
 4. Measure the rendered page with Playwright at 390×844: computed styles and bounding boxes for each element, compared with the Figma numbers. Restart the local server after CSS changes.
 5. Before calling it done, list every remaining difference and its reason (font metrics ±1px, preview data, a deliberate product decision the user asked for). Nothing is left unexplained.
