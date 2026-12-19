@@ -234,3 +234,33 @@ def test_members_see_names_only_on_people():
         d = A.db(); d.execute("DELETE FROM practice_coaches WHERE practice_id=?", (PIDS[0],)); d.commit()
     pane = page.split("id=pqTabs", 1)[1].split("</main>", 1)[0]
     assert "Pia Ck" in pane and "<small>Head coach</small>" in pane and "<small>Member</small>" not in pane and "<small>Coach</small>" not in pane and "Cleared" not in pane
+
+
+def test_check_in_button_on_the_practice_page_checks_the_person_in():
+    """Eli, Dec 18: tapping Check in on a row of People (or Manage practice › Check in) showed 400 Bad Request: the
+    row's form posted to the practice page. It posts to the check-in route and comes back to the same view."""
+    pid = PIDS[0]
+    real = A.checkin_card
+    def quick(*a, **k):  # Ana stands in for a cleared, covered person (a member): her row gets the Check in button
+        c = real(*a, **k)
+        if c["id"] == IDS["Ana"] and not c["checked"]: c.update(quick=True, sheet=False)
+        return c
+    A.checkin_card = quick
+    try:
+        for view, back in (("tab=people", "tab=people#pqTabs"), ("view=checkin", "view=checkin")):
+            pia = _as(IDS["Pia"])
+            html = pia.get("/practices/%d?%s" % (pid, view)).get_data(as_text=True)
+            form = re.search(r'<form method=post action="([^"]+)" class=rg-ckform>(.*?)</form>', html)
+            assert form, view
+            action = form.group(1).replace("&amp;", "&")
+            assert action.startswith("/admin?"), action
+            data = {k: v.replace("&amp;", "&") for k, v in re.findall(r'name=(\w+) value="?([^" >]*)"?', form.group(2))}
+            assert data["member_id"] == str(IDS["Ana"]), data
+            r = pia.post(action, data=data)
+            assert r.status_code == 302 and r.headers["Location"].endswith("/practices/%d?%s" % (pid, back)), (view, r.status_code)
+            with A.app.app_context():
+                here = A.db().execute("SELECT 1 FROM checkins WHERE member_id=? AND practice_date=?", (IDS["Ana"], TODAY)).fetchone()
+            _undo(IDS["Ana"])
+            assert here, view
+    finally:
+        A.checkin_card = real

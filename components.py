@@ -1118,16 +1118,18 @@ def checklist(title, steps, done_label=""):
         _e(title), chip("%d of %d" % (done, len(steps)), "neutral"), rows))
 
 
-def checkin_row(name, sub, open_href, meta, fields="", attrs="", checked=False, initials="", photo="", pill=None, open_attrs=""):
+def checkin_row(name, sub, open_href, meta, fields="", attrs="", checked=False, initials="", photo="", pill=None, open_attrs="", action=""):
     """A7 Check-in row (library List row 13:21): surface/default, radius lg, 12/16, Body/Strong name over Small
     secondary line, Small secondary meta, chevron. checked = surface/raised with a border/control edge. The row opens
     the person sheet (open_href, pushed with data-push); the meta is the action: "Check in" and "Undo" post the
     form (fields = its hidden inputs; Undo posts action=undo), "Fix" opens the person sheet too. attrs go on the
-    Check in button (data-ckflag opens the check-in sheet first; with it, Fix opens the sheet too).
+    Check in button (data-ckflag opens the check-in sheet first; with it, Fix opens the sheet too). action = where the
+    form posts (the check-in route); without it the form posts to the page it's on.
     With initials it is the two-section row (Regulars · Main 339:2113): Avatar M (48, initials on surface/raised) and
     one trailing slot: a Button/Compact Secondary "Check in" that posts (meta "Check in" with fields), a Status pill
     (pill = (label, status)) or the chevron. open_attrs make the row itself a button (data-ckflag opens the
     check-in slide-up); with neither open_href nor open_attrs the row only shows who it is (no trailing)."""
+    act_at = (' action="%s"' % _e(action)) if action else ""
     if initials or photo:
         face = ('<img src="%s" alt="" loading=lazy decoding=async>' % _e(photo)) if photo else _e(initials)
         if open_attrs:
@@ -1139,8 +1141,8 @@ def checkin_row(name, sub, open_href, meta, fields="", attrs="", checked=False, 
         if pill:
             trail = str(status_pill(*pill))
         elif meta == "Check in" and fields:
-            trail = ('<form method=post class=rg-ckform>%s<button class="rg-btn secondary compact"%s aria-label="Check in %s"><span>Check in</span></button></form>'
-                     % (fields, (" " + attrs) if attrs else "", _e(name)))
+            trail = ('<form method=post%s class=rg-ckform>%s<button class="rg-btn secondary compact"%s aria-label="Check in %s"><span>Check in</span></button></form>'
+                     % (act_at, fields, (" " + attrs) if attrs else "", _e(name)))
         elif opener:
             trail = '<span class=rg-chev aria-hidden=true>%s</span>' % icon("chevron_right")
         else:
@@ -1152,8 +1154,8 @@ def checkin_row(name, sub, open_href, meta, fields="", attrs="", checked=False, 
         act = '<span class=rg-trail>%s</span>' % _e(meta)
     else:
         nv = ' name=action value=undo' if meta == "Undo" else ""
-        act = ('<form method=post class=rg-ckform>%s<button class=rg-ckact%s%s aria-label="%s %s">%s</button></form>'
-               % (fields, nv, (" " + attrs) if attrs else "", _e(meta), _e(name), _e(meta)))
+        act = ('<form method=post%s class=rg-ckform>%s<button class=rg-ckact%s%s aria-label="%s %s">%s</button></form>'
+               % (act_at, fields, nv, (" " + attrs) if attrs else "", _e(meta), _e(name), _e(meta)))
     opener = ('<button type=button class=rg-ckopen aria-label="%s" %s></button>' % (_e(name), open_attrs)) if open_attrs else \
         '<a class=rg-ckopen href="%s" data-push aria-label="%s"></a>' % (_e(open_href), _e(name))
     return Markup('<div class="rg-row rg-settings rg-ckrow%s">%s'
