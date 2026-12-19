@@ -18559,15 +18559,23 @@ def link_checkin_event(d, mid, date, ev=""):
     except store.OperationalError:
         pass  # before the migration has run on this file
 def _other_sport_reqs(d, pr):
-    """Labels of the rules tied only to other sports, which this event doesn't ask for: a water polo practice never
-    asks for open-water insurance. Rules tied to no sport apply club-wide and stay."""
+    """Labels of the rules this event doesn't ask for. An event asks only for what its sport's Rules list (Manage ›
+    Sports › the sport), while that sport is on: a water polo practice never asks for open-water insurance, and a rule
+    on no sport, which no sport's Rules shows, asks nothing at check-in (Eli, Dec 18). If the event's sport isn't one
+    of the club's sports, only rules tied to other sports drop."""
     import clubadmin
     prog = clubadmin.program_for_label(d, (pr["sport"] if "sport" in pr.keys() else "") or "Water Polo")
-    links = {}
-    for rid, program_id in d.execute("SELECT requirement_id, program_id FROM requirement_programs"):
-        links.setdefault(rid, set()).add(program_id)
     reqs, _dates = _people_req_index(d)
-    return {_req_label(q, _req_kind(q)) for q in reqs if q["id"] in links and (prog is None or prog["id"] not in links[q["id"]])}
+    if prog is None:
+        links = {}
+        for rid, program_id in d.execute("SELECT requirement_id, program_id FROM requirement_programs"):
+            links.setdefault(rid, set()).add(program_id)
+        return {_req_label(q, _req_kind(q)) for q in reqs if q["id"] in links}
+    on = set()
+    if prog["active"]:  # the sport's Rules, and older links to it that predate the Rules list
+        on = {r["requirement_id"] for r in clubadmin.rules_for(d, prog["id"])} | {
+            r[0] for r in d.execute("SELECT requirement_id FROM requirement_programs WHERE program_id=?", (prog["id"],))}
+    return {_req_label(q, _req_kind(q)) for q in reqs if q["id"] not in on}
 def checkin_status_items(d, m, pr, today):
     """status_items() for one event: the association that insures the event's sport stands in for Membership, read
     from the person's typed record (Slice 1). Self-insured and uninsured sports ask no insurance. A number already
