@@ -11518,10 +11518,11 @@ def practice_checkin_block(d, p, x, on="checkin"):
             q = (request.args.get("q") or "").strip()
             going, not_going, rest, checked = admin_people(d, p["date"], event, q)
             cards = {r["id"]: checkin_card(d, r, p, event) for r in list(going) + list(rest) + list(not_going) + list(checked)}
-            if on == "people":  # People › Going (A1 376:10484): a coach's line starts with their role, "Head coach · Cleared"
+            if on == "people":  # People › Going (A1 376:10484): a coach's line is their role and clearance, "Head coach · Cleared"
                 for cid, c in cards.items():
                     if cid in x["coach_ids"] and not c["checked"]:
-                        c["sub"] = ("Head coach" if cid == x["lead_id"] else "Coach") + " · " + c["sub"]
+                        line = "Cleared" if c["sub"].startswith("Cleared · ") else c["sub"]  # the frame drops the plan
+                        c["sub"] = ("Head coach" if cid == x["lead_id"] else "Coach") + " · " + line
                         c["coach"] = 0 if cid == x["lead_id"] else 1  # coaches lead the list, head coach first
             back = "/practices/%d?%s" % (p["id"], "tab=people#pqTabs" if on == "people" else "view=checkin")
             keep = checkin_keep(p["date"], event["key"], back=back)
@@ -18545,8 +18546,9 @@ def _ck_clock(raw):
     """6:24 PM from a UTC CURRENT_TIMESTAMP."""
     t = utc_to_pt(raw, with_time=True)
     return fmt_clock(t[11:16]) if len(t) >= 16 else ""
-def checkin_line(r, st, clear, pay, visit, pay_word, checked):
-    """A7 Check-in List row: the subtitle and the meta action (Check in · Undo · Fix)."""
+def checkin_line(r, st, clear, pay, visit, pay_word, checked, going=None):
+    """A7 Check-in List row: the subtitle and the meta action (Check in · Undo · Fix). going = their answer, with a
+    coach on the practice who didn't answer counted as Going (D-162)."""
     if checked:
         how = CHECKIN_VISIT.get(visit or "", "")
         return " · ".join(x for x in ("Checked in %s" % _ck_clock(r["cat"]) if "cat" in r.keys() and r["cat"] else "Checked in", how) if x), "Undo"
@@ -18560,11 +18562,11 @@ def checkin_line(r, st, clear, pay, visit, pay_word, checked):
     if clear == "Expiring" and st.get("date"):
         left = days_left(st["date"]) or 0
         return "%s expires %s" % (item, "today" if left <= 0 else ("in %d day%s" % (left, "" if left == 1 else "s"))), "Check in"
-    if r["going"] is None or r["going"] == 0:
+    if going is None or going == 0:
         if not (r["visits"] if "visits" in r.keys() else 0): return "New · first visit", "Check in"
     plan = pay.get("plan") or ("" if pay_word != "Drop-In" else "Drop-in")
-    if r["going"] is None: return "Didn’t say Going · Cleared", "Check in"
-    if r["going"] == 0: return "Said Pass · Cleared", "Check in"
+    if going is None: return "Didn’t say Going · Cleared", "Check in"
+    if going == 0: return "Said Pass · Cleared", "Check in"
     return " · ".join(x for x in ("Cleared", plan) if x), "Check in"
 def link_checkin_event(d, mid, date, ev=""):
     """M8: the check-in belongs to the event it was made from, or else to the one event that day (by place when
@@ -18667,6 +18669,12 @@ def checkin_flags(d, m, pr, items):
     if due:
         flags.append({"title": "Payment", "line": "Picked %s. Not recorded yet." % due, "fix": "Record", "href": "/admin/member/%d#paid" % m["id"]})
     return flags
+def practice_coach_ids(d, pid):
+    """Who coaches this practice, read once per request."""
+    cache = g.setdefault("_practice_coach_ids", {})
+    if pid not in cache:
+        cache[pid] = {m for (m,) in d.execute("SELECT member_id FROM practice_coaches WHERE practice_id=?", (pid,))}
+    return cache[pid]
 def checkin_card(d, r, pr, event):
     """One Check-in row (Figma K1): roles, a clearance chip and a payment chip on one line, the exact missing item,
     and the flags the K2 sheet lists before a coach checks someone in anyway."""
@@ -18705,7 +18713,10 @@ def checkin_card(d, r, pr, event):
     else: pay_chip = ("Guest", "neutral")
     line = " · ".join(x for x in (" · ".join(roles), sport) if x) + ((" · picked %s" % pick.lower()) if pick else "")
     checked = bool(r["cid"])
-    sub, meta = checkin_line(r, st, clear[0], pay, visit, pay_chip[0], checked)
+    # Coaches count as going (Eli, Dec 18, D-162): a coach on this practice who didn't answer reads as Going
+    going = r["going"]
+    if going is None and pr is not None and "id" in pr.keys() and r["id"] in practice_coach_ids(d, pr["id"]): going = 1
+    sub, meta = checkin_line(r, st, clear[0], pay, visit, pay_chip[0], checked, going)
     # Two sections (Regulars · Main 339:2113): someone on the group's free trial, a member, or a paid drop-in is
     # covered for today; anyone else is asked how they're here (Paid drop-in · Visitor · Paid member).
     tw = trial_window(r)
@@ -18727,7 +18738,7 @@ def checkin_card(d, r, pr, event):
         here = "%s expires %s" % (st.get("item") or "", "today" if soon <= 0 else ("in %d day%s" % (soon, "" if soon == 1 else "s")))
     else:
         here = CHECKIN_VISIT.get(visit, "") or plan or ("Drop-in" if dropin else "Cleared")
-    if trial and not checked and not blocked and not (r["going"] is None or r["going"] == 0):
+    if trial and not checked and not blocked and not (going is None or going == 0):
         sub = ("Trial · " + trial_left) if trial_left else "Trial"
     ask_visit = not (member or trial or dropin)
     covers = plan if member and plan else ("free trial" if trial else ("drop-in" if dropin else ""))
