@@ -163,7 +163,11 @@ def test_people_tab_gives_whoever_checks_in_the_check_in_groups_and_members_name
 
 
 def _token(c, url):
-    return re.search(r'name=csrf value="([^"]+)"', c.get(url).get_data(as_text=True)).group(1)
+    """The session's CSRF token (the page may have no form once its practice has ended)."""
+    c.get(url)
+    with c.session_transaction() as s:
+        s.setdefault("csrf", "test-csrf")
+        return s["csrf"]
 
 
 def test_coaches_count_as_going_until_they_pass():
@@ -279,3 +283,18 @@ def test_a_coach_who_didnt_answer_reads_as_going_on_check_in_rows():
         assert lines and not any("say Going" in x or "first visit" in x for x in lines), (url, lines)
         if "tab=people" in url:
             assert "Coach · Cleared" in lines, lines  # role and clearance, no plan
+
+
+def test_chat_opens_in_place_like_the_frame():
+    """Eli, Dec 18 (D-163): "Chat only". Every link into a practice's Chat opens the page at the top (A1 365:16081), not
+    jumped down to the tabs; the other tabs still come up under the top bar (D-101). Chat's tab area isn't a screen tall."""
+    pid = PIDS[0]
+    page = _as(IDS["Ana"]).get("/practices/%d?tab=chat" % pid).get_data(as_text=True)
+    links = re.findall(r'href="(/practices/\d+\?tab=chat[^"]*)"', page)
+    assert links and not any("#" in u for u in links), links  # the Chat tab, the week strip and its arrows
+    for tab in ("overview", "people", "rides"):
+        assert 'href="/practices/%d?tab=%s#pqTabs"' % (pid, tab) in page
+    home = _as(IDS["Ana"]).get("/home").get_data(as_text=True) + _as(IDS["Ana"]).get("/chat").get_data(as_text=True)
+    assert "tab=chat#pqTabs" not in home
+    css = open(os.path.join(os.path.dirname(A.__file__), "regulars", "foundation.css")).read()
+    assert ".pqtabs:has(>.pqchat){min-height:0}" in css

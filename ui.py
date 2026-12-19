@@ -8147,7 +8147,7 @@ T["practice"] = """{% set p = x.p %}
 {% if open and x.mine is not none %}{{ rg_row('You’re going' if x.mine == 1 else 'You passed', 'Change your RSVP', '', rg_icon('check' if x.mine == 1 else 'close'), 'icon', extra=' data-open-dialog=pqAnswer', chevron_icon='chevron_down') }}{% endif %}
 {% if fx and fx.gate_hint and not p.cancelled %}{{ rg_callout(fx.gate_hint, 'First time only', 'Once', '/practices/' ~ p.id ~ '/signup', 'graphite') }}{% endif %}{% if fx and fx.insurance_sheet and not p.cancelled %}{{ fx.insurance_sheet }}{% endif %}
 {% if not g.public_view %}{% set tabs = [('overview', 'Overview'), ('people', 'People'), ('rides', 'Rides'), ('chat', 'Chat')] %}
-{% set items = [] %}{% for k, l in tabs %}{% set _ = items.append((k, l, '/practices/' ~ p.id ~ '?tab=' ~ k ~ '#pqTabs')) %}{% endfor %}
+{# D-101: a tab tap brings the tabs up under the top bar; Chat opens in place like A1 365:16081 (Eli Dec 18, D-163) #}{% set items = [] %}{% for k, l in tabs %}{% set _ = items.append((k, l, '/practices/' ~ p.id ~ '?tab=' ~ k ~ ('' if k == 'chat' else '#pqTabs'))) %}{% endfor %}
 <div class=pqtabs id=pqTabs>{{ rg_seg(items, pq_tab) }}
 {% if pq_tab == 'overview' %}<div class=pqpane>
 <div class=pqgroup>{{ rg_row('Who’s going', x.going|length ~ ' going', '/practices/' ~ p.id ~ '?tab=people#pqTabs', rg_icon('people'), 'icon') }}

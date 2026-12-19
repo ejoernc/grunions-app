@@ -1521,6 +1521,8 @@ body.practicepage:not(.editor):has(.pq) main{padding-left:16px;padding-right:16p
 .pq [data-pqdrive] .rg-row{margin:0}
 /* D-101: tapping a tab brings this block up under the top bar, so it is always tall enough to reach there. */
 .pqtabs{display:flex;flex-direction:column;gap:16px;min-height:calc(100dvh - var(--toph,0px) - 8px);scroll-margin-top:calc(var(--toph,0px) + 8px)}
+/* D-163: Chat opens in place (A1 365:16081), so its tab area is only as tall as the chat: no space under the composer */
+.pqtabs:has(>.pqchat){min-height:0}
 .pqrows{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}.pqrows .rg-row{margin:0}
 button.rg-row{height:auto;min-height:56px;padding:var(--inset-compact) var(--inset-default);border:0;font:inherit;text-align:left;cursor:pointer;color:var(--text-primary)}
 .pqtabs>.rg-seg{margin:0}.pqtabs .rg-row{margin:0}

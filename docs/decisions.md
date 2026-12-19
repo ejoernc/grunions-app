@@ -20,6 +20,11 @@ If none of these answers a visual or behavior question, the agent doesn't invent
 
 ---
 
+### D-163 · The practice Chat tab opens in place (Dec 18)
+- **Decision:** Tapping Chat on a practice (and every link into a practice's Chat: home tiles, chat rows, the week strip) opens the page at the top, as the frame shows: the practice card and RSVP, the tabs, the month and week strip, the day line, the messages and the composer right under them, with no empty space. The other tabs keep D-101 (they come up under the top bar).
+- **Figma:** Regulars · Main › A1 · Event page: 365:16081 (Member · Practice · Chat), 369:26538 (another date picked).
+- **Eli:** "it should looks like the screens in figma.. also when I'm on the chat page. I cannot scroll up. The tabs are persistent up top" · "Chat only" · **Decided:** 2026-12-18
+
 ### D-162 · People: Going until check-in starts, coaches set by any coach, per practice (Dec 18)
 - **Decision:** On a practice's People tab, whoever can check in sees **N coaching** (with **Add**, which opens Assign coaches), then **N going** with Check in on each covered row and Add someone who's here, until someone is checked in; then Checked in (Trial · Cleared · Not cleared) and Not checked in. Tapping a coach opens their menu: Make <name> head coach · Message <name> · See <name>'s profile · Remove <name> from this practice. Any coach (anyone who can check in) or admin adds coaches, picks the head coach and removes one. Coaches are set per practice; Assign coaches no longer offers "Use for every <weekday> practice". A coach on a practice counts as Going (People, Who's going, check-in) until they tap Pass; it saves no RSVP. Members see names only on People (no role, status or badge), except that the head coach reads Head coach ("Regular athletes can see if a coach is a head coach"); admins and coaches see the status line.
 - **Figma:** Regulars · Main › A1 · Event page: 376:10484, 376:11039, 376:11246 (Coach row), 376:11665, 376:11687, 376:11726 (Admin row), 376:11750, 376:11950, 377:11811 (Practice coach row), 365:15507 (Member, names only).
